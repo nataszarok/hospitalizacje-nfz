@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { placeTooltip, viewportBox, type AnchorKind, type Box } from "@/lib/tooltipPosition";
+import { placeTooltip, visibleBox, type AnchorKind, type Box } from "@/lib/tooltipPosition";
 import styles from "./ChartTooltip.module.css";
 
 /**
@@ -63,7 +63,8 @@ function FloatingTooltip({ anchor, container, kind, children }: { anchor: Box; c
     const place = placeTooltip({
       anchor,
       tooltip: { width: element.offsetWidth, height: element.offsetHeight },
-      viewport: viewportBox(),
+      // Okno przycięte do przewijanej treści (np. okno powiększenia): dymek nie rozciąga jej i nie jest ucięty.
+      viewport: visibleBox(element),
       container: { left: box.left, top: box.top },
       kind,
     });
