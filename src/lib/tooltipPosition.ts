@@ -99,6 +99,34 @@ export function viewportBox(): Box {
   return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
 }
 
+/** Część wspólna dwóch prostokątów (pusta część: szerokość albo wysokość 0). */
+export function intersectBoxes(a: Box, b: Box): Box {
+  const left = Math.max(a.left, b.left);
+  const top = Math.max(a.top, b.top);
+  const right = Math.min(a.left + a.width, b.left + b.width);
+  const bottom = Math.min(a.top + a.height, b.top + b.height);
+  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+const CLIPPING = /(auto|scroll|hidden|clip)/;
+
+/**
+ * Widoczny obszar dla dymka w elemencie: okno przeglądarki przycięte do przodków, które przycinają albo przewijają
+ * treść (`overflow` inne niż `visible`), np. treść okna powiększenia wykresu (`ChartExpand`). Dymek w tym obszarze
+ * nie powiększa przewijanej treści (bez pasków przewijania) i nie jest ucięty. `html` i `body` to okno.
+ */
+export function visibleBox(element: Element | null): Box {
+  let box = viewportBox();
+  for (let node = element?.parentElement ?? null; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (!CLIPPING.test(`${style.overflow} ${style.overflowX} ${style.overflowY}`)) continue;
+    const clipped = intersectBoxes(box, elementBox(node));
+    // Przodek poza ekranem albo bez wymiarów (np. jsdom): zostaje obszar bez niego.
+    if (clipped.width > 0 && clipped.height > 0) box = clipped;
+  }
+  return box;
+}
+
 /** Prostokąt elementu DOM jako `Box`. */
 export function elementBox(element: Element): Box {
   const r = element.getBoundingClientRect();
