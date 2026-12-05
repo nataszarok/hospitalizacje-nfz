@@ -83,10 +83,10 @@
   cursor: default;
 }
 
-/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa i lista obok, pod nimi rozkład dojazdu.
-   `--map-h`: największa wysokość mapy — mapa, linia tytułu i rozkład mieszczą się razem w oknie. */
+/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa i lista obok, pod mapą rozkład dojazdu.
+   `--map-h`: największa wysokość mapy — jak mapa katalogu: mieści się w oknie pod nagłówkiem portalu. */
 .mapCard {
-  --map-h: clamp(380px, calc(100vh - 360px), 820px);
+  --map-h: max(340px, calc(100vh - 200px));
   padding: 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -159,13 +159,13 @@
 }
 
 .focus .mapCard {
-  --map-h: clamp(420px, calc(100vh - 300px), 1100px);
+  --map-h: max(380px, calc(100vh - 120px));
 }
 
-/* Kolumna mapy tak szeroka jak mapa w proporcjach kraju (mapa przy lewej krawędzi); resztę zajmuje lista. */
+/* Proporcje kolumn jak katalog `/szpitale`: mapa 3/4, lista 1/4. Mapa przy lewej krawędzi kolumny. */
 .mapGrid {
   display: grid;
-  grid-template-columns: minmax(0, calc(var(--map-h) * 1.06)) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
   gap: 24px;
 }
 
@@ -303,6 +303,7 @@
 .map,
 .mapPlaceholder {
   width: 100%;
+  max-width: calc(var(--map-h) * 1.06);
   aspect-ratio: 1.06;
 }
 
