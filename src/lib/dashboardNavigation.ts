@@ -13,6 +13,8 @@ export type HospitalNavigation = { view: HospitalView };
 export const HOSPITAL_EXPLORER_PATH = "/szpitale/eksplorator";
 /** Moduł „Artykuły”: lista `/artykuly` (`ARTICLES` w `src/lib/articles.ts`), bez artykułów — stan „Planowane”. */
 export const ARTICLES_PATH = "/artykuly";
+/** Mapa oddziałów: dojazd do najbliższego oddziału (`WardMapPage`). */
+export const WARD_MAP_PATH = "/szpitale/mapa";
 
 // Adresy modułów portalu używane przez stronę główną i nagłówek.
 export const DASHBOARD_HREFS = {
@@ -24,6 +26,7 @@ export const DASHBOARD_HREFS = {
   hospitals: "/szpitale",
   hospital: HOSPITAL_EXPLORER_PATH,
   comparison: `${HOSPITAL_EXPLORER_PATH}?hv=c`,
+  wardMap: WARD_MAP_PATH,
   methodology: "/o-danych",
   articles: ARTICLES_PATH,
 } as const;

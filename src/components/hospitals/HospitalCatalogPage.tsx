@@ -19,7 +19,7 @@ export function HospitalCatalogPage({ catalog }: { catalog: HospitalCatalog }) {
       title="Szpitale"
       lead={<>
         <p>Szpitale i inni świadczeniodawcy, którzy leczyli pacjentów w szpitalu w ramach umowy z NFZ. Dla każdego: liczba hospitalizacji, śmiertelność, łóżka i miejsce w sieci szpitali (PSZ).</p>
-        <p>Kliknij nazwę, aby otworzyć kartę szpitala (szpitale sieci PSZ i wybrane placówki; pozostałe są bez linku). Porównanie z podobnymi placówkami: <Link href={DASHBOARD_HREFS.comparison}>Porównania</Link>.</p>
+        <p>Kliknij nazwę, aby otworzyć kartę szpitala (szpitale sieci PSZ i wybrane placówki; pozostałe są bez linku). Porównanie z podobnymi placówkami: <Link href={DASHBOARD_HREFS.comparison}>Porównania</Link>. Dojazd do najbliższego oddziału: <Link href={DASHBOARD_HREFS.wardMap}>Mapa oddziałów</Link>.</p>
       </>}
       kpis={[
         { label: `Świadczeniodawcy ${catalog.latestYear}`, value: integer(totals.providers), unit: plural(totals.providers, "świadczeniodawca", "świadczeniodawcy", "świadczeniodawców"), note: "z umową NFZ na leczenie" },

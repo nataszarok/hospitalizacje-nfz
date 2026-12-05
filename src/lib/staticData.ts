@@ -4,6 +4,7 @@ import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap, DurationYearsSection, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
 import { decodeRegionalTrends, decodeStaticDataset, decodeTrends, type RegionalTrendsFile, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
 import { summarize, summarizeAdmissionGeographies, summarizeGeographies } from "@/lib/query";
+import { decodeWardBase, type WardBase, type WardBaseFile, type WardQuestionsFile, type WardTableFile } from "@/lib/wardMap";
 
 type ProductTuple = [string, string | null, string | null];
 type RegionTuple = [string, string];
@@ -148,6 +149,37 @@ export function loadCitiesMap(): Promise<CitiesMap> {
   citiesMapPromise ??= fetchGzipJson<CitiesMap>("/data/cities-map.json.gz");
   citiesMapPromise.catch(() => { citiesMapPromise = null; });
   return citiesMapPromise;
+}
+
+// Mapa oddziałów (`scripts/build_ward_map.py`): komórki i granice, pytania, tabele najbliższych adresów (ok. 3,6 MB na pytanie).
+export const WARD_MAP_DATA_PATH = "/data/wards";
+let wardBasePromise: Promise<WardBase> | null = null;
+let wardQuestionsPromise: Promise<WardQuestionsFile> | null = null;
+const wardTablePromises = new Map<string, Promise<WardTableFile>>();
+
+/** Komórki ludności, gminy, powiaty i adresy oddziałów (dekodowane raz). */
+export function loadWardBase(): Promise<WardBase> {
+  wardBasePromise ??= fetchGzipJson<WardBaseFile>(`${WARD_MAP_DATA_PATH}/base.json.gz`).then(decodeWardBase);
+  wardBasePromise.catch(() => { wardBasePromise = null; });
+  return wardBasePromise;
+}
+
+/** Pytania mapy oddziałów (oddziały, warianty, świadczenia) i placówki. */
+export function loadWardQuestions(): Promise<WardQuestionsFile> {
+  wardQuestionsPromise ??= fetchGzipJson<WardQuestionsFile>(`${WARD_MAP_DATA_PATH}/questions.json.gz`);
+  wardQuestionsPromise.catch(() => { wardQuestionsPromise = null; });
+  return wardQuestionsPromise;
+}
+
+/** Tabela najbliższych adresów jednego pytania (pobierana dopiero po wyborze pytania). */
+export function loadWardTable(question: string): Promise<WardTableFile> {
+  let promise = wardTablePromises.get(question);
+  if (!promise) {
+    promise = fetchGzipJson<WardTableFile>(`${WARD_MAP_DATA_PATH}/${encodeURIComponent(question)}.json.gz`);
+    promise.catch(() => wardTablePromises.delete(question));
+    wardTablePromises.set(question, promise);
+  }
+  return promise;
 }
 
 let facilityYearsIndexPromise: Promise<FacilityYearsIndex> | null = null;

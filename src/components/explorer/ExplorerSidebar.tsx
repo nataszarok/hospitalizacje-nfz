@@ -214,3 +214,6 @@ function Field({ label, htmlFor, meta, help, children }: { label: string; htmlFo
     {children}
   </div>;
 }
+
+/** Sekcja i pole panelu bocznego: ten sam wzór na każdej stronie z panelem (DESIGN.md 7, „Panel boczny”). */
+export { Section as SidebarSection, Field as SidebarField };

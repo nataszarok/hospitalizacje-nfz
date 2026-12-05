@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHART_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 
 // Pilnuje tokenów kolorów z globals.css (DESIGN.md, sekcja 2): jeden zestaw --color-* na :root,
 // szarości tylko z rodziny z odcieniem zieleni.
@@ -66,6 +66,7 @@ describe("tokeny kolorów", () => {
       ["dataFaint", "--color-data-faint"], ["dataMid", "--color-data-mid"], ["dataNeutralStrong", "--color-data-neutral-strong"], ["dataNeutral", "--color-data-neutral"], ["dataNeutralFaint", "--color-data-neutral-faint"], ["signal", "--color-signal"], ["positive", "--color-positive"],
     ];
     for (const [key, token] of pairs) expect(CHART_COLORS[key], token).toBe(tokenValue(token));
+    TRAVEL_COLORS.forEach((color, k) => expect(color, `--color-travel-${k + 1}`).toBe(tokenValue(`--color-travel-${k + 1}`)));
   });
 });
 

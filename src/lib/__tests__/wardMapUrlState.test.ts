@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import type { WardQuestion } from "@/lib/wardMap";
+import { defaultWardMapState, parseWardMapState, wardMapHref, wardMapSearchParams, type WardMapState } from "@/lib/wardMapUrlState";
+
+const q = (extra: Partial<WardQuestion>): WardQuestion => ({ label: "", ward: "", wardLabel: "", rel: "na", profile: [], rows: [], ...extra });
+const QUESTIONS: Record<string, WardQuestion> = {
+  kardiologia: q({ ward: "kardiologia", wardLabel: "Kardiologia", tJ: ["E10"] }),
+  ozw: q({ ward: "kardiologia", wardLabel: "Kardiologia", jLabel: "Zawał (OZW)", rel: "poza" }),
+  ortopedia: q({ ward: "ortopedia", wardLabel: "Ortopedia" }),
+  ortopedia_dzieci: q({ ward: "ortopedia", wardLabel: "Ortopedia", variant: "Dla dzieci (0–17)", variantSlug: "dzieci" }),
+};
+const parse = (query: string) => parseWardMapState(new URLSearchParams(query), QUESTIONS);
+
+describe("mapa oddziałów: stan w adresie", () => {
+  it("bez parametrów: kardiologia, bez korków, siatka, cała Polska", () => {
+    expect(parse("")).toEqual(defaultWardMapState(QUESTIONS));
+    expect(wardMapHref(parse(""), QUESTIONS)).toBe("/szpitale/mapa");
+  });
+  it("oddział, wariant i świadczenia", () => {
+    expect(parse("oddzial=ortopedia").question).toBe("ortopedia");
+    expect(parse("oddzial=ortopedia&wariant=dzieci").question).toBe("ortopedia_dzieci");
+    const ozw = parse("oddzial=kardiologia&swiadczenia=ozw");
+    expect(ozw.question).toBe("ozw");
+    expect(ozw.rel).toBe("poza");
+  });
+  it("„gdzie” tylko w pytaniach z wyborem; nieznane wartości = domyślne", () => {
+    expect(parse("gdzie=wszedzie").rel).toBe("all");
+    expect(parse("oddzial=ortopedia&gdzie=poza").rel).toBe("na");
+    expect(parse("oddzial=xyz&miara=mile&mapa=1,2,3").question).toBe("kardiologia");
+    expect(parse("mapa=1,2,3").view).toBeNull();
+  });
+  it("korki tylko przy czasie dojazdu", () => {
+    expect(parse("korki=szczyt").traffic).toBe("peak");
+    expect(parse("korki=szczyt&miara=km").traffic).toBe("free");
+  });
+  it("zapis i odczyt dają ten sam stan", () => {
+    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", background: "catch", view: { lat: 52.41, lon: 16.92, zoom: 11 } };
+    const params = wardMapSearchParams(state, QUESTIONS);
+    expect(params.toString()).toBe("oddzial=ortopedia&wariant=dzieci&korki=szczyt&kto=pacjenci&jednostka=powiaty&tlo=kto-dokad&mapa=52.41%2C16.92%2C11");
+    expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
+  });
+});

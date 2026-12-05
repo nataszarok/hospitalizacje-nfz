@@ -29,6 +29,8 @@
   /* Skala odchylenia: ciepły = powyżej (lejek, różnica wobec podobnych), błękit = poniżej (--color-data). */
   --color-deviation-up:#B4441B;
   --color-estimate-bg:#FFF4E0; --color-estimate-fg:#8A5300;
+  /* Skala dojazdu (mapa oddziałów, tło mapy): szarość z zielenią, jasna = blisko. Kropki placówek zostają w błękitach. */
+  --color-travel-1:#E3ECE9; --color-travel-2:#C7D7D2; --color-travel-3:#A9BCB7; --color-travel-4:#7F9893; --color-travel-5:#4F6964;
   --color-chart-grid:#E6EFEC; --color-chart-secondary:#A0B4AF;
   /* Kształt: plakietka, kontrolka, karta, chip. */
   --radius-badge:4px; --radius-control:9px; --radius-card:12px; --radius-pill:999px;

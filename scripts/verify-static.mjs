@@ -369,6 +369,35 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   console.log(`Access OK: ${powiaty} powiaty, ${gminy} gminy (map ${(gmSize / 1024).toFixed(0)} KiB), ${population.cells.length} cells (${(popSize / 1024).toFixed(0)} KiB), travel times ${travel.cities.length} cities, mean ${mean.toFixed(1)} min / ${meanKm.toFixed(1)} km by road to the nearest (${(ttSize / 1024).toFixed(0)} + ${(kmSize / 1024).toFixed(0)} KiB).`);
 }
 
+// Mapa oddziałów (scripts/build_ward_map.py): komórki, pytania, tabele najbliższych adresów i ich zgodność z wierszami pytań.
+{
+  const { size: baseSize, data: base } = await readGzipJson("public/data/wards/base.json.gz");
+  const cells = Buffer.from(base.cells, "base64");
+  if (base.version !== 1 || cells.length !== base.nCells * 11) throw new Error("wards/base.json.gz: wrong version or cell table size.");
+  let people = 0;
+  for (let i = 0; i < base.nCells; i++) {
+    const gmina = cells.readUInt16LE(i * 11 + 5);
+    if (gmina >= base.gminy.length) throw new Error("wards/base.json.gz: cell with unknown gmina.");
+    people += cells.readUInt32LE(i * 11 + 7);
+  }
+  if (people < 36e6 || people > 39e6) throw new Error(`wards/base.json.gz: ${people} people (expected 36–39 mln).`);
+  if (base.powiaty.length !== 380 || base.gminy.some((g) => !(g[2] >= 0 && g[2] < 380))) throw new Error("wards/base.json.gz: expected 380 powiaty and gminy linked to them.");
+  const { size: qSize, data: index } = await readGzipJson("public/data/wards/questions.json.gz");
+  if (index.version !== 1) throw new Error("wards/questions.json.gz: wrong version.");
+  let tablesSize = 0;
+  for (const [pid, question] of Object.entries(index.questions)) {
+    if (question.rows.some((row) => !(row[0] >= 0 && row[0] < index.providers.length))) throw new Error(`wards/questions.json.gz: ${pid} row with unknown provider.`);
+    const { size, data: table } = await readGzipJson(`public/data/wards/${pid}.json.gz`);
+    tablesSize += size;
+    if (table.sites.some(([row, place]) => row >= question.rows.length || place >= table.places.length)) throw new Error(`wards/${pid}.json.gz: site points at a missing row or address — run scripts/ward_map/add_preset_tables.py.`);
+    if (table.places.some((place) => place >= base.places.length)) throw new Error(`wards/${pid}.json.gz: address outside base.places.`);
+    for (const key of ["near", "nearOff"]) {
+      if (key in table && Buffer.from(table[key], "base64").length !== base.nCells * table.K * 5) throw new Error(`wards/${pid}.json.gz: ${key} does not match the cell table.`);
+    }
+  }
+  console.log(`Ward map OK: ${base.nCells} cells (${(people / 1e6).toFixed(1)} mln people, ${(baseSize / 1e6).toFixed(1)} MB), ${Object.keys(index.questions).length} questions (${(qSize / 1024).toFixed(0)} KiB), tables ${(tablesSize / 1e6).toFixed(0)} MB.`);
+}
+
 // Wyceny JGP (scripts/build_valuations.py): format krotek, unikalne kody grup.
 {
   const { size, data: valuations } = await readGzipJson("public/data/wyceny_jgp_2025.json.gz");
