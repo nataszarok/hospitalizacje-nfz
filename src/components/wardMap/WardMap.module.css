@@ -7,7 +7,7 @@
 
 /* Tytuł pytania nad mapą, w karcie mapy. */
 .question {
-  margin: 0 0 10px;
+  margin: 0;
   font-family: var(--font-display), var(--font-body), sans-serif;
   font-size: var(--fs-xl);
   font-weight: var(--fw-regular);
@@ -83,22 +83,139 @@
   cursor: default;
 }
 
-/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa z legendą i lista obok. */
+/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa i lista obok, pod nimi rozkład dojazdu.
+   `--map-h`: największa wysokość mapy — mapa, linia tytułu i rozkład mieszczą się razem w oknie. */
 .mapCard {
+  --map-h: clamp(380px, calc(100vh - 360px), 820px);
   padding: 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-background);
 }
 
+/* Linia tytułu: pytanie po lewej, przełączniki (miara, korki, jednostka tła, pełny ekran) po prawej. */
+.mapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.mapHeadControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Przełączniki w linii tytułu mają szerokość treści (globalnie `.mantine-segmented` wypełnia pole). */
+.mapHeadControls :global(.mantine-segmented) {
+  width: auto;
+}
+
+.travelControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Tryb pełnego ekranu: ikona jak przycisk trybu analizy eksploratora (Explorer.module.css, `.focusButton`). */
+.focusButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.focusButton:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary-hover);
+}
+
+.focusButton:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.focusButton[aria-pressed="true"] {
+  border-style: solid;
+  border-color: var(--color-primary-outline);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+/* Pełny ekran: bez nagłówka strony (nagłówek portalu chowa `data-explorer-focus` na <html>), treść na całą szerokość okna. */
+.focus .body {
+  width: calc(100% - 32px);
+}
+
+.focus .mapCard {
+  --map-h: clamp(420px, calc(100vh - 300px), 1100px);
+}
+
+/* Kolumna mapy tak szeroka jak mapa w proporcjach kraju (mapa przy lewej krawędzi); resztę zajmuje lista. */
 .mapGrid {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
+  grid-template-columns: minmax(0, calc(var(--map-h) * 1.06)) minmax(260px, 1fr);
   gap: 24px;
 }
 
 .mapColumn {
   min-width: 0;
+}
+
+/* Lista i legenda kończą się na dolnej krawędzi lewej kolumny (mapa + rozkład): wysokość wyznacza ona, lista przewija się w środku. */
+.mapSide {
+  position: relative;
+  min-width: 0;
+}
+
+.mapSideInner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sideScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.mapSide .legend {
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* Nazwa grupy legendy w osobnej linii: wąska kolumna nie łamie jej z pierwszą pozycją. */
+.mapSide .legendGroup b {
+  flex-basis: 100%;
+}
+
+/* Rozkład dojazdu pod mapą, w tej samej kolumnie. */
+.distribution {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.distribution h3 {
+  margin: 0 0 6px;
+  color: var(--color-heading);
+  font-size: var(--fs-lg);
 }
 
 .mapSide h3 {
@@ -151,9 +268,30 @@
   white-space: nowrap;
 }
 
+/* Legenda: obok mapy (pod listą) na szerokim ekranie, pod mapą na wąskim. */
+.legendNarrow {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .mapGrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .legendNarrow {
+    display: block;
+  }
+
+  .legendWide {
+    display: none;
+  }
+
+  .mapSideInner {
+    position: static;
+  }
+
+  .sideScroll {
+    overflow: visible;
   }
 }
 
@@ -161,10 +299,11 @@
   position: relative;
 }
 
+/* Mapa w proporcjach kraju (Polska w rzucie Merkatora: ok. 1,06 : 1), więc kraj wypełnia ją całą. */
 .map,
 .mapPlaceholder {
-  height: min(72vh, 680px);
-  min-height: 420px;
+  width: 100%;
+  aspect-ratio: 1.06;
 }
 
 .map {
@@ -185,17 +324,6 @@
   top: 0;
   left: 0;
   pointer-events: none;
-}
-
-/* Przełączniki na mapie (jednostka tła): prawy górny róg, nad warstwami mapy. */
-.mapControls {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-soft);
 }
 
 /* Plakietka na mapie (lewy dolny róg): próg zasięgu z „×”. */
@@ -338,13 +466,6 @@
   font-size: var(--fs-xs);
 }
 
-/* Karty z wykresem i rankingiem pod mapą. */
-.cards {
-  display: grid;
-  gap: 18px;
-  margin-top: 22px;
-}
-
 .chartWrap {
   position: relative;
   width: 100%;
@@ -436,7 +557,9 @@
 }
 
 @media (max-width: 1000px) {
-  .barSlot {
+  /* Miara i korki są wtedy w arkuszu ustawień. */
+  .barSlot,
+  .travelControls {
     display: none;
   }
 
@@ -475,13 +598,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Wysokość według szerokości: cała Polska bez pustego pasa pod krajem. */
-  .map,
-  .mapPlaceholder {
-    height: min(62vh, 95vw);
-    min-height: 320px;
-  }
-
   .mapCard {
     padding: 10px;
   }

@@ -41,9 +41,9 @@ type Hover =
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
- * `controls`: przełączniki w prawym górnym rogu mapy (np. jednostka tła); `overlay`: plakietka w lewym dolnym rogu (np. próg zasięgu).
+ * `overlay`: plakietka w lewym dolnym rogu (np. próg zasięgu). Przyciski przybliżenia w prawym dolnym rogu (tam mapa kraju jest pusta).
  */
-export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; controls?: ReactNode; overlay?: ReactNode }) {
+export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
@@ -61,10 +61,12 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
     void import("leaflet").then(({ default: L }) => {
       if (cancelled || !mapRef.current) return;
       const d = dataRef.current;
-      const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 5, maxZoom: 15, zoomSnap: 0.25, zoomDelta: 0.5, maxBoundsViscosity: 1 });
+      // Drobny krok przybliżenia (0,05): dopasowanie do kraju nie zaokrągla w dół o ćwierć poziomu (pusty pas wokół kraju).
+      const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 5, maxZoom: 15, zoomSnap: 0.05, zoomDelta: 0.5, maxBoundsViscosity: 1 });
       const bounds = L.latLngBounds(d.base.country.flat());
-      // Górny margines 44 px: kontrolki w rogach mapy nie zasłaniają kraju (wąska mapa na telefonie).
-      const fit = () => map.fitBounds(bounds, { paddingTopLeft: [6, 44], paddingBottomRight: [6, 6], animate: false });
+      // Kraj wypełnia mapę (wymiary mapy w proporcjach kraju, WardMap.module.css); przyciski stoją w pustym rogu.
+      // Na wąskiej mapie (telefon) przyciski są względnie duże: prawy margines, żeby nie zasłaniały wschodniej granicy.
+      const fit = () => map.fitBounds(bounds, { paddingTopLeft: [6, 6], paddingBottomRight: [map.getSize().x < 640 ? 40 : 6, 6], animate: false });
       // `locking`: dopasowanie zgłasza `moveend`, gdy najmniejsze przybliżenie jest jeszcze zdjęte — to nie jest widok użytkownika.
       let locking = false;
       const lock = () => {
@@ -116,7 +118,7 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
           return bar;
         },
       });
-      new Bar({ position: "topleft" }).addTo(map);
+      new Bar({ position: "bottomright" }).addTo(map);
 
       // Dymek tła: komórka pod kursorem (co najwyżej co 60 ms).
       let last = 0;
@@ -169,7 +171,6 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
   }, [hover]);
 
   return <div ref={wrapRef} className={styles.mapWrap}>
-    {controls ? <div className={styles.mapControls}>{controls}</div> : null}
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}

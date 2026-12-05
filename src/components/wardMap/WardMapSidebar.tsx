@@ -46,7 +46,8 @@ function BarField({ label, htmlFor, help, wide, children }: { label: string; htm
 
 /**
  * Ustawienia mapy oddziałów: oddział i wariant (albo świadczenia), „Gdzie rozliczone”, miara, korki, kogo liczymy — wszystko widoczne od razu.
- * `layout="bar"`: pasek nad mapą w jednej linii, jak filtry katalogu `/szpitale` (komputer), z „Przywróć domyślne”;
+ * `layout="bar"`: pasek nad mapą, jak filtry katalogu `/szpitale` (komputer), z „Przywróć domyślne”; bez miary i korków —
+ * te są w linii tytułu mapy (`WardTravelControls`);
  * `layout="panel"`: sekcje jak panel eksploratora (arkusz na telefonie). Jednostka tła (siatka, gminy, powiaty) jest przełącznikiem na mapie.
  */
 export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", layout = "panel" }: {
@@ -86,8 +87,6 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
       <BarField label="Oddział" htmlFor={id("ward")} help={WARD_HELP} wide>{ward}</BarField>
       {scope ? <BarField label="Zakres" htmlFor={id("scope")} help={SCOPE_HELP} wide>{scope}</BarField> : null}
       {rel ? <BarField label="Gdzie rozliczone" htmlFor={id("rel")} help={relHelp(question)}>{rel}</BarField> : null}
-      <BarField label="Miara" htmlFor={id("metric")} help={METRIC_HELP}>{metric}</BarField>
-      <BarField label="Korki" htmlFor={id("traffic")} help={TRAFFIC_HELP}>{traffic}</BarField>
       <BarField label="Kogo liczymy" htmlFor={id("who")} help={WHO_HELP}>{who}</BarField>
       <button type="button" className={styles.barReset} disabled={!changed}
         onClick={() => setState({ question: defaults.question, rel: defaults.rel, metric: defaults.metric, traffic: defaults.traffic, who: defaults.who })}>Przywróć domyślne</button>
@@ -105,5 +104,18 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
       <Field label="Korki" htmlFor={id("traffic")} help={TRAFFIC_HELP}>{traffic}</Field>
       <Field label="Kogo liczymy" htmlFor={id("who")} help={WHO_HELP}>{who}</Field>
     </Section>
+  </div>;
+}
+
+/** Miara i korki w linii tytułu karty mapy (komputer). Na telefonie są w arkuszu ustawień (`layout="panel"`). */
+export function WardTravelControls({ state, setState }: { state: WardMapState; setState: (next: Partial<WardMapState>) => void }) {
+  return <div className={styles.travelControls}>
+    <SegmentedControl id="ward-map-head-metric" size="xs" className="mantine-segmented" aria-label="Miara" value={state.metric}
+      onChange={(value) => setState(value === "km" ? { metric: "km", traffic: "free" } : { metric: "min" })}
+      data={[{ value: "min", label: "Czas" }, { value: "km", label: "Km drogą" }]} />
+    <SegmentedControl id="ward-map-head-traffic" size="xs" className="mantine-segmented" aria-label="Korki" value={state.traffic} disabled={state.metric === "km"}
+      onChange={(value) => setState({ traffic: value as WardMapState["traffic"] })}
+      data={[{ value: "free", label: "Bez korków" }, { value: "peak", label: "Szczyt" }]} />
+    <InfoTip ariaLabel="Objaśnienie: miara i korki" label={<HelpLines lines={[["Czas albo km:", METRIC_HELP], ["Korki:", TRAFFIC_HELP]]} />} />
   </div>;
 }

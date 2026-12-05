@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
-import { WardMapSidebar } from "@/components/wardMap/WardMapSidebar";
+import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
 import { DISTRIBUTION_BINS, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
 
@@ -88,6 +88,9 @@ describe("panel mapy oddziałów", () => {
     const { rerender } = render(<WardMapSidebar files={FILES} state={state()} setState={setState} layout="bar" />);
     expect(screen.getByRole("button", { name: "Przywróć domyślne" })).toBeDisabled();
     expect(screen.getByTestId("ward-map-who")).toBeInTheDocument();
+    // Miara i korki są w linii tytułu karty mapy (`WardTravelControls`), nie w pasku.
+    expect(screen.queryByTestId("ward-map-metric")).toBeNull();
+    expect(screen.queryByTestId("ward-map-traffic")).toBeNull();
     rerender(<WardMapSidebar files={FILES} state={state({ question: "ortopedia", who: "pat" })} setState={setState} layout="bar" />);
     fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
     const defaults = defaultWardMapState(QUESTIONS);
@@ -98,6 +101,16 @@ describe("panel mapy oddziałów", () => {
     render(<WardMapSidebar files={FILES} state={state()} setState={vi.fn()} idPrefix="ward-map-sheet" />);
     expect(screen.getByTestId("ward-map-sheet-ward")).toBeInTheDocument();
     expect(screen.queryByTestId("ward-map-ward")).toBeNull();
+  });
+
+  it("linia tytułu mapy: miara i korki; przy km korki wyłączone", () => {
+    const setState = vi.fn();
+    const { rerender } = render(<WardTravelControls state={state({ traffic: "peak" })} setState={setState} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Km drogą" }));
+    expect(setState).toHaveBeenCalledWith({ metric: "km", traffic: "free" });
+    rerender(<WardTravelControls state={state({ metric: "km" })} setState={setState} />);
+    expect(screen.getByTestId("ward-map-head-traffic")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Objaśnienie: miara i korki" })).toBeInTheDocument();
   });
 
   it("miara km ustawia ruch bez korków", () => {

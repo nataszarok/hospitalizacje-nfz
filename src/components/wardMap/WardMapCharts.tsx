@@ -62,7 +62,7 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   const [hover, setHover] = useState<{ k: number; anchor: Box } | null>(null);
   // Szerokość rysunku = szerokość karty: na telefonie napisy mają ten sam rozmiar co na komputerze.
   const { ref: sizeRef, width } = useElementWidth();
-  const W = width ? Math.max(300, width) : 640, H = W < 520 ? 220 : 200, L = 44, R = 14, T = 12, B = 38;
+  const W = width ? Math.max(300, width) : 640, H = W < 520 ? 220 : 170, L = 44, R = 14, T = 12, B = 38;
   const max = DISTRIBUTION_BINS * 2; const unit = travelUnit(metric); const far = FAR_LIMIT[metric];
   const xs = (v: number) => L + (Math.min(v, max) / max) * (W - L - R);
   const ys = (p: number) => T + (H - T - B) * (1 - p / 100);

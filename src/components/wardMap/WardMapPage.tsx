@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
-import { DataCard } from "@/components/portal/DataCard";
+import { PortalIcon } from "@/components/portal/PortalIcon";
 import { PageHeader, pageContainerClass, type PageHeaderKpi } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
@@ -19,7 +19,7 @@ import {
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
 import { FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap } from "./WardLeafletMap";
-import { WardMapSidebar } from "./WardMapSidebar";
+import { WardMapSidebar, WardTravelControls } from "./WardMapSidebar";
 import styles from "./WardMap.module.css";
 
 const SOURCE = "Hospitalizacje: NFZ 2025; adresy oddziałów: RPWDL; ludność: spis 2021 i GUS BDL; czas dojazdu: OSRM, mapa OpenStreetMap (ODbL)";
@@ -53,6 +53,13 @@ export function WardMapPage() {
   // strona przelicza się dopiero po „Pokaż wyniki”; zamknięcie bez tego przycisku odrzuca szkic.
   const [draft, setDraft] = useState<WardMapState | null>(null);
   const sheetOpen = draft !== null;
+  // Tryb pełnego ekranu (jak tryb analizy eksploratora): bez nagłówka strony i portalu, mapa na całą szerokość okna.
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-explorer-focus", focus);
+    return () => document.documentElement.removeAttribute("data-explorer-focus");
+  }, [focus]);
+  const toggleFocus = () => { setFocus(!focus); window.scrollTo({ top: 0 }); };
 
   useEffect(() => {
     loadWardQuestions().then((loaded) => {
@@ -120,13 +127,17 @@ export function WardMapPage() {
       note: state.who === "pat" ? `ok. ${number(summary.far)} pacjentów rocznie` : `ok. ${number(summary.far / 1e6, 1)} mln osób` },
   ] : [0, 1, 2, 3].map(() => ({ label: "\u00a0", value: "…" }));
 
-  return <main className={catalog.page}>
-    <PageHeader
+  const unitControl = shownState ? <SegmentedControl size="xs" className="mantine-segmented" aria-label="Tło mapy: jednostka"
+    value={shownState.level} onChange={(value) => setState({ level: value as WardMapState["level"] })}
+    data={[{ value: "cell", label: "Siatka" }, { value: "gm", label: "Gminy" }, { value: "pw", label: "Powiaty" }]} /> : null;
+
+  return <main className={`${catalog.page} ${focus ? styles.focus : ""}`}>
+    {focus ? null : <PageHeader
       eyebrow={<>Szpitale · dostęp · 2025</>}
       title="Mapa oddziałów"
       lead={<p>Jak daleko mieszkańcy mają do najbliższego oddziału danego rodzaju. Wybierz oddział, znajdź placówkę na mapie i sprawdź, kto ma daleko. Katalog wszystkich szpitali: <Link href={DASHBOARD_HREFS.hospitals}>Szpitale</Link>.</p>}
       kpis={kpis}
-    />
+    />}
     <div className={`${pageContainerClass} ${styles.body}`}>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {/* Komputer: pasek ustawień jak filtry katalogu. Telefon: podsumowanie + arkusz z panelem (zmiany po „Pokaż wyniki”). */}
@@ -144,45 +155,57 @@ export function WardMapPage() {
         </div>
       </BottomSheet> : null}
 
+      {/* Karta mapy: tytuł z przełącznikami w jednej linii; po lewej mapa w proporcjach kraju i pod nią rozkład dojazdu
+          (razem mieszczą się w oknie), po prawej lista i legenda do dolnej krawędzi lewej kolumny. */}
       <section className={styles.mapCard} aria-label="Mapa">
+        <div className={styles.mapHead}>
+          {question ? <h2 className={styles.question}>{question.label}</h2> : <Skeleton height={30} width="50%" />}
+          <div className={styles.mapHeadControls}>
+            {shownState ? <WardTravelControls state={shownState} setState={setState} /> : null}
+            {unitControl}
+            <button type="button" className={styles.focusButton} aria-pressed={focus} aria-label={focus ? "Zakończ tryb pełnego ekranu" : "Tryb pełnego ekranu"}
+              title={focus ? "Zakończ tryb pełnego ekranu: pokaż nagłówek strony" : "Tryb pełnego ekranu: schowaj nagłówek strony i daj mapie całą szerokość okna"}
+              onClick={toggleFocus}><PortalIcon name={focus ? "collapse" : "expand"} size={18} /></button>
+          </div>
+        </div>
         <div className={styles.mapGrid}>
           <div className={styles.mapColumn}>
-            {question ? <h2 className={styles.question}>{question.label}</h2> : null}
-            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} controls={<SegmentedControl size="xs" className="mantine-segmented" aria-label="Tło mapy: jednostka"
-              value={mapData.state.level} onChange={(value) => setState({ level: value as WardMapState["level"] })}
-              data={[{ value: "cell", label: "Siatka" }, { value: "gm", label: "Gminy" }, { value: "pw", label: "Powiaty" }]} />}
+            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange}
               overlay={reach !== null ? <span className={styles.reachChip}>Zasięg: do {reach} {unit}
                 <button type="button" onClick={() => setReach(null)} aria-label="Wyłącz próg zasięgu">×</button></span> : null} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
-            {question && state ? <WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /> : null}
+            {/* Wąski ekran: legenda pod mapą (lista „Gdzie najdalej” jest wtedy pod rozkładem). */}
+            {question && state ? <div className={styles.legendNarrow}><WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /></div> : null}
+            {question && summary && state ? <div className={styles.distribution} id="ward-map-distribution">
+              <h3>Ilu {who} ma blisko do oddziału: {wardInText(question)}? <InfoTip ariaLabel="Objaśnienie: rozkład dojazdu" label={<HelpLines lines={[
+                `Odsetek ${who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle ${unit}, ile na osi poziomej.`,
+                ...(otherSummary ? [
+                  ["Na oddziale:", "dojazd tylko do szpitali z oddziałem."] as [string, string],
+                  ["Wszystkie:", "dojazd do wszystkich szpitali, które leczą te przypadki (także na innym oddziale)."] as [string, string],
+                  `Ponad ${FAR_LIMIT[state.metric]} ${unit}: ${percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, ${percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.`,
+                ] : [`Ponad ${FAR_LIMIT[state.metric]} ${unit} ma ${percent(farShare(summary))}.`]),
+                "Kliknij albo przeciągnij po wykresie: mapa pokaże obszar do wybranego progu.",
+              ]} />} /></h3>
+              <TravelDistributionChart series={series} metric={state.metric} label={state.who === "pat" ? "pacjentów" : "mieszkańców"} reach={reach} onReach={setReach} />
+            </div> : null}
           </div>
           <aside className={styles.mapSide} aria-label="Gdzie najdalej">
-            <h3>Gdzie najdalej <InfoTip ariaLabel="Objaśnienie: Gdzie najdalej" label={<HelpLines lines={[
-              `${rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem do najbliższej placówki, ważonym ${state?.who === "pat" ? "oczekiwanymi pacjentami" : "ludnością"}.`,
-              "Najbliższa placówka może być w innym województwie: ranking nie patrzy na granice.",
-              "Tło mapy „Gminy” zmienia ranking na gminy.",
-            ]} />} /></h3>
-            <p className={styles.sideNote}>{rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem{peak ? " w szczycie" : ""}.</p>
-            {state ? <FarthestUnitsList rows={ranking} metric={state.metric} /> : <Skeleton height={320} />}
+            <div className={styles.mapSideInner}>
+              <h3>Gdzie najdalej <InfoTip ariaLabel="Objaśnienie: Gdzie najdalej" label={<HelpLines lines={[
+                `${rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem do najbliższej placówki, ważonym ${state?.who === "pat" ? "oczekiwanymi pacjentami" : "ludnością"}.`,
+                "Najbliższa placówka może być w innym województwie: ranking nie patrzy na granice.",
+                "Tło mapy „Gminy” zmienia ranking na gminy.",
+              ]} />} /></h3>
+              <p className={styles.sideNote}>{rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem{peak ? " w szczycie" : ""}.</p>
+              <div className={styles.sideScroll}>
+                {state ? <FarthestUnitsList rows={ranking} metric={state.metric} /> : <Skeleton height={320} />}
+              </div>
+              {question && state ? <div className={styles.legendWide}><WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /></div> : null}
+            </div>
           </aside>
         </div>
       </section>
-
-      {question && summary && state ? <div className={styles.cards}>
-        <DataCard id="ward-map-distribution" kicker="Rozkład dojazdu" title={`Ilu ${who} ma blisko do oddziału: ${wardInText(question)}?`}
-          help={<HelpLines lines={[
-            `Odsetek ${who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle ${unit}, ile na osi poziomej.`,
-            ...(otherSummary ? [
-              ["Na oddziale:", "dojazd tylko do szpitali z oddziałem."] as [string, string],
-              ["Wszystkie:", "dojazd do wszystkich szpitali, które leczą te przypadki (także na innym oddziale)."] as [string, string],
-              `Ponad ${FAR_LIMIT[state.metric]} ${unit}: ${percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, ${percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.`,
-            ] : [`Ponad ${FAR_LIMIT[state.metric]} ${unit} ma ${percent(farShare(summary))}.`]),
-          ]} />}
-          source={SOURCE} estimate={false} wide>
-          <TravelDistributionChart series={series} metric={state.metric} label={state.who === "pat" ? "pacjentów" : "mieszkańców"} reach={reach} onReach={setReach} />
-        </DataCard>
-      </div> : null}
-      <p className={styles.method}>Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
+      <p className={styles.method}>Źródła: {SOURCE}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
     </div>
   </main>;
 }
