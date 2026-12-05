@@ -18,6 +18,8 @@
   visibility: hidden;
 }
 .tooltip[data-ready="true"] { visibility: visible; }
+/* Dymek przypięty: link w treści działa (kliknięcie nie trafia w wykres ani mapę pod dymkiem). */
+.tooltip.interactive { pointer-events: auto; }
 
 /* Strzałka do obiektu: po stronie dymka zwróconej do obiektu, na wysokości jego środka.
    Wystaje poza dymek, więc dymek nie ma `overflow` (inaczej strzałka daje pasek przewijania); przewija tylko arkusz na telefonie. */

@@ -44,3 +44,14 @@ describe("ChartTooltip — dymek rozszerzony", () => {
     expect(tooltip.style.left).toBe("122px");
   });
 });
+
+describe("ChartTooltip — dymek przypięty", () => {
+  it("`interactive` dodaje klasę, która przepuszcza kliknięcia do treści (link); domyślnie bez niej", () => {
+    const container = createRef<HTMLDivElement>();
+    const anchor = { left: 100, top: 100, width: 10, height: 10 };
+    const { rerender } = render(<div ref={container}><ChartTooltip anchor={anchor} container={container}><a href="/x">Karta</a></ChartTooltip></div>);
+    const base = screen.getByRole("tooltip").className.split(" ").filter(Boolean).length;
+    rerender(<div ref={container}><ChartTooltip anchor={anchor} container={container} interactive><a href="/x">Karta</a></ChartTooltip></div>);
+    expect(screen.getByRole("tooltip").className.split(" ").filter(Boolean).length).toBe(base + 1);
+  });
+});

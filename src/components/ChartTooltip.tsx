@@ -15,7 +15,7 @@ import styles from "./ChartTooltip.module.css";
  * Telefon (< 640 px) z `onClose`: arkusz od dołu (`BottomSheet`) zamiast dymka; strona przewija się tak, że obiekt
  * stoi nad arkuszem. Wykres bez `onClose` zostaje przy dymku (zamyka go tylko zjechanie kursora).
  */
-export function ChartTooltip({ anchor, container, kind = "point", onClose, sheetTitle = "Szczegóły", children }: {
+export function ChartTooltip({ anchor, container, kind = "point", onClose, sheetTitle = "Szczegóły", interactive = false, children }: {
   /** Prostokąt opisywanego obiektu we współrzędnych okna. */
   anchor: Box;
   /** Element z `position: relative`, w którym stoi dymek (ref czytamy po renderze). */
@@ -25,11 +25,13 @@ export function ChartTooltip({ anchor, container, kind = "point", onClose, sheet
   onClose?: () => void;
   /** Tytuł paska arkusza; nazwa obiektu jest w treści (`TooltipHead`). */
   sheetTitle?: string;
+  /** Dymek przypięty kliknięciem: przyjmuje kliknięcia (np. link „Karta szpitala →”). Dymek najechania ich nie przyjmuje. */
+  interactive?: boolean;
   children: ReactNode;
 }) {
   const phone = useMediaQuery(PHONE_QUERY) === true && !!onClose;
   if (phone) return <TooltipSheet anchor={anchor} title={sheetTitle} onClose={onClose!}>{children}</TooltipSheet>;
-  return <FloatingTooltip anchor={anchor} container={container} kind={kind}>{children}</FloatingTooltip>;
+  return <FloatingTooltip anchor={anchor} container={container} kind={kind} interactive={interactive}>{children}</FloatingTooltip>;
 }
 
 /** Arkusz dymka na telefonie: po otwarciu obiekt (`anchor`) przesuwa się nad górną krawędź arkusza. */
@@ -50,7 +52,7 @@ function TooltipSheet({ anchor, title, onClose, children }: { anchor: Box; title
   return <BottomSheet title={title} onClose={onClose} sheetData="tooltip">{children}</BottomSheet>;
 }
 
-function FloatingTooltip({ anchor, container, kind, children }: { anchor: Box; container: RefObject<HTMLElement | null>; kind: AnchorKind; children: ReactNode }) {
+function FloatingTooltip({ anchor, container, kind, interactive, children }: { anchor: Box; container: RefObject<HTMLElement | null>; kind: AnchorKind; interactive: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
 
   // Pozycja po pomiarze dymka: wysokość zależy od treści. Ustawiamy styl wprost (bez drugiego renderu).
@@ -75,7 +77,7 @@ function FloatingTooltip({ anchor, container, kind, children }: { anchor: Box; c
     element.dataset.ready = "true";
   });
 
-  return <div ref={ref} className={styles.tooltip} role="tooltip">{children}</div>;
+  return <div ref={ref} className={`${styles.tooltip} ${interactive ? styles.interactive : ""}`} role="tooltip">{children}</div>;
 }
 
 /** Nazwa (pogrubiona, cała, w kilku liniach) i kontekst szarym: miejscowość · województwo · kod. */

@@ -163,7 +163,8 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
     {controls ? <div className={styles.mapControls}>{controls}</div> : null}
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
-    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined} sheetTitle="Placówka">
+    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
+      interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">
       {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} /> : <SiteTooltip data={data} match={hover.match} site={hover.site} />}
     </ChartTooltip> : null}
   </div>;
@@ -206,7 +207,7 @@ function SiteTooltip({ data, match, site }: { data: MapData; match: WardMatch; s
   const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
-    <TooltipSection rows={[{ label: kocEstimate ? "Porody (szacunek)" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(match.value * share) }]} />
+    <TooltipSection rows={[{ label: kocEstimate ? "Porody (szacunek)" : question.ward === "porody" ? "Porody 2025" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(match.value * share) }]} />
     {share < 0.999 ? <TooltipNote>Część placówki pod tym adresem ({number(share * 100)}% według łóżek); cała placówka: {number(match.value)}.</TooltipNote> : null}
     {scope ? <TooltipNote>{scope}</TooltipNote> : null}
     {/* Lista oddziałów: przy pytaniu o oddział — tylko typowe świadczenia oddziału (grupy `tJ`), nie wszystkie hospitalizacje. */}
