@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
-import { placeTooltip, plotlyDataBox, plotlyDataPixel, plotlyObjectBox, TOOLTIP_GAP, type Box } from "@/lib/tooltipPosition";
+import { intersectBoxes, placeTooltip, plotlyDataBox, visibleBox, plotlyDataPixel, plotlyObjectBox, TOOLTIP_GAP, type Box } from "@/lib/tooltipPosition";
 
 const viewport: Box = { left: 0, top: 0, width: 1200, height: 800 };
 const tooltip = { width: 300, height: 200 };
@@ -123,5 +123,45 @@ describe("plotlyDataPixel / plotlyDataBox — punkt serii WebGL z osi wykresu", 
   it("przed narysowaniem wykresu: null", () => {
     expect(plotlyDataPixel(plot(), 1, 1)).toBeNull();
     expect(plotlyDataBox(plot(), 1, 1, 10)).toBeNull();
+  });
+});
+
+describe("visibleBox — obszar dymka w przewijanej treści", () => {
+  const rect = (box: Box) => ({ ...box, right: box.left + box.width, bottom: box.top + box.height, x: box.left, y: box.top, toJSON: () => box }) as DOMRect;
+
+  it("intersectBoxes: część wspólna, pusta bez nachodzenia", () => {
+    expect(intersectBoxes({ left: 0, top: 0, width: 100, height: 100 }, { left: 50, top: 20, width: 100, height: 50 }))
+      .toEqual({ left: 50, top: 20, width: 50, height: 50 });
+    expect(intersectBoxes({ left: 0, top: 0, width: 10, height: 10 }, { left: 20, top: 20, width: 5, height: 5 }).width).toBe(0);
+  });
+
+  it("okno powiększenia (overflow: auto) przycina obszar; zwykły przodek nie", () => {
+    const body = document.createElement("div");
+    body.style.overflow = "auto";
+    body.getBoundingClientRect = () => rect({ left: 100, top: 80, width: 900, height: 600 });
+    const plain = document.createElement("div");
+    plain.getBoundingClientRect = () => rect({ left: 0, top: 0, width: 10, height: 10 });
+    const tip = document.createElement("div");
+    body.appendChild(plain);
+    plain.appendChild(tip);
+    document.body.appendChild(body);
+    expect(visibleBox(tip)).toEqual({ left: 100, top: 80, width: 900, height: 600 });
+    body.remove();
+  });
+
+  it("dymek przy prawej krawędzi okna powiększenia staje po lewej punktu, w środku okna", () => {
+    const viewport = { left: 100, top: 80, width: 900, height: 600 };
+    const anchor = { left: 900, top: 300, width: 13, height: 13 };
+    const place = placeTooltip({ anchor, tooltip, viewport });
+    expect(place.placement).toBe("left");
+    expect(place.left).toBeGreaterThanOrEqual(viewport.left);
+    expect(place.top + tooltip.height).toBeLessThanOrEqual(viewport.top + viewport.height);
+  });
+
+  it("bez przycinających przodków: okno przeglądarki", () => {
+    const tip = document.createElement("div");
+    document.body.appendChild(tip);
+    expect(visibleBox(tip)).toEqual({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+    tip.remove();
   });
 });

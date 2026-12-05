@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { jgpPreviewAlt, jgpPreviewCard } from "@/lib/jgpPreview";
 import type { JgpPageData } from "@/lib/jgpPage";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata, previewImagePath } from "@/lib/pageMetadata";
-import { PREVIEW_SIZE, previewBars, renderPreviewPng } from "@/lib/socialPreview";
+import { PREVIEW_SIZE, formatDuration, previewBars, renderPreviewPng, videoFrameCrop } from "@/lib/socialPreview";
 import { CHART_COLORS } from "@/lib/chartPalette";
 
 const monthsOf = (years: string[]) => years.flatMap((year) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`));
@@ -76,4 +76,24 @@ describe("renderPreviewPng", () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([PREVIEW_SIZE.width, PREVIEW_SIZE.height]);
     expect(png.length).toBeLessThan(60 * 1024);
   }, 30_000);
+});
+
+describe("podgląd filmu", () => {
+  it("formatDuration: minuty i sekundy jak w odtwarzaczu", () => {
+    expect(formatDuration(230)).toBe("3:50");
+    expect(formatDuration(65.4)).toBe("1:05");
+    expect(formatDuration(3725)).toBe("1:02:05");
+  });
+
+  it("videoFrameCrop: kadr 16:9 na całą szerokość, od góry, obraz bez pustych pasów", () => {
+    for (const [w, h] of [[1280, 720], [1920, 1080]]) {
+      const crop = videoFrameCrop(w, h);
+      expect(crop).toEqual({ width: 1200, height: 675, left: 0, top: 0 });
+    }
+    // Kadr wyższy niż 1200:630 wypełnia szerokość (dół przycięty); szerszy wypełnia wysokość (boki przycięte równo).
+    const narrow = videoFrameCrop(1000, 1000);
+    expect(narrow.height).toBe(1200);
+    expect(narrow.left).toBe(0);
+    expect(videoFrameCrop(2000, 600)).toMatchObject({ height: PREVIEW_SIZE.height, left: -Math.round((2100 - 1200) / 2) });
+  });
 });
