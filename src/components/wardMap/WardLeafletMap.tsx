@@ -41,9 +41,10 @@ type Hover =
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
- * `overlay`: legenda w lewym dolnym rogu mapy. Przycisk „cała Polska” w lewym górnym rogu (tam mapa kraju jest pusta).
+ * `overlay`: legenda w lewym dolnym rogu mapy. Przycisk „cała Polska” w lewym górnym rogu (tam mapa kraju jest pusta);
+ * `topOverlay`: element obok niego, w lewym górnym rogu (np. przycisk i panel placówek).
  */
-export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode }) {
+export function WardLeafletMap({ data, onViewChange, overlay, topOverlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
@@ -172,6 +173,7 @@ export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData;
 
   return <div ref={wrapRef} className={styles.mapWrap}>
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
+    {topOverlay ? <div className={styles.mapOverlayTop}>{topOverlay}</div> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
       interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">

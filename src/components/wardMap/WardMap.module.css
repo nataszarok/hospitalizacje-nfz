@@ -194,27 +194,17 @@
 
 /* Pod mapą i rozkładem: placówki w grupach (1/4, pod rozkładem nie, pod mapą — jak kolumny wyżej) i ranking w kolumnach. */
 .bottomGrid {
-  display: grid;
-  grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
-  gap: 24px 32px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-border-subtle);
 }
 
-@media (max-width: 900px) {
-  .bottomGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.ranking,
-.stats {
+.ranking {
   min-width: 0;
 }
 
 .ranking .sideList {
-  columns: 2 240px;
+  columns: 3 240px;
   column-gap: 32px;
 }
 
@@ -293,7 +283,7 @@
 
 .mapSide h3,
 .ranking h3,
-.stats h3 {
+.cornerHead h3 {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -426,6 +416,68 @@
 
 .mapOverlay .legendGroup b {
   flex-basis: 100%;
+}
+
+/* Lewy górny róg mapy, obok przycisku „cała Polska” (kontrolka Leafleta: margines 10px, przycisk 32px + ramka). */
+.mapOverlayTop {
+  position: absolute;
+  top: 10px;
+  left: 52px;
+  z-index: 2;
+  /* Szerokość karty panelu; pusta część pola przepuszcza mysz do mapy. */
+  width: min(440px, calc(100% - 62px));
+  pointer-events: none;
+}
+
+.mapOverlayTop > * > * {
+  pointer-events: auto;
+}
+
+.cornerToggle {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.cornerToggle:hover,
+.cornerToggle[aria-expanded="true"] {
+  background: var(--color-sidebar);
+}
+
+.cornerCard {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  box-shadow: var(--shadow-soft);
+}
+
+.cornerHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cornerClose {
+  border: 0;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cornerClose:hover {
+  color: var(--color-text);
 }
 
 /* Przyciski powiększenia: jak kontrolki portalu, nie domyślne Leafleta. */
@@ -705,4 +757,18 @@
 
 .sheetApply button:hover {
   background: var(--color-primary-hover);
+}
+
+/* Telefon: karta panelu od lewej krawędzi mapy (pod przyciskiem „cała Polska”), węższe odstępy kolumn tabeli. */
+@media (max-width: 600px) {
+  .cornerCard {
+    width: calc(100% + 42px);
+    margin-left: -42px;
+    padding: 8px;
+  }
+
+  .cornerCard .statsTable td,
+  .cornerCard .statsTable thead th + th {
+    padding-left: 8px;
+  }
 }

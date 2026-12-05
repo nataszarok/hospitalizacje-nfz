@@ -18,7 +18,7 @@ import {
   type WardBase, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
-import { FacilityStatsTable, FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
+import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap } from "./WardLeafletMap";
 import { WardMapSidebar, WardTravelControls } from "./WardMapSidebar";
 import styles from "./WardMap.module.css";
@@ -141,6 +141,18 @@ export function WardMapPage() {
     onClick={toggleFocus}><PortalIcon name={focus ? "collapse" : "expand"} size={18} /></button>;
   const legend = question && state ? <WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /> : null;
 
+  const statsPanel = question && state ? <MapCornerPanel label="Placówki" title="Placówki w 2025 r." help={<HelpLines lines={question.jLabel ? [
+            `Szpitale, które w 2025 r. rozliczyły świadczenia „${question.jLabel}”, według miejsca rozliczenia.`,
+            "Hospitalizacje: tylko te świadczenia (grupy JGP).",
+          ] : [
+            `Szpitale z oddziałem: rozliczyły na oddziale „${wardInText(question)}” co najmniej jedną hospitalizację. Liczymy wszystkie hospitalizacje oddziału.`,
+            ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej. Liczymy tylko te świadczenia.`] : []),
+            "Hospitalizacje „<5” liczymy jako 1.",
+          ]} />}>
+    <FacilityStatsTable question={question} stats={stats} rel={state.rel}
+      valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hospitalizacje"} />
+  </MapCornerPanel> : null;
+
   return <main className={`${catalog.page} ${focus ? styles.focus : ""}`}>
     {focus ? null : <PageHeader
       eyebrow={<>Szpitale · dostęp · 2025</>}
@@ -167,8 +179,8 @@ export function WardMapPage() {
       </BottomSheet> : null}
 
       {/* Karta mapy jak mapa katalogu `/szpitale`: po lewej (3/4) tytuł z przełącznikami i mapa (cała Polska w tej samej wielkości
-          i miejscu), legenda w lewym dolnym rogu mapy; po prawej (1/4) rozkład dojazdu w pionie, od poziomu tytułu do dołu mapy.
-          Pod nimi placówki w grupach (z oddziałem, bez oddziału, łącznie) i ranking „Gdzie najdalej” w kolumnach. */}
+          i miejscu), legenda w lewym dolnym rogu mapy, schowany panel placówek (z oddziałem, bez oddziału, łącznie) w lewym górnym;
+          po prawej (1/4) rozkład dojazdu w pionie, od poziomu tytułu do dołu mapy. Pod nimi ranking „Gdzie najdalej” w kolumnach. */}
       <section className={styles.mapCard} aria-label="Mapa">
         <div className={styles.mapGrid}>
           <div className={styles.mapColumn}>
@@ -179,7 +191,7 @@ export function WardMapPage() {
                 {unitControl}
               </div>
             </div>
-            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} />
+            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
             {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}
             <div className={styles.legendNarrow}>{legend}</div>
@@ -203,18 +215,6 @@ export function WardMapPage() {
           </aside>
         </div>
         <div className={styles.bottomGrid}>
-        {question && state ? <div className={styles.stats}>
-          <h3>Placówki w 2025 r. <InfoTip ariaLabel="Objaśnienie: placówki w 2025 r." label={<HelpLines lines={question.jLabel ? [
-            `Szpitale, które w 2025 r. rozliczyły świadczenia „${question.jLabel}”, według miejsca rozliczenia.`,
-            "Hospitalizacje: tylko te świadczenia (grupy JGP).",
-          ] : [
-            `Szpitale z oddziałem: rozliczyły na oddziale „${wardInText(question)}” co najmniej jedną hospitalizację. Liczymy wszystkie hospitalizacje oddziału.`,
-            ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej. Liczymy tylko te świadczenia.`] : []),
-            "Hospitalizacje „<5” liczymy jako 1.",
-          ]} />} /></h3>
-          <FacilityStatsTable question={question} stats={stats} rel={state.rel}
-            valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hospitalizacje"} />
-        </div> : null}
         <div className={styles.ranking}>
           <h3>Gdzie najdalej <InfoTip ariaLabel="Objaśnienie: Gdzie najdalej" label={<HelpLines lines={[
             `${rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem do najbliższej placówki, ważonym oczekiwanymi pacjentami.`,

@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { FacilityStatsTable, FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
+import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
 import { DISTRIBUTION_BINS, facilityStats, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
@@ -245,6 +245,20 @@ describe("placówki w grupach (tabela pod mapą)", () => {
   it("tabela: grupy, łącznie; przy „Na oddziale” grupa bez oddziału przygaszona z dopiskiem", () => {
     render(<FacilityStatsTable question={question} stats={facilityStats(question)} rel="na" valueLabel="Hospitalizacje" />);
     const rows = screen.getAllByRole("row").map((row) => row.textContent);
-    expect(rows).toEqual(["PlacówkiLiczbaHospitalizacje", "szpital z oddziałem2130", "bez oddziału, rozlicza typowe świadczenianie na mapie przy „Na oddziale”112", "Łącznie3142"]);
+    expect(rows).toEqual(["PlacówkiLiczbaHospitalizacje% hosp.", "szpital z oddziałem213091,5%", "bez oddziału, rozlicza typowe świadczenianie na mapie przy „Na oddziale”1128,5%", "Łącznie3142100%"]);
+  });
+
+  it("panel w rogu mapy: domyślnie schowany, przycisk otwiera, × i Esc zamykają", () => {
+    render(<MapCornerPanel label="Placówki" title="Placówki w 2025 r." help="pomoc"><p>treść</p></MapCornerPanel>);
+    const toggle = screen.getByRole("button", { name: "Placówki" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("treść")).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("region", { name: "Placówki w 2025 r." }).textContent).toContain("treść");
+    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    expect(screen.queryByText("treść")).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText("treść")).toBeNull();
   });
 });

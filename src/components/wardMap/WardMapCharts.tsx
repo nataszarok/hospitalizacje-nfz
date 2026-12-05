@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipSection } from "@/components/ChartTooltip";
+import { InfoTip } from "@/components/InfoTip";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
@@ -191,23 +192,49 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
 
 /**
  * Placówki i hospitalizacje w grupach kropek (z oddziałem, bez oddziału…) i łącznie. Grupy, których nie ma na mapie
- * przy wybranym „Gdzie rozliczone”, są przygaszone z dopiskiem. `valueLabel`: nagłówek kolumny (np. „Porody 2025”).
+ * przy wybranym „Gdzie rozliczone”, są przygaszone z dopiskiem. `valueLabel`: nagłówek kolumny (np. „Porody”); ostatnia kolumna:
+ * udział grupy w hospitalizacjach (porodach) wszystkich placówek z tabeli.
  */
 export function FacilityStatsTable({ question, stats, rel, valueLabel }: { question: WardQuestion; stats: FacilityStat[]; rel: WardRel; valueLabel: string }) {
   const labels = new Map(dotGroups(question, "all"));
   const visible = new Set(dotGroups(question, rel).map(([group]) => group));
   const total = stats.reduce((sum, stat) => ({ count: sum.count + stat.count, value: sum.value + stat.value }), { count: 0, value: 0 });
   return <table className={styles.statsTable}>
-    <thead><tr><th scope="col">Placówki</th><th scope="col">Liczba</th><th scope="col">{valueLabel}</th></tr></thead>
+    <thead><tr><th scope="col">Placówki</th><th scope="col">Liczba</th><th scope="col">{valueLabel}</th><th scope="col">{valueLabel === "Porody" ? "% porodów" : "% hosp."}</th></tr></thead>
     <tbody>
       {stats.map((stat) => <tr key={stat.group} className={visible.has(stat.group) ? undefined : styles.statsHidden}>
         <th scope="row"><span className={styles.statsGroup}><i className={styles.legendDot} style={{ background: DOT_FILL[stat.group], borderColor: stat.group === "out" ? CHART_COLORS.data : CHART_COLORS.background, boxShadow: `0 0 0 1px ${CHART_COLORS.data}` }} />
           <span>{labels.get(stat.group)}{visible.has(stat.group) ? null : <small>nie na mapie przy „Na oddziale”</small>}</span></span></th>
-        <td>{number(stat.count)}</td><td>{number(stat.value)}</td>
+        <td>{number(stat.count)}</td><td>{number(stat.value)}</td><td>{total.value ? percent((stat.value / total.value) * 100) : "–"}</td>
       </tr>)}
     </tbody>
-    {stats.length > 1 ? <tfoot><tr><th scope="row">Łącznie</th><td>{number(total.count)}</td><td>{number(total.value)}</td></tr></tfoot> : null}
+    {stats.length > 1 ? <tfoot><tr><th scope="row">Łącznie</th><td>{number(total.count)}</td><td>{number(total.value)}</td><td>100%</td></tr></tfoot> : null}
   </table>;
+}
+
+/**
+ * Panel schowany w lewym górnym rogu mapy: przycisk (`label`) otwiera kartę z tytułem, „?” i treścią; „×” albo Esc zamyka.
+ * Domyślnie zamknięty: karta zasłania część mapy.
+ */
+export function MapCornerPanel({ label, title, help, children }: { label: string; title: string; help: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return <div className={styles.cornerPanel}>
+    <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
+    {open ? <div id={id} className={styles.cornerCard} role="region" aria-label={title}>
+      <div className={styles.cornerHead}>
+        <h3>{title} <InfoTip ariaLabel={`Objaśnienie: ${title}`} label={help} /></h3>
+        <button type="button" className={styles.cornerClose} aria-label="Zamknij" onClick={() => setOpen(false)}>×</button>
+      </div>
+      {children}
+    </div> : null}
+  </div>;
 }
 
 /**
