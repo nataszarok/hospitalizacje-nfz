@@ -14,11 +14,11 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { plural } from "@/lib/jgpDescription";
 import { loadWardBase, loadWardQuestions, loadWardTable } from "@/lib/staticData";
 import {
-  decodeWardTable, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText,
+  decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText,
   type WardBase, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
-import { FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
+import { FacilityStatsTable, FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap } from "./WardLeafletMap";
 import { WardMapSidebar, WardTravelControls } from "./WardMapSidebar";
 import styles from "./WardMap.module.css";
@@ -120,6 +120,7 @@ export function WardMapPage() {
   const peak = state?.traffic === "peak" && state.metric === "min";
   const who = state?.who === "pat" ? "pacjentów" : "mieszkańców";
   const total = matches.reduce((s, m) => s + m.value, 0);
+  const stats = useMemo(() => (question ? facilityStats(question) : []), [question]);
   const shownState = state ?? (files ? defaultWardMapState(files.questions) : null);
 
   const kpis: PageHeaderKpi[] = question && summary && state ? [
@@ -167,7 +168,7 @@ export function WardMapPage() {
 
       {/* Karta mapy jak mapa katalogu `/szpitale`: po lewej (3/4) tytuł z przełącznikami i mapa (cała Polska w tej samej wielkości
           i miejscu), legenda w lewym dolnym rogu mapy; po prawej (1/4) rozkład dojazdu w pionie, od poziomu tytułu do dołu mapy.
-          Pod nimi ranking „Gdzie najdalej” w kolumnach. */}
+          Pod nimi placówki w grupach (z oddziałem, bez oddziału, łącznie) i ranking „Gdzie najdalej” w kolumnach. */}
       <section className={styles.mapCard} aria-label="Mapa">
         <div className={styles.mapGrid}>
           <div className={styles.mapColumn}>
@@ -201,6 +202,19 @@ export function WardMapPage() {
             </div>
           </aside>
         </div>
+        <div className={styles.bottomGrid}>
+        {question && state ? <div className={styles.stats}>
+          <h3>Placówki w 2025 r. <InfoTip ariaLabel="Objaśnienie: placówki w 2025 r." label={<HelpLines lines={question.jLabel ? [
+            `Szpitale, które w 2025 r. rozliczyły świadczenia „${question.jLabel}”, według miejsca rozliczenia.`,
+            "Hospitalizacje: tylko te świadczenia (grupy JGP).",
+          ] : [
+            `Szpitale z oddziałem: rozliczyły na oddziale „${wardInText(question)}” co najmniej jedną hospitalizację. Liczymy wszystkie hospitalizacje oddziału.`,
+            ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej. Liczymy tylko te świadczenia.`] : []),
+            "Hospitalizacje „<5” liczymy jako 1.",
+          ]} />} /></h3>
+          <FacilityStatsTable question={question} stats={stats} rel={state.rel}
+            valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hospitalizacje"} />
+        </div> : null}
         <div className={styles.ranking}>
           <h3>Gdzie najdalej <InfoTip ariaLabel="Objaśnienie: Gdzie najdalej" label={<HelpLines lines={[
             `${rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem do najbliższej placówki, ważonym oczekiwanymi pacjentami.`,
@@ -209,6 +223,7 @@ export function WardMapPage() {
           ]} />} /></h3>
           <p className={styles.sideNote}>{rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem{peak ? " w szczycie" : ""}.</p>
           {state ? <FarthestUnitsList rows={ranking} metric={state.metric} /> : <Skeleton height={200} />}
+        </div>
         </div>
       </section>
       <p className={styles.method}>Źródła: {SOURCE}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>

@@ -192,16 +192,99 @@
 }
 
 
-/* Ranking „Gdzie najdalej” pod mapą i rozkładem: wiersze w kolumnach, kolejność w dół kolumn. */
-.ranking {
+/* Pod mapą i rozkładem: placówki w grupach (1/4, pod rozkładem nie, pod mapą — jak kolumny wyżej) i ranking w kolumnach. */
+.bottomGrid {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(0, 2fr);
+  gap: 24px 32px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-border-subtle);
 }
 
+@media (max-width: 900px) {
+  .bottomGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ranking,
+.stats {
+  min-width: 0;
+}
+
 .ranking .sideList {
-  columns: 3 240px;
+  columns: 2 240px;
   column-gap: 32px;
+}
+
+/* Tabela placówek: grupa (kropka jak w legendzie), liczba placówek, hospitalizacje; wiersz „Łącznie” pogrubiony. */
+.statsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.statsTable th,
+.statsTable td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: right;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.statsTable td,
+.statsTable thead th + th {
+  padding-left: 16px;
+}
+
+.statsTable thead th {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+.statsTable th[scope="row"],
+.statsTable thead th:first-child {
+  text-align: left;
+  white-space: normal;
+}
+
+.statsTable tbody th {
+  width: 100%;
+  color: var(--color-text);
+  font-weight: var(--fw-regular);
+}
+
+/* Kropka i podpis grupy w jednej linii (flex w środku komórki, nie na komórce: komórka zostaje komórką tabeli). */
+.statsGroup {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.statsGroup span {
+  display: grid;
+}
+
+.statsTable small {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-xs);
+}
+
+.statsTable tfoot th,
+.statsTable tfoot td {
+  border-bottom: 0;
+  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+}
+
+/* Grupa, której nie ma na mapie przy wybranym „Gdzie rozliczone”. */
+.statsHidden th,
+.statsHidden td {
+  color: var(--color-text-tertiary);
 }
 
 .ranking .sideList li {
@@ -209,7 +292,8 @@
 }
 
 .mapSide h3,
-.ranking h3 {
+.ranking h3,
+.stats h3 {
   display: flex;
   align-items: center;
   gap: 2px;

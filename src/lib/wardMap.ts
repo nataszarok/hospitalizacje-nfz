@@ -271,6 +271,26 @@ export function questionMatches(question: WardQuestion, table: Pick<WardTable, "
     .sort((a, b) => b.value - a.value);
 }
 
+/** Placówki i hospitalizacje pytania według grupy kropki (wszystkie grupy, niezależnie od „Gdzie rozliczone” w panelu). */
+export interface FacilityStat { group: WardDotGroup; count: number; value: number }
+
+/**
+ * Ile placówek i hospitalizacji jest w każdej grupie: przy pytaniu z wyborem „Gdzie rozliczone” liczymy jak dla „Wszystkie”
+ * (szpitale z oddziałem i bez niego), inaczej jak w pytaniu. Wartość jak wielkość kropki: szpital z oddziałem — wszystkie
+ * hospitalizacje oddziału, szpital bez oddziału — typowe świadczenia oddziału (pytanie o świadczenia: hospitalizacje tych grup JGP).
+ * Kolejność grup: on, mid, out; grupy bez placówek pomijamy.
+ */
+export function facilityStats(question: WardQuestion): FacilityStat[] {
+  const rel: WardRel = hasRelChoice(question) ? "all" : question.rel;
+  const acc: Record<WardDotGroup, FacilityStat> = { on: { group: "on", count: 0, value: 0 }, mid: { group: "mid", count: 0, value: 0 }, out: { group: "out", count: 0, value: 0 } };
+  for (const row of question.rows) {
+    const { value, group } = evaluateRow(question, row, rel);
+    if (value < 1) continue;
+    acc[group].count += 1; acc[group].value += value;
+  }
+  return [acc.on, acc.mid, acc.out].filter((stat) => stat.count > 0);
+}
+
 // ---------- Najbliższy adres ----------
 
 /** Na komórkę 4 liczby: adres lokalny, min bez korków, min w szczycie, km. */

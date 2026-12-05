@@ -7,7 +7,7 @@ import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
   bandLabel, cumulativeShares, DISTRIBUTION_BINS, DISTRIBUTION_MARKS, FAR_LIMIT, shareWithin, TRAVEL_BANDS, travelUnit,
-  type FarUnit, type WardDotGroup, type WardMetric, type WardQuestion,
+  type FacilityStat, type FarUnit, type WardDotGroup, type WardMetric, type WardQuestion, type WardRel,
 } from "@/lib/wardMap";
 import type { WardMapState } from "@/lib/wardMapUrlState";
 import { DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
@@ -17,13 +17,19 @@ const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { mi
 const percent = (value: number) => `${number(value, 1)}%`;
 
 /** Legenda pod mapą: placówki (grupy kropek) i tło (skala dojazdu albo zasięg z suwaka rozkładu). */
-export function WardMapLegend({ question, state, reach, onClearReach }: { question: WardQuestion; state: WardMapState; reach: number | null; onClearReach: () => void }) {
-  const unit = travelUnit(state.metric);
+/** Grupy kropek pytania z podpisami (legenda i tabela placówek). `rel`: przy „Na oddziale” bez szpitali spoza oddziału. */
+export function dotGroups(question: WardQuestion, rel: WardRel): [WardDotGroup, string][] {
   const groups: [WardDotGroup, string][] = question.jLabel
     ? [["on", "na oddziale (także częściowo)"], ["mid", "na innym oddziale, szpital ma oddział"], ["out", "szpital bez oddziału"]]
     : [...(question.kidsWard ? [["on", "oddział dla dzieci"], ["mid", "oddział dla dorosłych, leczy też dzieci"]] as [WardDotGroup, string][] : [["on", "szpital z oddziałem"]] as [WardDotGroup, string][]),
-      ...(question.tJ?.length && state.rel === "all" ? [["out", "bez oddziału, rozlicza typowe świadczenia"]] as [WardDotGroup, string][] : [])];
-  const shown = question.jLabel && state.rel === "na" ? groups.slice(0, 1) : groups;
+      ...(question.tJ?.length ? [["out", "bez oddziału, rozlicza typowe świadczenia"]] as [WardDotGroup, string][] : [])];
+  if (rel === "all") return groups;
+  return question.jLabel ? groups.slice(0, 1) : groups.filter(([group]) => group !== "out");
+}
+
+export function WardMapLegend({ question, state, reach, onClearReach }: { question: WardQuestion; state: WardMapState; reach: number | null; onClearReach: () => void }) {
+  const unit = travelUnit(state.metric);
+  const shown = dotGroups(question, state.rel);
   return <div className={styles.legend}>
     <div className={styles.legendGroup}>
       <b>Placówki</b>
@@ -181,6 +187,27 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
         ? lines.map((s) => `${s.label.toLowerCase()} ${percent(shareWithin(s.cum, reach))}`).join(", ") + ` ${label}`
         : `${percent(reachShare)} ${label}`}). <button type="button" className={styles.reachOff} onClick={() => onReach(null)}>Wyłącz próg ×</button></>}</p>
   </div>;
+}
+
+/**
+ * Placówki i hospitalizacje w grupach kropek (z oddziałem, bez oddziału…) i łącznie. Grupy, których nie ma na mapie
+ * przy wybranym „Gdzie rozliczone”, są przygaszone z dopiskiem. `valueLabel`: nagłówek kolumny (np. „Porody 2025”).
+ */
+export function FacilityStatsTable({ question, stats, rel, valueLabel }: { question: WardQuestion; stats: FacilityStat[]; rel: WardRel; valueLabel: string }) {
+  const labels = new Map(dotGroups(question, "all"));
+  const visible = new Set(dotGroups(question, rel).map(([group]) => group));
+  const total = stats.reduce((sum, stat) => ({ count: sum.count + stat.count, value: sum.value + stat.value }), { count: 0, value: 0 });
+  return <table className={styles.statsTable}>
+    <thead><tr><th scope="col">Placówki</th><th scope="col">Liczba</th><th scope="col">{valueLabel}</th></tr></thead>
+    <tbody>
+      {stats.map((stat) => <tr key={stat.group} className={visible.has(stat.group) ? undefined : styles.statsHidden}>
+        <th scope="row"><span className={styles.statsGroup}><i className={styles.legendDot} style={{ background: DOT_FILL[stat.group], borderColor: stat.group === "out" ? CHART_COLORS.data : CHART_COLORS.background, boxShadow: `0 0 0 1px ${CHART_COLORS.data}` }} />
+          <span>{labels.get(stat.group)}{visible.has(stat.group) ? null : <small>nie na mapie przy „Na oddziale”</small>}</span></span></th>
+        <td>{number(stat.count)}</td><td>{number(stat.value)}</td>
+      </tr>)}
+    </tbody>
+    {stats.length > 1 ? <tfoot><tr><th scope="row">Łącznie</th><td>{number(total.count)}</td><td>{number(total.value)}</td></tr></tfoot> : null}
+  </table>;
 }
 
 /**

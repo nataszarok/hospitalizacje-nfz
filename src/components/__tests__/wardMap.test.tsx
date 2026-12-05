@@ -3,9 +3,9 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
+import { FacilityStatsTable, FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
-import { DISTRIBUTION_BINS, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
+import { DISTRIBUTION_BINS, facilityStats, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
 
 vi.mock("@/components/InfoTip", () => ({
@@ -228,5 +228,23 @@ describe("kolory mapy oddziałów", () => {
     const { CHART_COLORS, TRAVEL_COLORS } = await import("@/lib/chartPalette");
     expect([REACH_IN, REACH_OUT]).toEqual([TRAVEL_COLORS[0], TRAVEL_COLORS[4]]);
     expect(Object.values(DOT_FILL).every((color) => Object.values(CHART_COLORS).includes(color as never))).toBe(true);
+  });
+});
+
+describe("placówki w grupach (tabela pod mapą)", () => {
+  // Wiersz: [świadczeniodawca, typowe na oddziale, typowe poza oddziałem, wszystkie na oddziale, oddziały, flaga].
+  const question: WardQuestion = { ...QUESTIONS.kardiologia, rows: [
+    [0, 40, 5, 100, [["4100", 40]], 0], [1, 10, 0, 30, [["4100", 10]], 0],
+    [2, 0, 12, 0, [["4580", 12]], 0], [3, 0, 0, 0, [], 0],
+  ] };
+
+  it("z oddziałem: wszystkie hospitalizacje oddziału; bez oddziału: typowe świadczenia; puste wiersze pominięte", () => {
+    expect(facilityStats(question)).toEqual([{ group: "on", count: 2, value: 130 }, { group: "out", count: 1, value: 12 }]);
+  });
+
+  it("tabela: grupy, łącznie; przy „Na oddziale” grupa bez oddziału przygaszona z dopiskiem", () => {
+    render(<FacilityStatsTable question={question} stats={facilityStats(question)} rel="na" valueLabel="Hospitalizacje" />);
+    const rows = screen.getAllByRole("row").map((row) => row.textContent);
+    expect(rows).toEqual(["PlacówkiLiczbaHospitalizacje", "szpital z oddziałem2130", "bez oddziału, rozlicza typowe świadczenianie na mapie przy „Na oddziale”112", "Łącznie3142"]);
   });
 });
