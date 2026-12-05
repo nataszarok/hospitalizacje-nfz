@@ -35,9 +35,9 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(parse("korki=szczyt&miara=km").traffic).toBe("free");
   });
   it("zapis i odczyt dają ten sam stan", () => {
-    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", background: "catch", view: { lat: 52.41, lon: 16.92, zoom: 11 } };
+    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 } };
     const params = wardMapSearchParams(state, QUESTIONS);
-    expect(params.toString()).toBe("oddzial=ortopedia&wariant=dzieci&korki=szczyt&kto=pacjenci&jednostka=powiaty&tlo=kto-dokad&mapa=52.41%2C16.92%2C11");
+    expect(params.toString()).toBe("oddzial=ortopedia&wariant=dzieci&korki=szczyt&kto=pacjenci&jednostka=powiaty&mapa=52.41%2C16.92%2C11");
     expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
   });
 });

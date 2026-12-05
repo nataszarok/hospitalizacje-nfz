@@ -48,7 +48,7 @@
 
 /* Liczby w nagłówku karty (`CardKpis`). Domyślnie pasek faktów w jednej linii (DESIGN.md 7.1a punkt 3): liczba i słowo,
    separator „·”, bez etykiet i drugich linii. Pozycja, która się nie mieści, przechodzi do ukrytej drugiej linii
-   (kolejność pól = ważność). Boksy 2×2 tylko na szerokim ekranie i bez `strip` (niżej). */
+   (kolejność pól = ważność). Boksy tylko na szerokim ekranie (koniec pliku): 2×2 albo w jednej linii (`row`). */
 .kpis {
   display: flex;
   flex-wrap: wrap;
@@ -978,9 +978,9 @@ ul.cornerLegend {
   }
 }
 
-/* Liczby w nagłówku karty (`.kpis` wyżej), szeroki ekran (tytuł i liczby obok siebie): boksy 2×2 z etykietą i drugą linią. `strip` zostawia pasek faktów. */
+/* Liczby w nagłówku karty (`.kpis` wyżej), szeroki ekran: boksy z etykietą i drugą linią — 2×2 albo wszystkie w jednej linii (`row`). */
 @media (min-width: 901px) {
-  .kpis:not(.kpisStrip) {
+  .kpis {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
@@ -990,7 +990,13 @@ ul.cornerLegend {
     line-height: inherit;
   }
 
-  .kpis:not(.kpisStrip) > div {
+  .kpisRow {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .kpis > div {
     display: grid;
     gap: 2px;
     padding: 10px 12px;
@@ -1000,30 +1006,30 @@ ul.cornerLegend {
     white-space: normal;
   }
 
-  .kpis:not(.kpisStrip) > div::before {
+  .kpis > div:not(:first-child)::before {
     content: none;
   }
 
-  .kpis:not(.kpisStrip) dt {
+  .kpis dt {
     display: block;
     color: var(--color-text-tertiary);
     font-size: var(--fs-sm);
   }
 
-  .kpis:not(.kpisStrip) dd {
+  .kpis dd {
     display: block;
     font-size: var(--fs-xl);
     font-weight: var(--fw-bold);
   }
 
-  .kpis:not(.kpisStrip) > div > span {
+  .kpis > div > span {
     display: block;
     color: var(--color-text-tertiary);
     font-size: var(--fs-sm);
     font-variant-numeric: tabular-nums;
   }
 
-  .kpis:not(.kpisStrip) .kpiUnit {
+  .kpis .kpiUnit {
     display: none;
   }
 }

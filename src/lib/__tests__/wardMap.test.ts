@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bandIndex, bandLabel, catchmentColors, cumulativeShares, decodeWardBase, decodeWardTable, evaluateRow, farthestUnits, laeaToLatLon, latLonToLaea,
+  bandIndex, bandLabel, cumulativeShares, decodeWardBase, decodeWardTable, evaluateRow, farthestUnits, laeaToLatLon, latLonToLaea,
   nearestTable, questionMatches, questionOptions, shareWithin, summarizeTravel, wardInText, wardOptions,
   type WardBaseFile, type WardQuestion, type WardTableFile,
 } from "@/lib/wardMap";
@@ -166,13 +166,3 @@ describe("mapa oddziałów: skala i panel", () => {
   });
 });
 
-describe("mapa oddziałów: kto dokąd", () => {
-  it("sąsiednie obszary mają różne kolory", () => {
-    const base = decodeWardBase(BASE);
-    const table = decodeWardTable(TABLE, QUESTION, base);
-    const all = nearestTable(base, table, questionMatches(QUESTION, table, PROVIDERS, "all"), "all");
-    const colors = catchmentColors(base, all, ["#111111", "#222222"]);
-    // Komórki 0 i 1 sąsiadują i mają różne najbliższe adresy (0 i 1).
-    expect(colors.get(all[0])).not.toBe(colors.get(all[4]));
-  });
-});

@@ -310,7 +310,6 @@ export type WardMetric = "min" | "km";
 export type WardTraffic = "free" | "peak";
 export type WardWho = "all" | "pat";
 export type WardLevel = "cell" | "gm" | "pw";
-export type WardBackground = "time" | "catch";
 
 /** Górne granice stopni skali tła (ostatni: dalej niż próg „daleko”). */
 export const TRAVEL_BANDS: Record<WardMetric, number[]> = { min: [10, 20, 30, 45, Infinity], km: [10, 20, 35, 50, Infinity] };
@@ -431,26 +430,3 @@ export const TERYT_REGION_NAMES: Record<string, string> = {
   "14": "mazowieckie", "16": "opolskie", "18": "podkarpackie", "20": "podlaskie", "22": "pomorskie", "24": "śląskie",
   "26": "świętokrzyskie", "28": "warmińsko-mazurskie", "30": "wielkopolskie", "32": "zachodniopomorskie",
 };
-
-/**
- * „Kto dokąd”: kolor obszaru każdego adresu (komórki, z których ten adres jest najbliżej). Sąsiednie obszary mają różne
- * kolory: kolorowanie zachłanne grafu sąsiedztwa, od największego obszaru, kolor najrzadziej użyty.
- */
-export function catchmentColors(base: Pick<WardBase, "lookup">, nearest: NearestTable, palette: readonly string[]): Map<number, string> {
-  const adjacent = new Map<number, Set<number>>(), size = new Map<number, number>();
-  const link = (a: number, b: number) => { if (!adjacent.has(a)) adjacent.set(a, new Set()); adjacent.get(a)!.add(b); };
-  base.lookup.forEach((i, key) => {
-    const a = nearest[i * 4]; size.set(a, (size.get(a) ?? 0) + 1);
-    for (const step of [100000, 1]) {
-      const j = base.lookup.get(key + step); if (j === undefined) continue;
-      const b = nearest[j * 4]; if (a !== b) { link(a, b); link(b, a); }
-    }
-  });
-  const colors = new Map<number, string>(); const used = new Map(palette.map((c) => [c, 0]));
-  [...size.keys()].sort((a, b) => size.get(b)! - size.get(a)!).forEach((place) => {
-    const taken = new Set([...(adjacent.get(place) ?? [])].map((k) => colors.get(k)));
-    const color = palette.filter((c) => !taken.has(c)).sort((x, y) => used.get(x)! - used.get(y)!)[0] ?? palette[place % palette.length];
-    colors.set(place, color); used.set(color, used.get(color)! + 1);
-  });
-  return colors;
-}

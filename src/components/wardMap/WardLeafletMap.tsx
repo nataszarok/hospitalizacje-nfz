@@ -10,12 +10,12 @@ import { formatCityName } from "@/lib/formatters";
 import { hospitalHref } from "@/lib/portalLinks";
 import { pointerBox, type Box } from "@/lib/tooltipPosition";
 import {
-  bandIndex, catchmentColors, cellValue, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, travelUnit, type NearestTable, type TravelSummary,
+  bandIndex, cellValue, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, travelUnit, type NearestTable, type TravelSummary,
   type WardBase, type WardLevel, type WardMatch, type WardQuestion, type WardTable,
 } from "@/lib/wardMap";
 import type { WardMapState, WardMapView } from "@/lib/wardMapUrlState";
 import styles from "./WardMap.module.css";
-import { CATCHMENT_PALETTE, DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
+import { DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
 
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -41,14 +41,13 @@ type Hover =
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
- * `controls`: przełączniki w prawym górnym rogu mapy (np. jednostka tła).
+ * `controls`: przełączniki w prawym górnym rogu mapy (np. jednostka tła); `overlay`: plakietka w lewym dolnym rogu (np. próg zasięgu).
  */
-export function WardLeafletMap({ data, onViewChange, controls }: { data: MapData; onViewChange: (view: WardMapView | null) => void; controls?: ReactNode }) {
+export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; controls?: ReactNode; overlay?: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
   const dataRef = useRef(data);
-  const colorsRef = useRef<Map<number, string> | null>(null);
   const viewRef = useRef(onViewChange);
   const [ready, setReady] = useState(false);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -74,7 +73,7 @@ export function WardLeafletMap({ data, onViewChange, controls }: { data: MapData
       map.createPane("cells").style.zIndex = "350";
       map.getPane("cells")!.style.pointerEvents = "none";
       const canvas = L.DomUtil.create("canvas", styles.gridCanvas); map.getPane("cells")!.appendChild(canvas);
-      const grid = { redraw: () => drawGrid(L, map, canvas, dataRef.current, colorsRef.current) };
+      const grid = { redraw: () => drawGrid(L, map, canvas, dataRef.current) };
       map.on("moveend zoomend resize", grid.redraw);
       map.on("zoomstart", () => { canvas.style.opacity = "0"; });
       // Poza Polską biel (maska: świat minus kontur kraju), kontur grafitem.
@@ -134,7 +133,6 @@ export function WardLeafletMap({ data, onViewChange, controls }: { data: MapData
   useEffect(() => {
     dataRef.current = data;
     const lf = leaflet.current; if (!lf || !ready) return;
-    colorsRef.current = data.state.background === "catch" ? catchmentColors(data.base, data.nearest, CATCHMENT_PALETTE) : null;
     lf.grid.redraw();
     lf.redrawDots();
   }, [data, ready]);
@@ -149,6 +147,7 @@ export function WardLeafletMap({ data, onViewChange, controls }: { data: MapData
 
   return <div ref={wrapRef} className={styles.mapWrap}>
     {controls ? <div className={styles.mapControls}>{controls}</div> : null}
+    {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined} sheetTitle="Placówka">
       {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} /> : <SiteTooltip data={data} match={hover.match} site={hover.site} />}
@@ -228,7 +227,7 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
   }
 }
 
-function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement, data: MapData, colors: Map<number, string> | null) {
+function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement, data: MapData) {
   const { base, nearest, summary, state } = data;
   const size = map.getSize(); const dpr = window.devicePixelRatio || 1;
   canvas.width = size.x * dpr; canvas.height = size.y * dpr; canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
@@ -240,11 +239,11 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   const path = (rings: [number, number][][][]) => { rings.forEach((poly) => poly.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); })); };
   const { reach } = data;
   const colorOf = (v: number) => (reach === null ? TRAVEL_COLORS[bandIndex(v, state.metric)] : v <= reach ? REACH_IN : REACH_OUT);
-  if (state.level === "cell" || (state.background === "catch" && reach === null)) {
+  if (state.level === "cell") {
     for (let i = 0; i < base.n; i++) {
       const x0 = X(base.corners[i * 8]), y0 = Y(base.corners[i * 8 + 1]);
       if (x0 < -60 || y0 < -60 || x0 > size.x + 60 || y0 > size.y + 60) continue;
-      ctx.fillStyle = colors && reach === null ? colors.get(nearest[i * 4]) ?? CHART_COLORS.dataNeutral : colorOf(cellValue(nearest, i, state));
+      ctx.fillStyle = colorOf(cellValue(nearest, i, state));
       ctx.beginPath(); ctx.moveTo(x0, y0);
       for (let k = 1; k < 4; k++) ctx.lineTo(X(base.corners[i * 8 + k * 2]), Y(base.corners[i * 8 + k * 2 + 1]));
       ctx.closePath(); ctx.fill();

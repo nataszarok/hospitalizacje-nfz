@@ -3,9 +3,9 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { FarthestUnitsTable, TravelDistributionChart, WardMapLegend } from "@/components/wardMap/WardMapCharts";
+import { FarthestUnitsTable, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar } from "@/components/wardMap/WardMapSidebar";
-import { DISTRIBUTION_BINS, type FarUnit, type TravelSummary, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
+import { DISTRIBUTION_BINS, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
 
 vi.mock("@/components/InfoTip", () => ({
@@ -110,31 +110,38 @@ describe("legenda mapy oddziałów", () => {
     expect(clear).toHaveBeenCalled();
   });
 
-  it("tło: pięć stopni skali dojazdu albo „Kto dokąd”", () => {
-    const { container, rerender } = render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} reach={null} onClearReach={vi.fn()} />);
+  it("tło: pięć stopni skali dojazdu", () => {
+    const { container } = render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} reach={null} onClearReach={vi.fn()} />);
     expect(screen.getByText("Dojazd bez korków")).toBeInTheDocument();
     expect(container.querySelectorAll("i[style*='background']").length).toBeGreaterThanOrEqual(5);
-    rerender(<WardMapLegend question={QUESTIONS.kardiologia} state={state({ background: "catch" })} reach={null} onClearReach={vi.fn()} />);
-    expect(screen.getByText("Kto dokąd")).toBeInTheDocument();
   });
 });
 
 describe("wykresy i tabela mapy oddziałów", () => {
-  it("rozkład skumulowany: opis z odsetkami na progach skali; suwak ustawia i kasuje próg", () => {
-    // Połowa do 10 min, reszta 50–60 min.
-    const histogram = new Float64Array(DISTRIBUTION_BINS + 1); histogram[4] = 50; histogram[27] = 50;
-    const summary: TravelSummary = { gminy: [], powiaty: [], bands: [50, 0, 0, 0, 50], total: 100, mean: 30, far: 50, histogram };
+  it("rozkład skumulowany: dwie linie z podpisami, suwak ustawia i kasuje próg, pasek skali znika przy progu", () => {
+    // „Na oddziale”: połowa do 10 min, reszta 50–60 min. „Wszystkie”: wszyscy do 10 min.
+    const na = new Float64Array(DISTRIBUTION_BINS + 1); na[4] = 50; na[27] = 50;
+    const all = new Float64Array(DISTRIBUTION_BINS + 1); all[4] = 100;
+    const series: DistributionSeries[] = [{ key: "na", label: "Na oddziale", histogram: na, main: true }, { key: "all", label: "Wszystkie", histogram: all, main: false }];
     const onReach = vi.fn();
-    const { rerender } = render(<TravelDistributionChart summary={summary} metric="min" label="mieszkańców" reach={null} onReach={onReach} />);
+    const { container, rerender } = render(<TravelDistributionChart series={series} metric="min" label="mieszkańców" reach={null} onReach={onReach} />);
     const slider = screen.getByRole("slider");
-    expect(slider.getAttribute("aria-label")).toContain("do 10 min 50,0%");
-    expect(slider.getAttribute("aria-label")).toContain("ponad 45 min 50,0% mieszkańców");
+    expect(slider.getAttribute("aria-label")).toContain("Na oddziale: do 10 min 50,0%");
+    expect(slider.getAttribute("aria-label")).toContain("Wszystkie: do 10 min 100,0%");
+    expect(container.querySelectorAll("polyline")).toHaveLength(2);
+    expect(screen.getByText("Na oddziale")).toBeInTheDocument();
+    expect(screen.getByText("Wszystkie")).toBeInTheDocument();
+    const bandBars = () => [...container.querySelectorAll("rect")].filter((r) => r.getAttribute("height") === "5").length;
+    expect(bandBars()).toBe(5);
     fireEvent.keyDown(slider, { key: "ArrowRight" });
     expect(onReach).toHaveBeenLastCalledWith(46);
-    rerender(<TravelDistributionChart summary={summary} metric="min" label="mieszkańców" reach={10} onReach={onReach} />);
+    rerender(<TravelDistributionChart series={series} metric="min" label="mieszkańców" reach={10} onReach={onReach} />);
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "do 10 min: 50,0%");
-    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(bandBars()).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "Wyłącz próg ×" }));
     expect(onReach).toHaveBeenLastCalledWith(null);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(onReach).toHaveBeenCalledTimes(3);
   });
 
   it("ranking: przyklejone nagłówki, kolumna „Najdalej” znika pierwsza (DESIGN.md 7.1)", () => {
@@ -147,14 +154,22 @@ describe("wykresy i tabela mapy oddziałów", () => {
   });
 });
 
-describe("pasek faktów (CardKpis `strip`)", () => {
-  it("`strip` dodaje klasę paska: liczby w jednej linii na każdej szerokości", async () => {
+describe("liczby nad mapą (CardKpis `row`)", () => {
+  it("`row` dodaje klasę jednej linii boksów; bez niej — boksy 2×2", async () => {
     const { CardKpis } = await import("@/components/jgp/CardKpis");
-    const { container, rerender } = render(<CardKpis strip label="Liczby" items={[{ label: "Placówki", value: "210", unit: "placówek" }]} />);
-    const strip = container.querySelector("dl")!.className;
-    rerender(<CardKpis label="Liczby" items={[{ label: "Placówki", value: "210", unit: "placówek" }]} />);
+    const items = [{ label: "Placówki", value: "210", unit: "placówek", note: "z hospitalizacjami w 2025" }];
+    const { container, rerender } = render(<CardKpis row label="Liczby" items={items} />);
+    expect(container.querySelector("dl")!.className.split(" ")).toHaveLength(2);
+    rerender(<CardKpis label="Liczby" items={items} />);
     expect(container.querySelector("dl")!.className.split(" ")).toHaveLength(1);
-    expect(strip.split(" ")).toHaveLength(2);
-    expect(screen.getByText("placówek")).toBeInTheDocument();
+    expect(screen.getByText("z hospitalizacjami w 2025")).toBeInTheDocument();
+  });
+});
+
+describe("pasek ustawień nad mapą (telefon)", () => {
+  it("jedna linia: oddział, zakres, „Gdzie rozliczone”, korki", async () => {
+    const { settingsSummary } = await import("@/components/wardMap/WardMapPage");
+    expect(settingsSummary(QUESTIONS.kardiologia, state())).toBe("Kardiologia · Na oddziale · bez korków");
+    expect(settingsSummary(QUESTIONS.ortopedia_dzieci, state({ question: "ortopedia_dzieci", metric: "km" }))).toBe("Chirurgia urazowo-ortopedyczna · Dla dzieci · km drogą");
   });
 });

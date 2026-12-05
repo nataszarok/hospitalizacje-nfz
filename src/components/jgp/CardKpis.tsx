@@ -14,10 +14,10 @@ export interface CardKpi {
 /**
  * Liczby w nagłówku karty (karta grupy JGP, karta szpitala). Szeroki ekran: boksy 2×2. Telefon: jeden pasek faktów
  * w 1–2 liniach („6871 hospitalizacji · 4,08% zgonów · 200 łóżek”), żeby pierwszy ekran pokazywał zakładki i treść.
- * `strip`: pasek faktów na każdej szerokości (np. nad mapą, gdzie boksy zabierałyby miejsce mapie).
+ * `row`: na szerokim ekranie wszystkie boksy w jednej linii (np. nad mapą, gdzie 2×2 zabierałoby wysokość mapie).
  */
-export function CardKpis({ label, items, strip = false }: { label: string; items: CardKpi[]; strip?: boolean }) {
-  return <dl className={strip ? `${tabs.kpis} ${tabs.kpisStrip}` : tabs.kpis} aria-label={label}>
+export function CardKpis({ label, items, row = false }: { label: string; items: CardKpi[]; row?: boolean }) {
+  return <dl className={row ? `${tabs.kpis} ${tabs.kpisRow}` : tabs.kpis} aria-label={label}>
     {items.map((item, i) => <div key={i}>
       <dt>{item.label}</dt>
       <dd>{item.value}{item.unit ? <em className={tabs.kpiUnit}> {item.unit}</em> : null}</dd>

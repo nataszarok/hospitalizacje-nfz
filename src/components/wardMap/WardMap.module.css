@@ -70,6 +70,44 @@
   box-shadow: var(--shadow-soft);
 }
 
+/* Plakietka na mapie (lewy dolny róg): próg zasięgu z „×”. */
+.mapOverlay {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+}
+
+.reachChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+
+.reachChip button {
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.reachChip button:hover {
+  background: var(--color-sidebar);
+}
+
 /* Przyciski powiększenia: jak kontrolki portalu, nie domyślne Leafleta. */
 .zoomBar {
   display: grid;
@@ -233,6 +271,36 @@
   cursor: pointer;
 }
 
+/* Podpisy serii rozkładu przy liniach: wybrana — kolor danych, druga — szarość. */
+.seriesMain {
+  fill: var(--color-data);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.seriesOther {
+  fill: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+
+/* „Wyłącz próg ×” w opisie pod wykresem-suwakiem. */
+.reachOff {
+  margin-left: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.reachOff:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
 .markText {
   fill: var(--color-text);
   font-size: var(--fs-xs);
@@ -264,6 +332,50 @@
   color: var(--color-text-tertiary);
   font-size: var(--fs-sm);
   line-height: 1.5;
+}
+
+/* Panel: na szerokim ekranie po lewej; poniżej 1000 px w arkuszu od dołu, otwieranym z paska ustawień nad mapą. */
+.settingsBar {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .sidebar {
+    display: none;
+  }
+
+  .settingsBar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-sidebar);
+    font-size: var(--fs-sm);
+  }
+
+  .settingsBar span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .settingsBar button {
+    flex: none;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--color-primary-outline);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+  }
 }
 
 /* Panel. */
