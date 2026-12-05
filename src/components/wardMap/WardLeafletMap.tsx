@@ -41,7 +41,7 @@ type Hover =
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
- * `overlay`: plakietka w lewym dolnym rogu (np. próg zasięgu). Przyciski przybliżenia w prawym dolnym rogu (tam mapa kraju jest pusta).
+ * `overlay`: legenda w lewym dolnym rogu mapy. Przycisk „cała Polska” w lewym górnym rogu (tam mapa kraju jest pusta).
  */
 export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -65,8 +65,7 @@ export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData;
       const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 5, maxZoom: 15, zoomSnap: 0.05, zoomDelta: 0.5, maxBoundsViscosity: 1 });
       const bounds = L.latLngBounds(d.base.country.flat());
       // Kraj wypełnia mapę (wymiary mapy w proporcjach kraju, WardMap.module.css); przyciski stoją w pustym rogu.
-      // Na wąskiej mapie (telefon) przyciski są względnie duże: prawy margines, żeby nie zasłaniały wschodniej granicy.
-      const fit = () => map.fitBounds(bounds, { paddingTopLeft: [6, 6], paddingBottomRight: [map.getSize().x < 640 ? 40 : 6, 6], animate: false });
+      const fit = () => map.fitBounds(bounds, { padding: [6, 6], animate: false });
       // `locking`: dopasowanie zgłasza `moveend`, gdy najmniejsze przybliżenie jest jeszcze zdjęte — to nie jest widok użytkownika.
       let locking = false;
       const lock = () => {
@@ -106,11 +105,11 @@ export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData;
       map.on("zoomend", redrawDots);
       map.on("click", () => setHover(null));
 
-      // Przyciski: przybliż, oddal, cała Polska (jeden pasek).
+      // Jeden przycisk: cała Polska (lewy górny róg, nad morzem). Przybliżanie kółkiem myszy, dwoma palcami albo dwuklikiem.
       const Bar = L.Control.extend({
         onAdd() {
           const bar = L.DomUtil.create("div", `leaflet-bar ${styles.zoomBar}`);
-          ([["+", "Przybliż", () => map.zoomIn()], ["−", "Oddal", () => map.zoomOut()], ["⤢", "Cała Polska", fit]] as const).forEach(([text, title, fn]) => {
+          ([["⤢", "Cała Polska", fit]] as const).forEach(([text, title, fn]) => {
             const button = L.DomUtil.create("button", "", bar); button.type = "button"; button.title = title; button.setAttribute("aria-label", title); button.textContent = text;
             L.DomEvent.on(button, "click", (event) => { L.DomEvent.stop(event); fn(); });
           });
@@ -118,7 +117,7 @@ export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData;
           return bar;
         },
       });
-      new Bar({ position: "bottomright" }).addTo(map);
+      new Bar({ position: "topleft" }).addTo(map);
 
       // Dymek tła: komórka pod kursorem (co najwyżej co 60 ms).
       let last = 0;

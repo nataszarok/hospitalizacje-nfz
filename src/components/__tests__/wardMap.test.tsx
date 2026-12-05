@@ -97,6 +97,12 @@ describe("panel mapy oddziałów", () => {
     expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free", who: "all" });
   });
 
+  it("pasek: przyciski z `actions` na końcu linii, po „Przywróć domyślne” (np. pełny ekran)", () => {
+    render(<WardMapSidebar files={FILES} state={state()} setState={vi.fn()} layout="bar" actions={<button type="button">Tryb pełnego ekranu</button>} />);
+    const buttons = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(buttons.slice(-2)).toEqual(["Przywróć domyślne", "Tryb pełnego ekranu"]);
+  });
+
   it("arkusz na telefonie: własny przedrostek id pól (panel i arkusz są w DOM naraz)", () => {
     render(<WardMapSidebar files={FILES} state={state()} setState={vi.fn()} idPrefix="ward-map-sheet" />);
     expect(screen.getByTestId("ward-map-sheet-ward")).toBeInTheDocument();

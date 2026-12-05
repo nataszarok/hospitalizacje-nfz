@@ -108,7 +108,7 @@ export function WardMapPage() {
     ...(otherSummary && otherRel ? [{ key: otherRel, label: REL_LABEL[otherRel], histogram: otherSummary.histogram, main: false }] : []),
   ].sort((a, b) => (a.key === "na" ? -1 : 1) - (b.key === "na" ? -1 : 1)) : [];
   const rankingLevel = state?.level === "gm" ? "gm" : "pw";
-  const ranking = useMemo(() => (base && summary ? farthestUnits(base, summary, rankingLevel, TERYT_REGION_NAMES, 12) : []), [base, summary, rankingLevel]);
+  const ranking = useMemo(() => (base && summary ? farthestUnits(base, summary, rankingLevel, TERYT_REGION_NAMES, 30) : []), [base, summary, rankingLevel]);
   const mapData = useMemo(() => (base && table && question && nearest && summary && state && files
     ? { base, table, question, matches, nearest, summary, state, wardNames: files.wardNames, reach } : null), [base, table, question, matches, nearest, summary, state, files, reach]);
 
@@ -131,6 +131,11 @@ export function WardMapPage() {
     value={shownState.level} onChange={(value) => setState({ level: value as WardMapState["level"] })}
     data={[{ value: "cell", label: "Siatka" }, { value: "gm", label: "Gminy" }, { value: "pw", label: "Powiaty" }]} /> : null;
 
+  const focusButton = <button type="button" className={styles.focusButton} aria-pressed={focus} aria-label={focus ? "Zakończ tryb pełnego ekranu" : "Tryb pełnego ekranu"}
+    title={focus ? "Zakończ tryb pełnego ekranu: pokaż nagłówek strony" : "Tryb pełnego ekranu: schowaj nagłówek strony i daj mapie całą szerokość okna"}
+    onClick={toggleFocus}><PortalIcon name={focus ? "collapse" : "expand"} size={18} /></button>;
+  const legend = question && state ? <WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /> : null;
+
   return <main className={`${catalog.page} ${focus ? styles.focus : ""}`}>
     {focus ? null : <PageHeader
       eyebrow={<>Szpitale · dostęp · 2025</>}
@@ -140,13 +145,14 @@ export function WardMapPage() {
     />}
     <div className={`${pageContainerClass} ${styles.body}`}>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
-      {/* Komputer: pasek ustawień jak filtry katalogu. Telefon: podsumowanie + arkusz z panelem (zmiany po „Pokaż wyniki”). */}
+      {/* Komputer: pasek ustawień jak filtry katalogu, na końcu pełny ekran. Telefon: podsumowanie + arkusz z panelem (zmiany po „Pokaż wyniki”). */}
       <div className={styles.barSlot}>
-        {files && shownState ? <WardMapSidebar files={files} state={shownState} setState={setState} layout="bar" /> : <Skeleton height={62} />}
+        {files && shownState ? <WardMapSidebar files={files} state={shownState} setState={setState} layout="bar" actions={focusButton} /> : <Skeleton height={62} />}
       </div>
       {question && files && state ? <div className={styles.settingsBar}>
         <span>{settingsSummary(question, state)}</span>
         <button type="button" onClick={() => setDraft(state)} aria-haspopup="dialog" aria-expanded={sheetOpen}>Ustawienia</button>
+        {focusButton}
       </div> : null}
       {draft && files ? <BottomSheet title="Ustawienia mapy" onClose={() => setDraft(null)}>
         <WardMapSidebar files={files} state={draft} setState={(next) => setDraft((current) => (current ? { ...current, ...next } : current))} idPrefix="ward-map-sheet" />
@@ -155,39 +161,22 @@ export function WardMapPage() {
         </div>
       </BottomSheet> : null}
 
-      {/* Karta mapy: tytuł z przełącznikami w jednej linii; po lewej mapa w proporcjach kraju i pod nią rozkład dojazdu
-          (razem mieszczą się w oknie), po prawej lista i legenda do dolnej krawędzi lewej kolumny. */}
+      {/* Karta mapy jak mapa katalogu `/szpitale`: po lewej (3/4) tytuł z przełącznikami i mapa tej samej wielkości, w tym samym miejscu;
+          po prawej (1/4) lista od poziomu tytułu do dołu mapy. Legenda w lewym dolnym rogu mapy. Pod nimi rozkład dojazdu. */}
       <section className={styles.mapCard} aria-label="Mapa">
-        <div className={styles.mapHead}>
-          {question ? <h2 className={styles.question}>{question.label}</h2> : <Skeleton height={30} width="50%" />}
-          <div className={styles.mapHeadControls}>
-            {shownState ? <WardTravelControls state={shownState} setState={setState} /> : null}
-            {unitControl}
-            <button type="button" className={styles.focusButton} aria-pressed={focus} aria-label={focus ? "Zakończ tryb pełnego ekranu" : "Tryb pełnego ekranu"}
-              title={focus ? "Zakończ tryb pełnego ekranu: pokaż nagłówek strony" : "Tryb pełnego ekranu: schowaj nagłówek strony i daj mapie całą szerokość okna"}
-              onClick={toggleFocus}><PortalIcon name={focus ? "collapse" : "expand"} size={18} /></button>
-          </div>
-        </div>
         <div className={styles.mapGrid}>
           <div className={styles.mapColumn}>
-            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange}
-              overlay={reach !== null ? <span className={styles.reachChip}>Zasięg: do {reach} {unit}
-                <button type="button" onClick={() => setReach(null)} aria-label="Wyłącz próg zasięgu">×</button></span> : null} />
+            <div className={styles.mapHead}>
+              {question ? <h2 className={styles.question}>{question.label}</h2> : <Skeleton height={30} width="50%" />}
+              <div className={styles.mapHeadControls}>
+                {shownState ? <WardTravelControls state={shownState} setState={setState} /> : null}
+                {unitControl}
+              </div>
+            </div>
+            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
-            {/* Wąski ekran: legenda pod mapą (lista „Gdzie najdalej” jest wtedy pod rozkładem). */}
-            {question && state ? <div className={styles.legendNarrow}><WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /></div> : null}
-            {question && summary && state ? <div className={styles.distribution} id="ward-map-distribution">
-              <h3>Ilu {who} ma blisko do oddziału: {wardInText(question)}? <InfoTip ariaLabel="Objaśnienie: rozkład dojazdu" label={<HelpLines lines={[
-                `Odsetek ${who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle ${unit}, ile na osi poziomej.`,
-                ...(otherSummary ? [
-                  ["Na oddziale:", "dojazd tylko do szpitali z oddziałem."] as [string, string],
-                  ["Wszystkie:", "dojazd do wszystkich szpitali, które leczą te przypadki (także na innym oddziale)."] as [string, string],
-                  `Ponad ${FAR_LIMIT[state.metric]} ${unit}: ${percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, ${percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.`,
-                ] : [`Ponad ${FAR_LIMIT[state.metric]} ${unit} ma ${percent(farShare(summary))}.`]),
-                "Kliknij albo przeciągnij po wykresie: mapa pokaże obszar do wybranego progu.",
-              ]} />} /></h3>
-              <TravelDistributionChart series={series} metric={state.metric} label={state.who === "pat" ? "pacjentów" : "mieszkańców"} reach={reach} onReach={setReach} />
-            </div> : null}
+            {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}
+            <div className={styles.legendNarrow}>{legend}</div>
           </div>
           <aside className={styles.mapSide} aria-label="Gdzie najdalej">
             <div className={styles.mapSideInner}>
@@ -197,13 +186,22 @@ export function WardMapPage() {
                 "Tło mapy „Gminy” zmienia ranking na gminy.",
               ]} />} /></h3>
               <p className={styles.sideNote}>{rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem{peak ? " w szczycie" : ""}.</p>
-              <div className={styles.sideScroll}>
-                {state ? <FarthestUnitsList rows={ranking} metric={state.metric} /> : <Skeleton height={320} />}
-              </div>
-              {question && state ? <div className={styles.legendWide}><WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} /></div> : null}
+              {state ? <FarthestUnitsList rows={ranking} metric={state.metric} fit /> : <Skeleton height={320} />}
             </div>
           </aside>
         </div>
+        {question && summary && state ? <div className={styles.distribution} id="ward-map-distribution">
+          <h3>Ilu {who} ma blisko do oddziału: {wardInText(question)}? <InfoTip ariaLabel="Objaśnienie: rozkład dojazdu" label={<HelpLines lines={[
+            `Odsetek ${who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle ${unit}, ile na osi poziomej.`,
+            ...(otherSummary ? [
+              ["Na oddziale:", "dojazd tylko do szpitali z oddziałem."] as [string, string],
+              ["Wszystkie:", "dojazd do wszystkich szpitali, które leczą te przypadki (także na innym oddziale)."] as [string, string],
+              `Ponad ${FAR_LIMIT[state.metric]} ${unit}: ${percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, ${percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.`,
+            ] : [`Ponad ${FAR_LIMIT[state.metric]} ${unit} ma ${percent(farShare(summary))}.`]),
+            "Kliknij albo przeciągnij po wykresie: mapa pokaże obszar do wybranego progu.",
+          ]} />} /></h3>
+          <TravelDistributionChart series={series} metric={state.metric} label={state.who === "pat" ? "pacjentów" : "mieszkańców"} reach={reach} onReach={setReach} />
+        </div> : null}
       </section>
       <p className={styles.method}>Źródła: {SOURCE}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
     </div>

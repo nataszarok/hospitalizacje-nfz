@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipSection } from "@/components/ChartTooltip";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
@@ -146,14 +146,39 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   </div>;
 }
 
+/** Lista pod mapą na wąskim ekranie: tyle wierszy. */
+const NARROW_ROWS = 12;
+
 /**
  * Ranking obok mapy (jak lista szpitali obok mapy katalogu `/szpitale`): jednostki z najdłuższym średnim dojazdem.
  * Wiersz: nazwa, średni dojazd; w dopisku województwo (powiat gminy) i odsetek ludzi z dojazdem ponad próg.
  */
-export function FarthestUnitsList({ rows, metric }: { rows: FarUnit[]; metric: WardMetric }) {
+export function FarthestUnitsList({ rows, metric, fit = false }: { rows: FarUnit[]; metric: WardMetric; fit?: boolean }) {
   const unit = travelUnit(metric);
-  return <ol className={styles.sideList}>
-    {rows.map((row) => <li key={`${row.kind}${row.index}`}>
+  // `fit`: lista wypełnia wysokość kolumny (obok mapy) i pokazuje tylko całe wiersze, które się mieszczą — bez przewijania.
+  // Wiersze, które się nie mieszczą, są niewidoczne (`visibility`), więc pomiar nie zmienia układu.
+  // Wąski ekran (lista pod mapą, bez ograniczenia wysokości): pierwsze `NARROW_ROWS` wierszy, reszta schowana (`display: none`).
+  const listRef = useRef<HTMLOListElement>(null);
+  const [fitState, setFitState] = useState({ shown: rows.length, bounded: true });
+  const { shown, bounded } = fit ? fitState : { shown: rows.length, bounded: true };
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!fit || !list || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const items = [...list.children] as HTMLElement[];
+      if (getComputedStyle(list).overflowY !== "hidden") { setFitState({ shown: Math.min(items.length, NARROW_ROWS), bounded: false }); return; }
+      // Po przejściu z wąskiego ekranu część wierszy ma `display: none`: najpierw pokaż wszystkie, zmierz w następnej klatce.
+      if (items.some((item) => item.style.display === "none")) { setFitState({ shown: items.length, bounded: true }); requestAnimationFrame(measure); return; }
+      const count = items.filter((item) => item.offsetTop + item.offsetHeight <= list.clientHeight + 1).length;
+      setFitState({ shown: list.clientHeight ? count : items.length, bounded: true });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [fit, rows, metric]);
+  return <ol ref={listRef} className={`${styles.sideList} ${fit ? styles.sideListFit : ""}`}>
+    {rows.map((row, k) => <li key={`${row.kind}${row.index}`} style={k >= shown ? (bounded ? { visibility: "hidden" } : { display: "none" }) : undefined} aria-hidden={k >= shown ? true : undefined}>
       <span className={styles.sideName}>{row.name}<small>{[row.context, `${percent(row.farShare * 100)} ponad ${FAR_LIMIT[metric]} ${unit}`].filter(Boolean).join(" · ")}</small></span>
       <b>{number(row.mean, 1)} {unit}</b>
     </li>)}

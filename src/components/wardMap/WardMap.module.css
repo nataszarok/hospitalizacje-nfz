@@ -25,24 +25,32 @@
   font-size: var(--fs-md);
 }
 
-/* Pasek ustawień nad mapą: jak filtry katalogu `/szpitale` (JgpCatalog.module.css, `.filters`). */
-/* Siatka kolumn (nie flex): przy zawinięciu pola zostają w kolumnach, ostatnie nie rozciąga się na całą linię. */
+/* Pasek ustawień nad mapą: jak filtry katalogu `/szpitale` (JgpCatalog.module.css, `.filters`). Jedna linia na całą szerokość:
+   pola rosną (oddział i zakres bardziej), „Przywróć domyślne” i pełny ekran na końcu. Pasek jest tylko powyżej 1000 px. */
 .bar {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  align-items: end;
-  gap: 10px 14px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
   margin-bottom: 12px;
 }
 
 .barField {
   display: grid;
+  flex: 1 1 160px;
   gap: 4px;
   min-width: 0;
 }
 
 .barFieldWide {
-  min-width: 0;
+  flex: 1.6 1 200px;
+}
+
+.barActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 .barLabelRow {
@@ -58,10 +66,7 @@
 }
 
 /* Jak „Wyczyść filtry” w katalogu: zawsze na miejscu, wyszarzone bez zmian. */
-/* W ostatniej kolumnie, jak „Wyczyść filtry” w katalogu (pod filtrami, do prawej, gdy brak miejsca w linii). */
 .barReset {
-  grid-column: -2 / -1;
-  justify-self: end;
   min-height: 32px;
   padding: 0 4px;
   border: 0;
@@ -83,10 +88,8 @@
   cursor: default;
 }
 
-/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa i lista obok, pod mapą rozkład dojazdu.
-   `--map-h`: największa wysokość mapy — jak mapa katalogu: mieści się w oknie pod nagłówkiem portalu. */
+/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa 3/4 i lista 1/4, pod nimi rozkład dojazdu. */
 .mapCard {
-  --map-h: max(340px, calc(100vh - 200px));
   padding: 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
@@ -158,11 +161,12 @@
   width: calc(100% - 32px);
 }
 
-.focus .mapCard {
-  --map-h: max(380px, calc(100vh - 120px));
+.focus .map,
+.focus .mapPlaceholder {
+  max-width: max(320px, calc((100vh - 170px) * 1000 / 946));
 }
 
-/* Proporcje kolumn jak katalog `/szpitale`: mapa 3/4, lista 1/4. Mapa przy lewej krawędzi kolumny. */
+/* Proporcje kolumn jak katalog `/szpitale`: mapa 3/4, lista 1/4. */
 .mapGrid {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
@@ -173,7 +177,7 @@
   min-width: 0;
 }
 
-/* Lista i legenda kończą się na dolnej krawędzi lewej kolumny (mapa + rozkład): wysokość wyznacza ona, lista przewija się w środku. */
+/* Lista od poziomu tytułu do dolnej krawędzi mapy: wysokość wyznacza kolumna mapy; lista pokazuje tylko całe wiersze, które się mieszczą. */
 .mapSide {
   position: relative;
   min-width: 0;
@@ -186,23 +190,11 @@
   flex-direction: column;
 }
 
-.sideScroll {
+.sideListFit {
+  position: relative;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-}
-
-.mapSide .legend {
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-}
-
-/* Nazwa grupy legendy w osobnej linii: wąska kolumna nie łamie jej z pierwszą pozycją. */
-.mapSide .legendGroup b {
-  flex-basis: 100%;
+  overflow: hidden;
 }
 
 /* Rozkład dojazdu pod mapą, w tej samej kolumnie. */
@@ -290,21 +282,31 @@
     position: static;
   }
 
-  .sideScroll {
+  .sideListFit {
     overflow: visible;
   }
 }
 
+/* Szerokość jak mapa (wyśrodkowana w kolumnie): legenda w rogu leży w rogu mapy. */
 .mapWrap {
   position: relative;
+  width: 100%;
+  max-width: max(320px, calc((100vh - 200px) * 1000 / 946));
+  margin: 0 auto;
 }
 
-/* Mapa w proporcjach kraju (Polska w rzucie Merkatora: ok. 1,06 : 1), więc kraj wypełnia ją całą. */
+.focus .mapWrap {
+  max-width: max(320px, calc((100vh - 170px) * 1000 / 946));
+}
+
+/* Wielkość i miejsce jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.map`): szerokość kolumny, w pionie mieści się
+   w oknie (przy niskim oknie węższa), wyśrodkowana. Proporcje kraju, więc kraj wypełnia mapę. */
 .map,
 .mapPlaceholder {
   width: 100%;
-  max-width: calc(var(--map-h) * 1.06);
-  aspect-ratio: 1.06;
+  max-width: max(320px, calc((100vh - 200px) * 1000 / 946));
+  margin: 0 auto;
+  aspect-ratio: 1000 / 946;
 }
 
 .map {
@@ -327,42 +329,30 @@
   pointer-events: none;
 }
 
-/* Plakietka na mapie (lewy dolny róg): próg zasięgu z „×”. */
+/* Legenda w lewym dolnym rogu mapy (tam mapa kraju jest pusta). Wrapper mapy ma szerokość mapy, więc róg to róg mapy. */
 .mapOverlay {
   position: absolute;
   bottom: 10px;
   left: 10px;
   z-index: 1;
+  max-width: min(250px, 45%);
 }
 
-.reachChip {
-  display: inline-flex;
-  align-items: center;
+.mapOverlay .legend {
+  flex-direction: column;
   gap: 6px;
-  padding: 2px 4px 2px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-soft);
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, .9);
+  font-size: var(--fs-xs);
 }
 
-.reachChip button {
-  min-width: 28px;
-  min-height: 28px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  cursor: pointer;
+.mapOverlay .legendGroup {
+  gap: 3px 10px;
 }
 
-.reachChip button:hover {
-  background: var(--color-sidebar);
+.mapOverlay .legendGroup b {
+  flex-basis: 100%;
 }
 
 /* Przyciski powiększenia: jak kontrolki portalu, nie domyślne Leafleta. */
@@ -584,7 +574,7 @@
     white-space: nowrap;
   }
 
-  .settingsBar button {
+  .settingsBar button:not(.focusButton) {
     flex: none;
     min-height: 36px;
     padding: 0 12px;

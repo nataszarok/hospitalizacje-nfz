@@ -50,13 +50,15 @@ function BarField({ label, htmlFor, help, wide, children }: { label: string; htm
  * te są w linii tytułu mapy (`WardTravelControls`);
  * `layout="panel"`: sekcje jak panel eksploratora (arkusz na telefonie). Jednostka tła (siatka, gminy, powiaty) jest przełącznikiem na mapie.
  */
-export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", layout = "panel" }: {
+export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", layout = "panel", actions }: {
   files: WardQuestionsFile;
   state: WardMapState;
   setState: (next: Partial<WardMapState>) => void;
   /** Przedrostek id pól: pasek na komputerze i arkusz na telefonie są w DOM naraz. */
   idPrefix?: string;
   layout?: "bar" | "panel";
+  /** Pasek: przyciski na końcu linii, po „Przywróć domyślne” (np. pełny ekran). */
+  actions?: ReactNode;
 }) {
   const { questions } = files;
   const question = questions[state.question];
@@ -88,8 +90,11 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
       {scope ? <BarField label="Zakres" htmlFor={id("scope")} help={SCOPE_HELP} wide>{scope}</BarField> : null}
       {rel ? <BarField label="Gdzie rozliczone" htmlFor={id("rel")} help={relHelp(question)}>{rel}</BarField> : null}
       <BarField label="Kogo liczymy" htmlFor={id("who")} help={WHO_HELP}>{who}</BarField>
-      <button type="button" className={styles.barReset} disabled={!changed}
-        onClick={() => setState({ question: defaults.question, rel: defaults.rel, metric: defaults.metric, traffic: defaults.traffic, who: defaults.who })}>Przywróć domyślne</button>
+      <div className={styles.barActions}>
+        <button type="button" className={styles.barReset} disabled={!changed}
+          onClick={() => setState({ question: defaults.question, rel: defaults.rel, metric: defaults.metric, traffic: defaults.traffic, who: defaults.who })}>Przywróć domyślne</button>
+        {actions}
+      </div>
     </div>;
   }
 
