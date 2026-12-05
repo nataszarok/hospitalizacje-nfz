@@ -186,13 +186,16 @@ export function HospitalMap({ map, large = false }: { map: HospitalMapStats; lar
   </svg>;
 }
 
-/** Mapa oddziałów: odsetek pacjentów z dojazdem ponad próg, po jednym wierszu na oddział (link do mapy tego oddziału). */
+/**
+ * Mapa oddziałów: odsetek pacjentów z dojazdem ponad próg, po jednym wierszu na oddział (link do mapy tego oddziału).
+ * Wiersz w jednej linii (nazwa, pasek, odsetek): lista kilkunastu oddziałów ma wysokość tekstu obok karty.
+ */
 export function WardFarBars({ wards, limit }: { wards: WardHomeRow[]; limit: number }) {
   const max = Math.max(...wards.map((ward) => ward.farShare), 1);
   return <ol className={styles.groupList} aria-label={`Odsetek pacjentów z dojazdem ponad ${limit} min, według oddziału`}>
     {wards.map((ward) => <li key={ward.ward}>
-      <Link href={ward.href} className={styles.groupRow} title={`${ward.label}: ${decimal(ward.farShare)}% pacjentów ponad ${limit} min; średnio ${decimal(ward.mean)} min`}>
-        <span className={styles.groupLabel}>{ward.label} <small className={styles.wardNote}>{integer(ward.facilities)} szpitali · średnio {decimal(ward.mean)} min</small></span>
+      <Link href={ward.href} className={`${styles.groupRow} ${styles.wardRow}`} title={`${ward.label}: ${decimal(ward.farShare)}% pacjentów ponad ${limit} min; ${integer(ward.facilities)} szpitali, średnio ${decimal(ward.mean)} min`}>
+        <span className={styles.groupLabel}>{ward.label} <small className={styles.wardNote}>śr. {decimal(ward.mean)} min</small></span>
         <span className={styles.groupTrack} aria-hidden="true"><span className={styles.groupBar} style={{ width: `${(ward.farShare / max) * 100}%` }} /></span>
         <span className={styles.groupValue}>{decimal(ward.farShare)}%</span>
       </Link>

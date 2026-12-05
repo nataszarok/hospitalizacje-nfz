@@ -9,7 +9,6 @@ import type { HospitalHomeStats, HospitalMapStats } from "@/lib/hospitalHomeStat
 import { hospitalComparisonHref } from "@/lib/portalLinks";
 import { GroupBars, Histogram, HospitalMap, PeerDistances, WardFarBars, YearBars } from "@/components/portal/HomeCharts";
 import type { WardHomeStats } from "@/lib/wardHomeStats";
-import { wardMapSource } from "@/lib/wardMap";
 import { DataCard, Legend } from "@/components/portal/DataCard";
 import { PlannedBadge } from "@/components/portal/PlannedBadge";
 import { PortalIcon } from "@/components/portal/PortalIcon";
@@ -272,10 +271,11 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, war
             id="ward-access"
             kicker={`Dojazd samochodem · ${wardMap.year}`}
             title={`Ilu pacjentów ma ponad ${wardMap.farLimit} min do oddziału?`}
-            lead={<>Odsetek pacjentów, którzy jadą do najbliższego szpitala z oddziałem dłużej niż {wardMap.farLimit} min (bez korków). Najdalej jest do oddziału „{farthest.label}”: średnio <strong>{decimal(farthest.mean)} min</strong>.</>}
+            lead={<>Dojazd samochodem bez korków. Najdalej: {farthest.label.toLowerCase()}, średnio <strong>{decimal(farthest.mean)} min</strong>.</>}
             href={farthest.href}
             cta="Zobacz na mapie"
-            source={wardMapSource(wardMap.year)}
+            source={null}
+            estimate={false}
           >
             <WardFarBars wards={wardMap.wards} limit={wardMap.farLimit} />
           </DataCard>

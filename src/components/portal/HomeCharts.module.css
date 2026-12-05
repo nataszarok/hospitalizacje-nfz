@@ -21,6 +21,8 @@
 .groupBar { display: block; height: 100%; background: var(--color-data); border-radius: var(--radius-badge); }
 .groupValue { font-size: var(--fs-md); text-align: right; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
 .wardNote { margin-left: 4px; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+.wardRow { grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 48px; padding-block: 2px; }
+.wardRow .groupLabel { grid-column: auto; }
 
 .changeColumn h4 { margin: 0 0 6px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .09em; }
 .changeList { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }

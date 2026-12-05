@@ -19,7 +19,8 @@ export interface DataCardProps {
   description?: ReactNode;
   href?: string;
   cta?: string;
-  source?: string;
+  /** Źródło w stopce; `null` — stopka bez źródła. */
+  source?: string | null;
   /** Dane z estymacją wartości „<5” (znacznik „Szacunek”). */
   estimate?: boolean;
   wide?: boolean;
@@ -39,7 +40,7 @@ export function DataCard({ id, kicker, title, lead, help, children, description,
     {description ? <div className={styles.description}>{description}</div> : null}
     <footer className={styles.footer}>
       {estimate ? <EstimateBadge /> : null}
-      <span className={styles.source}>{source}</span>
+      {source ? <span className={styles.source}>{source}</span> : null}
       {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
     </footer>
   </article>;

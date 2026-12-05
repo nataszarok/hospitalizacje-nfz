@@ -191,7 +191,10 @@ describe("Strona główna", () => {
     const card = within(section).getByRole("article", { name: "Ilu pacjentów ma ponad 45 min do oddziału?" });
     expect(card).toHaveTextContent("średnio 33,4 min");
     const rows = within(card).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual(["Neurochirurgia 86 szpitali · średnio 33,4 min28,8%", "Choroby wewnętrzne 476 szpitali · średnio 12,3 min0,3%"]);
+    expect(rows.map((row) => row.textContent)).toEqual(["Neurochirurgia śr. 33,4 min28,8%", "Choroby wewnętrzne śr. 12,3 min0,3%"]);
+    // Bez plakietki „Szacunek” i bez źródła w stopce.
+    expect(card).not.toHaveTextContent("Szacunek");
+    expect(card).not.toHaveTextContent("OpenStreetMap");
     expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/szpitale/mapa?oddzial=interna");
     expect(within(section).getByRole("link", { name: /Otwórz mapę oddziałów/ })).toHaveAttribute("href", "/szpitale/mapa");
   });
