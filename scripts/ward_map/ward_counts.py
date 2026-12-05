@@ -20,8 +20,6 @@ GYN = {c for c in set(jgp.values()) if c.startswith("M")}
 AGES = ["0-17", "18-44", "45-64", "65 i wiecej"]
 def group_of(sex, age): return (0 if sex == "M" else 4) + AGES.index(age)
 PRESETS = {
-    "kregoslup": dict(label="Kręgosłup poza neurochirurgią i ortopedią", ward_label="Neurochirurgia lub ortopedia",
-                      O=lambda w: w in ("4570", "4571", "4580", "4581"), J={"H51", "H52", "H53", "H55"}, J_label="Zabiegi na kręgosłupie (H51–H55)", rel="poza"),
     "ozw": dict(label="Zawał (OZW) poza kardiologią", ward_label="Kardiologia",
                 O=lambda w: w.startswith("410"), J={"E10", "E11", "E12G", "E15", "E16", "E17G"}, J_label="Ostry zespół wieńcowy (E10–E17G)", rel="poza"),
     "neurochirurgia": dict(label="Gdzie jest neurochirurgia", ward_label="Neurochirurgia",
