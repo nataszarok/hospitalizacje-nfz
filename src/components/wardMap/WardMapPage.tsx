@@ -14,7 +14,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { plural } from "@/lib/jgpDescription";
 import { loadWardBase, loadWardQuestions, loadWardTable } from "@/lib/staticData";
 import {
-  decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText,
+  decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText, wardMapSource,
   type WardBase, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
@@ -23,7 +23,6 @@ import { WardLeafletMap } from "./WardLeafletMap";
 import { WardMapSidebar, WardTravelControls } from "./WardMapSidebar";
 import styles from "./WardMap.module.css";
 
-const SOURCE = "Hospitalizacje: NFZ 2025; adresy oddziałów: RPWDL; ludność: spis 2021 i GUS BDL; czas dojazdu: OSRM, mapa OpenStreetMap (ODbL)";
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const percent = (value: number) => `${number(value, 1)}%`;
 const farShare = (summary: { far: number; total: number }) => (summary.total ? (summary.far / summary.total) * 100 : 0);
@@ -226,7 +225,7 @@ export function WardMapPage() {
         </div>
         </div>
       </section>
-      <p className={styles.method}>Źródła: {SOURCE}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
+      <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
     </div>
   </main>;
 }

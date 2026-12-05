@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { HomePage } from "@/components/portal/HomePage";
 import type { HomeStats } from "@/lib/homeStats";
 import type { HospitalHomeStats, HospitalMapStats } from "@/lib/hospitalHomeStats";
+import type { WardHomeStats } from "@/lib/wardHomeStats";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -178,6 +179,28 @@ describe("Strona główna", () => {
     expect(screen.queryByRole("region", { name: "Szpital na tle podobnych." })).not.toBeInTheDocument();
   });
 
+  it("pokazuje dostęp do oddziałów: odsetek pacjentów z daleka według oddziału, wiersz prowadzi do mapy oddziału", () => {
+    const wardMap: WardHomeStats = { year: 2025, farLimit: 45, wards: [
+      { ward: "neurochirurgia", label: "Neurochirurgia", href: "/szpitale/mapa?oddzial=neurochirurgia", facilities: 86, mean: 33.4, farShare: 28.8 },
+      { ward: "interna", label: "Choroby wewnętrzne", href: "/szpitale/mapa?oddzial=interna", facilities: 476, mean: 12.3, farShare: 0.3 },
+    ] };
+    render(<HomePage highlights={highlights} stats={stats} hospitals={hospitals} wardMap={wardMap} />);
+    const section = screen.getByRole("region", { name: "Jak daleko do oddziału." });
+    expect(section).toHaveTextContent("Rodzaje oddziałów2");
+    expect(section).toHaveTextContent("Ponad 45 min · neurochirurgia28,8%");
+    const card = within(section).getByRole("article", { name: "Ilu pacjentów ma ponad 45 min do oddziału?" });
+    expect(card).toHaveTextContent("średnio 33,4 min");
+    const rows = within(card).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Neurochirurgia 86 szpitali · średnio 33,4 min28,8%", "Choroby wewnętrzne 476 szpitali · średnio 12,3 min0,3%"]);
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/szpitale/mapa?oddzial=interna");
+    expect(within(section).getByRole("link", { name: /Otwórz mapę oddziałów/ })).toHaveAttribute("href", "/szpitale/mapa");
+  });
+
+  it("bez danych mapy oddziałów nie ma sekcji dostępu", () => {
+    renderHome();
+    expect(screen.queryByRole("region", { name: "Jak daleko do oddziału." })).not.toBeInTheDocument();
+  });
+
   it("pokazuje działy portalu; wyceny JGP jako planowane, bez linku", () => {
     renderHome();
     const sections = screen.getByRole("region", { name: "Wszystkie działy." });
@@ -186,6 +209,7 @@ describe("Strona główna", () => {
     expect(within(sections).getByRole("link", { name: "Otwórz eksplorator" })).toHaveAttribute("href", "/analizy");
     expect(within(sections).getByRole("link", { name: "Znajdź szpital" })).toHaveAttribute("href", "/szpitale");
     expect(within(sections).getByRole("link", { name: "Porównaj szpitale" })).toHaveAttribute("href", "/szpitale/eksplorator?hv=c");
+    expect(within(sections).getByRole("link", { name: "Otwórz mapę oddziałów" })).toHaveAttribute("href", "/szpitale/mapa");
     expect(within(sections).getByRole("link", { name: "Czytaj artykuły" })).toHaveAttribute("href", "/artykuly");
     for (const name of ["Wyceny JGP"]) {
       const tile = within(sections).getByRole("article", { name: `${name} — planowane` });

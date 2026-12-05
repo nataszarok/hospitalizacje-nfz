@@ -13,6 +13,7 @@ import { readJgpProse } from "@/lib/jgpProse";
 import { decodeValuations, type JgpValuation, type ValuationsFile } from "@/lib/valuations";
 import { decodeJgpGroupFile, decodeStaticDataset, decodeTrends, type JgpGroupFileColumns, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
 import type { HospitalizationIndex, StaticDataset, TrendsDataset } from "@/lib/staticData";
+import { decodeWardBase, type WardBase, type WardBaseFile, type WardQuestionsFile, type WardTableFile } from "@/lib/wardMap";
 
 // Odczyt danych podczas budowania strony (statyczny eksport). Tylko dla komponentów serwerowych.
 const DATA_DIR = join(process.cwd(), "public", "data");
@@ -238,4 +239,18 @@ export async function readFacilityYearsFromDisk(dir = join(DEFAULT_DIR, "facilit
 export async function readFinancialResultsFromDisk(file = join(DATA_DIR, "financial_results.json.gz")): Promise<FinancialRecordSummary[]> {
   const data = await readGzipJson<{ records: FinancialRecordSummary[] }>(file);
   return data.records.map(({ nip, years }) => ({ nip, years: years.map(({ year, revenue, net_result, net_margin }) => ({ year, revenue, net_result, net_margin })) }));
+}
+
+/** Mapa oddziałów (`scripts/build_ward_map.py`): komórki, pytania i czytnik tabel; `null` bez plików. Tabele bez pamięci podręcznej (ok. 3,6 MB każda). */
+export async function readWardMapFromDisk(dir = join(DATA_DIR, "wards")): Promise<{ base: WardBase; questions: WardQuestionsFile; readTable: (question: string) => Promise<WardTableFile> } | null> {
+  try {
+    const [base, questions] = await Promise.all([
+      readGzipJson(join(dir, "base.json.gz"), (file: WardBaseFile) => decodeWardBase(file)),
+      readGzipJson<WardQuestionsFile>(join(dir, "questions.json.gz")),
+    ]);
+    const readTable = async (question: string) => JSON.parse(gunzipSync(await readFile(join(dir, `${question}.json.gz`))).toString("utf8")) as WardTableFile;
+    return { base, questions, readTable };
+  } catch {
+    return null;
+  }
 }

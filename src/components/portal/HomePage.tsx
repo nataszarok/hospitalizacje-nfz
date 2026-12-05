@@ -7,7 +7,9 @@ import type { DatasetHighlights } from "@/lib/staticData";
 import type { HomeStats } from "@/lib/homeStats";
 import type { HospitalHomeStats, HospitalMapStats } from "@/lib/hospitalHomeStats";
 import { hospitalComparisonHref } from "@/lib/portalLinks";
-import { GroupBars, Histogram, HospitalMap, PeerDistances, YearBars } from "@/components/portal/HomeCharts";
+import { GroupBars, Histogram, HospitalMap, PeerDistances, WardFarBars, YearBars } from "@/components/portal/HomeCharts";
+import type { WardHomeStats } from "@/lib/wardHomeStats";
+import { wardMapSource } from "@/lib/wardMap";
 import { DataCard, Legend } from "@/components/portal/DataCard";
 import { PlannedBadge } from "@/components/portal/PlannedBadge";
 import { PortalIcon } from "@/components/portal/PortalIcon";
@@ -28,6 +30,7 @@ const topics: readonly Topic[] = [
   { title: "Hospitalizacje w Polsce", description: "Podsumowanie wszystkich lat: liczba, tryb przyjęcia, województwa, obszary leczenia, zgony i świadczeniodawcy.", icon: "chart", href: DASHBOARD_HREFS.summary, label: "Hospitalizacje w Polsce" },
   { title: "Grupy JGP", description: "Karta każdej grupy: hospitalizacje w czasie, świadczeniodawcy, województwa, tryb przyjęcia i wycena.", icon: "bed", href: "/jgp", label: "Przeglądaj grupy JGP" },
   { title: "Szpitale publiczne", description: "Katalog i mapa szpitali; karta szpitala: hospitalizacje, grupy JGP, oddziały i finanse.", icon: "hospital", href: DASHBOARD_HREFS.hospitals, label: "Znajdź szpital" },
+  { title: "Mapa oddziałów", description: "Jak daleko do najbliższego oddziału danego rodzaju: czas dojazdu, gminy i powiaty najdalej od szpitala.", icon: "pin", href: DASHBOARD_HREFS.wardMap, label: "Otwórz mapę oddziałów" },
   { title: "Porównanie szpitali", description: "Porównaj szpital z grupą podobnych placówek dobranych przez model.", icon: "compare", href: DASHBOARD_HREFS.comparison, label: "Porównaj szpitale" },
   { title: "Eksplorator JGP", description: "Narzędzie dla analityków: kilka grup naraz, obszary, filtry i tryb przyjęcia.", icon: "heart", href: DASHBOARD_HREFS.trend, label: "Otwórz eksplorator" },
   { title: "Wyceny JGP", description: "Jak wygląda system wycen JGP i jak zmieniają się wyceny.", icon: "chart", label: "Wyceny JGP" },
@@ -58,6 +61,7 @@ const paths: readonly Path[] = [
     cta: "Katalog szpitali",
     links: [
       { label: "Porównanie z podobnymi", href: DASHBOARD_HREFS.comparison },
+      { label: "Dojazd do oddziału", href: DASHBOARD_HREFS.wardMap },
       { label: "Kto leczy", href: DASHBOARD_HREFS.mortality },
     ],
   },
@@ -79,8 +83,11 @@ const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signedPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value))}%`;
 
-/** `hospitalMap`: mapa szpitali w sekcji szpitali; bez mapy (`null`, brak pliku mapy) karta pokazuje histogram łóżek. */
-export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: { highlights: DatasetHighlights; stats: HomeStats; hospitals: HospitalHomeStats; hospitalMap?: HospitalMapStats | null }) {
+/**
+ * `hospitalMap`: mapa szpitali w sekcji szpitali; bez mapy (`null`, brak pliku mapy) karta pokazuje histogram łóżek.
+ * `wardMap`: sekcja mapy oddziałów (dojazd); bez danych (`null`) sekcji nie ma.
+ */
+export function HomePage({ highlights, stats, hospitals, hospitalMap = null, wardMap = null }: { highlights: DatasetHighlights; stats: HomeStats; hospitals: HospitalHomeStats; hospitalMap?: HospitalMapStats | null; wardMap?: WardHomeStats | null }) {
   const latest = stats.years.at(-1);
   const previous = stats.years.length > 1 ? stats.years[stats.years.length - 2] : null;
   const { comparison } = hospitals;
@@ -242,6 +249,38 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: {
           <PeerDistances example={example} />
         </DataCard>
       </section> : null}
+
+      {wardMap?.wards.length ? (() => {
+        const farthest = wardMap.wards[0];
+        return <section id="dostep" className={`${styles.container} ${styles.compare}`} aria-labelledby="access-title">
+          <div className={styles.compareText}>
+            <span className={styles.sectionEyebrow}>DOSTĘP DO SZPITALI</span>
+            <h2 id="access-title">Jak daleko do oddziału.</h2>
+            <p>Mapa pokazuje czas dojazdu samochodem do najbliższego szpitala z oddziałem danego rodzaju. Liczymy pacjentów: mieszkańców ważonych tym, jak często trafiają na ten oddział.</p>
+            <ol className={styles.compareSteps}>
+              <li><span><b>Wybierz oddział.</b> Np. neurologię, porody albo okulistykę dla dzieci.</span></li>
+              <li><span><b>Zobacz dojazd.</b> Siatka co 500 m, gminy albo powiaty; czas bez korków albo w szczycie.</span></li>
+              <li><span><b>Sprawdź, kto ma daleko.</b> Rozkład dojazdu i gminy z najdłuższym dojazdem.</span></li>
+            </ol>
+            <dl className={styles.compareFacts}>
+              <div><dt>Rodzaje oddziałów</dt><dd>{integer(wardMap.wards.length)}</dd></div>
+              <div><dt>Ponad {wardMap.farLimit} min · {farthest.label.toLowerCase()}</dt><dd>{decimal(farthest.farShare)}%</dd></div>
+            </dl>
+            <Link className={styles.pathCta} href={DASHBOARD_HREFS.wardMap}>Otwórz mapę oddziałów <PortalIcon name="arrow" size={17} /></Link>
+          </div>
+          <DataCard
+            id="ward-access"
+            kicker={`Dojazd samochodem · ${wardMap.year}`}
+            title={`Ilu pacjentów ma ponad ${wardMap.farLimit} min do oddziału?`}
+            lead={<>Odsetek pacjentów, którzy jadą do najbliższego szpitala z oddziałem dłużej niż {wardMap.farLimit} min (bez korków). Najdalej jest do oddziału „{farthest.label}”: średnio <strong>{decimal(farthest.mean)} min</strong>.</>}
+            href={farthest.href}
+            cta="Zobacz na mapie"
+            source={wardMapSource(wardMap.year)}
+          >
+            <WardFarBars wards={wardMap.wards} limit={wardMap.farLimit} />
+          </DataCard>
+        </section>;
+      })() : null}
 
       <section className={`${styles.container} ${styles.sections}`} aria-labelledby="sections-title">
         <div className={styles.sectionIntro}>

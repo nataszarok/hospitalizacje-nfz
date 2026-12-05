@@ -442,6 +442,9 @@ export function questionOptions(questions: Record<string, WardQuestion>, ward: s
 }
 
 /** Nazwa oddziału w zdaniu, z wariantem: „chirurgia urazowo-ortopedyczna dla dzieci”. */
+/** Źródła mapy oddziałów (strona mapy i strona główna). */
+export const wardMapSource = (year: number) => `Hospitalizacje: NFZ ${year}; adresy oddziałów: RPWDL; ludność: spis 2021 i GUS BDL; czas dojazdu: OSRM, mapa OpenStreetMap (ODbL)`;
+
 export const wardInText = (question: Pick<WardQuestion, "wardLabel" | "variant">) =>
   `${question.wardLabel}${question.variant ? ` ${question.variant.replace(/\s*\(.*\)$/, "")}` : ""}`.toLowerCase();
 

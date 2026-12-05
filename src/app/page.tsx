@@ -5,9 +5,10 @@ import { buildHospitalHomeStats, buildHospitalMapStats } from "@/lib/hospitalHom
 import { pageMetadata } from "@/lib/pageMetadata";
 import { SITE_NAME } from "@/lib/site";
 import { datasetHighlights } from "@/lib/staticData";
+import { buildWardHomeStats } from "@/lib/wardHomeStats";
 import {
   readAllStaticDatasetsFromDisk, readCitiesMapFromDisk, readFacilityYearsFromDisk, readHospitalProfilesFromDisk,
-  readPeerPairsFromDisk, readPszNipsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk,
+  readPeerPairsFromDisk, readPszNipsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk, readWardMapFromDisk,
 } from "@/lib/staticDataServer";
 
 export const metadata: Metadata = pageMetadata({
@@ -17,10 +18,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function Home() {
-  const [datasets, trends, map, profiles, pairs, psz, facilityYears, cities] = await Promise.all([
+  const [datasets, trends, map, profiles, pairs, psz, facilityYears, cities, wardMap] = await Promise.all([
     readAllStaticDatasetsFromDisk(), readTrendsFromDisk(), readRegionsMapFromDisk(),
     readHospitalProfilesFromDisk(), readPeerPairsFromDisk(), readPszNipsFromDisk(),
-    readFacilityYearsFromDisk(), readCitiesMapFromDisk(),
+    readFacilityYearsFromDisk(), readCitiesMapFromDisk(), readWardMapFromDisk(),
   ]);
   const latest = datasets.at(-1)!;
   return <HomePage
@@ -28,5 +29,6 @@ export default async function Home() {
     stats={buildHomeStats(trends, latest, map)}
     hospitals={buildHospitalHomeStats(profiles, pairs, latest.facilities)}
     hospitalMap={buildHospitalMapStats(facilityYears.index, facilityYears.sections, cities, map, psz)}
+    wardMap={wardMap ? await buildWardHomeStats(wardMap.base, wardMap.questions, wardMap.readTable) : null}
   />;
 }

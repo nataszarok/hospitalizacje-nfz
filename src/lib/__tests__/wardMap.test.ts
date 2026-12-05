@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   bandIndex, bandLabel, cumulativeShares, decodeWardBase, decodeWardTable, evaluateRow, farthestUnits, laeaToLatLon, latLonToLaea,
   nearestTable, questionMatches, questionOptions, shareWithin, summarizeTravel, wardInText, wardOptions,
-  type WardBaseFile, type WardQuestion, type WardTableFile,
+  type WardBaseFile, type WardQuestion, type WardQuestionsFile, type WardTableFile,
 } from "@/lib/wardMap";
+import { buildWardHomeStats } from "@/lib/wardHomeStats";
 
 // Trzy komórki 1 km w jednej gminie (powiat 0) i druga gmina z jedną komórką 500 m (powiat 1); dwa adresy.
 function cellBytes(cells: [e: number, n: number, size: number, gmina: number, pop: number][]): string {
@@ -173,3 +174,24 @@ describe("mapa oddziałów: skala i panel", () => {
   });
 });
 
+
+describe("mapa oddziałów: liczby na stronę główną", () => {
+  const base = decodeWardBase(BASE);
+  // Kardiologia: każda komórka 60 min do szpitala A (wszyscy pacjenci ponad 45 min).
+  const FAR_TABLE: WardTableFile = { ...TABLE, near: nearBytes([[[0, 60, 60, 50]], [[0, 60, 60, 50]], [[0, 60, 60, 50]], [[0, 60, 60, 50]]], 2) };
+  const questions = { ortopedia: QUESTION, kardiologia: { ...QUESTION, label: "Gdzie jest kardiologia", ward: "kardiologia", wardLabel: "Kardiologia" } };
+  const files = { version: 1, year: 2025, providers: PROVIDERS, wardNames: {}, questions } as WardQuestionsFile;
+  it("oddział: cały oddział z domyślnym „Gdzie rozliczone”, czas bez korków; najpierw najwięcej pacjentów z daleka", async () => {
+    const read: string[] = [];
+    const stats = await buildWardHomeStats(base, files, async (question) => { read.push(question); return question === "kardiologia" ? FAR_TABLE : TABLE; });
+    expect(read.sort()).toEqual(["kardiologia", "ortopedia"]);
+    expect(stats.farLimit).toBe(45);
+    expect(stats.wards.map((ward) => [ward.ward, ward.label, ward.href, ward.facilities])).toEqual([
+      ["kardiologia", "Kardiologia", "/szpitale/mapa", 1],
+      ["ortopedia", "Ortopedia", "/szpitale/mapa?oddzial=ortopedia", 1],
+    ]);
+    expect(stats.wards[0].farShare).toBeCloseTo(100);
+    expect(stats.wards[0].mean).toBeCloseTo(60);
+    expect(stats.wards[1].farShare).toBeLessThan(100);
+  });
+});

@@ -7,6 +7,7 @@ import { scaleColor } from "@/lib/jgpCard";
 import { PEER_DISTANCE_A_LIMIT } from "@/lib/peerDistance";
 import { jgpHref } from "@/lib/portalLinks";
 import { HospitalLink } from "@/components/TableLinks";
+import type { WardHomeRow } from "@/lib/wardHomeStats";
 import styles from "./HomeCharts.module.css";
 
 // Lekkie wykresy SVG strony głównej (bez Plotly): rysowane podczas budowania, bez JavaScriptu w przeglądarce.
@@ -183,4 +184,18 @@ export function HospitalMap({ map, large = false }: { map: HospitalMapStats; lar
     {map.regions.map((path, i) => <path key={i} d={path} className={styles.hospitalMapRegion} />)}
     {map.dots.map(([x, y, r, psz], i) => <circle key={i} cx={x} cy={y} r={r} className={psz ? styles.hospitalDotPsz : styles.hospitalDot} />)}
   </svg>;
+}
+
+/** Mapa oddziałów: odsetek pacjentów z dojazdem ponad próg, po jednym wierszu na oddział (link do mapy tego oddziału). */
+export function WardFarBars({ wards, limit }: { wards: WardHomeRow[]; limit: number }) {
+  const max = Math.max(...wards.map((ward) => ward.farShare), 1);
+  return <ol className={styles.groupList} aria-label={`Odsetek pacjentów z dojazdem ponad ${limit} min, według oddziału`}>
+    {wards.map((ward) => <li key={ward.ward}>
+      <Link href={ward.href} className={styles.groupRow} title={`${ward.label}: ${decimal(ward.farShare)}% pacjentów ponad ${limit} min; średnio ${decimal(ward.mean)} min`}>
+        <span className={styles.groupLabel}>{ward.label} <small className={styles.wardNote}>{integer(ward.facilities)} szpitali · średnio {decimal(ward.mean)} min</small></span>
+        <span className={styles.groupTrack} aria-hidden="true"><span className={styles.groupBar} style={{ width: `${(ward.farShare / max) * 100}%` }} /></span>
+        <span className={styles.groupValue}>{decimal(ward.farShare)}%</span>
+      </Link>
+    </li>)}
+  </ol>;
 }
