@@ -21,6 +21,7 @@ const BASE: WardBaseFile = {
   ],
   powiaty: [["1465", "Warszawa", [[[190000, 520000, 10, 0, 0, 10]]]], ["1418", "warszawski zachodni", [[[190000, 520000, 10, 0, 0, 10]]]]],
   country: [[[190000, 520000, 10, 0, 0, 10]]],
+  regions: [[[[190000, 520000, 10, 0, 0, 10]]]],
   places: [[21.0, 52.2, "Szpitalna 1, Warszawa", "SZPITAL A"], [20.9, 52.3, "Leśna 2, Łomianki", "SZPITAL B"]],
 };
 function nearBytes(rows: [place: number, min: number, peak: number, km: number][][], K: number): string {
@@ -47,6 +48,12 @@ const TABLE: WardTableFile = {
 
 describe("mapa oddziałów: dekodowanie", () => {
   const base = decodeWardBase(BASE);
+  it("kontur lądu i województwa w Mercatorze (tło kraju i białe granice jak mapa katalogu)", () => {
+    expect(base.land).toHaveLength(1);
+    expect(base.land[0]).toHaveLength(3);
+    expect(base.regions).toHaveLength(1);
+    expect(base.regions[0][0]).toHaveLength(3);
+  });
   it("czyta komórki, ludność i pola 500 m komórek 1 km", () => {
     expect(base.n).toBe(4);
     expect(Array.from(base.population)).toEqual([1000, 3000, 0, 500]);

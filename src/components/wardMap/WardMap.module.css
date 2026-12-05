@@ -1,9 +1,15 @@
 /* Mapa oddziałów (`/szpitale/mapa`). Kolory i odstępy tylko z tokenów (globals.css). */
 
+/* Treść pod nagłówkiem strony (jak katalog `/szpitale`). */
+.body {
+  padding-top: 20px;
+}
+
+/* Tytuł pytania nad mapą, w karcie mapy. */
 .question {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-family: var(--font-display), var(--font-body), sans-serif;
-  font-size: var(--fs-2xl);
+  font-size: var(--fs-xl);
   font-weight: var(--fw-regular);
   letter-spacing: -.025em;
   line-height: 1.2;
@@ -19,14 +25,136 @@
   font-size: var(--fs-md);
 }
 
-/* Karta mapy: mapa i legenda pod nią. */
+/* Pasek ustawień nad mapą: jak filtry katalogu `/szpitale` (JgpCatalog.module.css, `.filters`). */
+/* Siatka kolumn (nie flex): przy zawinięciu pola zostają w kolumnach, ostatnie nie rozciąga się na całą linię. */
+.bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  align-items: end;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.barField {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.barFieldWide {
+  min-width: 0;
+}
+
+.barLabelRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 20px;
+}
+
+.barLabel {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-sm);
+}
+
+/* Jak „Wyczyść filtry” w katalogu: zawsze na miejscu, wyszarzone bez zmian. */
+/* W ostatniej kolumnie, jak „Wyczyść filtry” w katalogu (pod filtrami, do prawej, gdy brak miejsca w linii). */
+.barReset {
+  grid-column: -2 / -1;
+  justify-self: end;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.barReset:hover {
+  text-decoration: underline;
+}
+
+.barReset:disabled {
+  color: var(--color-text-tertiary);
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Karta mapy: jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.mapCard`): mapa z legendą i lista obok. */
 .mapCard {
-  margin-top: 14px;
+  padding: 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-soft);
-  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+}
+
+.mapGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
+  gap: 24px;
+}
+
+.mapColumn {
+  min-width: 0;
+}
+
+.mapSide h3 {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 4px;
+  color: var(--color-heading);
+  font-size: var(--fs-lg);
+}
+
+.sideNote {
+  margin: 4px 0 8px;
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.sideList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sideList li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--fs-sm);
+}
+
+.sideName {
+  display: grid;
+  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.sideName small {
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+
+.sideList b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .mapGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .mapWrap {
@@ -43,8 +171,8 @@
   /* Warstwy Leafleta (z-index 400+) zostają w mapie: dymki strony leżą nad nimi. */
   isolation: isolate;
   z-index: 0;
-  /* Tło poza Polską: jasne, bez kafli mapy. */
-  background: var(--color-sidebar);
+  /* Tło poza Polską: biel karty, bez kafli mapy (jak mapa katalogu `/szpitale`). */
+  background: var(--color-background);
   font-family: inherit;
 }
 
@@ -153,8 +281,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px 28px;
-  padding: 12px 16px 14px;
-  border-top: 1px solid var(--color-border-subtle);
+  padding: 10px 0 0;
   font-size: var(--fs-sm);
   color: var(--color-text-secondary);
 }
@@ -296,26 +423,6 @@
   color: var(--color-text);
 }
 
-.table {
-  font-size: var(--fs-sm);
-}
-
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.unitName {
-  display: block;
-  font-weight: var(--fw-semibold);
-}
-
-.unitContext {
-  display: block;
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-xs);
-}
-
 .method {
   margin: 18px 0 0;
   color: var(--color-text-tertiary);
@@ -329,7 +436,7 @@
 }
 
 @media (max-width: 1000px) {
-  .sidebar {
+  .barSlot {
     display: none;
   }
 
@@ -371,12 +478,12 @@
   /* Wysokość według szerokości: cała Polska bez pustego pasa pod krajem. */
   .map,
   .mapPlaceholder {
-    height: min(62vh, 105vw);
-    min-height: 340px;
+    height: min(62vh, 95vw);
+    min-height: 320px;
   }
 
-  .legend {
-    padding: 10px 12px 12px;
+  .mapCard {
+    padding: 10px;
   }
 }
 

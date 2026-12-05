@@ -4,6 +4,7 @@ Wejście (data/, poza repo; skrypty liczące w scripts/ward_map/):
 - data/routing/ward-map/counts.json — pytania i placówki z plików NFZ 2025 (ward_map/ward_counts.py → merge_counts.py);
 - data/routing/ward-map/tables/baza.js — komórki ludności, gminy, powiaty, adresy (ward_map/mock_tables.py);
 - data/maps/gminy/prg-lad-brzeg.geojson — kontur lądu bez morskich wód wewnętrznych (ward_map/coast_outline.py);
+- data/maps/gminy/prg-wojewodztwa-pelne.geojson — granice województw (białe linie na mapie, jak mapa katalogu /szpitale);
 - data/routing/ward-map/tables/<pytanie>.js — adresy pytania i K najbliższych adresów każdej komórki
   (ward_map/mock_tables.py, ward_map/add_preset_tables.py; OSRM 6.0 w Dockerze).
 
@@ -23,6 +24,8 @@ import base64, gzip, json, struct, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from build_access_population import simplify_ring  # noqa: E402
 SRC = ROOT / "data/routing/ward-map"
 OUT = ROOT / "public/data/wards"
 VERSION = 1
@@ -42,20 +45,24 @@ def variant_slug(pid: str) -> str:
     return suffix
 
 
-def encode_outline(path: Path) -> list:
-    """Kontur kraju jak w baza.js: wielokąty → pierścienie, punkt × 1e4, potem różnice kolejnych punktów."""
-    geometry = json.loads(path.read_text(encoding="utf-8"))["features"][0]["geometry"]
+def encode_geometry(geometry: dict, tol: float = 0.0) -> list:
+    """Geometria jak w baza.js: wielokąty → pierścienie, punkt × 1e4, potem różnice kolejnych punktów (`tol`: uproszczenie)."""
     polygons = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
     out = []
     for polygon in polygons:
         rings = []
         for ring in polygon:
+            ring = simplify_ring([tuple(p) for p in ring], tol) if tol else ring
             q = [(round(x * 1e4), round(y * 1e4)) for x, y in ring]
             enc = [q[0][0], q[0][1]]
             for (a, b), (c, d) in zip(q, q[1:]): enc += [c - a, d - b]
             rings.append(enc)
         out.append(rings)
     return out
+
+
+def read_geojson(name: str) -> list:
+    return json.loads((ROOT / "data/maps/gminy" / name).read_text(encoding="utf-8"))["features"]
 
 
 def write_gz(path: Path, data) -> int:
@@ -73,7 +80,9 @@ def main():
 
     size = write_gz(OUT / "base.json.gz", {
         "version": VERSION, "source": base["source"], "nCells": n_cells, "cells": base["cells"],
-        "gminy": base["gminy"], "powiaty": base["powiaty"], "country": encode_outline(ROOT / "data/maps/gminy/prg-lad-brzeg.geojson"), "places": base["places"],
+        "gminy": base["gminy"], "powiaty": base["powiaty"], "country": encode_geometry(read_geojson("prg-lad-brzeg.geojson")[0]["geometry"]),
+        # Województwa w kolejności kodu TERYT: tylko granice (linie), uproszczone do ok. 200 m.
+        "regions": [encode_geometry(f["geometry"], 0.002) for f in sorted(read_geojson("prg-wojewodztwa-pelne.geojson"), key=lambda f: f["properties"]["kod"])], "places": base["places"],
     })
     print(f"base.json.gz {size / 1e6:.2f} MB, komórek {n_cells}, adresów {len(base['places'])}")
 

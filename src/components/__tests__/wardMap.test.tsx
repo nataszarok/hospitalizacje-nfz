@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { FarthestUnitsTable, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
+import { FarthestUnitsList, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar } from "@/components/wardMap/WardMapSidebar";
 import { DISTRIBUTION_BINS, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
@@ -83,6 +83,17 @@ describe("panel mapy oddziałów", () => {
     expect(screen.queryByText(/Więcej ustawień/)).toBeNull();
   });
 
+  it("pasek nad mapą (komputer): pola w jednej linii, „Przywróć domyślne” wyszarzone bez zmian i przywraca ustawienia", () => {
+    const setState = vi.fn();
+    const { rerender } = render(<WardMapSidebar files={FILES} state={state()} setState={setState} layout="bar" />);
+    expect(screen.getByRole("button", { name: "Przywróć domyślne" })).toBeDisabled();
+    expect(screen.getByTestId("ward-map-who")).toBeInTheDocument();
+    rerender(<WardMapSidebar files={FILES} state={state({ question: "ortopedia", who: "pat" })} setState={setState} layout="bar" />);
+    fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
+    const defaults = defaultWardMapState(QUESTIONS);
+    expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free", who: "all" });
+  });
+
   it("arkusz na telefonie: własny przedrostek id pól (panel i arkusz są w DOM naraz)", () => {
     render(<WardMapSidebar files={FILES} state={state()} setState={vi.fn()} idPrefix="ward-map-sheet" />);
     expect(screen.getByTestId("ward-map-sheet-ward")).toBeInTheDocument();
@@ -154,25 +165,13 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(onReach).toHaveBeenCalledTimes(3);
   });
 
-  it("ranking: przyklejone nagłówki, kolumna „Najdalej” znika pierwsza (DESIGN.md 7.1)", () => {
+  it("ranking obok mapy: nazwa z województwem i odsetkiem ponad próg, średni dojazd", () => {
     const rows: FarUnit[] = [{ kind: "pw", index: 0, name: "pow. gołdapski", context: "warmińsko-mazurskie", mean: 66.54, max: 81, farShare: 0.995 }];
-    const { container } = render(<FarthestUnitsTable rows={rows} level="pw" metric="min" who="all" />);
-    expect(container.querySelector("table")).toHaveClass("sticky-head");
-    expect(screen.getByText("Najdalej (min)")).toHaveClass("col-p2");
-    expect(screen.getByText("66,5")).toBeInTheDocument();
-    expect(screen.getByText("99,5%")).toBeInTheDocument();
-  });
-});
-
-describe("liczby nad mapą (CardKpis `row`)", () => {
-  it("`row` dodaje klasę jednej linii boksów; bez niej — boksy 2×2", async () => {
-    const { CardKpis } = await import("@/components/jgp/CardKpis");
-    const items = [{ label: "Placówki", value: "210", unit: "placówek", note: "z hospitalizacjami w 2025" }];
-    const { container, rerender } = render(<CardKpis row label="Liczby" items={items} />);
-    expect(container.querySelector("dl")!.className.split(" ")).toHaveLength(2);
-    rerender(<CardKpis label="Liczby" items={items} />);
-    expect(container.querySelector("dl")!.className.split(" ")).toHaveLength(1);
-    expect(screen.getByText("z hospitalizacjami w 2025")).toBeInTheDocument();
+    const { container } = render(<FarthestUnitsList rows={rows} metric="min" />);
+    expect(container.querySelectorAll("li")).toHaveLength(1);
+    expect(screen.getByText("pow. gołdapski")).toBeInTheDocument();
+    expect(screen.getByText("warmińsko-mazurskie · 99,5% ponad 45 min")).toBeInTheDocument();
+    expect(screen.getByText("66,5 min")).toBeInTheDocument();
   });
 });
 

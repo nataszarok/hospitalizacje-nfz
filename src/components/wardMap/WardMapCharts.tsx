@@ -146,23 +146,16 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   </div>;
 }
 
-/** Ranking pod mapą: jednostki z najdłuższym średnim dojazdem (DESIGN.md 7.1: priorytety kolumn, przyklejone nagłówki). */
-export function FarthestUnitsTable({ rows, level, metric, who }: { rows: FarUnit[]; level: "gm" | "pw"; metric: WardMetric; who: WardMapState["who"] }) {
+/**
+ * Ranking obok mapy (jak lista szpitali obok mapy katalogu `/szpitale`): jednostki z najdłuższym średnim dojazdem.
+ * Wiersz: nazwa, średni dojazd; w dopisku województwo (powiat gminy) i odsetek ludzi z dojazdem ponad próg.
+ */
+export function FarthestUnitsList({ rows, metric }: { rows: FarUnit[]; metric: WardMetric }) {
   const unit = travelUnit(metric);
-  return <div className="priority-table">
-    <table className={`sticky-head ${styles.table}`}>
-      <thead><tr>
-        <th>{level === "gm" ? "Gmina" : "Powiat"}</th>
-        <th className={styles.num}>Średnio ({unit})</th>
-        <th className={`${styles.num} col-p2`}>Najdalej ({unit})</th>
-        <th className={styles.num}>Ponad {FAR_LIMIT[metric]} {unit} ({who === "pat" ? "pacjenci" : "mieszkańcy"})</th>
-      </tr></thead>
-      <tbody>{rows.map((row) => <tr key={`${row.kind}${row.index}`}>
-        <td><span className={styles.unitName}>{row.name}</span>{row.context ? <span className={styles.unitContext}>{row.context}</span> : null}</td>
-        <td className={styles.num}>{number(row.mean, 1)}</td>
-        <td className={`${styles.num} col-p2`}>{number(row.max)}</td>
-        <td className={styles.num}>{percent(row.farShare * 100)}</td>
-      </tr>)}</tbody>
-    </table>
-  </div>;
+  return <ol className={styles.sideList}>
+    {rows.map((row) => <li key={`${row.kind}${row.index}`}>
+      <span className={styles.sideName}>{row.name}<small>{[row.context, `${percent(row.farShare * 100)} ponad ${FAR_LIMIT[metric]} ${unit}`].filter(Boolean).join(" · ")}</small></span>
+      <b>{number(row.mean, 1)} {unit}</b>
+    </li>)}
+  </ol>;
 }

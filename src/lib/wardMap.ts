@@ -24,6 +24,8 @@ export interface WardBaseFile {
   gminy: WardGminaTuple[];
   powiaty: WardPowiatTuple[];
   country: number[][][];
+  /** Województwa (kolejność TERYT): geometria jak gmin — tylko do rysowania granic. */
+  regions: number[][][][];
   places: WardPlaceTuple[];
 }
 
@@ -154,6 +156,10 @@ export interface WardBase {
   powiaty: WardPowiat[];
   /** Kontur Polski: pierścienie [szerokość, długość]. */
   country: [number, number][][];
+  /** Kontur Polski w Mercatorze 0 (wypełnienie lądu pod tłem). */
+  land: MercatorPoint[][];
+  /** Województwa w Mercatorze 0: wielokąty → pierścienie (białe granice, jak mapa katalogu `/szpitale`). */
+  regions: MercatorPoint[][][];
   places: WardPlace[];
   /** Pole 500 m (indeks e × 100 000 + n) → komórka: dymek po najechaniu. Komórka 1 km zajmuje 4 pola. */
   lookup: Map<number, number>;
@@ -188,6 +194,8 @@ export function decodeWardBase(file: WardBaseFile): WardBase {
     // Miasto na prawach powiatu: trzecia cyfra kodu powiatu = 6 (TERYT).
     powiaty: file.powiaty.map(([kod, name, geometry]) => ({ kod, name, city: kod[2] === "6", rings: geometry.map((poly) => poly.map(toMercatorRing)) })),
     country: file.country.flatMap((poly) => poly.map(decodeRing)),
+    land: file.country.flatMap((poly) => poly.map(toMercatorRing)),
+    regions: file.regions.map((geometry) => geometry.flatMap((poly) => poly.map(toMercatorRing))),
     places: file.places.map(([lon, lat, label, owner]) => { const [E, N] = latLonToLaea(lat, lon); return { lat, lon, label, owner, E, N }; }),
   };
 }

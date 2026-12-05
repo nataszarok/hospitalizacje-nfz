@@ -65,13 +65,20 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
       const bounds = L.latLngBounds(d.base.country.flat());
       // Górny margines 44 px: kontrolki w rogach mapy nie zasłaniają kraju (wąska mapa na telefonie).
       const fit = () => map.fitBounds(bounds, { paddingTopLeft: [6, 44], paddingBottomRight: [6, 6], animate: false });
-      const lock = () => { map.setMinZoom(0); map.setMaxBounds(undefined as unknown as Leaflet.LatLngBounds); fit(); map.setMinZoom(map.getZoom()); map.setMaxBounds(bounds.pad(0.06)); };
+      // `locking`: dopasowanie zgłasza `moveend`, gdy najmniejsze przybliżenie jest jeszcze zdjęte — to nie jest widok użytkownika.
+      let locking = false;
+      const lock = () => {
+        locking = true;
+        map.setMinZoom(0); map.setMaxBounds(undefined as unknown as Leaflet.LatLngBounds); fit(); map.setMinZoom(map.getZoom()); map.setMaxBounds(bounds.pad(0.06));
+        locking = false;
+      };
       // Najmniejsze przybliżenie = cała Polska przy obecnym rozmiarze mapy. Po zmianie rozmiaru (telefon: pierwszy pomiar
       // bywa przed ułożeniem strony, obrót ekranu) liczymy je od nowa; widok użytkownika zostaje.
-      const relock = () => {
-        const view = dataRef.current.state.view;
+      // `view`: widok użytkownika sprzed zmiany rozmiaru (invalidateSize sam przesuwa mapę i zgłasza nowy widok).
+      const relock = (view: WardMapView | null) => {
         lock();
         if (view) map.setView([view.lat, view.lon], Math.max(view.zoom, map.getMinZoom()), { animate: false });
+        else viewRef.current(null);
       };
       lock();
       const start = d.state.view;
@@ -84,11 +91,11 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
       const grid = { redraw: () => drawGrid(L, map, canvas, dataRef.current) };
       map.on("moveend zoomend resize", grid.redraw);
       map.on("zoomstart", () => { canvas.style.opacity = "0"; });
-      // Poza Polską biel (maska: świat minus kontur kraju), kontur grafitem.
+      // Poza Polską biel (maska: świat minus kontur kraju), bez obrysu — jak mapa katalogu `/szpitale`.
       map.createPane("mask").style.zIndex = "460";
       map.getPane("mask")!.style.pointerEvents = "none";
       L.polygon([[[85, -180], [85, 180], [-85, 180], [-85, -180]], ...d.base.country], {
-        pane: "mask", renderer: L.svg({ pane: "mask", padding: 2 }), fillColor: CHART_COLORS.background, fillOpacity: 1, color: CHART_COLORS.text, weight: 1.2, interactive: false,
+        pane: "mask", renderer: L.svg({ pane: "mask", padding: 2 }), fillColor: CHART_COLORS.background, fillOpacity: 1, stroke: false, interactive: false,
       }).addTo(map);
       map.createPane("dots").style.zIndex = "470";
       const dots = L.layerGroup().addTo(map);
@@ -124,6 +131,7 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
       map.on("mouseout", () => setHover((h) => (h?.kind === "site" && h.pinned ? h : null)));
       map.on("movestart", () => setHover((h) => (h?.kind === "cell" ? null : h)));
       map.on("moveend", () => {
+        if (locking) return;
         const c = map.getCenter(); const atFit = map.getZoom() <= map.getMinZoom() + 0.01;
         viewRef.current(atFit ? null : { lat: c.lat, lon: c.lng, zoom: map.getZoom() });
       });
@@ -131,8 +139,9 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
       let lastSize = "";
       const observer = new ResizeObserver(() => {
         const size = `${mapRef.current?.clientWidth}x${mapRef.current?.clientHeight}`;
-        map.invalidateSize();
-        if (size !== lastSize) { if (lastSize) relock(); lastSize = size; }
+        const view = dataRef.current.state.view;
+        map.invalidateSize({ pan: false });
+        if (size !== lastSize) { if (lastSize) relock(view); lastSize = size; }
         grid.redraw();
       });
       observer.observe(mapRef.current);
@@ -258,6 +267,8 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   const path = (rings: [number, number][][][]) => { rings.forEach((poly) => poly.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); })); };
   const { reach } = data;
   const colorOf = (v: number) => (reach === null ? TRAVEL_COLORS[bandIndex(v, state.metric)] : v <= reach ? REACH_IN : REACH_OUT);
+  // Ląd bez komórek ludności (lasy, wody śródlądowe): tło kraju jak na mapie katalogu `/szpitale`.
+  ctx.fillStyle = CHART_COLORS.backgroundMuted; ctx.beginPath(); path([base.land]); ctx.fill("evenodd");
   if (state.level === "cell") {
     for (let i = 0; i < base.n; i++) {
       const x0 = X(base.corners[i * 8]), y0 = Y(base.corners[i * 8 + 1]);
@@ -281,6 +292,8 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   }
   ctx.globalAlpha = 0.55; ctx.lineWidth = map.getZoom() >= 8 ? 1.2 : 0.7;
   base.powiaty.forEach((p) => { ctx.beginPath(); path(p.rings); ctx.stroke(); });
-  ctx.globalAlpha = 1;
+  // Granice województw: białe, jak na mapie katalogu `/szpitale`.
+  ctx.globalAlpha = 1; ctx.strokeStyle = CHART_COLORS.background; ctx.lineWidth = map.getZoom() >= 8 ? 3 : 2;
+  base.regions.forEach((rings) => { ctx.beginPath(); path([rings]); ctx.stroke(); });
   canvas.style.opacity = "1";
 }
