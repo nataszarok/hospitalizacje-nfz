@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { InfoTip } from "@/components/InfoTip";
 import { PortalIcon } from "@/components/portal/PortalIcon";
 import styles from "./DataCard.module.css";
 import { EstimateBadge } from "./EstimateBadge";
@@ -11,6 +12,8 @@ export interface DataCardProps {
   kicker: string;
   title: string;
   lead?: ReactNode;
+  /** Objaśnienie wykresu pod ikoną „?” za tytułem (DESIGN.md 6.3, „Dymek objaśnienia”), np. `HelpLines`. */
+  help?: ReactNode;
   children: ReactNode;
   /** Opis pod wykresem: jak czytać wykres i co stoi za liczbami. */
   description?: ReactNode;
@@ -26,11 +29,11 @@ export interface DataCardProps {
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, estimate = true, wide = false, chartAlign = "center", headingLevel = 3 }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, help, children, description, href, cta, source = HOSPITALIZATION_SOURCE, estimate = true, wide = false, chartAlign = "center", headingLevel = 3 }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   return <article className={`${styles.card} ${wide ? styles.wide : ""} ${chartAlign === "start" ? styles.alignStart : ""}`} aria-labelledby={id}>
     <span className={styles.kicker}>{kicker}</span>
-    <Heading id={id} className={styles.title}>{title}</Heading>
+    <Heading id={id} className={styles.title}>{title}{help ? <>{" "}<InfoTip label={help} ariaLabel={`Objaśnienie: ${title}`} /></> : null}</Heading>
     {lead ? <p className={styles.lead}>{lead}</p> : null}
     <div className={`${styles.chart} ${chartAlign === "start" ? styles.chartStart : ""}`}>{children}</div>
     {description ? <div className={styles.description}>{description}</div> : null}

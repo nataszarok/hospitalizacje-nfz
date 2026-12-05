@@ -7,7 +7,6 @@ import explorer from "@/components/explorer/Explorer.module.css";
 import { HelpLines } from "@/components/InfoTip";
 import { defaultRel, hasRelChoice, questionOptions, wardInText, wardOptions, type WardQuestion, type WardQuestionsFile, type WardRel } from "@/lib/wardMap";
 import type { WardMapState } from "@/lib/wardMapUrlState";
-import styles from "./WardMap.module.css";
 
 /** Lista nad arkuszem ustawień na telefonie (`BottomSheet`, z-index 401). */
 const COMBOBOX = { withinPortal: true, shadow: "md", zIndex: 410, hideDetached: false } as const;
@@ -28,8 +27,7 @@ export function relHelp(question: WardQuestion) {
 }
 
 /**
- * Panel mapy oddziałów: oddział i wariant (albo świadczenia), „Gdzie rozliczone”, korki;
- * „Więcej ustawień” (zwinięte): miara, kogo liczymy. Ustawienia inne niż domyślne liczy licznik przy „Więcej ustawień”.
+ * Panel mapy oddziałów: oddział i wariant (albo świadczenia), „Gdzie rozliczone”, korki, miara, kogo liczymy — wszystko widoczne od razu.
  * Jednostka tła (siatka, gminy, powiaty) jest przełącznikiem na mapie.
  */
 export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map" }: {
@@ -43,7 +41,6 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map" }
   const question = questions[state.question];
   const wards = useMemo(() => wardOptions(questions), [questions]);
   const options = questionOptions(questions, question.ward);
-  const changed = [state.metric !== "min", state.who !== "all"].filter(Boolean).length;
   const setQuestion = (pid: string) => setState({ question: pid, rel: defaultRel(questions[pid]) });
 
   return <div className={explorer.sidebarInner} role="region" aria-label="Ustawienia mapy">
@@ -63,23 +60,20 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map" }
     </Section>
 
     <Section title="Dojazd">
+      <Field label="Miara" htmlFor={`${idPrefix}-metric`} help="Czas dojazdu samochodem albo długość najszybszej trasy w kilometrach.">
+        <SegmentedControl id={`${idPrefix}-metric`} fullWidth size="xs" className="mantine-segmented" value={state.metric}
+          onChange={(value) => setState(value === "km" ? { metric: "km", traffic: "free" } : { metric: "min" })}
+          data={[{ value: "min", label: "Czas" }, { value: "km", label: "Km drogą" }]} />
+      </Field>
       <Field label="Korki" htmlFor={`${idPrefix}-traffic`} help="Bez korków: czas przejazdu samochodem przy ruchu swobodnym. Szczyt: szacunek dla godzin szczytu (wolniejsze drogi w miastach i na wjazdach). Przy mierze „km drogą” korki nie mają znaczenia.">
         <SegmentedControl id={`${idPrefix}-traffic`} fullWidth size="xs" className="mantine-segmented" value={state.traffic} disabled={state.metric === "km"}
           onChange={(value) => setState({ traffic: value as WardMapState["traffic"] })}
           data={[{ value: "free", label: "Bez korków" }, { value: "peak", label: "Szczyt" }]} />
       </Field>
-      <details className={styles.more}>
-        <summary>Więcej ustawień{changed ? <span className={styles.moreCount}> · {changed} zmienione</span> : null}</summary>
-        <Field label="Miara" htmlFor={`${idPrefix}-metric`} help="Czas dojazdu samochodem albo długość najszybszej trasy w kilometrach.">
-          <SegmentedControl id={`${idPrefix}-metric`} fullWidth size="xs" className="mantine-segmented" value={state.metric}
-            onChange={(value) => setState(value === "km" ? { metric: "km", traffic: "free" } : { metric: "min" })}
-            data={[{ value: "min", label: "Czas" }, { value: "km", label: "Km drogą" }]} />
-        </Field>
-        <Field label="Kogo liczymy" htmlFor={`${idPrefix}-who`} help="Mieszkańcy: każda osoba ma tę samą wagę. Pacjenci: waga według płci i wieku mieszkańców gminy, tak jak w kraju korzystają z tego oddziału (szacunek).">
-          <SegmentedControl id={`${idPrefix}-who`} fullWidth size="xs" className="mantine-segmented" value={state.who} onChange={(value) => setState({ who: value as WardMapState["who"] })}
-            data={[{ value: "all", label: "Mieszkańcy" }, { value: "pat", label: "Pacjenci" }]} />
-        </Field>
-      </details>
+      <Field label="Kogo liczymy" htmlFor={`${idPrefix}-who`} help="Mieszkańcy: każda osoba ma tę samą wagę. Pacjenci: waga według płci i wieku mieszkańców gminy, tak jak w kraju korzystają z tego oddziału (szacunek).">
+        <SegmentedControl id={`${idPrefix}-who`} fullWidth size="xs" className="mantine-segmented" value={state.who} onChange={(value) => setState({ who: value as WardMapState["who"] })}
+          data={[{ value: "all", label: "Mieszkańcy" }, { value: "pat", label: "Pacjenci" }]} />
+      </Field>
     </Section>
   </div>;
 }

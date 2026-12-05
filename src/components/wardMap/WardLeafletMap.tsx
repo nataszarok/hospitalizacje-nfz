@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { ChartTooltip, TooltipHead, TooltipKeyValue, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
+import { ChartTooltip, TooltipHead, TooltipNote, TooltipSection } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
@@ -63,8 +63,16 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
       const d = dataRef.current;
       const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 5, maxZoom: 15, zoomSnap: 0.25, zoomDelta: 0.5, maxBoundsViscosity: 1 });
       const bounds = L.latLngBounds(d.base.country.flat());
-      const fit = () => map.fitBounds(bounds, { padding: [6, 6], animate: false });
+      // Górny margines 44 px: kontrolki w rogach mapy nie zasłaniają kraju (wąska mapa na telefonie).
+      const fit = () => map.fitBounds(bounds, { paddingTopLeft: [6, 44], paddingBottomRight: [6, 6], animate: false });
       const lock = () => { map.setMinZoom(0); map.setMaxBounds(undefined as unknown as Leaflet.LatLngBounds); fit(); map.setMinZoom(map.getZoom()); map.setMaxBounds(bounds.pad(0.06)); };
+      // Najmniejsze przybliżenie = cała Polska przy obecnym rozmiarze mapy. Po zmianie rozmiaru (telefon: pierwszy pomiar
+      // bywa przed ułożeniem strony, obrót ekranu) liczymy je od nowa; widok użytkownika zostaje.
+      const relock = () => {
+        const view = dataRef.current.state.view;
+        lock();
+        if (view) map.setView([view.lat, view.lon], Math.max(view.zoom, map.getMinZoom()), { animate: false });
+      };
       lock();
       const start = d.state.view;
       if (start) map.setView([start.lat, start.lon], start.zoom, { animate: false });
@@ -120,7 +128,13 @@ export function WardLeafletMap({ data, onViewChange, controls, overlay }: { data
         viewRef.current(atFit ? null : { lat: c.lat, lon: c.lng, zoom: map.getZoom() });
       });
 
-      const observer = new ResizeObserver(() => { map.invalidateSize(); grid.redraw(); });
+      let lastSize = "";
+      const observer = new ResizeObserver(() => {
+        const size = `${mapRef.current?.clientWidth}x${mapRef.current?.clientHeight}`;
+        map.invalidateSize();
+        if (size !== lastSize) { if (lastSize) relock(); lastSize = size; }
+        grid.redraw();
+      });
       observer.observe(mapRef.current);
       leaflet.current = { L, map, grid, redrawDots, fit };
       setReady(true);
@@ -164,17 +178,21 @@ function CellTooltip({ data, cell }: { data: MapData; cell: number }) {
     const a = state.level === "gm" ? summary.gminy[base.gmina[cell]] : summary.powiaty[gmina.powiat];
     return <>
       <TooltipHead title={state.level === "gm" ? gmina.name : powiatLabel(powiat)} context={state.level === "gm" ? powiatLabel(powiat) : null} />
-      <TooltipKeyValue label="Średnio" value={`${number(a.weight ? a.sum / a.weight : 0, 1)} ${unit}`} />
-      <TooltipKeyValue label="Najdalej" value={`${number(a.max)} ${unit}`} />
-      <TooltipKeyValue label={`Ponad ${FAR_LIMIT[state.metric]} ${unit}`} value={`${number(a.weight ? (a.far / a.weight) * 100 : 0, 1)}% ${state.who === "pat" ? "pacjentów" : "mieszkańców"}`} />
+      <TooltipSection rows={[
+        { label: "Średnio", value: `${number(a.weight ? a.sum / a.weight : 0, 1)} ${unit}` },
+        { label: "Najdalej", value: `${number(a.max)} ${unit}` },
+        { label: `Ponad ${FAR_LIMIT[state.metric]} ${unit}`, value: `${number(a.weight ? (a.far / a.weight) * 100 : 0, 1)}% ${state.who === "pat" ? "pacjentów" : "mieszkańców"}` },
+      ]} />
     </>;
   }
   return <>
     <TooltipHead title={gmina.name} context={`${powiatLabel(powiat)} · komórka ${base.size[cell] === 1 ? "500 m" : "1 km"}`} />
-    <TooltipKeyValue label="Do najbliższej" value={`${number(nearest[cell * 4 + 1])} min`} />
-    <TooltipKeyValue label="W szczycie" value={`${number(nearest[cell * 4 + 2])} min`} />
-    <TooltipKeyValue label="Drogą" value={`${number(nearest[cell * 4 + 3])} km`} />
-    <TooltipKeyValue label="Mieszkańcy" value={`ok. ${number(base.population[cell])}`} />
+    <TooltipSection rows={[
+      { label: "Do najbliższej", value: `${number(nearest[cell * 4 + 1])} min` },
+      { label: "W szczycie", value: `${number(nearest[cell * 4 + 2])} min` },
+      { label: "Drogą", value: `${number(nearest[cell * 4 + 3])} km` },
+      { label: "Mieszkańcy", value: `ok. ${number(base.population[cell])}` },
+    ]} />
     {address ? <TooltipNote>Najbliżej: {address}</TooltipNote> : null}
   </>;
 }
@@ -188,12 +206,12 @@ function SiteTooltip({ data, match, site }: { data: MapData; match: WardMatch; s
   const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
-    <TooltipKeyValue label={kocEstimate ? "Porody (szacunek)" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025"} value={number(match.value * share)} />
+    <TooltipSection rows={[{ label: kocEstimate ? "Porody (szacunek)" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(match.value * share) }]} />
     {share < 0.999 ? <TooltipNote>Część placówki pod tym adresem ({number(share * 100)}% według łóżek); cała placówka: {number(match.value)}.</TooltipNote> : null}
     {scope ? <TooltipNote>{scope}</TooltipNote> : null}
     {/* Lista oddziałów: przy pytaniu o oddział — tylko typowe świadczenia oddziału (grupy `tJ`), nie wszystkie hospitalizacje. */}
-    {wards.length ? <><TooltipNote>{question.jLabel ? "Według oddziału szpitala:" : "Typowe świadczenia oddziału według oddziału szpitala:"}</TooltipNote>
-      <TooltipLines lines={wards.map(([ward, count]) => `${wardNames[ward] ?? ward}: ${number(count)}`)} /></> : null}
+    {wards.length ? <TooltipSection title={question.jLabel ? "Według oddziału szpitala" : "Typowe świadczenia według oddziału"}
+      rows={wards.map(([ward, count]) => ({ label: wardNames[ward] ?? ward, value: number(count) }))} /> : null}
     {kind ? <TooltipNote>{kind === 1 ? "Adres szpitala (oddział bez adresu w RPWDL)" : "Punkt miasta (placówka bez adresu w RPWDL)"}</TooltipNote> : null}
     {hospitalHref(owNfz, nip) ? <TooltipNote><HospitalLink owNfz={owNfz} nip={nip}>Karta szpitala →</HospitalLink></TooltipNote> : null}
   </>;

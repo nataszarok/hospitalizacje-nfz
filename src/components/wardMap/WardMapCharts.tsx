@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ChartTooltip, TooltipHead, TooltipKeyValue } from "@/components/ChartTooltip";
+import { ChartTooltip, TooltipHead, TooltipSection } from "@/components/ChartTooltip";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
@@ -74,9 +74,9 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   const limits = TRAVEL_BANDS[metric].map((limit) => Math.min(limit, max));
   const bands = limits.map((hi, k) => { const lo = k ? limits[k - 1] : 0; return { x: xs(lo), w: xs(hi) - xs(lo), color: TRAVEL_COLORS[k] }; });
   // Podpisy serii: przy największym odstępie między liniami (wyższa linia — podpis nad nią, niższa — pod nią).
-  // Podpis idzie w prawo od punktu: pomijamy miejsca, w których zasłoniłby etykietę procentu (na lewo od znacznika) albo wyszedł poza wykres.
+  // Podpis idzie w prawo od punktu: pomijamy miejsca, w których wyszedłby poza wykres.
   const labelSpan = Math.max(...series.map((s) => s.label.length)) * 6.6 + 6;
-  const fits = (k: number) => xs(k * 2) + labelSpan < W - R && !DISTRIBUTION_MARKS[metric].some((m) => xs(m) > xs(k * 2) && xs(m) - 36 < xs(k * 2) + labelSpan);
+  const fits = (k: number) => xs(k * 2) + labelSpan < W - R;
   let gapAt = -1;
   if (other) main.cum.forEach((p, k) => { if (fits(k) && (gapAt < 0 || Math.abs(p - other.cum[k]) > Math.abs(main.cum[gapAt] - other.cum[gapAt]))) gapAt = k; });
   const showLabels = other !== null && gapAt >= 0 && Math.abs(main.cum[gapAt] - other.cum[gapAt]) >= 4;
@@ -88,8 +88,6 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   const setFrom = (clientX: number) => { const v = valueAt(clientX); if (v !== null && v !== reach) onReach(v); };
   const reachShare = reach === null ? 0 : shareWithin(main.cum, reach);
   const reachLabel = reach === null ? "" : `do ${reach} ${unit}: ${percent(reachShare)}`;
-  const labelWidth = reachLabel.length * 6.1 + 12;
-  const labelX = reach === null ? 0 : xs(reach) + labelWidth + 8 > W - R ? xs(reach) - labelWidth - 6 : xs(reach) + 6;
   const summaryText = lines.map((s) => `${s.label}: ${marks.map((m) => `do ${m} ${unit} ${percent(shareWithin(s.cum, m))}`).join(", ")}`).join("; ");
   return <div ref={(node) => { wrapRef.current = node; sizeRef(node); }} className={styles.chartWrap} onMouseLeave={() => setHover(null)}>
     <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={`${styles.chart} ${styles.slider}`} role="slider" tabIndex={0}
@@ -121,16 +119,15 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
         const above = s.cum[gapAt] >= (s === main ? other : main).cum[gapAt];
         return <text key={s.key} x={xs(gapAt * 2) + 6} y={ys(s.cum[gapAt]) + (above ? -8 : 16)} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>;
       }) : null}
-      {marks.map((m) => { const p = shareWithin(main.cum, m); return <g key={m}>
-        <circle cx={xs(m)} cy={ys(p)} r={3.4} fill={CHART_COLORS.background} stroke={CHART_COLORS.data} strokeWidth={1.8} />
-        <text x={xs(m) - 6} y={ys(p) + (p > 92 ? 16 : -8)} textAnchor="end" className={styles.markText}>{number(p)}%</text>
-      </g>; })}
-      {hover && reach === null ? <line x1={xs(hover.k * 2)} x2={xs(hover.k * 2)} y1={T} y2={H - B} stroke={CHART_COLORS.borderStrong} /> : null}
+      {/* Bez liczb na wykresie: wartości obu linii pokazuje dymek (DESIGN.md 6.3). */}
+      {hover && !dragging ? <g pointerEvents="none">
+        {reach === null ? <line x1={xs(hover.k * 2)} x2={xs(hover.k * 2)} y1={T} y2={H - B} stroke={CHART_COLORS.borderStrong} /> : null}
+        {lines.map((s) => <circle key={s.key} cx={xs(hover.k * 2)} cy={ys(s.cum[hover.k])} r={3.4} fill={CHART_COLORS.background}
+          stroke={s === main ? CHART_COLORS.data : CHART_COLORS.dataSoft} strokeWidth={1.8} />)}
+      </g> : null}
       {reach !== null ? <g pointerEvents="none">
         <line x1={xs(reach)} x2={xs(reach)} y1={T} y2={H - B} stroke={CHART_COLORS.dataStrong} strokeWidth={1.6} />
         <circle cx={xs(reach)} cy={ys(reachShare)} r={4.5} fill={CHART_COLORS.dataStrong} />
-        <rect x={labelX} y={T} width={labelWidth} height={18} rx={4} fill={CHART_COLORS.dataStrong} />
-        <text x={labelX + 6} y={T + 13} className={styles.reachText}>{reachLabel}</text>
         <rect x={xs(reach) - 7} y={H - B - 16} width={14} height={16} rx={3} fill={CHART_COLORS.background} stroke={CHART_COLORS.dataStrong} strokeWidth={1.4} />
         <path d={`M${xs(reach) - 2} ${H - B - 12}v8M${xs(reach) + 2} ${H - B - 12}v8`} stroke={CHART_COLORS.dataStrong} strokeWidth={1.2} />
       </g> : null}
@@ -138,12 +135,14 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
         onMouseEnter={(event) => setHover({ k, anchor: elementBox(event.currentTarget) })} />)}
     </svg>
     {hover && !dragging ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar">
-      <TooltipHead title={`Do ${hover.k * 2} ${unit}`} context={label} />
-      {lines.map((s) => <TooltipKeyValue key={s.key} label={s.label} value={percent(s.cum[hover.k])} />)}
+      <TooltipHead title={`Do ${hover.k * 2} ${unit}`} context={`odsetek ${label}`} />
+      <TooltipSection rows={lines.map((s) => ({ label: s.label, value: percent(s.cum[hover.k]) }))} />
     </ChartTooltip> : null}
     <p className={styles.chartHint}>{reach === null
       ? "Kliknij albo przeciągnij po wykresie: mapa pokaże obszar do wybranego czasu."
-      : <>Na mapie: obszar, z którego do najbliższej placówki jest najwyżej {reach} {unit} ({percent(reachShare)} {label}{other ? `, ${main.label.toLowerCase()}` : ""}). <button type="button" className={styles.reachOff} onClick={() => onReach(null)}>Wyłącz próg ×</button></>}</p>
+      : <>Na mapie: obszar, z którego do najbliższej placówki jest najwyżej {reach} {unit} ({lines.length > 1
+        ? lines.map((s) => `${s.label.toLowerCase()} ${percent(shareWithin(s.cum, reach))}`).join(", ") + ` ${label}`
+        : `${percent(reachShare)} ${label}`}). <button type="button" className={styles.reachOff} onClick={() => onReach(null)}>Wyłącz próg ×</button></>}</p>
   </div>;
 }
 

@@ -75,10 +75,18 @@ describe("panel mapy oddziałów", () => {
     expect(help?.textContent).toContain("typowe świadczenia");
   });
 
-  it("km drogą: korki wyłączone; licznik zmienionych ustawień przy „Więcej ustawień”", () => {
+  it("wszystkie ustawienia widoczne od razu (bez „Więcej ustawień”); km drogą: korki wyłączone", () => {
     renderSidebar(state({ metric: "km", who: "pat" }));
     expect(screen.getByTestId("ward-map-traffic")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText(/2 zmienione/)).toBeInTheDocument();
+    expect(screen.getByTestId("ward-map-metric")).toBeVisible();
+    expect(screen.getByTestId("ward-map-who")).toBeVisible();
+    expect(screen.queryByText(/Więcej ustawień/)).toBeNull();
+  });
+
+  it("arkusz na telefonie: własny przedrostek id pól (panel i arkusz są w DOM naraz)", () => {
+    render(<WardMapSidebar files={FILES} state={state()} setState={vi.fn()} idPrefix="ward-map-sheet" />);
+    expect(screen.getByTestId("ward-map-sheet-ward")).toBeInTheDocument();
+    expect(screen.queryByTestId("ward-map-ward")).toBeNull();
   });
 
   it("miara km ustawia ruch bez korków", () => {
@@ -131,6 +139,8 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(container.querySelectorAll("polyline")).toHaveLength(2);
     expect(screen.getByText("Na oddziale")).toBeInTheDocument();
     expect(screen.getByText("Wszystkie")).toBeInTheDocument();
+    // Bez liczb na wykresie: wartości pokazuje dymek.
+    expect([...container.querySelectorAll("svg text")].some((t) => t.textContent?.match(/\d%$/) && !/^(0|25|50|75|100)%$/.test(t.textContent))).toBe(false);
     const bandBars = () => [...container.querySelectorAll("rect")].filter((r) => r.getAttribute("height") === "5").length;
     expect(bandBars()).toBe(5);
     fireEvent.keyDown(slider, { key: "ArrowRight" });

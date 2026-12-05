@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render as baseRender, screen } from "@testing-
 import { MantineProvider } from "@mantine/core";
 import type { ReactNode } from "react";
 import { InfoTip, INFO_TIP_PHONE_QUERY } from "@/components/InfoTip";
+import { DataCard } from "@/components/portal/DataCard";
 
 // Szerokość ekranu w `matchMedia` (jsdom go nie ma): telefon = zapytanie InfoTip spełnione.
 let phone = false;
@@ -51,5 +52,14 @@ describe("InfoTip (DESIGN.md 6.3, dymek objaśnienia)", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Zamknij" })); });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(icon).toHaveFocus();
+  });
+});
+
+describe("DataCard: objaśnienie wykresu pod „?” za tytułem", () => {
+  it("`help` dodaje ikonę „?” w tytule; bez `help` — bez ikony", () => {
+    const { rerender } = render(<DataCard id="c" kicker="K" title="Rozkład" help="Jak czytać wykres" estimate={false}>wykres</DataCard>);
+    expect(screen.getByRole("heading", { level: 3 })).toContainElement(screen.getByRole("button", { name: "Objaśnienie: Rozkład" }));
+    rerender(<MantineProvider><DataCard id="c" kicker="K" title="Rozkład" estimate={false}>wykres</DataCard></MantineProvider>);
+    expect(screen.queryByRole("button", { name: "Objaśnienie: Rozkład" })).toBeNull();
   });
 });

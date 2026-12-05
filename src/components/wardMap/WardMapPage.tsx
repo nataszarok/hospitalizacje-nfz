@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { CardKpis } from "@/components/jgp/CardKpis";
 import explorer from "@/components/explorer/Explorer.module.css";
+import { HelpLines } from "@/components/InfoTip";
 import { DataCard } from "@/components/portal/DataCard";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
@@ -49,8 +50,10 @@ export function WardMapPage() {
   // Próg z suwaka na rozkładzie dojazdu: mapa maluje obszar do progu. Nie trafia do adresu; zapamiętany z miarą (min / km),
   // więc zmiana miary wraca do skali.
   const [reachState, setReachState] = useState<{ metric: WardMapState["metric"]; value: number } | null>(null);
-  // Telefon: panel w arkuszu od dołu (otwiera go pasek ustawień nad mapą).
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // Telefon: panel w arkuszu od dołu (otwiera go pasek ustawień nad mapą). Zmiany w arkuszu to szkic:
+  // strona przelicza się dopiero po „Pokaż wyniki”; zamknięcie bez tego przycisku odrzuca szkic.
+  const [draft, setDraft] = useState<WardMapState | null>(null);
+  const sheetOpen = draft !== null;
 
   useEffect(() => {
     loadWardQuestions().then((loaded) => {
@@ -124,10 +127,13 @@ export function WardMapPage() {
       <section className={explorer.content} aria-label="Mapa i wyniki">
         {question && files && state ? <div className={styles.settingsBar}>
           <span>{settingsSummary(question, state)}</span>
-          <button type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" aria-expanded={sheetOpen}>Ustawienia</button>
+          <button type="button" onClick={() => setDraft(state)} aria-haspopup="dialog" aria-expanded={sheetOpen}>Ustawienia</button>
         </div> : null}
-        {sheetOpen && files && state ? <BottomSheet title="Ustawienia mapy" onClose={() => setSheetOpen(false)}>
-          <WardMapSidebar files={files} state={state} setState={setState} idPrefix="ward-map-sheet" />
+        {draft && files ? <BottomSheet title="Ustawienia mapy" onClose={() => setDraft(null)}>
+          <WardMapSidebar files={files} state={draft} setState={(next) => setDraft((current) => (current ? { ...current, ...next } : current))} idPrefix="ward-map-sheet" />
+          <div className={styles.sheetApply}>
+            <button type="button" onClick={() => { setState(draft); setDraft(null); }}>Pokaż wyniki</button>
+          </div>
         </BottomSheet> : null}
         {question && summary && state ? <>
           <h2 className={styles.question}>{question.label}</h2>
@@ -149,14 +155,22 @@ export function WardMapPage() {
         </div>
         {question && summary && state ? <div className={styles.cards}>
           <DataCard id="ward-map-distribution" kicker="Rozkład dojazdu" title={`Ilu ${who} ma blisko do oddziału: ${wardInText(question)}?`}
-            lead={otherSummary
-              ? <>Odsetek {who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle {unit}, ile na osi poziomej. Dwie linie: tylko szpitale z oddziałem („Na oddziale”) i wszystkie szpitale, które leczą te przypadki („Wszystkie”). Ponad {FAR_LIMIT[state.metric]} {unit}: {percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, {percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.</>
-              : <>Odsetek {who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle {unit}, ile na osi poziomej. Ponad {FAR_LIMIT[state.metric]} {unit} ma {percent(farShare(summary))}.</>}
+            help={<HelpLines lines={[
+              `Odsetek ${who} w Polsce, którzy mają do najbliższej placówki najwyżej tyle ${unit}, ile na osi poziomej.`,
+              ...(otherSummary ? [
+                ["Na oddziale:", "dojazd tylko do szpitali z oddziałem."] as [string, string],
+                ["Wszystkie:", "dojazd do wszystkich szpitali, które leczą te przypadki (także na innym oddziale)."] as [string, string],
+                `Ponad ${FAR_LIMIT[state.metric]} ${unit}: ${percent(farShare(state.rel === "na" ? summary : otherSummary))} na oddziale, ${percent(farShare(state.rel === "na" ? otherSummary : summary))} wszystkie.`,
+              ] : [`Ponad ${FAR_LIMIT[state.metric]} ${unit} ma ${percent(farShare(summary))}.`]),
+            ]} />}
             source={SOURCE} estimate={false} wide>
             <TravelDistributionChart series={series} metric={state.metric} label={state.who === "pat" ? "pacjentów" : "mieszkańców"} reach={reach} onReach={setReach} />
           </DataCard>
           <DataCard id="ward-map-far" kicker="Gdzie najdalej" title={`${rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem`}
-            lead={<>Średnia ważona {state.who === "pat" ? "oczekiwanymi pacjentami" : "ludnością"}. Najbliższa placówka może być w innym województwie: ranking nie patrzy na granice.</>}
+            help={<HelpLines lines={[
+              `Średni czas (albo km) do najbliższej placówki, ważony ${state.who === "pat" ? "oczekiwanymi pacjentami" : "ludnością"}.`,
+              "Najbliższa placówka może być w innym województwie: ranking nie patrzy na granice.",
+            ]} />}
             source={SOURCE} estimate={false} wide chartAlign="start">
             <FarthestUnitsTable rows={ranking} level={rankingLevel} metric={state.metric} who={state.who} />
           </DataCard>

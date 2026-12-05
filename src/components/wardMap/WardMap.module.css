@@ -241,15 +241,10 @@
   touch-action: pan-y;
 }
 
+/* Bez ramki fokusu: kliknięcie wykresu nie podświetla go. Stan suwaka widać po linii progu i podpisie pod wykresem. */
+.slider:focus,
 .slider:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.reachText {
-  fill: var(--color-surface);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
+  outline: none;
 }
 
 .chartHint {
@@ -299,12 +294,6 @@
 .reachOff:hover {
   border-color: var(--color-border-strong);
   color: var(--color-text);
-}
-
-.markText {
-  fill: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
 }
 
 .table {
@@ -378,29 +367,12 @@
   }
 }
 
-/* Panel. */
-.more {
-  margin-top: 12px;
-}
-
-.more summary {
-  margin-bottom: 10px;
-  color: var(--color-text);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.moreCount {
-  color: var(--color-text-tertiary);
-  font-weight: var(--fw-regular);
-}
-
 @media (max-width: 640px) {
+  /* Wysokość według szerokości: cała Polska bez pustego pasa pod krajem. */
   .map,
   .mapPlaceholder {
-    height: 62vh;
-    min-height: 360px;
+    height: min(62vh, 105vw);
+    min-height: 340px;
   }
 
   .legend {
@@ -408,3 +380,28 @@
   }
 }
 
+
+/* Arkusz ustawień na telefonie: „Pokaż wyniki” przyklejone do dołu arkusza (cel dotyku 44 px, DESIGN.md 7.2). */
+.sheetApply {
+  position: sticky;
+  bottom: -16px;
+  margin: 12px 0 -16px;
+  padding: 10px 0 16px;
+  background: var(--color-background);
+}
+
+.sheetApply button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  color: #fff;
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.sheetApply button:hover {
+  background: var(--color-primary-hover);
+}
