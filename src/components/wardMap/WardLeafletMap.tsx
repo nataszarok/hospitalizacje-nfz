@@ -64,13 +64,14 @@ export function WardLeafletMap({ data, onViewChange, overlay }: { data: MapData;
       // Drobny krok przybliżenia (0,05): dopasowanie do kraju nie zaokrągla w dół o ćwierć poziomu (pusty pas wokół kraju).
       const map = L.map(mapRef.current, { zoomControl: false, attributionControl: false, preferCanvas: true, minZoom: 5, maxZoom: 15, zoomSnap: 0.05, zoomDelta: 0.5, maxBoundsViscosity: 1 });
       const bounds = L.latLngBounds(d.base.country.flat());
-      // Kraj wypełnia mapę (wymiary mapy w proporcjach kraju, WardMap.module.css); przyciski stoją w pustym rogu.
+      // Cała Polska: kraj w tej samej wielkości i miejscu co mapa katalogu (wysokość mapy jak w katalogu, WardMap.module.css);
+      // mapa ma szerokość kolumny, więc po przybliżeniu wypełnia całą kolumnę. Granice przesuwania = widok całej Polski.
       const fit = () => map.fitBounds(bounds, { padding: [6, 6], animate: false });
       // `locking`: dopasowanie zgłasza `moveend`, gdy najmniejsze przybliżenie jest jeszcze zdjęte — to nie jest widok użytkownika.
       let locking = false;
       const lock = () => {
         locking = true;
-        map.setMinZoom(0); map.setMaxBounds(undefined as unknown as Leaflet.LatLngBounds); fit(); map.setMinZoom(map.getZoom()); map.setMaxBounds(bounds.pad(0.06));
+        map.setMinZoom(0); map.setMaxBounds(undefined as unknown as Leaflet.LatLngBounds); fit(); map.setMinZoom(map.getZoom()); map.setMaxBounds(map.getBounds().pad(0.02));
         locking = false;
       };
       // Najmniejsze przybliżenie = cała Polska przy obecnym rozmiarze mapy. Po zmianie rozmiaru (telefon: pierwszy pomiar
@@ -285,15 +286,16 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
       ctx.fillStyle = colorOf(a.sum / a.weight); ctx.beginPath(); path(unit.rings); ctx.fill("evenodd");
     });
   }
-  ctx.lineJoin = "round"; ctx.strokeStyle = CHART_COLORS.textSecondary;
+  // Granice jak na mapie katalogu `/szpitale`: białe (kolor karty), grubość według rangi — gminy, powiaty, województwa.
+  // Bez przezroczystości: na mapie są tylko kolory z palety (DESIGN.md 2).
+  ctx.lineJoin = "round"; ctx.strokeStyle = CHART_COLORS.background;
   if (map.getZoom() >= 9 || (state.level as WardLevel) === "gm") {
-    ctx.globalAlpha = 0.35; ctx.lineWidth = 0.6;
+    ctx.lineWidth = 0.5;
     base.gminy.forEach((g) => { ctx.beginPath(); path(g.rings); ctx.stroke(); });
   }
-  ctx.globalAlpha = 0.55; ctx.lineWidth = map.getZoom() >= 8 ? 1.2 : 0.7;
+  ctx.lineWidth = map.getZoom() >= 8 ? 1.4 : 0.8;
   base.powiaty.forEach((p) => { ctx.beginPath(); path(p.rings); ctx.stroke(); });
-  // Granice województw: białe, jak na mapie katalogu `/szpitale`.
-  ctx.globalAlpha = 1; ctx.strokeStyle = CHART_COLORS.background; ctx.lineWidth = map.getZoom() >= 8 ? 3 : 2;
+  ctx.lineWidth = map.getZoom() >= 8 ? 3 : 2;
   base.regions.forEach((rings) => { ctx.beginPath(); path([rings]); ctx.stroke(); });
   canvas.style.opacity = "1";
 }

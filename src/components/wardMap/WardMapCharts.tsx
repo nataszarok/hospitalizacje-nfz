@@ -112,7 +112,7 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
       <line x1={xs(far)} x2={xs(far)} y1={T} y2={H - B} stroke={CHART_COLORS.textSecondary} strokeDasharray="1 3" />
       {/* Podpis progu przy osi: linia rozkładu na tym progu jest zwykle wysoko. */}
       <text x={xs(far) + 4} y={ys(0) - 6} className={styles.axisText}>{far} {unit}</text>
-      <polygon points={`${xs(0)},${ys(0)} ${pointsOf(main.cum)} ${xs(max)},${ys(0)}`} fill={CHART_COLORS.dataFaint} opacity={0.6} />
+      <polygon points={`${xs(0)},${ys(0)} ${pointsOf(main.cum)} ${xs(max)},${ys(0)}`} fill={CHART_COLORS.dataFaint} />
       {other ? <polyline points={pointsOf(other.cum)} fill="none" stroke={CHART_COLORS.dataSoft} strokeWidth={2} strokeDasharray="5 3" strokeLinejoin="round" /> : null}
       <polyline points={pointsOf(main.cum)} fill="none" stroke={CHART_COLORS.data} strokeWidth={2.2} strokeLinejoin="round" />
       {showLabels && other ? [main, other].map((s) => {

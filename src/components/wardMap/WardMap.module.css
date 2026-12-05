@@ -163,7 +163,7 @@
 
 .focus .map,
 .focus .mapPlaceholder {
-  max-width: max(320px, calc((100vh - 170px) * 1000 / 946));
+  height: min(94.6cqw, max(302.72px, calc(100vh - 170px)));
 }
 
 /* Proporcje kolumn jak katalog `/szpitale`: mapa 3/4, lista 1/4. */
@@ -175,6 +175,7 @@
 
 .mapColumn {
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* Lista od poziomu tytułu do dolnej krawędzi mapy: wysokość wyznacza kolumna mapy; lista pokazuje tylko całe wiersze, które się mieszczą. */
@@ -287,26 +288,18 @@
   }
 }
 
-/* Szerokość jak mapa (wyśrodkowana w kolumnie): legenda w rogu leży w rogu mapy. */
 .mapWrap {
   position: relative;
   width: 100%;
-  max-width: max(320px, calc((100vh - 200px) * 1000 / 946));
-  margin: 0 auto;
 }
 
-.focus .mapWrap {
-  max-width: max(320px, calc((100vh - 170px) * 1000 / 946));
-}
-
-/* Wielkość i miejsce jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.map`): szerokość kolumny, w pionie mieści się
-   w oknie (przy niskim oknie węższa), wyśrodkowana. Proporcje kraju, więc kraj wypełnia mapę. */
+/* Wysokość jak mapa katalogu `/szpitale` (HospitalCatalog.module.css, `.map`: szerokość kolumny albo okna, proporcje 1000 : 946),
+   szerokość — cała kolumna. Cała Polska ma więc tę samą wielkość i miejsce co w katalogu (wyśrodkowana), a po przybliżeniu
+   mapa wypełnia całą kolumnę. `cqw` = szerokość kolumny mapy (`.mapColumn`, kontener). */
 .map,
 .mapPlaceholder {
   width: 100%;
-  max-width: max(320px, calc((100vh - 200px) * 1000 / 946));
-  margin: 0 auto;
-  aspect-ratio: 1000 / 946;
+  height: min(94.6cqw, max(302.72px, calc(100vh - 200px)));
 }
 
 .map {
@@ -329,11 +322,11 @@
   pointer-events: none;
 }
 
-/* Legenda w lewym dolnym rogu mapy (tam mapa kraju jest pusta). Wrapper mapy ma szerokość mapy, więc róg to róg mapy. */
+/* Legenda w lewym dolnym rogu mapy, przy lewej krawędzi kolumny (tam mapa kraju jest pusta). */
 .mapOverlay {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
+  bottom: 0;
+  left: 0;
   z-index: 1;
   max-width: min(250px, 45%);
 }
@@ -343,7 +336,8 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: var(--radius-control);
-  background: rgba(255, 255, 255, .9);
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
   font-size: var(--fs-xs);
 }
 
@@ -387,12 +381,6 @@
 .zoomBar button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -2px;
-}
-
-.map :global(.leaflet-control-attribution) {
-  background: rgba(255, 255, 255, .85);
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-2xs);
 }
 
 /* Legenda pod mapą. */
@@ -610,7 +598,7 @@
   border: 0;
   border-radius: var(--radius-control);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-background);
   font: inherit;
   font-weight: var(--fw-semibold);
   cursor: pointer;

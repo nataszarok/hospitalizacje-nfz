@@ -201,3 +201,12 @@ describe("pasek ustawień nad mapą (telefon)", () => {
     expect(settingsSummary(QUESTIONS.ortopedia_dzieci, state({ question: "ortopedia_dzieci", metric: "km" }))).toBe("Chirurgia urazowo-ortopedyczna · Dla dzieci · km drogą");
   });
 });
+
+describe("kolory mapy oddziałów", () => {
+  it("tylko kolory z palety DESIGN.md: zasięg = skrajne stopnie skali dojazdu, kropki = błękity danych i biel", async () => {
+    const { REACH_IN, REACH_OUT, DOT_FILL } = await import("@/components/wardMap/wardMapColors");
+    const { CHART_COLORS, TRAVEL_COLORS } = await import("@/lib/chartPalette");
+    expect([REACH_IN, REACH_OUT]).toEqual([TRAVEL_COLORS[0], TRAVEL_COLORS[4]]);
+    expect(Object.values(DOT_FILL).every((color) => Object.values(CHART_COLORS).includes(color as never))).toBe(true);
+  });
+});
