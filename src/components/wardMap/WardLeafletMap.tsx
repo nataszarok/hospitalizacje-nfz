@@ -293,9 +293,10 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
     ctx.lineWidth = 0.5;
     base.gminy.forEach((g) => { ctx.beginPath(); path(g.rings); ctx.stroke(); });
   }
-  ctx.lineWidth = map.getZoom() >= 8 ? 1.4 : 0.8;
+  ctx.lineWidth = map.getZoom() >= 8 ? 1 : 0.6;
   base.powiaty.forEach((p) => { ctx.beginPath(); path(p.rings); ctx.stroke(); });
-  ctx.lineWidth = map.getZoom() >= 8 ? 3 : 2;
+  // Województwa tylko trochę grubsze niż powiaty: orientacja, nie podział mapy (tło dojazdu jest ważniejsze).
+  ctx.lineWidth = map.getZoom() >= 8 ? 1.6 : 1.1;
   base.regions.forEach((rings) => { ctx.beginPath(); path([rings]); ctx.stroke(); });
   canvas.style.opacity = "1";
 }

@@ -76,10 +76,12 @@ describe("panel mapy oddziałów", () => {
   });
 
   it("wszystkie ustawienia widoczne od razu (bez „Więcej ustawień”); km drogą: korki wyłączone", () => {
-    renderSidebar(state({ metric: "km", who: "pat" }));
+    renderSidebar(state({ metric: "km" }));
     expect(screen.getByTestId("ward-map-traffic")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByTestId("ward-map-metric")).toBeVisible();
-    expect(screen.getByTestId("ward-map-who")).toBeVisible();
+    // Bez „Kogo liczymy”: mapa liczy zawsze pacjentów.
+    expect(screen.queryByTestId("ward-map-who")).toBeNull();
+    expect(screen.queryByText("Kogo liczymy")).toBeNull();
     expect(screen.queryByText(/Więcej ustawień/)).toBeNull();
   });
 
@@ -87,14 +89,14 @@ describe("panel mapy oddziałów", () => {
     const setState = vi.fn();
     const { rerender } = render(<WardMapSidebar files={FILES} state={state()} setState={setState} layout="bar" />);
     expect(screen.getByRole("button", { name: "Przywróć domyślne" })).toBeDisabled();
-    expect(screen.getByTestId("ward-map-who")).toBeInTheDocument();
+    expect(screen.getByTestId("ward-map-rel")).toBeInTheDocument();
     // Miara i korki są w linii tytułu karty mapy (`WardTravelControls`), nie w pasku.
     expect(screen.queryByTestId("ward-map-metric")).toBeNull();
     expect(screen.queryByTestId("ward-map-traffic")).toBeNull();
-    rerender(<WardMapSidebar files={FILES} state={state({ question: "ortopedia", who: "pat" })} setState={setState} layout="bar" />);
+    rerender(<WardMapSidebar files={FILES} state={state({ question: "ortopedia", traffic: "peak" })} setState={setState} layout="bar" />);
     fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
     const defaults = defaultWardMapState(QUESTIONS);
-    expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free", who: "all" });
+    expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free" });
   });
 
   it("pasek: przyciski z `actions` na końcu linii, po „Przywróć domyślne” (np. pełny ekran)", () => {
@@ -182,6 +184,24 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(onReach).toHaveBeenLastCalledWith(null);
     fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
     expect(onReach).toHaveBeenCalledTimes(3);
+  });
+
+  it("rozkład w pionie (kolumna obok mapy): minuty w dół, strzałka w dół wydłuża próg, pasek skali pionowy", () => {
+    const na = new Float64Array(DISTRIBUTION_BINS + 1); na[4] = 50; na[27] = 50;
+    const series: DistributionSeries[] = [{ key: "na", label: "Na oddziale", histogram: na, main: true }];
+    const onReach = vi.fn();
+    const { container } = render(<TravelDistributionChart series={series} metric="min" label="pacjentów" reach={null} onReach={onReach} orientation="vertical" />);
+    const slider = screen.getByRole("slider");
+    expect(slider).toHaveAttribute("aria-orientation", "vertical");
+    // Pasek skali tła wzdłuż osi minut: pionowe prostokąty szerokości 5.
+    expect([...container.querySelectorAll("rect")].filter((r) => r.getAttribute("width") === "5")).toHaveLength(5);
+    // Oś minut: 0 u góry, 90+ na dole.
+    const minuteY = (text: string) => Number([...container.querySelectorAll("svg text")].find((t) => t.textContent === text)?.getAttribute("y"));
+    expect(minuteY("0")).toBeLessThan(minuteY("90+"));
+    fireEvent.keyDown(slider, { key: "ArrowDown" });
+    expect(onReach).toHaveBeenLastCalledWith(46);
+    fireEvent.keyDown(slider, { key: "ArrowUp" });
+    expect(onReach).toHaveBeenLastCalledWith(44);
   });
 
   it("ranking obok mapy: nazwa z województwem i odsetkiem ponad próg, średni dojazd", () => {

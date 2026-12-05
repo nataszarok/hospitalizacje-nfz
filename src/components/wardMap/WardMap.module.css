@@ -178,7 +178,7 @@
   container-type: inline-size;
 }
 
-/* Lista od poziomu tytułu do dolnej krawędzi mapy: wysokość wyznacza kolumna mapy; lista pokazuje tylko całe wiersze, które się mieszczą. */
+/* Rozkład dojazdu od poziomu tytułu do dolnej krawędzi mapy: wysokość wyznacza kolumna mapy, wykres wypełnia resztę. */
 .mapSide {
   position: relative;
   min-width: 0;
@@ -191,27 +191,25 @@
   flex-direction: column;
 }
 
-.sideListFit {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
 
-/* Rozkład dojazdu pod mapą, w tej samej kolumnie. */
-.distribution {
+/* Ranking „Gdzie najdalej” pod mapą i rozkładem: wiersze w kolumnach, kolejność w dół kolumn. */
+.ranking {
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-border-subtle);
 }
 
-.distribution h3 {
-  margin: 0 0 6px;
-  color: var(--color-heading);
-  font-size: var(--fs-lg);
+.ranking .sideList {
+  columns: 3 240px;
+  column-gap: 32px;
 }
 
-.mapSide h3 {
+.ranking .sideList li {
+  break-inside: avoid;
+}
+
+.mapSide h3,
+.ranking h3 {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -283,9 +281,6 @@
     position: static;
   }
 
-  .sideListFit {
-    overflow: visible;
-  }
 }
 
 .mapWrap {
@@ -448,6 +443,26 @@
 .chartWrap {
   position: relative;
   width: 100%;
+}
+
+/* Wykres pionowy w kolumnie obok mapy: wypełnia wysokość kolumny (pod tytułem i opisem), podpis pod nim. */
+.chartWrapVertical {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chartBox {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.chart.chartVertical {
+  position: absolute;
+  inset: 0;
+  height: 100%;
 }
 
 .chart {

@@ -23,12 +23,13 @@ const REL_PARAM: Record<WardRel, string> = { na: "na", all: "wszystkie" };
 
 export function defaultWardMapState(questions: Record<string, WardQuestion>): WardMapState {
   const question = questions[DEFAULT_WARD_QUESTION] ? DEFAULT_WARD_QUESTION : Object.keys(questions)[0];
-  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "all", level: "cell", view: null };
+  // Mapa liczy zawsze oczekiwanych pacjentów (waga według płci i wieku mieszkańców); bez wyboru w panelu.
+  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "pat", level: "cell", view: null };
 }
 
 /**
  * Stan z adresu: `oddzial` (adres oddziału), `wariant` (np. dzieci), `swiadczenia` (pytanie o grupy JGP), `gdzie`
- * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `kto=pacjenci`, `jednostka=gminy|powiaty`,
+ * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `jednostka=gminy|powiaty`,
  * `mapa=szer,dł,przybliżenie`. Nieznane wartości = domyślne.
  */
 export function parseWardMapState(params: URLSearchParams, questions: Record<string, WardQuestion>): WardMapState {
@@ -47,7 +48,7 @@ export function parseWardMapState(params: URLSearchParams, questions: Record<str
   if (rel && (q.jLabel || q.tJ?.length)) state.rel = rel;
   if (params.get("miara") === "km") state.metric = "km";
   if (params.get("korki") === "szczyt" && state.metric === "min") state.traffic = "peak";
-  if (params.get("kto") === "pacjenci") state.who = "pat";
+  // Dawny parametr `kto` (mieszkańcy / pacjenci) pomijamy: liczymy zawsze pacjentów.
   const level = params.get("jednostka");
   if (level === "gminy") state.level = "gm";
   if (level === "powiaty") state.level = "pw";
@@ -68,7 +69,6 @@ export function wardMapSearchParams(state: WardMapState, questions: Record<strin
   if (state.rel !== defaultRel(q)) params.set("gdzie", REL_PARAM[state.rel]);
   if (state.metric === "km") params.set("miara", "km");
   if (state.traffic === "peak" && state.metric === "min") params.set("korki", "szczyt");
-  if (state.who === "pat") params.set("kto", "pacjenci");
   if (state.level !== "cell") params.set("jednostka", state.level === "gm" ? "gminy" : "powiaty");
   if (state.view) params.set("mapa", `${state.view.lat.toFixed(2)},${state.view.lon.toFixed(2)},${Math.round(state.view.zoom * 4) / 4}`);
   return params;

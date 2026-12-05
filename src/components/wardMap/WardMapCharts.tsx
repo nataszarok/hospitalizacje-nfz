@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipSection } from "@/components/ChartTooltip";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
@@ -47,93 +47,130 @@ export function WardMapLegend({ question, state, reach, onClearReach }: { questi
 export interface DistributionSeries { key: string; label: string; histogram: ArrayLike<number>; main: boolean }
 
 /**
- * Rozkład skumulowany: odsetek mieszkańców (pacjentów), którzy mają do najbliższej placówki najwyżej x min (km).
- * Dwie serie (np. „Na oddziale” i „Wszystkie”): wybrana — ciągła z kropkami na progach skali tła, druga — przerywana, jaśniejsza.
- * Podpisy serii stoją tam, gdzie linie są najdalej od siebie (bez osobnej legendy). Pasek skali tła pod osią.
+ * Rozkład skumulowany: odsetek pacjentów (mieszkańców), którzy mają do najbliższej placówki najwyżej x min (km).
+ * Dwie serie (np. „Na oddziale” i „Wszystkie”): wybrana — ciągła z wypełnieniem, druga — przerywana, jaśniejsza.
+ * Podpisy serii stoją tam, gdzie linie są najdalej od siebie (bez osobnej legendy). Pasek skali tła wzdłuż osi minut.
  * Suwak: kliknięcie albo przeciągnięcie po wykresie (strzałki na klawiaturze, Esc kasuje) ustawia próg `reach`;
  * mapa maluje wtedy obszar do progu (`WardLeafletMap`), a pasek skali znika (mapa nie pokazuje wtedy skali).
+ * `orientation="vertical"`: minuty w dół (0 u góry), odsetek w prawo — w kolumnie obok mapy; wysokość = wysokość kontenera.
  */
-export function TravelDistributionChart({ series, metric, label, reach, onReach }: {
+export function TravelDistributionChart({ series, metric, label, reach, onReach, orientation = "horizontal" }: {
   series: DistributionSeries[]; metric: WardMetric; label: string; reach: number | null; onReach: (value: number | null) => void;
+  orientation?: "horizontal" | "vertical";
 }) {
+  const vertical = orientation === "vertical";
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [dragging, setDragging] = useState(false);
   const [hover, setHover] = useState<{ k: number; anchor: Box } | null>(null);
-  // Szerokość rysunku = szerokość karty: na telefonie napisy mają ten sam rozmiar co na komputerze.
-  const { ref: sizeRef, width } = useElementWidth();
-  const W = width ? Math.max(300, width) : 640, H = W < 520 ? 220 : 170, L = 44, R = 14, T = 12, B = 38;
+  // Wymiary rysunku = wymiary miejsca na wykres: napisy mają ten sam rozmiar na każdym ekranie.
+  const { ref: sizeRef, width, height } = useElementWidth();
+  const W = vertical ? Math.max(220, width || 300) : width ? Math.max(300, width) : 640;
+  const H = vertical ? Math.max(300, height || 420) : W < 520 ? 220 : 170;
+  const [L, R, T, B] = vertical ? [44, 16, 24, 22] : [44, 14, 12, 38];
   const max = DISTRIBUTION_BINS * 2; const unit = travelUnit(metric); const far = FAR_LIMIT[metric];
-  const xs = (v: number) => L + (Math.min(v, max) / max) * (W - L - R);
-  const ys = (p: number) => T + (H - T - B) * (1 - p / 100);
+  // Oś minut (mv) i oś odsetka (mp); punkt (minuty, odsetek) → [x, y] w obu kierunkach.
+  const mv = (v: number) => (vertical ? T + (Math.min(v, max) / max) * (H - T - B) : L + (Math.min(v, max) / max) * (W - L - R));
+  const mp = (p: number) => (vertical ? L + (W - L - R) * (p / 100) : T + (H - T - B) * (1 - p / 100));
+  const pt = (v: number, p: number): [number, number] => (vertical ? [mp(p), mv(v)] : [mv(v), mp(p)]);
+  const seg = (a: [number, number], b: [number, number]) => ({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] });
   const lines = series.map((s) => ({ ...s, cum: cumulativeShares(s.histogram) }));
   const main = lines.find((s) => s.main) ?? lines[0];
   const other = lines.find((s) => s !== main) ?? null;
-  const pointsOf = (cum: number[]) => cum.map((p, k) => `${xs(k * 2).toFixed(1)},${ys(p).toFixed(1)}`).join(" ");
+  const pointsOf = (cum: number[]) => cum.map((p, k) => pt(k * 2, p).map((c) => c.toFixed(1)).join(",")).join(" ");
   const marks = DISTRIBUTION_MARKS[metric];
   const limits = TRAVEL_BANDS[metric].map((limit) => Math.min(limit, max));
-  const bands = limits.map((hi, k) => { const lo = k ? limits[k - 1] : 0; return { x: xs(lo), w: xs(hi) - xs(lo), color: TRAVEL_COLORS[k] }; });
-  // Podpisy serii: przy największym odstępie między liniami (wyższa linia — podpis nad nią, niższa — pod nią).
-  // Podpis idzie w prawo od punktu: pomijamy miejsca, w których wyszedłby poza wykres.
+  const bands = limits.map((hi, k) => ({ lo: mv(k ? limits[k - 1] : 0), hi: mv(hi), color: TRAVEL_COLORS[k] }));
+  // Podpisy serii: przy największym odstępie między liniami. Poziomo — nad wyższą i pod niższą linią, w prawo od punktu;
+  // pionowo — na prawo od linii z większym odsetkiem i na lewo od drugiej. Pomijamy miejsca, w których podpis wyszedłby poza wykres.
   const labelSpan = Math.max(...series.map((s) => s.label.length)) * 6.6 + 6;
-  const fits = (k: number) => xs(k * 2) + labelSpan < W - R;
+  const fits = (k: number) => {
+    if (!vertical) return mv(k * 2) + labelSpan < W - R;
+    if (!other) return false;
+    const hi = Math.max(main.cum[k], other.cum[k]), lo = Math.min(main.cum[k], other.cum[k]);
+    return mp(hi) + labelSpan < W - R && mp(lo) - labelSpan > L && mv(k * 2) > T + 12;
+  };
   let gapAt = -1;
   if (other) main.cum.forEach((p, k) => { if (fits(k) && (gapAt < 0 || Math.abs(p - other.cum[k]) > Math.abs(main.cum[gapAt] - other.cum[gapAt]))) gapAt = k; });
   const showLabels = other !== null && gapAt >= 0 && Math.abs(main.cum[gapAt] - other.cum[gapAt]) >= 4;
-  const valueAt = (clientX: number) => {
-    const box = svgRef.current?.getBoundingClientRect(); if (!box?.width) return null;
-    const x = ((clientX - box.left) / box.width) * W;
-    return Math.max(1, Math.min(max, Math.round(((x - L) / (W - L - R)) * max)));
+  const valueAt = (clientX: number, clientY: number) => {
+    const box = svgRef.current?.getBoundingClientRect(); if (!box?.width || !box.height) return null;
+    const frac = vertical ? ((((clientY - box.top) / box.height) * H) - T) / (H - T - B) : ((((clientX - box.left) / box.width) * W) - L) / (W - L - R);
+    return Math.max(1, Math.min(max, Math.round(frac * max)));
   };
-  const setFrom = (clientX: number) => { const v = valueAt(clientX); if (v !== null && v !== reach) onReach(v); };
+  const setFrom = (clientX: number, clientY: number) => { const v = valueAt(clientX, clientY); if (v !== null && v !== reach) onReach(v); };
   const reachShare = reach === null ? 0 : shareWithin(main.cum, reach);
   const reachLabel = reach === null ? "" : `do ${reach} ${unit}: ${percent(reachShare)}`;
   const summaryText = lines.map((s) => `${s.label}: ${marks.map((m) => `do ${m} ${unit} ${percent(shareWithin(s.cum, m))}`).join(", ")}`).join("; ");
-  return <div ref={(node) => { wrapRef.current = node; sizeRef(node); }} className={styles.chartWrap} onMouseLeave={() => setHover(null)}>
-    <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={`${styles.chart} ${styles.slider}`} role="slider" tabIndex={0}
-      aria-label={`Próg dojazdu: mapa pokaże obszar do wybranego czasu. Rozkład skumulowany (${label}). ${summaryText}.`}
-      aria-valuemin={1} aria-valuemax={max} aria-valuenow={reach ?? undefined} aria-valuetext={reach === null ? "brak progu" : reachLabel}
-      onPointerDown={(event) => { setDragging(true); event.currentTarget.setPointerCapture?.(event.pointerId); setFrom(event.clientX); }}
-      onPointerMove={(event) => { if (dragging) setFrom(event.clientX); }}
-      onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)}
-      onKeyDown={(event) => {
-        const step = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
-        if (step) { event.preventDefault(); onReach(Math.max(1, Math.min(max, (reach ?? far) + step))); }
-        else if (event.key === "Escape" && reach !== null) onReach(null);
-      }}>
-      {[0, 25, 50, 75, 100].map((p) => <g key={p}>
-        <line x1={L} x2={W - R} y1={ys(p)} y2={ys(p)} stroke={CHART_COLORS.grid} />
-        <text x={L - 6} y={ys(p) + 4} textAnchor="end" className={styles.axisText}>{p}%</text>
-      </g>)}
-      <line x1={L} x2={W - R} y1={ys(0)} y2={ys(0)} stroke={CHART_COLORS.borderStrong} strokeWidth={1.5} />
-      {reach === null ? bands.map((band, k) => <rect key={k} x={band.x} y={H - B + 4} width={band.w} height={5} fill={band.color} />) : null}
-      {Array.from({ length: max / 10 + 1 }, (_, k) => k * 10).map((v) => <text key={v} x={xs(v)} y={H - B + 22} textAnchor="middle" className={styles.axisText}>{v === max ? `${v}+` : v}</text>)}
-      <text x={W - R} y={H - 2} textAnchor="end" className={styles.axisText}>{unit} do najbliższej placówki</text>
-      <line x1={xs(far)} x2={xs(far)} y1={T} y2={H - B} stroke={CHART_COLORS.textSecondary} strokeDasharray="1 3" />
-      {/* Podpis progu przy osi: linia rozkładu na tym progu jest zwykle wysoko. */}
-      <text x={xs(far) + 4} y={ys(0) - 6} className={styles.axisText}>{far} {unit}</text>
-      <polygon points={`${xs(0)},${ys(0)} ${pointsOf(main.cum)} ${xs(max)},${ys(0)}`} fill={CHART_COLORS.dataFaint} />
-      {other ? <polyline points={pointsOf(other.cum)} fill="none" stroke={CHART_COLORS.dataSoft} strokeWidth={2} strokeDasharray="5 3" strokeLinejoin="round" /> : null}
-      <polyline points={pointsOf(main.cum)} fill="none" stroke={CHART_COLORS.data} strokeWidth={2.2} strokeLinejoin="round" />
-      {showLabels && other ? [main, other].map((s) => {
-        const above = s.cum[gapAt] >= (s === main ? other : main).cum[gapAt];
-        return <text key={s.key} x={xs(gapAt * 2) + 6} y={ys(s.cum[gapAt]) + (above ? -8 : 16)} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>;
-      }) : null}
-      {/* Bez liczb na wykresie: wartości obu linii pokazuje dymek (DESIGN.md 6.3). */}
-      {hover && !dragging ? <g pointerEvents="none">
-        {reach === null ? <line x1={xs(hover.k * 2)} x2={xs(hover.k * 2)} y1={T} y2={H - B} stroke={CHART_COLORS.borderStrong} /> : null}
-        {lines.map((s) => <circle key={s.key} cx={xs(hover.k * 2)} cy={ys(s.cum[hover.k])} r={3.4} fill={CHART_COLORS.background}
-          stroke={s === main ? CHART_COLORS.data : CHART_COLORS.dataSoft} strokeWidth={1.8} />)}
-      </g> : null}
-      {reach !== null ? <g pointerEvents="none">
-        <line x1={xs(reach)} x2={xs(reach)} y1={T} y2={H - B} stroke={CHART_COLORS.dataStrong} strokeWidth={1.6} />
-        <circle cx={xs(reach)} cy={ys(reachShare)} r={4.5} fill={CHART_COLORS.dataStrong} />
-        <rect x={xs(reach) - 7} y={H - B - 16} width={14} height={16} rx={3} fill={CHART_COLORS.background} stroke={CHART_COLORS.dataStrong} strokeWidth={1.4} />
-        <path d={`M${xs(reach) - 2} ${H - B - 12}v8M${xs(reach) + 2} ${H - B - 12}v8`} stroke={CHART_COLORS.dataStrong} strokeWidth={1.2} />
-      </g> : null}
-      {Array.from({ length: DISTRIBUTION_BINS }, (_, i) => i + 1).map((k) => <rect key={k} x={xs(k * 2 - 2)} y={T} width={xs(2) - xs(0)} height={H - T - B} fill="transparent"
-        onMouseEnter={(event) => setHover({ k, anchor: elementBox(event.currentTarget) })} />)}
-    </svg>
+  const step = mv(2) - mv(0);
+  const svg = <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={`${styles.chart} ${styles.slider} ${vertical ? styles.chartVertical : ""}`} role="slider" tabIndex={0}
+    aria-orientation={orientation}
+    aria-label={`Próg dojazdu: mapa pokaże obszar do wybranego czasu. Rozkład skumulowany (${label}). ${summaryText}.`}
+    aria-valuemin={1} aria-valuemax={max} aria-valuenow={reach ?? undefined} aria-valuetext={reach === null ? "brak progu" : reachLabel}
+    onPointerDown={(event) => { setDragging(true); event.currentTarget.setPointerCapture?.(event.pointerId); setFrom(event.clientX, event.clientY); }}
+    onPointerMove={(event) => { if (dragging) setFrom(event.clientX, event.clientY); }}
+    onPointerUp={() => setDragging(false)} onPointerCancel={() => setDragging(false)}
+    onKeyDown={(event) => {
+      // Strzałka „w stronę dłuższego dojazdu”: w prawo (poziomo) albo w dół (pionowo); obie strzałki tej osi działają.
+      const more = vertical ? ["ArrowDown", "ArrowRight"] : ["ArrowRight", "ArrowUp"];
+      const less = vertical ? ["ArrowUp", "ArrowLeft"] : ["ArrowLeft", "ArrowDown"];
+      const dir = more.includes(event.key) ? 1 : less.includes(event.key) ? -1 : 0;
+      if (dir) { event.preventDefault(); onReach(Math.max(1, Math.min(max, (reach ?? far) + dir))); }
+      else if (event.key === "Escape" && reach !== null) onReach(null);
+    }}>
+    {[0, 25, 50, 75, 100].map((p) => <g key={p}>
+      <line {...seg(pt(0, p), pt(max, p))} stroke={CHART_COLORS.grid} />
+      {vertical
+        ? <text x={mp(p)} y={T - 8} textAnchor={p === 0 ? "start" : p === 100 ? "end" : "middle"} className={styles.axisText}>{p}%</text>
+        : <text x={L - 6} y={mp(p) + 4} textAnchor="end" className={styles.axisText}>{p}%</text>}
+    </g>)}
+    <line {...seg(pt(0, 0), pt(max, 0))} stroke={CHART_COLORS.borderStrong} strokeWidth={1.5} />
+    {reach === null ? bands.map((band, k) => vertical
+      ? <rect key={k} x={L - 9} y={band.lo} width={5} height={band.hi - band.lo} fill={band.color} />
+      : <rect key={k} x={band.lo} y={H - B + 4} width={band.hi - band.lo} height={5} fill={band.color} />) : null}
+    {Array.from({ length: max / 10 + 1 }, (_, k) => k * 10).map((v) => vertical
+      ? <text key={v} x={L - 13} y={mv(v) + 4} textAnchor="end" className={styles.axisText}>{v === max ? `${v}+` : v}</text>
+      : <text key={v} x={mv(v)} y={H - B + 22} textAnchor="middle" className={styles.axisText}>{v === max ? `${v}+` : v}</text>)}
+    {vertical
+      ? <text x={W - R} y={H - 4} textAnchor="end" className={styles.axisText}>{unit} do najbliższej placówki ↓</text>
+      : <text x={W - R} y={H - 2} textAnchor="end" className={styles.axisText}>{unit} do najbliższej placówki</text>}
+    <line {...seg(pt(far, 0), pt(far, 100))} stroke={CHART_COLORS.textSecondary} strokeDasharray="1 3" />
+    {/* Podpis progu przy osi odsetka 0: linia rozkładu na tym progu jest zwykle daleko od osi. */}
+    {vertical
+      ? <text x={mp(0) + 4} y={mv(far) - 5} className={styles.axisText}>{far} {unit}</text>
+      : <text x={mv(far) + 4} y={mp(0) - 6} className={styles.axisText}>{far} {unit}</text>}
+    <polygon points={`${pt(0, 0).join(",")} ${pointsOf(main.cum)} ${pt(max, 0).join(",")}`} fill={CHART_COLORS.dataFaint} />
+    {other ? <polyline points={pointsOf(other.cum)} fill="none" stroke={CHART_COLORS.dataSoft} strokeWidth={2} strokeDasharray="5 3" strokeLinejoin="round" /> : null}
+    <polyline points={pointsOf(main.cum)} fill="none" stroke={CHART_COLORS.data} strokeWidth={2.2} strokeLinejoin="round" />
+    {showLabels && other ? [main, other].map((s) => {
+      const higher = s.cum[gapAt] >= (s === main ? other : main).cum[gapAt];
+      const [x, y] = pt(gapAt * 2, s.cum[gapAt]);
+      return vertical
+        ? <text key={s.key} x={x + (higher ? 6 : -6)} y={y + 4} textAnchor={higher ? "start" : "end"} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>
+        : <text key={s.key} x={x + 6} y={y + (higher ? -8 : 16)} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>;
+    }) : null}
+    {/* Bez liczb na wykresie: wartości obu linii pokazuje dymek (DESIGN.md 6.3). */}
+    {hover && !dragging ? <g pointerEvents="none">
+      {reach === null ? <line {...seg(pt(hover.k * 2, 0), pt(hover.k * 2, 100))} stroke={CHART_COLORS.borderStrong} /> : null}
+      {lines.map((s) => { const [cx, cy] = pt(hover.k * 2, s.cum[hover.k]); return <circle key={s.key} cx={cx} cy={cy} r={3.4} fill={CHART_COLORS.background}
+        stroke={s === main ? CHART_COLORS.data : CHART_COLORS.dataSoft} strokeWidth={1.8} />; })}
+    </g> : null}
+    {reach !== null ? <g pointerEvents="none">
+      <line {...seg(pt(reach, 0), pt(reach, 100))} stroke={CHART_COLORS.dataStrong} strokeWidth={1.6} />
+      <circle cx={pt(reach, reachShare)[0]} cy={pt(reach, reachShare)[1]} r={4.5} fill={CHART_COLORS.dataStrong} />
+      {/* Uchwyt suwaka przy osi odsetka 0. */}
+      {vertical
+        ? <><rect x={L} y={mv(reach) - 7} width={16} height={14} rx={3} fill={CHART_COLORS.background} stroke={CHART_COLORS.dataStrong} strokeWidth={1.4} />
+          <path d={`M${L + 4} ${mv(reach) - 2}h8M${L + 4} ${mv(reach) + 2}h8`} stroke={CHART_COLORS.dataStrong} strokeWidth={1.2} /></>
+        : <><rect x={mv(reach) - 7} y={H - B - 16} width={14} height={16} rx={3} fill={CHART_COLORS.background} stroke={CHART_COLORS.dataStrong} strokeWidth={1.4} />
+          <path d={`M${mv(reach) - 2} ${H - B - 12}v8M${mv(reach) + 2} ${H - B - 12}v8`} stroke={CHART_COLORS.dataStrong} strokeWidth={1.2} /></>}
+    </g> : null}
+    {Array.from({ length: DISTRIBUTION_BINS }, (_, i) => i + 1).map((k) => <rect key={k} fill="transparent"
+      {...(vertical ? { x: L, y: mv(k * 2 - 2), width: W - L - R, height: step } : { x: mv(k * 2 - 2), y: T, width: step, height: H - T - B })}
+      onMouseEnter={(event) => setHover({ k, anchor: elementBox(event.currentTarget) })} />)}
+  </svg>;
+  return <div ref={(node) => { wrapRef.current = node; if (!vertical) sizeRef(node); }} className={`${styles.chartWrap} ${vertical ? styles.chartWrapVertical : ""}`} onMouseLeave={() => setHover(null)}>
+    {vertical ? <div ref={sizeRef} className={styles.chartBox}>{svg}</div> : svg}
     {hover && !dragging ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar">
       <TooltipHead title={`Do ${hover.k * 2} ${unit}`} context={`odsetek ${label}`} />
       <TooltipSection rows={lines.map((s) => ({ label: s.label, value: percent(s.cum[hover.k]) }))} />
@@ -146,39 +183,14 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach 
   </div>;
 }
 
-/** Lista pod mapą na wąskim ekranie: tyle wierszy. */
-const NARROW_ROWS = 12;
-
 /**
- * Ranking obok mapy (jak lista szpitali obok mapy katalogu `/szpitale`): jednostki z najdłuższym średnim dojazdem.
- * Wiersz: nazwa, średni dojazd; w dopisku województwo (powiat gminy) i odsetek ludzi z dojazdem ponad próg.
+ * Ranking pod mapą: jednostki z najdłuższym średnim dojazdem, w kolumnach (kolejność w dół kolumn).
+ * Wiersz: nazwa, średni dojazd; w dopisku województwo (powiat gminy) i odsetek z dojazdem ponad próg.
  */
-export function FarthestUnitsList({ rows, metric, fit = false }: { rows: FarUnit[]; metric: WardMetric; fit?: boolean }) {
+export function FarthestUnitsList({ rows, metric }: { rows: FarUnit[]; metric: WardMetric }) {
   const unit = travelUnit(metric);
-  // `fit`: lista wypełnia wysokość kolumny (obok mapy) i pokazuje tylko całe wiersze, które się mieszczą — bez przewijania.
-  // Wiersze, które się nie mieszczą, są niewidoczne (`visibility`), więc pomiar nie zmienia układu.
-  // Wąski ekran (lista pod mapą, bez ograniczenia wysokości): pierwsze `NARROW_ROWS` wierszy, reszta schowana (`display: none`).
-  const listRef = useRef<HTMLOListElement>(null);
-  const [fitState, setFitState] = useState({ shown: rows.length, bounded: true });
-  const { shown, bounded } = fit ? fitState : { shown: rows.length, bounded: true };
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!fit || !list || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const items = [...list.children] as HTMLElement[];
-      if (getComputedStyle(list).overflowY !== "hidden") { setFitState({ shown: Math.min(items.length, NARROW_ROWS), bounded: false }); return; }
-      // Po przejściu z wąskiego ekranu część wierszy ma `display: none`: najpierw pokaż wszystkie, zmierz w następnej klatce.
-      if (items.some((item) => item.style.display === "none")) { setFitState({ shown: items.length, bounded: true }); requestAnimationFrame(measure); return; }
-      const count = items.filter((item) => item.offsetTop + item.offsetHeight <= list.clientHeight + 1).length;
-      setFitState({ shown: list.clientHeight ? count : items.length, bounded: true });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [fit, rows, metric]);
-  return <ol ref={listRef} className={`${styles.sideList} ${fit ? styles.sideListFit : ""}`}>
-    {rows.map((row, k) => <li key={`${row.kind}${row.index}`} style={k >= shown ? (bounded ? { visibility: "hidden" } : { display: "none" }) : undefined} aria-hidden={k >= shown ? true : undefined}>
+  return <ol className={styles.sideList}>
+    {rows.map((row) => <li key={`${row.kind}${row.index}`}>
       <span className={styles.sideName}>{row.name}<small>{[row.context, `${percent(row.farShare * 100)} ponad ${FAR_LIMIT[metric]} ${unit}`].filter(Boolean).join(" · ")}</small></span>
       <b>{number(row.mean, 1)} {unit}</b>
     </li>)}

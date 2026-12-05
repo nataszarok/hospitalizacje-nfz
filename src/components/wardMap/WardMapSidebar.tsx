@@ -31,7 +31,6 @@ const WARD_HELP = "Rodzaj oddziału szpitalnego. Szpital ma oddział, gdy w 2025
 const SCOPE_HELP = "Cały oddział, wariant według wieku pacjenta (dorośli 18+, dzieci 0–17) albo wybrane świadczenia (grupy JGP).";
 const METRIC_HELP = "Czas dojazdu samochodem albo długość najszybszej trasy w kilometrach.";
 const TRAFFIC_HELP = "Bez korków: czas przejazdu samochodem przy ruchu swobodnym. Szczyt: szacunek dla godzin szczytu (wolniejsze drogi w miastach i na wjazdach). Przy mierze „km drogą” korki nie mają znaczenia.";
-const WHO_HELP = "Mieszkańcy: każda osoba ma tę samą wagę. Pacjenci: waga według płci i wieku mieszkańców gminy, tak jak w kraju korzystają z tego oddziału (szacunek).";
 
 /** Pole paska nad mapą: etykieta jak w filtrach katalogu `/szpitale` (mała, szara), „?” i kontrolka. */
 function BarField({ label, htmlFor, help, wide, children }: { label: string; htmlFor: string; help: ReactNode; wide?: boolean; children: ReactNode }) {
@@ -45,7 +44,7 @@ function BarField({ label, htmlFor, help, wide, children }: { label: string; htm
 }
 
 /**
- * Ustawienia mapy oddziałów: oddział i wariant (albo świadczenia), „Gdzie rozliczone”, miara, korki, kogo liczymy — wszystko widoczne od razu.
+ * Ustawienia mapy oddziałów: oddział i wariant (albo świadczenia), „Gdzie rozliczone”, miara, korki — wszystko widoczne od razu. Liczymy zawsze pacjentów (`who: "pat"`).
  * `layout="bar"`: pasek nad mapą, jak filtry katalogu `/szpitale` (komputer), z „Przywróć domyślne”; bez miary i korków —
  * te są w linii tytułu mapy (`WardTravelControls`);
  * `layout="panel"`: sekcje jak panel eksploratora (arkusz na telefonie). Jednostka tła (siatka, gminy, powiaty) jest przełącznikiem na mapie.
@@ -79,20 +78,17 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
   const traffic = <SegmentedControl id={id("traffic")} fullWidth size="xs" className="mantine-segmented" value={state.traffic} disabled={state.metric === "km"}
     onChange={(value) => setState({ traffic: value as WardMapState["traffic"] })}
     data={[{ value: "free", label: "Bez korków" }, { value: "peak", label: "Szczyt" }]} />;
-  const who = <SegmentedControl id={id("who")} fullWidth size="xs" className="mantine-segmented" value={state.who} onChange={(value) => setState({ who: value as WardMapState["who"] })}
-    data={[{ value: "all", label: "Mieszkańcy" }, { value: "pat", label: "Pacjenci" }]} />;
 
   if (layout === "bar") {
     const defaults = defaultWardMapState(questions);
-    const changed = state.question !== defaults.question || state.rel !== defaults.rel || state.metric !== defaults.metric || state.traffic !== defaults.traffic || state.who !== defaults.who;
+    const changed = state.question !== defaults.question || state.rel !== defaults.rel || state.metric !== defaults.metric || state.traffic !== defaults.traffic;
     return <div className={styles.bar} role="region" aria-label="Ustawienia mapy">
       <BarField label="Oddział" htmlFor={id("ward")} help={WARD_HELP} wide>{ward}</BarField>
       {scope ? <BarField label="Zakres" htmlFor={id("scope")} help={SCOPE_HELP} wide>{scope}</BarField> : null}
       {rel ? <BarField label="Gdzie rozliczone" htmlFor={id("rel")} help={relHelp(question)}>{rel}</BarField> : null}
-      <BarField label="Kogo liczymy" htmlFor={id("who")} help={WHO_HELP}>{who}</BarField>
       <div className={styles.barActions}>
         <button type="button" className={styles.barReset} disabled={!changed}
-          onClick={() => setState({ question: defaults.question, rel: defaults.rel, metric: defaults.metric, traffic: defaults.traffic, who: defaults.who })}>Przywróć domyślne</button>
+          onClick={() => setState({ question: defaults.question, rel: defaults.rel, metric: defaults.metric, traffic: defaults.traffic })}>Przywróć domyślne</button>
         {actions}
       </div>
     </div>;
@@ -107,7 +103,6 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
     <Section title="Dojazd">
       <Field label="Miara" htmlFor={id("metric")} help={METRIC_HELP}>{metric}</Field>
       <Field label="Korki" htmlFor={id("traffic")} help={TRAFFIC_HELP}>{traffic}</Field>
-      <Field label="Kogo liczymy" htmlFor={id("who")} help={WHO_HELP}>{who}</Field>
     </Section>
   </div>;
 }
