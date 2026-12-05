@@ -23,7 +23,6 @@ vi.mock("@mantine/core", () => ({
       {data.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
     </div>
   ),
-  Autocomplete: ({ id, value, onChange }: { id?: string; value: string; onChange: (v: string) => void }) => <input data-testid={id} value={value} onChange={(e) => onChange(e.target.value)} />,
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   ActionIcon: ({ children, "aria-label": label }: { children: React.ReactNode; "aria-label"?: string }) => <button type="button" aria-label={label}>{children}</button>,
 }));
@@ -46,7 +45,7 @@ function state(next: Partial<WardMapState> = {}): WardMapState {
 describe("panel mapy oddziałów", () => {
   function renderSidebar(current: WardMapState) {
     const setState = vi.fn();
-    render(<WardMapSidebar files={FILES} state={current} setState={setState} base={null} table={null} matches={[]} onPick={vi.fn()} />);
+    render(<WardMapSidebar files={FILES} state={current} setState={setState} />);
     return setState;
   }
 
@@ -67,6 +66,15 @@ describe("panel mapy oddziałów", () => {
     expect(screen.getByTestId("ward-map-scope")).toBeInTheDocument();
   });
 
+  it("„Gdzie rozliczone”: tylko „Na oddziale” i „Wszystkie”, objaśnienie obu opcji", () => {
+    renderSidebar(state());
+    const rel = screen.getByTestId("ward-map-rel");
+    expect([...rel.querySelectorAll("[role=radio]")].map((b) => b.textContent)).toEqual(["Na oddziale", "Wszystkie"]);
+    const help = screen.getAllByRole("tooltip").find((t) => t.textContent?.includes("Na oddziale:"));
+    expect(help?.textContent).toContain("Wszystkie:");
+    expect(help?.textContent).toContain("typowe świadczenia");
+  });
+
   it("km drogą: korki wyłączone; licznik zmienionych ustawień przy „Więcej ustawień”", () => {
     renderSidebar(state({ metric: "km", who: "pat" }));
     expect(screen.getByTestId("ward-map-traffic")).toHaveAttribute("aria-disabled", "true");
@@ -82,35 +90,51 @@ describe("panel mapy oddziałów", () => {
 
 describe("legenda mapy oddziałów", () => {
   it("wariant dla dzieci: oddział dla dzieci i oddział dla dorosłych, który leczy dzieci", () => {
-    render(<WardMapLegend question={QUESTIONS.ortopedia_dzieci} state={state({ question: "ortopedia_dzieci" })} />);
+    render(<WardMapLegend question={QUESTIONS.ortopedia_dzieci} state={state({ question: "ortopedia_dzieci" })} reach={null} onClearReach={vi.fn()} />);
     expect(screen.getByText("oddział dla dzieci")).toBeInTheDocument();
     expect(screen.getByText("oddział dla dorosłych, leczy też dzieci")).toBeInTheDocument();
   });
 
-  it("„Poza” przy pytaniu o oddział: tylko szpitale bez oddziału", () => {
-    render(<WardMapLegend question={QUESTIONS.kardiologia} state={state({ rel: "poza" })} />);
-    expect(screen.queryByText("szpital z oddziałem")).toBeNull();
+  it("„Na oddziale”: bez szpitali bez oddziału; „Wszystkie”: z nimi", () => {
+    const { rerender } = render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} reach={null} onClearReach={vi.fn()} />);
+    expect(screen.queryByText("bez oddziału, rozlicza typowe świadczenia")).toBeNull();
+    rerender(<WardMapLegend question={QUESTIONS.kardiologia} state={state({ rel: "all" })} reach={null} onClearReach={vi.fn()} />);
     expect(screen.getByText("bez oddziału, rozlicza typowe świadczenia")).toBeInTheDocument();
   });
 
+  it("zasięg z suwaka: dwa kolory i powrót do skali", () => {
+    const clear = vi.fn();
+    render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} reach={30} onClearReach={clear} />);
+    expect(screen.getByText("do 30 min")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "× wróć do skali" }));
+    expect(clear).toHaveBeenCalled();
+  });
+
   it("tło: pięć stopni skali dojazdu albo „Kto dokąd”", () => {
-    const { container, rerender } = render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} />);
+    const { container, rerender } = render(<WardMapLegend question={QUESTIONS.kardiologia} state={state()} reach={null} onClearReach={vi.fn()} />);
     expect(screen.getByText("Dojazd bez korków")).toBeInTheDocument();
     expect(container.querySelectorAll("i[style*='background']").length).toBeGreaterThanOrEqual(5);
-    rerender(<WardMapLegend question={QUESTIONS.kardiologia} state={state({ background: "catch" })} />);
+    rerender(<WardMapLegend question={QUESTIONS.kardiologia} state={state({ background: "catch" })} reach={null} onClearReach={vi.fn()} />);
     expect(screen.getByText("Kto dokąd")).toBeInTheDocument();
   });
 });
 
 describe("wykresy i tabela mapy oddziałów", () => {
-  it("rozkład skumulowany: opis z odsetkami na progach skali", () => {
+  it("rozkład skumulowany: opis z odsetkami na progach skali; suwak ustawia i kasuje próg", () => {
     // Połowa do 10 min, reszta 50–60 min.
     const histogram = new Float64Array(DISTRIBUTION_BINS + 1); histogram[4] = 50; histogram[27] = 50;
     const summary: TravelSummary = { gminy: [], powiaty: [], bands: [50, 0, 0, 0, 50], total: 100, mean: 30, far: 50, histogram };
-    render(<TravelDistributionChart summary={summary} metric="min" label="mieszkańcy" />);
-    const label = screen.getByRole("img").getAttribute("aria-label") ?? "";
-    expect(label).toContain("do 10 min 50,0%");
-    expect(label).toContain("ponad 45 min 50,0% mieszkańcy");
+    const onReach = vi.fn();
+    const { rerender } = render(<TravelDistributionChart summary={summary} metric="min" label="mieszkańców" reach={null} onReach={onReach} />);
+    const slider = screen.getByRole("slider");
+    expect(slider.getAttribute("aria-label")).toContain("do 10 min 50,0%");
+    expect(slider.getAttribute("aria-label")).toContain("ponad 45 min 50,0% mieszkańców");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(onReach).toHaveBeenLastCalledWith(46);
+    rerender(<TravelDistributionChart summary={summary} metric="min" label="mieszkańców" reach={10} onReach={onReach} />);
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "do 10 min: 50,0%");
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
+    expect(onReach).toHaveBeenLastCalledWith(null);
   });
 
   it("ranking: przyklejone nagłówki, kolumna „Najdalej” znika pierwsza (DESIGN.md 7.1)", () => {
@@ -120,5 +144,17 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(screen.getByText("Najdalej (min)")).toHaveClass("col-p2");
     expect(screen.getByText("66,5")).toBeInTheDocument();
     expect(screen.getByText("99,5%")).toBeInTheDocument();
+  });
+});
+
+describe("pasek faktów (CardKpis `strip`)", () => {
+  it("`strip` dodaje klasę paska: liczby w jednej linii na każdej szerokości", async () => {
+    const { CardKpis } = await import("@/components/jgp/CardKpis");
+    const { container, rerender } = render(<CardKpis strip label="Liczby" items={[{ label: "Placówki", value: "210", unit: "placówek" }]} />);
+    const strip = container.querySelector("dl")!.className;
+    rerender(<CardKpis label="Liczby" items={[{ label: "Placówki", value: "210", unit: "placówek" }]} />);
+    expect(container.querySelector("dl")!.className.split(" ")).toHaveLength(1);
+    expect(strip.split(" ")).toHaveLength(2);
+    expect(screen.getByText("placówek")).toBeInTheDocument();
   });
 });

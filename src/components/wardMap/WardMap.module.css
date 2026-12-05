@@ -59,6 +59,17 @@
   pointer-events: none;
 }
 
+/* Przełączniki na mapie (jednostka tła): prawy górny róg, nad warstwami mapy. */
+.mapControls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+}
+
 /* Przyciski powiększenia: jak kontrolki portalu, nie domyślne Leafleta. */
 .zoomBar {
   display: grid;
@@ -186,6 +197,42 @@
   font-size: var(--fs-xs);
 }
 
+/* Wykres-suwak: przeciąganie po wykresie ustawia próg zasięgu (strona nie przewija się w poziomie na dotyk). */
+.slider {
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+
+.slider:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.reachText {
+  fill: var(--color-surface);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.chartHint {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+
+/* Przycisk w tekście („× wróć do skali”): wygląda jak link. */
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary-hover);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 .markText {
   fill: var(--color-text);
   font-size: var(--fs-xs);
@@ -220,17 +267,6 @@
 }
 
 /* Panel. */
-.searchOption {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.searchOption small {
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-xs);
-}
-
 .more {
   margin-top: 12px;
 }
@@ -260,8 +296,3 @@
   }
 }
 
-.searchEmpty {
-  margin: 6px 0 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-xs);
-}

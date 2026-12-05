@@ -20,7 +20,7 @@ export interface WardMapState {
   view: WardMapView | null;
 }
 
-const REL_PARAM: Record<WardRel, string> = { na: "na", poza: "poza", all: "wszedzie" };
+const REL_PARAM: Record<WardRel, string> = { na: "na", all: "wszystkie" };
 
 export function defaultWardMapState(questions: Record<string, WardQuestion>): WardMapState {
   const question = questions[DEFAULT_WARD_QUESTION] ? DEFAULT_WARD_QUESTION : Object.keys(questions)[0];
@@ -29,7 +29,7 @@ export function defaultWardMapState(questions: Record<string, WardQuestion>): Wa
 
 /**
  * Stan z adresu: `oddzial` (adres oddziału), `wariant` (np. dzieci), `swiadczenia` (pytanie o grupy JGP), `gdzie`
- * (na / poza / wszedzie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `kto=pacjenci`, `jednostka=gminy|powiaty`,
+ * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `kto=pacjenci`, `jednostka=gminy|powiaty`,
  * `tlo=kto-dokad`, `mapa=szer,dł,przybliżenie`. Nieznane wartości = domyślne.
  */
 export function parseWardMapState(params: URLSearchParams, questions: Record<string, WardQuestion>): WardMapState {

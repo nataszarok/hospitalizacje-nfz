@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bandIndex, bandLabel, catchmentColors, cumulativeShares, decodeWardBase, decodeWardTable, evaluateRow, farthestUnits, laeaToLatLon, latLonToLaea,
-  nearestTable, questionMatches, questionOptions, searchSites, shareWithin, summarizeTravel, wardInText, wardOptions,
+  nearestTable, questionMatches, questionOptions, shareWithin, summarizeTravel, wardInText, wardOptions,
   type WardBaseFile, type WardQuestion, type WardTableFile,
 } from "@/lib/wardMap";
 
@@ -74,11 +74,10 @@ describe("mapa oddziałów: dekodowanie", () => {
 });
 
 describe("mapa oddziałów: placówki pytania", () => {
-  it("pytanie o oddział: na oddziale — wszystkie hosp. oddziału; poza — szpitale bez oddziału", () => {
+  it("pytanie o oddział: na oddziale — wszystkie hosp. oddziału; wszystkie — także szpitale bez oddziału", () => {
     expect(evaluateRow(QUESTION, QUESTION.rows[0], "na")).toEqual({ value: 120, group: "on" });
     expect(evaluateRow(QUESTION, QUESTION.rows[1], "na")).toEqual({ value: 0, group: "on" });
-    expect(evaluateRow(QUESTION, QUESTION.rows[0], "poza")).toEqual({ value: 0, group: "out" });
-    expect(evaluateRow(QUESTION, QUESTION.rows[1], "poza")).toEqual({ value: 8, group: "out" });
+    expect(evaluateRow(QUESTION, QUESTION.rows[0], "all")).toEqual({ value: 120, group: "on" });
     expect(evaluateRow(QUESTION, QUESTION.rows[1], "all")).toEqual({ value: 8, group: "out" });
   });
   it("wariant dla dzieci: oddział dla dorosłych jaśniejszy niż oddział dla dzieci", () => {
@@ -86,11 +85,12 @@ describe("mapa oddziałów: placówki pytania", () => {
     expect(evaluateRow(kids, [0, 0, 0, 30, [], 2], "na").group).toBe("on");
     expect(evaluateRow(kids, [0, 0, 0, 30, [], 0], "na").group).toBe("mid");
   });
-  it("pytanie o świadczenia: poza oddziałem w szpitalu z oddziałem = „mid”", () => {
+  it("pytanie o świadczenia: na oddziale albo na dowolnym oddziale; tylko poza oddziałem w szpitalu z oddziałem = „mid”", () => {
     const jgp = { ...QUESTION, jLabel: "Kręgosłup", tJ: undefined };
+    expect(evaluateRow(jgp, [0, 5, 3, 40, [], 0], "na")).toEqual({ value: 5, group: "on" });
     expect(evaluateRow(jgp, [0, 5, 3, 40, [], 0], "all")).toEqual({ value: 8, group: "on" });
-    expect(evaluateRow(jgp, [0, 5, 3, 40, [], 0], "poza")).toEqual({ value: 3, group: "mid" });
-    expect(evaluateRow(jgp, [0, 0, 3, 0, [], 0], "poza")).toEqual({ value: 3, group: "out" });
+    expect(evaluateRow(jgp, [0, 0, 3, 40, [], 0], "all")).toEqual({ value: 3, group: "mid" });
+    expect(evaluateRow(jgp, [0, 0, 3, 0, [], 0], "all")).toEqual({ value: 3, group: "out" });
   });
   it("bez progu: każda placówka z co najmniej 1 hospitalizacją, od największej", () => {
     const table = decodeWardTable(TABLE, QUESTION, decodeWardBase(BASE));
@@ -102,7 +102,7 @@ describe("mapa oddziałów: placówki pytania", () => {
 describe("mapa oddziałów: dojazd", () => {
   const base = decodeWardBase(BASE);
   const table = decodeWardTable(TABLE, QUESTION, base);
-  const nearest = (rel: "na" | "poza" | "all") => nearestTable(base, table, questionMatches(QUESTION, table, PROVIDERS, rel), rel);
+  const nearest = (rel: "na" | "all") => nearestTable(base, table, questionMatches(QUESTION, table, PROVIDERS, rel), rel);
   it("na oddziale: lista szpitali z oddziałem; wszędzie: krótszy czas z dwóch list", () => {
     const na = nearest("na"), all = nearest("all");
     expect([na[1], na[5], na[9]]).toEqual([12, 25, 50]);
@@ -163,14 +163,6 @@ describe("mapa oddziałów: skala i panel", () => {
     expect(questionOptions(qs, "kardiologia").map((o) => o.value)).toEqual(["kardiologia", "kardiologia_dzieci", "ozw"]);
     expect(wardOptions(qs).map((o) => o.label)).toEqual(["Kardiologia", "Urologia"]);
     expect(wardInText(qs.kardiologia_dzieci)).toBe("kardiologia dla dzieci");
-  });
-  it("wyszukiwarka: wszystkie słowa, bez polskich znaków i wielkości liter", () => {
-    const base = decodeWardBase(BASE);
-    const table = decodeWardTable(TABLE, QUESTION, base);
-    const matches = questionMatches(QUESTION, table, PROVIDERS, "all");
-    expect(searchSites("lomianki lesna", matches, table, base).map((h) => h.match.provider[0])).toEqual(["SZPITAL B"]);
-    expect(searchSites("szpital", matches, table, base)).toHaveLength(2);
-    expect(searchSites("x", matches, table, base)).toEqual([]);
   });
 });
 

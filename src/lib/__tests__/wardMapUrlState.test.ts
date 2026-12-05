@@ -5,7 +5,7 @@ import { defaultWardMapState, parseWardMapState, wardMapHref, wardMapSearchParam
 const q = (extra: Partial<WardQuestion>): WardQuestion => ({ label: "", ward: "", wardLabel: "", rel: "na", profile: [], rows: [], ...extra });
 const QUESTIONS: Record<string, WardQuestion> = {
   kardiologia: q({ ward: "kardiologia", wardLabel: "Kardiologia", tJ: ["E10"] }),
-  ozw: q({ ward: "kardiologia", wardLabel: "Kardiologia", jLabel: "Zawał (OZW)", rel: "poza" }),
+  ozw: q({ ward: "kardiologia", wardLabel: "Kardiologia", jLabel: "Zawał (OZW)", rel: "all" }),
   ortopedia: q({ ward: "ortopedia", wardLabel: "Ortopedia" }),
   ortopedia_dzieci: q({ ward: "ortopedia", wardLabel: "Ortopedia", variant: "Dla dzieci (0–17)", variantSlug: "dzieci" }),
 };
@@ -21,11 +21,12 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(parse("oddzial=ortopedia&wariant=dzieci").question).toBe("ortopedia_dzieci");
     const ozw = parse("oddzial=kardiologia&swiadczenia=ozw");
     expect(ozw.question).toBe("ozw");
-    expect(ozw.rel).toBe("poza");
+    expect(ozw.rel).toBe("all");
   });
   it("„gdzie” tylko w pytaniach z wyborem; nieznane wartości = domyślne", () => {
-    expect(parse("gdzie=wszedzie").rel).toBe("all");
-    expect(parse("oddzial=ortopedia&gdzie=poza").rel).toBe("na");
+    expect(parse("gdzie=wszystkie").rel).toBe("all");
+    expect(parse("oddzial=ortopedia&gdzie=wszystkie").rel).toBe("na");
+    expect(parse("gdzie=poza").rel).toBe("na");
     expect(parse("oddzial=xyz&miara=mile&mapa=1,2,3").question).toBe("kardiologia");
     expect(parse("mapa=1,2,3").view).toBeNull();
   });

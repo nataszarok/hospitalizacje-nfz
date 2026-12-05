@@ -46,50 +46,53 @@
 }
 
 
+/* Liczby w nagłówku karty (`CardKpis`). Domyślnie pasek faktów w jednej linii (DESIGN.md 7.1a punkt 3): liczba i słowo,
+   separator „·”, bez etykiet i drugich linii. Pozycja, która się nie mieści, przechodzi do ukrytej drugiej linii
+   (kolejność pól = ważność). Boksy 2×2 tylko na szerokim ekranie i bez `strip` (niżej). */
 .kpis {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  max-height: 1.5em;
   margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-base);
+  line-height: 1.5;
 }
 
 .kpis > div {
-  display: grid;
-  gap: 2px;
+  display: block;
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: #fff;
+  white-space: nowrap;
 }
 
-.kpis dt {
+/* Separator przed pozycją: ostatnia widoczna pozycja nie kończy się kropką. */
+.kpis > div:not(:first-child)::before {
+  content: "·";
+  margin: 0 8px;
   color: var(--color-text-tertiary);
-  font-size: var(--fs-sm);
+}
+
+.kpis dt,
+.kpis > div > span {
+  display: none;
 }
 
 .kpis dd {
+  display: inline;
   margin: 0;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
+  font-weight: var(--fw-semibold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.kpis span {
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Słowo po liczbie: tylko w pasku faktów na telefonie (`CardKpis`). */
+/* Słowo po liczbie: tylko w pasku faktów. */
 .kpiUnit {
-  display: none;
+  display: inline;
   color: var(--color-text-secondary);
   font-style: normal;
   font-weight: var(--fw-regular);
 }
-
 
 /* Pasek zakładek zostaje pod nagłówkiem portalu (75 px) przy przewijaniu. */
 .tabbar {
@@ -861,51 +864,6 @@ ul.cornerLegend {
   stroke-width: 1.2;
 }
 
-/* Poniżej 900 px tytuł i liczby stoją jeden pod drugim (.head w jednej kolumnie): liczby w jednym pasku faktów
-   („6871 hospitalizacji · 4,08% zgonów · …”, DESIGN.md 7.1a punkt 3) bez etykiet i bez zmian r/r — te są w zakładkach. */
-@media (max-width: 900px) {
-  /* Zawsze jedna linia: pozycja, która się nie mieści, przechodzi do ukrytej drugiej linii (kolejność pól = ważność). */
-  .kpis {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0;
-    max-height: 1.5em;
-    overflow: hidden;
-    font-size: var(--fs-base);
-    line-height: 1.5;
-  }
-
-  .kpis > div {
-    display: block;
-    padding: 0;
-    border: 0;
-    background: none;
-    white-space: nowrap;
-  }
-
-  /* Separator przed pozycją: ostatnia widoczna pozycja nie kończy się kropką. */
-  .kpis > div:not(:first-child)::before {
-    content: "·";
-    margin: 0 8px;
-    color: var(--color-text-tertiary);
-  }
-
-  .kpis dt,
-  .kpis > div > span {
-    display: none;
-  }
-
-  .kpis dd {
-    display: inline;
-    font-size: var(--fs-base);
-    font-weight: var(--fw-semibold);
-  }
-
-  .kpiUnit {
-    display: inline;
-  }
-}
-
 /* Telefon: mniejszy tytuł i odstępy — pierwszy ekran pokazuje zakładki i treść. */
 /* Pasek filtra województw w zakładce Świadczeniodawcy: jedna linia, przyklejony pod paskiem zakładek. */
 .filterBar {
@@ -1017,5 +975,55 @@ ul.cornerLegend {
     padding: 0;
     border: 0;
     background: none;
+  }
+}
+
+/* Liczby w nagłówku karty (`.kpis` wyżej), szeroki ekran (tytuł i liczby obok siebie): boksy 2×2 z etykietą i drugą linią. `strip` zostawia pasek faktów. */
+@media (min-width: 901px) {
+  .kpis:not(.kpisStrip) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-height: none;
+    overflow: visible;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .kpis:not(.kpisStrip) > div {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: #fff;
+    white-space: normal;
+  }
+
+  .kpis:not(.kpisStrip) > div::before {
+    content: none;
+  }
+
+  .kpis:not(.kpisStrip) dt {
+    display: block;
+    color: var(--color-text-tertiary);
+    font-size: var(--fs-sm);
+  }
+
+  .kpis:not(.kpisStrip) dd {
+    display: block;
+    font-size: var(--fs-xl);
+    font-weight: var(--fw-bold);
+  }
+
+  .kpis:not(.kpisStrip) > div > span {
+    display: block;
+    color: var(--color-text-tertiary);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kpis:not(.kpisStrip) .kpiUnit {
+    display: none;
   }
 }

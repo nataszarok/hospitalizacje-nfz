@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ChartTooltip, TooltipHead, TooltipKeyValue, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
@@ -15,8 +15,7 @@ import {
 } from "@/lib/wardMap";
 import type { WardMapState, WardMapView } from "@/lib/wardMapUrlState";
 import styles from "./WardMap.module.css";
-import { CATCHMENT_PALETTE, DOT_FILL } from "./wardMapColors";
-
+import { CATCHMENT_PALETTE, DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
 
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -29,6 +28,8 @@ interface MapData {
   summary: TravelSummary;
   state: WardMapState;
   wardNames: Record<string, string>;
+  /** Próg z suwaka rozkładu (min albo km): tło dwubarwne — do progu i dalej; `null` = skala dojazdu. */
+  reach: number | null;
 }
 
 /** Dymek: komórka (najechanie na tło), adres placówki (najechanie na kropkę) albo przypięty adres (kliknięcie). */
@@ -36,15 +37,13 @@ type Hover =
   | { kind: "cell"; anchor: Box; cell: number }
   | { kind: "site"; anchor: Box; match: WardMatch; site: number; pinned: boolean };
 
-/** Zapytanie z wyszukiwarki albo listy: przybliż do adresu i przypnij jego dymek. */
-export interface WardMapFocus { match: WardMatch; site: number; key: number }
-
 /**
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
+ * `controls`: przełączniki w prawym górnym rogu mapy (np. jednostka tła).
  */
-export function WardLeafletMap({ data, onViewChange, focus }: { data: MapData; onViewChange: (view: WardMapView | null) => void; focus: WardMapFocus | null }) {
+export function WardLeafletMap({ data, onViewChange, controls }: { data: MapData; onViewChange: (view: WardMapView | null) => void; controls?: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
@@ -140,17 +139,6 @@ export function WardLeafletMap({ data, onViewChange, focus }: { data: MapData; o
     lf.redrawDots();
   }, [data, ready]);
 
-  useEffect(() => {
-    const lf = leaflet.current; if (!lf || !ready || !focus) return;
-    const [, place] = data.table.sites[focus.site]; const p = data.base.places[data.table.places[place]];
-    lf.map.setView([p.lat, p.lon], Math.max(lf.map.getZoom(), 11), { animate: false });
-    // Po przesunięciu: kotwica dymka = kropka w nowym miejscu.
-    const point = lf.map.latLngToContainerPoint([p.lat, p.lon]); const box = lf.map.getContainer().getBoundingClientRect();
-    setHover({ kind: "site", match: focus.match, site: focus.site, pinned: true, anchor: { left: box.left + point.x - 8, top: box.top + point.y - 8, width: 16, height: 16 } });
-    // Tylko nowe zapytanie (klucz), nie każda zmiana danych.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.key, ready]);
-
   // Esc zamyka przypięty dymek.
   useEffect(() => {
     if (hover?.kind !== "site" || !hover.pinned) return;
@@ -160,6 +148,7 @@ export function WardLeafletMap({ data, onViewChange, focus }: { data: MapData; o
   }, [hover]);
 
   return <div ref={wrapRef} className={styles.mapWrap}>
+    {controls ? <div className={styles.mapControls}>{controls}</div> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined} sheetTitle="Placówka">
       {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} /> : <SiteTooltip data={data} match={hover.match} site={hover.site} />}
@@ -197,7 +186,7 @@ function SiteTooltip({ data, match, site }: { data: MapData; match: WardMatch; s
   const [name, city, owNfz, key] = match.provider; const nip = key.split("|")[1];
   const wards = question.rows[match.row][4];
   const kocEstimate = question.rows[match.row][5] === 1;
-  const scope = question.jLabel ? { na: "na oddziale", poza: "poza oddziałem", all: "wszędzie" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
+  const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
     <TooltipKeyValue label={kocEstimate ? "Porody (szacunek)" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025"} value={number(match.value * share)} />
@@ -249,12 +238,13 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.x, size.y);
   const X = (mx: number) => mx * scale - origin.x, Y = (my: number) => my * scale - origin.y;
   const path = (rings: [number, number][][][]) => { rings.forEach((poly) => poly.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); })); };
-  const colorOf = (v: number) => TRAVEL_COLORS[bandIndex(v, state.metric)];
-  if (state.level === "cell" || state.background === "catch") {
+  const { reach } = data;
+  const colorOf = (v: number) => (reach === null ? TRAVEL_COLORS[bandIndex(v, state.metric)] : v <= reach ? REACH_IN : REACH_OUT);
+  if (state.level === "cell" || (state.background === "catch" && reach === null)) {
     for (let i = 0; i < base.n; i++) {
       const x0 = X(base.corners[i * 8]), y0 = Y(base.corners[i * 8 + 1]);
       if (x0 < -60 || y0 < -60 || x0 > size.x + 60 || y0 > size.y + 60) continue;
-      ctx.fillStyle = colors ? colors.get(nearest[i * 4]) ?? CHART_COLORS.dataNeutral : colorOf(cellValue(nearest, i, state));
+      ctx.fillStyle = colors && reach === null ? colors.get(nearest[i * 4]) ?? CHART_COLORS.dataNeutral : colorOf(cellValue(nearest, i, state));
       ctx.beginPath(); ctx.moveTo(x0, y0);
       for (let k = 1; k < 4; k++) ctx.lineTo(X(base.corners[i * 8 + k * 2]), Y(base.corners[i * 8 + k * 2 + 1]));
       ctx.closePath(); ctx.fill();

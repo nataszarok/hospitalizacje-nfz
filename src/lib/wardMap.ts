@@ -36,7 +36,8 @@ export type WardProviderTuple = [name: string, city: string, owNfz: string, key:
  */
 export type WardRow = [provider: number, on: number, off: number, all: number, top: [ward: string, count: number][], flag: number];
 
-export type WardRel = "na" | "poza" | "all";
+/** „Gdzie rozliczone”: tylko na oddziale albo wszystkie (także poza oddziałem). */
+export type WardRel = "na" | "all";
 
 export interface WardQuestion {
   label: string;
@@ -234,17 +235,15 @@ export const defaultRel = (question: WardQuestion): WardRel => (hasRelChoice(que
 export function evaluateRow(question: WardQuestion, row: WardRow, rel: WardRel): { value: number; group: WardDotGroup } {
   const [, on, off, all, , flag] = row;
   if (!question.jLabel) {
-    // Pytanie o oddział: „na oddziale” = szpitale z oddziałem (wszystkie jego hospitalizacje); „poza” = szpitale bez oddziału,
-    // które rozliczają typowe świadczenia oddziału; „wszędzie” = jedne i drugie.
+    // Pytanie o oddział: „na oddziale” = szpitale z oddziałem (wszystkie jego hospitalizacje); „wszystkie” = także szpitale
+    // bez oddziału, które rozliczają typowe świadczenia oddziału na innym oddziale.
     const onGroup: WardDotGroup = question.kidsWard && flag !== 2 ? "mid" : "on";
-    if (!question.tJ?.length || rel === "na") return { value: all, group: onGroup };
-    if (rel === "poza") return { value: all > 0 ? 0 : off, group: "out" };
-    return all > 0 ? { value: all, group: onGroup } : { value: off, group: "out" };
+    if (!question.tJ?.length || rel === "na" || all > 0) return { value: all, group: onGroup };
+    return { value: off, group: "out" };
   }
-  const value = rel === "na" ? on : rel === "poza" ? off : on + off;
-  let group: WardDotGroup = "on";
-  if (rel === "poza" || (rel === "all" && on === 0)) group = all > 0 ? "mid" : "out";
-  return { value, group };
+  // Pytanie o świadczenia: „na oddziale” = rozliczone na oddziale; „wszystkie” = na dowolnym oddziale szpitala.
+  if (rel === "na") return { value: on, group: "on" };
+  return { value: on + off, group: on > 0 ? "on" : all > 0 ? "mid" : "out" };
 }
 
 export interface WardMatch {
@@ -293,14 +292,13 @@ function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places"
 
 /**
  * Najbliższy adres każdej komórki wśród placówek widocznych w pytaniu. „Na oddziale” — lista szpitali z oddziałem,
- * „poza” — lista szpitali bez oddziału, „wszędzie” — krótszy czas z obu list.
+ * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału.
  */
 export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel): NearestTable {
   const active = new Set(matches.map((m) => m.row));
   const open = table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0])));
   if (!table.nearOff || rel === "na") return scanNearest(base, table, table.near, open);
   const off = scanNearest(base, table, table.nearOff, open);
-  if (rel === "poza") return off;
   const on = scanNearest(base, table, table.near, open);
   for (let i = 0; i < base.n; i++) if (off[i * 4 + 1] < on[i * 4 + 1]) for (let k = 0; k < 4; k++) on[i * 4 + k] = off[i * 4 + k];
   return on;
@@ -419,25 +417,6 @@ export function questionOptions(questions: Record<string, WardQuestion>, ward: s
 /** Nazwa oddziału w zdaniu, z wariantem: „chirurgia urazowo-ortopedyczna dla dzieci”. */
 export const wardInText = (question: Pick<WardQuestion, "wardLabel" | "variant">) =>
   `${question.wardLabel}${question.variant ? ` ${question.variant.replace(/\s*\(.*\)$/, "")}` : ""}`.toLowerCase();
-
-// ---------- Wyszukiwarka ----------
-
-export const foldText = (text: string) => text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
-
-export interface WardSearchHit { match: WardMatch; site: number; place: WardPlace; value: number }
-
-/** Adresy placówek pytania, w których występują wszystkie słowa zapytania (nazwa, miasto siedziby, adres); od największej, do 8. */
-export function searchSites(query: string, matches: WardMatch[], table: Pick<WardTable, "sites" | "places">, base: Pick<WardBase, "places">, limit = 8): WardSearchHit[] {
-  const words = foldText(query).split(/[\s,.]+/).filter((w) => w.length >= 2);
-  if (!words.length) return [];
-  const hits: WardSearchHit[] = [];
-  for (const match of matches) for (const si of match.sites) {
-    const [, place, share] = table.sites[si]; const p = base.places[table.places[place]];
-    const hay = foldText(`${match.provider[0]} ${match.provider[1]} ${p.label}`);
-    if (words.every((w) => hay.includes(w))) hits.push({ match, site: si, place: p, value: match.value * share });
-  }
-  return hits.sort((a, b) => b.match.value - a.match.value).slice(0, limit);
-}
 
 /** Województwa (OW NFZ) — nazwy w rankingu i dymkach. */
 export const OW_NAMES: Record<string, string> = {

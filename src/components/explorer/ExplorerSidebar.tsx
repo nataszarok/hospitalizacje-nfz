@@ -204,7 +204,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   </section>;
 }
 
-function Field({ label, htmlFor, meta, help, children }: { label: string; htmlFor: string; meta?: string; help?: string; children: ReactNode }) {
+function Field({ label, htmlFor, meta, help, children }: { label: string; htmlFor: string; meta?: string; help?: ReactNode; children: ReactNode }) {
   return <div className={styles.field}>
     <div className={styles.fieldLabelRow}>
       <label className={styles.fieldLabel} htmlFor={htmlFor}>{label}</label>
