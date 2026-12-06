@@ -55,12 +55,16 @@ export function WardMapLegend({ question, state, reach, onClearReach, closed = f
   </div>;
 }
 
-/** Seria rozkładu: histogram dojazdu dla jednej opcji „Gdzie rozliczone”. `main` = opcja wybrana w panelu. */
-export interface DistributionSeries { key: string; label: string; histogram: ArrayLike<number>; main: boolean }
+/**
+ * Seria rozkładu: histogram dojazdu dla jednej opcji „Gdzie rozliczone”. `main` = opcja wybrana w panelu.
+ * `change`: stan po zmianie w symulacji — ciągła linia w kolorze sygnału obok linii pierwotnej (`main`).
+ */
+export interface DistributionSeries { key: string; label: string; histogram: ArrayLike<number>; main: boolean; change?: boolean }
 
 /**
  * Rozkład skumulowany: odsetek pacjentów (mieszkańców), którzy mają do najbliższej placówki najwyżej x min (km).
  * Dwie serie (np. „Na oddziale” i „Wszystkie”): wybrana — ciągła z wypełnieniem, druga — przerywana, jaśniejsza.
+ * Symulacja: linia pierwotna bez zmian, stan po zmianie — ciągła linia sygnału; pod wykresem „do 45 min: X% → Y%”.
  * Podpisy serii stoją tam, gdzie linie są najdalej od siebie (bez osobnej legendy). Pasek skali tła wzdłuż osi minut.
  * Suwak: kliknięcie albo przeciągnięcie po wykresie (strzałki na klawiaturze, Esc kasuje) ustawia próg `reach`;
  * mapa maluje wtedy obszar do progu (`WardLeafletMap`), a pasek skali znika (mapa nie pokazuje wtedy skali).
@@ -89,6 +93,7 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
   const lines = series.map((s) => ({ ...s, cum: cumulativeShares(s.histogram) }));
   const main = lines.find((s) => s.main) ?? lines[0];
   const other = lines.find((s) => s !== main) ?? null;
+  const otherStroke = other?.change ? CHART_COLORS.signal : CHART_COLORS.dataSoft;
   const pointsOf = (cum: number[]) => cum.map((p, k) => pt(k * 2, p).map((c) => c.toFixed(1)).join(",")).join(" ");
   const marks = DISTRIBUTION_MARKS[metric];
   const limits = TRAVEL_BANDS[metric].map((limit) => Math.min(limit, max));
@@ -104,6 +109,7 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
   };
   let gapAt = -1;
   if (other) main.cum.forEach((p, k) => { if (fits(k) && (gapAt < 0 || Math.abs(p - other.cum[k]) > Math.abs(main.cum[gapAt] - other.cum[gapAt]))) gapAt = k; });
+  const seriesClass = (s: typeof main) => (s === main ? styles.seriesMain : s.change ? styles.seriesChange : styles.seriesOther);
   const showLabels = other !== null && gapAt >= 0 && Math.abs(main.cum[gapAt] - other.cum[gapAt]) >= 4;
   const valueAt = (clientX: number, clientY: number) => {
     const box = svgRef.current?.getBoundingClientRect(); if (!box?.width || !box.height) return null;
@@ -152,20 +158,22 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
       ? <text x={mp(0) + 4} y={mv(far) - 5} className={styles.axisText}>{far} {unit}</text>
       : <text x={mv(far) + 4} y={mp(0) - 6} className={styles.axisText}>{far} {unit}</text>}
     <polygon points={`${pt(0, 0).join(",")} ${pointsOf(main.cum)} ${pt(max, 0).join(",")}`} fill={CHART_COLORS.dataFaint} />
-    {other ? <polyline points={pointsOf(other.cum)} fill="none" stroke={CHART_COLORS.dataSoft} strokeWidth={2} strokeDasharray="5 3" strokeLinejoin="round" /> : null}
+    {other && !other.change ? <polyline points={pointsOf(other.cum)} fill="none" stroke={otherStroke} strokeWidth={2} strokeDasharray="5 3" strokeLinejoin="round" /> : null}
     <polyline points={pointsOf(main.cum)} fill="none" stroke={CHART_COLORS.data} strokeWidth={2.2} strokeLinejoin="round" />
+    {/* Stan po zmianie nad linią pierwotną: widać go także tam, gdzie linie prawie się pokrywają. */}
+    {other?.change ? <polyline points={pointsOf(other.cum)} fill="none" stroke={otherStroke} strokeWidth={2} strokeLinejoin="round" /> : null}
     {showLabels && other ? [main, other].map((s) => {
       const higher = s.cum[gapAt] >= (s === main ? other : main).cum[gapAt];
       const [x, y] = pt(gapAt * 2, s.cum[gapAt]);
       return vertical
-        ? <text key={s.key} x={x + (higher ? 6 : -6)} y={y + 4} textAnchor={higher ? "start" : "end"} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>
-        : <text key={s.key} x={x + 6} y={y + (higher ? -8 : 16)} className={s === main ? styles.seriesMain : styles.seriesOther}>{s.label}</text>;
+        ? <text key={s.key} x={x + (higher ? 6 : -6)} y={y + 4} textAnchor={higher ? "start" : "end"} className={seriesClass(s)}>{s.label}</text>
+        : <text key={s.key} x={x + 6} y={y + (higher ? -8 : 16)} className={seriesClass(s)}>{s.label}</text>;
     }) : null}
     {/* Bez liczb na wykresie: wartości obu linii pokazuje dymek (DESIGN.md 6.3). */}
     {hover && !dragging ? <g pointerEvents="none">
       {reach === null ? <line {...seg(pt(hover.k * 2, 0), pt(hover.k * 2, 100))} stroke={CHART_COLORS.borderStrong} /> : null}
       {lines.map((s) => { const [cx, cy] = pt(hover.k * 2, s.cum[hover.k]); return <circle key={s.key} cx={cx} cy={cy} r={3.4} fill={CHART_COLORS.background}
-        stroke={s === main ? CHART_COLORS.data : CHART_COLORS.dataSoft} strokeWidth={1.8} />; })}
+        stroke={s === main ? CHART_COLORS.data : otherStroke} strokeWidth={1.8} />; })}
     </g> : null}
     {reach !== null ? <g pointerEvents="none">
       <line {...seg(pt(reach, 0), pt(reach, 100))} stroke={CHART_COLORS.dataStrong} strokeWidth={1.6} />
@@ -187,6 +195,11 @@ export function TravelDistributionChart({ series, metric, label, reach, onReach,
       <TooltipHead title={`Do ${hover.k * 2} ${unit}`} context={`odsetek ${label}`} />
       <TooltipSection rows={lines.map((s) => ({ label: s.label, value: percent(s.cum[hover.k]) }))} />
     </ChartTooltip> : null}
+    {other?.change ? <p className={styles.chartCompare}>
+      <span><i style={{ background: CHART_COLORS.data }} />{main.label}</span>
+      <span><i style={{ background: otherStroke }} />{other.label}</span>
+      <span>do {far} {unit}: <b>{percent(shareWithin(main.cum, far))} → {percent(shareWithin(other.cum, far))}</b></span>
+    </p> : null}
     <p className={styles.chartHint}>{reach === null
       ? "Kliknij albo przeciągnij po wykresie: mapa pokaże obszar do wybranego czasu."
       : <>Na mapie: obszar, z którego do najbliższej placówki jest najwyżej {reach} {unit} ({lines.length > 1

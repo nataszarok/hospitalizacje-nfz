@@ -122,8 +122,8 @@ export function WardMapPage() {
     return summarizeTravel(base, table, nearestTable(base, table, other, otherRel), state);
   }, [otherRel, question, table, files, base, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
   const series: DistributionSeries[] = summary && state ? beforeSummary ? [
-    { key: "po", label: "Po zmianie", histogram: summary.histogram, main: true },
-    { key: "przed", label: "Przed zmianą", histogram: beforeSummary.histogram, main: false },
+    { key: "dzis", label: "Dziś", histogram: beforeSummary.histogram, main: true },
+    { key: "po", label: "Po zmianie", histogram: summary.histogram, main: false, change: true },
   ] : [
     { key: state.rel, label: REL_LABEL[state.rel], histogram: summary.histogram, main: true },
     ...(otherSummary && otherRel ? [{ key: otherRel, label: REL_LABEL[otherRel], histogram: otherSummary.histogram, main: false }] : []),
@@ -174,19 +174,23 @@ export function WardMapPage() {
   const stats = useMemo(() => (question ? facilityStats(question) : []), [question]);
   const shownState = state ?? (files ? defaultWardMapState(files.questions) : null);
 
-  // Symulacja: liczby po zmianie, w opisie wartość przed zmianą.
+  // Symulacja: w boksie zostaje liczba pierwotna (przed zmianą), pod nią wiersz „po zmianie” z różnicą.
   const sim = closedShown > 0;
-  const kpis: PageHeaderKpi[] = question && summary && state ? [
-    { label: "Placówki", value: number(matches.length - fullyClosed), unit: plural(matches.length - fullyClosed, "placówka", "placówki", "placówek"),
-      note: sim ? `przed zmianą: ${number(matches.length)}; zamknięte adresy: ${number(closedShown)}` : "z hospitalizacjami w 2025" },
+  const orig = beforeSummary ?? summary;
+  const signed = (value: number, digits: number) => `${value > 0 ? "+" : value < 0 ? "−" : "±"}${number(Math.abs(value), digits)}`;
+  const farPct = (s: { far: number; total: number }) => (s.far / s.total) * 100;
+  const kpis: PageHeaderKpi[] = question && summary && orig && state ? [
+    { label: "Placówki", value: number(matches.length), unit: plural(matches.length, "placówka", "placówki", "placówek"), note: "z hospitalizacjami w 2025",
+      change: !sim ? undefined : fullyClosed ? `po zmianie: ${number(matches.length - fullyClosed)} (${signed(-fullyClosed, 0)})`
+        : `zamknięte adresy: ${number(closedShown)}` },
     { label: question.ward === "porody" ? "Porody 2025" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(total),
-      unit: question.ward === "porody" ? "porodów" : question.kidsWard ? "hospitalizacji dzieci" : "hospitalizacji",
-      note: sim ? `w tym ${number(movedTotal)} do przeniesienia` : wardInText(question) },
-    { label: "Średni dojazd", value: `${number(summary.mean, 1)} ${unit}`, unit: `średnio${peak ? " w szczycie" : ""}`,
-      note: beforeSummary ? `przed zmianą: ${number(beforeSummary.mean, 1)} ${unit}` : `do najbliższej placówki${peak ? ", szczyt" : ""}` },
-    { label: `Ponad ${FAR_LIMIT[state.metric]} ${unit}`, value: `${number((summary.far / summary.total) * 100, 1)}%`, unit: `${who} ma ponad ${FAR_LIMIT[state.metric]} ${unit}`,
-      note: beforeSummary ? `przed zmianą: ${number((beforeSummary.far / beforeSummary.total) * 100, 1)}%`
-        : state.who === "pat" ? `ok. ${number(summary.far)} pacjentów rocznie` : `ok. ${number(summary.far / 1e6, 1)} mln osób` },
+      unit: question.ward === "porody" ? "porodów" : question.kidsWard ? "hospitalizacji dzieci" : "hospitalizacji", note: wardInText(question),
+      change: sim ? `do przeniesienia: ${number(movedTotal)}` : undefined },
+    { label: "Średni dojazd", value: `${number(orig.mean, 1)} ${unit}`, unit: `średnio${peak ? " w szczycie" : ""}`, note: `do najbliższej placówki${peak ? ", szczyt" : ""}`,
+      change: beforeSummary ? `po zmianie: ${number(summary.mean, 1)} ${unit} (${signed(Number(summary.mean.toFixed(1)) - Number(orig.mean.toFixed(1)), 1)})` : undefined },
+    { label: `Ponad ${FAR_LIMIT[state.metric]} ${unit}`, value: `${number(farPct(orig), 1)}%`, unit: `${who} ma ponad ${FAR_LIMIT[state.metric]} ${unit}`,
+      note: state.who === "pat" ? `ok. ${number(orig.far)} pacjentów rocznie` : `ok. ${number(orig.far / 1e6, 1)} mln osób`,
+      change: beforeSummary ? `po zmianie: ${number(farPct(summary), 1)}% (${signed(Number(farPct(summary).toFixed(1)) - Number(farPct(orig).toFixed(1)), 1)} pp.)` : undefined },
   ] : [0, 1, 2, 3].map(() => ({ label: "\u00a0", value: "…" }));
 
   const unitControl = shownState ? <SegmentedControl size="xs" className="mantine-segmented" aria-label="Tło mapy: jednostka"

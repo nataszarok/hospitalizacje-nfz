@@ -11,6 +11,8 @@
 .kpis dt { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--color-text-tertiary); }
 .kpis dd { margin: 4px 0 2px; font-size: var(--fs-3xl); font-weight: var(--fw-bold); letter-spacing: -.03em; color: var(--color-data-strong); font-variant-numeric: tabular-nums; }
 .kpis span { font-size: var(--fs-md); color: var(--color-text-secondary); }
+/* Wartość po zmianie (symulacja): pod liczbą pierwotną, kolor sygnału. */
+.kpis .change { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 0 2px; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--color-signal); font-variant-numeric: tabular-nums; }
 .titleRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .compact { padding: 22px 0 18px; }
@@ -30,5 +32,10 @@
   .kpis dt, .kpis span { display: none; }
   .kpis dd { display: inline; overflow: visible; margin: 0; font-size: var(--fs-base); font-weight: var(--fw-semibold); letter-spacing: 0; color: var(--color-text); }
   .unit { display: inline; color: var(--color-text-secondary); font-weight: var(--fw-regular); }
+  /* Z wartościami po zmianie: pozycja w osobnej linii („liczba · po zmianie …”), bez ukrywania pozycji. */
+  .kpis:has(.change) { display: block; max-height: none; }
+  .kpis:has(.change) div { white-space: normal; }
+  .kpis:has(.change) div:not(:first-child)::before { content: none; }
+  .kpis .change { display: inline-block; overflow: visible; margin: 0 0 0 8px; font-size: var(--fs-base); }
 }
 @media (max-width: 550px) { .header { padding-top: 28px; } }

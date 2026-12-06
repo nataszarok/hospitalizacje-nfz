@@ -5,7 +5,11 @@ import styles from "./PageHeader.module.css";
  * Liczba w pasku nagłówka: etykieta, wartość i krótki dopisek. `unit`: słowo po liczbie w pasku faktów na telefonie
  * („693 grupy aktywne”), jak `CardKpis` na kartach.
  */
-export interface PageHeaderKpi { label: ReactNode; value: ReactNode; unit?: string; note?: ReactNode }
+export interface PageHeaderKpi {
+  label: ReactNode; value: ReactNode; unit?: string; note?: ReactNode;
+  /** Wartość po zmianie (np. symulacja): wiersz w kolorze sygnału pod liczbą; liczba w boksie zostaje wartością pierwotną. */
+  change?: ReactNode;
+}
 
 /**
  * Nagłówek strony modułu (np. „Hospitalizacje w Polsce”, „Grupy JGP”): kolorowy pas na całą szerokość,
@@ -21,7 +25,7 @@ export function PageHeader({ eyebrow, title, lead, kpis, compact, actions, child
       {actions ? <div className={styles.titleRow}><h1 className={styles.title}>{title}</h1><div className={styles.actions}>{actions}</div></div> : <h1 className={styles.title}>{title}</h1>}
       {lead ? <div className={styles.lead}>{lead}</div> : null}
       {kpis?.length ? <dl className={styles.kpis}>
-        {kpis.map((kpi, i) => <div key={i}><dt>{kpi.label}</dt><dd>{kpi.value}{kpi.unit ? <em className={styles.unit}> {kpi.unit}</em> : null}</dd>{kpi.note ? <span>{kpi.note}</span> : null}</div>)}
+        {kpis.map((kpi, i) => <div key={i}><dt>{kpi.label}</dt><dd>{kpi.value}{kpi.unit ? <em className={styles.unit}> {kpi.unit}</em> : null}</dd>{kpi.change ? <strong className={styles.change}>{kpi.change}</strong> : null}{kpi.note ? <span>{kpi.note}</span> : null}</div>)}
       </dl> : null}
       {children}
     </div>

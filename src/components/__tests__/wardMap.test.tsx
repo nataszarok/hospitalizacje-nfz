@@ -3,6 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { CHART_COLORS } from "@/lib/chartPalette";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
 import { DISTRIBUTION_BINS, facilityStats, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
@@ -184,6 +185,17 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(onReach).toHaveBeenLastCalledWith(null);
     fireEvent.keyDown(screen.getByRole("slider"), { key: "Escape" });
     expect(onReach).toHaveBeenCalledTimes(3);
+  });
+
+  it("rozkład przy symulacji: linia pierwotna bez zmian, „Po zmianie” ciągła w kolorze sygnału, pod wykresem „dziś → po zmianie”", () => {
+    const before = new Float64Array(DISTRIBUTION_BINS + 1); before[4] = 100;
+    const after = new Float64Array(DISTRIBUTION_BINS + 1); after[4] = 60; after[27] = 40;
+    const series: DistributionSeries[] = [{ key: "dzis", label: "Dziś", histogram: before, main: true }, { key: "po", label: "Po zmianie", histogram: after, main: false, change: true }];
+    const { container } = render(<TravelDistributionChart series={series} metric="min" label="mieszkańców" reach={null} onReach={() => {}} />);
+    const lines = [...container.querySelectorAll("polyline")];
+    expect(lines.map((l) => l.getAttribute("stroke"))).toEqual([CHART_COLORS.data, CHART_COLORS.signal]);
+    expect(lines.every((l) => !l.hasAttribute("stroke-dasharray"))).toBe(true);
+    expect(container.querySelector("p")).toHaveTextContent("DziśPo zmianiedo 45 min: 100,0% → 60,0%");
   });
 
   it("rozkład w pionie (kolumna obok mapy): minuty w dół, strzałka w dół wydłuża próg, pasek skali pionowy", () => {

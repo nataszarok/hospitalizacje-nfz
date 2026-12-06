@@ -656,6 +656,36 @@
   font-size: var(--fs-xs);
 }
 
+.seriesChange {
+  fill: var(--color-signal);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+/* Symulacja pod wykresem rozkładu: linia pierwotna, linia po zmianie i odsetek do progu „dziś → po zmianie”. */
+.chartCompare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--color-text-secondary);
+}
+
+.chartCompare i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-radius: var(--radius-badge);
+}
+
+.chartCompare b {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
 /* „Wyłącz próg ×” w opisie pod wykresem-suwakiem. */
 .reachOff {
   margin-left: 4px;
