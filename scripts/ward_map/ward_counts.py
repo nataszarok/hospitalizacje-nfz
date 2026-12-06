@@ -21,11 +21,11 @@ AGES = ["0-17", "18-44", "45-64", "65 i wiecej"]
 def group_of(sex, age): return (0 if sex == "M" else 4) + AGES.index(age)
 PRESETS = {
     "ozw": dict(label="Zawał (OZW) poza kardiologią", ward_label="Kardiologia",
-                O=lambda w: w.startswith("410"), J={"E10", "E11", "E12G", "E15", "E16", "E17G"}, J_label="Ostry zespół wieńcowy (E10–E17G)", rel="poza"),
+                O=lambda w: w.startswith("410"), skip=("4101", "4107"), J={"E10", "E11", "E12G", "E15", "E16", "E17G"}, J_label="Ostry zespół wieńcowy (E10–E17G)", rel="poza"),
     "neurochirurgia": dict(label="Gdzie jest neurochirurgia", ward_label="Neurochirurgia",
-                           O=lambda w: w in ("4570", "4571"), J=None, J_label=None, rel="na"),
+                           O=lambda w: w == "4570", skip=("4571",), J=None, J_label=None, rel="na"),
     "kardiologia": dict(label="Gdzie jest kardiologia", ward_label="Kardiologia",
-                        O=lambda w: w.startswith("410"), J=None, J_label=None, rel="na"),
+                        O=lambda w: w.startswith("410"), skip=("4101", "4107"), J=None, J_label=None, rel="na"),
     "laryngologia": dict(label="Gdzie jest laryngologia", ward_label="Laryngologia",
                          O=lambda w: w in ("4610", "4611"), J=None, J_label=None, rel="na"),
     "porody": dict(label="Gdzie są porody", ward_label="Położnictwo",
@@ -36,11 +36,11 @@ PRESETS = {
                       O=lambda w: w in ("4580", "4581"), J=None, J_label=None, rel="na"),
     # Grupa A (oddziały podstawowe, ponad 150 szpitali w RPWDL), grudzień 2026
     "interna": dict(label="Gdzie są choroby wewnętrzne", ward_label="Choroby wewnętrzne", O=lambda w: w == "4000", J=None, J_label=None, rel="na"),
-    "chirurgia": dict(label="Gdzie jest chirurgia ogólna", ward_label="Chirurgia ogólna", O=lambda w: w in ("4500", "4501"), J=None, J_label=None, rel="na"),
+    "chirurgia": dict(label="Gdzie jest chirurgia ogólna", ward_label="Chirurgia ogólna", O=lambda w: w == "4500", skip=("4501",), J=None, J_label=None, rel="na"),
     "pediatria": dict(label="Gdzie jest pediatria", ward_label="Pediatria", O=lambda w: w == "4401", J=None, J_label=None, rel="na"),
     "neonatologia": dict(label="Gdzie jest neonatologia", ward_label="Neonatologia", O=lambda w: w == "4421", J=None, J_label=None, rel="na"),
-    "neurologia": dict(label="Gdzie jest neurologia", ward_label="Neurologia", O=lambda w: w in ("4220", "4221"), J=None, J_label=None, rel="na"),
-    "urologia": dict(label="Gdzie jest urologia", ward_label="Urologia", O=lambda w: w in ("4640", "4641"), J=None, J_label=None, rel="na"),
+    "neurologia": dict(label="Gdzie jest neurologia", ward_label="Neurologia", O=lambda w: w == "4220", skip=("4221",), J=None, J_label=None, rel="na"),
+    "urologia": dict(label="Gdzie jest urologia", ward_label="Urologia", O=lambda w: w == "4640", skip=("4641",), J=None, J_label=None, rel="na"),
     "okulistyka": dict(label="Gdzie jest okulistyka", ward_label="Okulistyka", O=lambda w: w in ("4600", "4601"), J=None, J_label=None, rel="na"),
     # Warianty oddziału (drugie pole panelu, `variant`) według wieku pacjenta, nie kodu oddziału (grudzień 2026):
     # oddział = kod dla dorosłych albo dla dzieci; „age” zawęża hospitalizacje do pacjentów 18+ albo 0–17; typowe świadczenia (tJ)
@@ -61,6 +61,10 @@ PRESETS = {
 # Liczymy zawsze wszystkie pytania (warianty biorą typowe świadczenia z całego oddziału), zapisujemy tylko wybrane.
 SELECT = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else set(PRESETS)
 def age_ok(p, kid): return p.get("age") is None or (p["age"] == "kid") == kid
+# „skip”: oddziały dla dzieci w pytaniach bez wariantu dla dzieci (kardiologia, neurologia, chirurgia…). Ich hospitalizacji
+# nie liczymy ani na oddziale, ani poza nim (typowe świadczenia), więc szpital dziecięcy nie jest „najbliższym oddziałem”
+# dla dorosłych i nie przejmuje ich w symulacji zamknięcia (grudzień 2026; wcześniej kod 4101 liczył się jak kardiologia).
+def skipped(p, w): return w in p.get("skip", ())
 
 def n(v): return 1 if v == "<5" else int(v)  # „<5” = 1: metoda konserwatywna portalu (zaniża; pełne liczby ma zestawienie świadczeń NFZ)
 
@@ -81,7 +85,7 @@ with open(ROOT / "data/hospitalizacje_2025.csv", encoding="utf-8") as f:
         key = f"{row[2]}|{row[3]}"; code = jgp.get(row[5]); h = n(row[11]); kid = row[9] == "0-17"
         if code: agg[(key, w, code, kid)] += h; code_tot[code] += h
         for pid, p in PRESETS.items():
-            if not age_ok(p, kid): continue
+            if not age_ok(p, kid) or skipped(p, w): continue
             if p["O"](w):
                 oall[pid][key] += h; owards[pid].add(w); owards_by[pid][key].add(w)
                 if code and not p["J"]: code_on[pid][code] += h
@@ -97,7 +101,7 @@ for pid, p in PRESETS.items():
     if p.get("base"): TYP[pid] = TYP[p["base"]]
 for (key, w, code, kid), h in agg.items():
     for pid, typ in TYP.items():
-        if code in typ and age_ok(PRESETS[pid], kid): data[pid][key][w] += h
+        if code in typ and age_ok(PRESETS[pid], kid) and not skipped(PRESETS[pid], w): data[pid][key][w] += h
 print("typowe świadczenia:", {pid: len(t) for pid, t in TYP.items()})
 
 # Porody w programie KOC (koordynowana opieka nad kobietą w ciąży): NFZ płaci za ciążę, poród i noworodka zakresem
