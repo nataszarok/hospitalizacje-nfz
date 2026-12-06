@@ -5,36 +5,42 @@
  * Wszystkie liczby jednej symulacji mówią o jednej grupie (grupa pacjentów pytania) i jednej zmianie: osoby z tej grupy
  * w komórkach, którym zamknięcie wydłuża dojazd do najbliższego oddziału.
  */
-import { formatCityName } from "@/lib/formatters";
 import {
   FAR_LIMIT, nearestTable, type NearestTable, type WardBase, type WardGmina, type WardMatch, type WardProviderTuple, type WardQuestion, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 
 // ---------- Zamknięcia ----------
 
-/** Zamknięcie: placówka (klucz `OW|NIP`) i oddział (adres oddziału, `WardQuestion.ward`); `ward = null` — cały szpital. */
-export interface WardClosure { provider: string; ward: string | null }
+/**
+ * Zamknięcie: placówka (klucz `OW|NIP`), oddział (`WardQuestion.ward`; `null` — cały szpital) i adres (indeks w `WardBase.places`;
+ * `null` — wszystkie adresy). Placówka z kilkoma adresami (np. szpital w Poznaniu i w Kowanówku) zamyka się pod jednym adresem.
+ */
+export interface WardClosure { provider: string; ward: string | null; place: number | null }
 
-/** Zapis zamknięcia w adresie strony (`zamkniete`): `OW|NIP` (cały szpital) albo `OW|NIP:oddział`. */
-export const closureParam = (closure: WardClosure) => (closure.ward ? `${closure.provider}:${closure.ward}` : closure.provider);
+/** Zapis zamknięcia w adresie strony (`zamkniete`): `OW|NIP[:oddział][@adres]`. */
+export const closureParam = (closure: WardClosure) =>
+  `${closure.provider}${closure.ward ? `:${closure.ward}` : ""}${closure.place !== null ? `@${closure.place}` : ""}`;
 
 export function parseClosure(value: string): WardClosure | null {
-  const [provider, ward, ...rest] = value.split(":");
-  if (rest.length || !/^\d{2}\|\d+$/.test(provider) || (ward !== undefined && !/^[a-z0-9_]+$/.test(ward))) return null;
-  return { provider, ward: ward ?? null };
+  const match = /^(\d{2}\|\d+)(?::([a-z0-9_]+))?(?:@(\d+))?$/.exec(value);
+  if (!match) return null;
+  return { provider: match[1], ward: match[2] ?? null, place: match[3] !== undefined ? Number(match[3]) : null };
 }
 
-export const sameClosure = (a: WardClosure, b: WardClosure) => a.provider === b.provider && a.ward === b.ward;
+export const sameClosure = (a: WardClosure, b: WardClosure) => a.provider === b.provider && a.ward === b.ward && a.place === b.place;
 
-/** Czy placówka jest zamknięta w pytaniu: cały szpital albo jego oddział tego pytania. */
-export const isClosed = (closures: WardClosure[], provider: string, question: Pick<WardQuestion, "ward">) =>
-  closures.some((c) => c.provider === provider && (c.ward === null || c.ward === question.ward));
+/** Czy zamknięcie obejmuje adres placówki w pytaniu: cały szpital albo oddział tego pytania, wszystkie adresy albo ten adres. */
+export const closes = (closure: WardClosure, provider: string, question: Pick<WardQuestion, "ward">, place: number) =>
+  closure.provider === provider && (closure.ward === null || closure.ward === question.ward) && (closure.place === null || closure.place === place);
 
-/** Wiersze pytania (placówki) zamknięte w symulacji. */
-export function closedRows(question: WardQuestion, providers: WardProviderTuple[], closures: WardClosure[]): Set<number> {
+/** Adresy pytania (indeksy `table.sites`) zamknięte w symulacji. */
+export function closedSites(question: WardQuestion, table: Pick<WardTable, "sites" | "places">, providers: WardProviderTuple[], closures: WardClosure[]): Set<number> {
   const out = new Set<number>();
   if (!closures.length) return out;
-  question.rows.forEach((row, ri) => { if (isClosed(closures, providers[row[0]][3], question)) out.add(ri); });
+  table.sites.forEach(([row, lp], si) => {
+    const provider = providers[question.rows[row][0]][3]; const place = table.places[lp];
+    if (closures.some((c) => closes(c, provider, question, place))) out.add(si);
+  });
   return out;
 }
 
@@ -113,7 +119,7 @@ export interface ClosureImpact {
   moved: number;
   /** Część `moved`, którą przejmie oddział innego podmiotu pod tym samym adresem. */
   sameAddress: number;
-  /** Miasta siedzib zamkniętych placówek. */
+  /** Miejscowości zamkniętych adresów. */
   closedCities: string[];
   /** Osoby z grupy pacjentów, którym zamknięcie wydłuża dojazd. */
   affected: number;
@@ -164,15 +170,16 @@ export function closureImpact(base: WardBase, table: WardTable, question: WardQu
     const acc = byGmina.get(g) ?? { w: 0, b: 0, a: 0 }; acc.w += w; acc.b += b * w; acc.a += a * w; byGmina.set(g, acc);
   }
 
-  // Wolumen zamkniętych placówek według adresu.
+  // Wolumen zamkniętych adresów (`closed` — indeksy `table.sites`).
   const active = new Map(matches.map((m) => [m.row, m]));
-  const openRow = (row: number) => active.has(row) && !closed.has(row);
-  const openAt = (lp: number) => table.byPlace[lp].filter((si) => openRow(table.sites[si][0]));
+  const openSite = (si: number) => active.has(table.sites[si][0]) && !closed.has(si);
+  const openAt = (lp: number) => table.byPlace[lp].filter(openSite);
   let moved = 0; const cities = new Set<string>(); const movedAt = new Map<number, number>();
-  for (const m of matches) {
-    if (!closed.has(m.row)) continue;
-    moved += m.value; cities.add(formatCityName(m.provider[1]));
-    for (const si of m.sites) { const [, lp, share] = table.sites[si]; movedAt.set(lp, (movedAt.get(lp) ?? 0) + m.value * share); }
+  for (const m of matches) for (const si of m.sites) {
+    if (!closed.has(si)) continue;
+    const [, lp, share] = table.sites[si]; const v = m.value * share;
+    moved += v; cities.add(cityOf(base.places[table.places[lp]].label));
+    movedAt.set(lp, (movedAt.get(lp) ?? 0) + v);
   }
   let sameAddress = 0; const direct = new Map<number, number>();
   movedAt.forEach((v, lp) => { if (openAt(lp).length) { sameAddress += v; direct.set(lp, v); } });

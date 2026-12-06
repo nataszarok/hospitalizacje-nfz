@@ -15,9 +15,9 @@ import { plural } from "@/lib/jgpDescription";
 import { loadWardBase, loadWardQuestions, loadWardTable } from "@/lib/staticData";
 import {
   decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText, wardMapSource,
-  type WardBase, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
+  type WardBase, type WardMatch, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
-import { closedRows, closureImpact, sameClosure, type WardClosure } from "@/lib/wardSimulation";
+import { closedSites, closes, closureImpact, sameClosure, type WardClosure } from "@/lib/wardSimulation";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap, type SimulateAction } from "./WardLeafletMap";
@@ -104,9 +104,12 @@ export function WardMapPage() {
   const table = pid ? tables[pid] ?? null : null;
   const matches = useMemo(() => (question && table && files && state ? questionMatches(question, table, files.providers, state.rel) : []), [question, table, files, state?.rel]); // eslint-disable-line react-hooks/exhaustive-deps
   const closures = useMemo(() => state?.closed ?? [], [state?.closed]);
-  // Placówki pytania zamknięte w symulacji: dojazd liczymy bez nich (mapa, liczby w nagłówku, rozkład, ranking).
-  const closed = useMemo(() => (question && files ? closedRows(question, files.providers, closures) : new Set<number>()), [question, files, closures]);
-  const closedShown = matches.filter((m) => closed.has(m.row)).length;
+  // Adresy pytania zamknięte w symulacji: dojazd liczymy bez nich (mapa, liczby w nagłówku, rozkład, ranking).
+  const closed = useMemo(() => (question && table && files ? closedSites(question, table, files.providers, closures) : new Set<number>()), [question, table, files, closures]);
+  const closedShown = matches.reduce((n, m) => n + m.sites.filter((si) => closed.has(si)).length, 0);
+  // Placówka zamknięta pod wszystkimi adresami; hospitalizacje zamkniętych adresów (do przeniesienia).
+  const fullyClosed = matches.filter((m) => m.sites.length && m.sites.every((si) => closed.has(si))).length;
+  const movedTotal = table ? matches.reduce((s, m) => s + m.sites.reduce((a, si) => a + (closed.has(si) ? m.value * table.sites[si][2] : 0), 0), 0) : 0;
   const nearest = useMemo(() => (base && table && state ? nearestTable(base, table, matches, state.rel, closed) : null), [base, table, matches, closed]); // eslint-disable-line react-hooks/exhaustive-deps
   const nearestBefore = useMemo(() => (base && table && state && closedShown ? nearestTable(base, table, matches, state.rel) : null), [base, table, matches, closedShown]); // eslint-disable-line react-hooks/exhaustive-deps
   const summary = useMemo(() => (base && table && nearest && state ? summarizeTravel(base, table, nearest, state) : null), [base, table, nearest, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -127,8 +130,17 @@ export function WardMapPage() {
   ].sort((a, b) => (a.key === "na" ? -1 : 1) - (b.key === "na" ? -1 : 1)) : [];
   const rankingLevel = state?.level === "gm" ? "gm" : "pw";
   const ranking = useMemo(() => (base && summary ? farthestUnits(base, summary, rankingLevel, TERYT_REGION_NAMES, 15) : []), [base, summary, rankingLevel]);
+  // Symulacja: średnia jednostki rankingu przed zmianą (wiersz pokazuje ją, gdy się różni).
+  const rankingBefore = useCallback((kind: "gm" | "pw", index: number) => {
+    const unit = beforeSummary ? (kind === "gm" ? beforeSummary.gminy : beforeSummary.powiaty)[index] : null;
+    return unit?.weight ? unit.sum / unit.weight : null;
+  }, [beforeSummary]);
   const mapData = useMemo(() => (base && table && question && nearest && summary && state && files
-    ? { base, table, question, matches, nearest, summary, state, wardNames: files.wardNames, reach, closed } : null), [base, table, question, matches, nearest, summary, state, files, reach, closed]);
+    ? { base, table, question, matches, nearest, summary, state, wardNames: files.wardNames, reach, closed,
+      before: nearestBefore && beforeSummary ? { nearest: nearestBefore, summary: beforeSummary } : null } : null),
+  [base, table, question, matches, nearest, summary, state, files, reach, closed, nearestBefore, beforeSummary]);
+  // Mapa zmiany w oknie: zamknięte adresy widoczne w pytaniu (indeksy `base.places`).
+  const closedPlaces = useMemo(() => (table ? [...new Set(matches.flatMap((m) => m.sites.filter((si) => closed.has(si)).map((si) => table.places[table.sites[si][1]])))] : []), [table, matches, closed]);
   // Wynik symulacji liczymy tylko dla otwartego okna (pełny przegląd komórek).
   const impact = useMemo(() => (simOpen && base && table && question && state && nearest
     ? closureImpact(base, table, question, matches, state.rel, closed, { before: nearestBefore ?? nearest, after: nearest }) : null),
@@ -138,20 +150,22 @@ export function WardMapPage() {
     setUndo(closures); setState({ closed: next });
     if (!next.length) setSimOpen(false);
   }, [closures, setState]);
-  const onSimulate = useCallback((match: { provider: [string, string, string, string] }, action: SimulateAction) => {
-    if (!question) return;
-    const provider = match.provider[3];
+  const onSimulate = useCallback((match: WardMatch, site: number, action: SimulateAction) => {
+    if (!question || !table) return;
+    const provider = match.provider[3]; const place = table.places[table.sites[site][1]];
     if (action === "restore") {
-      // Przywrócenie nie otwiera okna (zasady 12.4): zdejmuje zamknięcie szpitala i oddziału tego pytania.
-      setClosures(closures.filter((c) => !(c.provider === provider && (c.ward === null || c.ward === question.ward))));
+      // Przywrócenie nie otwiera okna (zasady 12.4): zdejmuje zamknięcia, które obejmują ten adres.
+      setClosures(closures.filter((c) => !closes(c, provider, question, place)));
       return;
     }
-    const closure: WardClosure = { provider, ward: action === "hospital" ? null : question.ward };
-    // Zamknięcie całego szpitala obejmuje jego zamknięte oddziały.
-    const rest = closures.filter((c) => !sameClosure(c, closure) && !(action === "hospital" && c.provider === provider));
+    // Placówka z kilkoma adresami w pytaniu: zamknięcie tylko pod klikniętym adresem.
+    const closure: WardClosure = { provider, ward: action === "hospital" ? null : question.ward, place: match.sites.length > 1 ? place : null };
+    // Zamknięcie szpitala obejmuje zamknięte oddziały tej placówki (pod tym adresem albo wszędzie).
+    const rest = closures.filter((c) => !sameClosure(c, closure)
+      && !(action === "hospital" && c.provider === provider && (closure.place === null || c.place === closure.place)));
     setClosures([...rest, closure]);
     setSimOpen(true);
-  }, [closures, question, setClosures]);
+  }, [closures, question, table, setClosures]);
 
   const unit = state ? travelUnit(state.metric) : "min";
   const peak = state?.traffic === "peak" && state.metric === "min";
@@ -160,14 +174,19 @@ export function WardMapPage() {
   const stats = useMemo(() => (question ? facilityStats(question) : []), [question]);
   const shownState = state ?? (files ? defaultWardMapState(files.questions) : null);
 
+  // Symulacja: liczby po zmianie, w opisie wartość przed zmianą.
+  const sim = closedShown > 0;
   const kpis: PageHeaderKpi[] = question && summary && state ? [
-    { label: "Placówki", value: number(matches.length - closedShown), unit: plural(matches.length - closedShown, "placówka", "placówki", "placówek"),
-      note: closedShown ? `bez ${number(closedShown)} zamkniętych w symulacji` : "z hospitalizacjami w 2025" },
+    { label: "Placówki", value: number(matches.length - fullyClosed), unit: plural(matches.length - fullyClosed, "placówka", "placówki", "placówek"),
+      note: sim ? `przed zmianą: ${number(matches.length)}; zamknięte adresy: ${number(closedShown)}` : "z hospitalizacjami w 2025" },
     { label: question.ward === "porody" ? "Porody 2025" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(total),
-      unit: question.ward === "porody" ? "porodów" : question.kidsWard ? "hospitalizacji dzieci" : "hospitalizacji", note: wardInText(question) },
-    { label: "Średni dojazd", value: `${number(summary.mean, 1)} ${unit}`, unit: `średnio${peak ? " w szczycie" : ""}`, note: `do najbliższej placówki${peak ? ", szczyt" : ""}` },
+      unit: question.ward === "porody" ? "porodów" : question.kidsWard ? "hospitalizacji dzieci" : "hospitalizacji",
+      note: sim ? `w tym ${number(movedTotal)} do przeniesienia` : wardInText(question) },
+    { label: "Średni dojazd", value: `${number(summary.mean, 1)} ${unit}`, unit: `średnio${peak ? " w szczycie" : ""}`,
+      note: beforeSummary ? `przed zmianą: ${number(beforeSummary.mean, 1)} ${unit}` : `do najbliższej placówki${peak ? ", szczyt" : ""}` },
     { label: `Ponad ${FAR_LIMIT[state.metric]} ${unit}`, value: `${number((summary.far / summary.total) * 100, 1)}%`, unit: `${who} ma ponad ${FAR_LIMIT[state.metric]} ${unit}`,
-      note: state.who === "pat" ? `ok. ${number(summary.far)} pacjentów rocznie` : `ok. ${number(summary.far / 1e6, 1)} mln osób` },
+      note: beforeSummary ? `przed zmianą: ${number((beforeSummary.far / beforeSummary.total) * 100, 1)}%`
+        : state.who === "pat" ? `ok. ${number(summary.far)} pacjentów rocznie` : `ok. ${number(summary.far / 1e6, 1)} mln osób` },
   ] : [0, 1, 2, 3].map(() => ({ label: "\u00a0", value: "…" }));
 
   const unitControl = shownState ? <SegmentedControl size="xs" className="mantine-segmented" aria-label="Tło mapy: jednostka"
@@ -229,7 +248,7 @@ export function WardMapPage() {
                 {unitControl}
               </div>
             </div>
-            {files ? <SimulationBar closures={closures} files={files} onRemove={(c) => setClosures(closures.filter((x) => !sameClosure(x, c)))}
+            {files ? <SimulationBar closures={closures} files={files} places={base?.places} onRemove={(c) => setClosures(closures.filter((x) => !sameClosure(x, c)))}
               onSummary={() => setSimOpen(true)} onClear={() => setClosures([])} /> : null}
             {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} onSimulate={onSimulate} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
@@ -262,11 +281,12 @@ export function WardMapPage() {
             "Tło mapy „Gminy” zmienia ranking na gminy.",
           ]} />} /></h3>
           <p className={styles.sideNote}>{rankingLevel === "gm" ? "Gminy" : "Powiaty"} z najdłuższym średnim dojazdem{peak ? " w szczycie" : ""}.</p>
-          {state ? <FarthestUnitsList rows={ranking} metric={state.metric} /> : <Skeleton height={200} />}
+          {state ? <FarthestUnitsList rows={ranking} metric={state.metric} before={beforeSummary ? rankingBefore : undefined} /> : <Skeleton height={200} />}
         </div>
         </div>
       </section>
       {impact && question && files && base && closures.length ? <SimulationDialog impact={impact} question={question} closures={closures} files={files} base={base}
+        map={table && nearest ? { table, before: nearestBefore ?? nearest, after: nearest, closedPlaces } : undefined}
         onClose={() => setSimOpen(false)} onUndo={() => { setSimOpen(false); setState({ closed: undo ?? [] }); setUndo(null); }} /> : null}
       <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
     </div>

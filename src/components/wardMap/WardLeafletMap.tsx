@@ -30,8 +30,10 @@ interface MapData {
   wardNames: Record<string, string>;
   /** Próg z suwaka rozkładu (min albo km): tło dwubarwne — do progu i dalej; `null` = skala dojazdu. */
   reach: number | null;
-  /** Wiersze placówek zamkniętych w symulacji (kropka w kolorze sygnału). */
+  /** Adresy (indeksy `table.sites`) zamknięte w symulacji (kropka w kolorze sygnału). */
   closed: Set<number>;
+  /** Symulacja: najbliższy adres i sumy przed zmianą (dymek tła pokazuje wartość „przed”). */
+  before: { nearest: NearestTable; summary: TravelSummary } | null;
 }
 
 /** Symulacja z dymku kropki: zamknij oddział placówki, cały szpital albo przywróć placówkę. */
@@ -52,7 +54,7 @@ type Hover =
  */
 export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimulate }: {
   data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: ReactNode;
-  onSimulate?: (match: WardMatch, action: SimulateAction) => void;
+  onSimulate?: (match: WardMatch, site: number, action: SimulateAction) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -188,33 +190,41 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
       interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">
       {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} />
         : <SiteTooltip data={data} match={hover.match} site={hover.site}
-          onSimulate={hover.pinned && onSimulate ? (action) => { setHover(null); onSimulate(hover.match, action); } : undefined} />}
+          onSimulate={hover.pinned && onSimulate ? (action) => { setHover(null); onSimulate(hover.match, hover.site, action); } : undefined} />}
     </ChartTooltip> : null}
   </div>;
 }
 
 function CellTooltip({ data, cell }: { data: MapData; cell: number }) {
-  const { base, nearest, state, summary, table } = data;
+  const { base, nearest, state, summary, table, before } = data;
   const gmina = base.gminy[base.gmina[cell]]; const powiat = base.powiaty[gmina.powiat];
   const unit = travelUnit(state.metric);
   const place = nearest[cell * 4]; const address = place >= 0 ? base.places[table.places[place]]?.label : null;
   if (state.level !== "cell") {
     const a = state.level === "gm" ? summary.gminy[base.gmina[cell]] : summary.powiaty[gmina.powiat];
+    const b = before ? (state.level === "gm" ? before.summary.gminy[base.gmina[cell]] : before.summary.powiaty[gmina.powiat]) : null;
+    const mean = (u: { weight: number; sum: number }) => (u.weight ? u.sum / u.weight : 0);
+    const meanBefore = b && Math.abs(mean(b) - mean(a)) >= 0.05 ? ` (przed: ${number(mean(b), 1)} ${unit})` : "";
     return <>
       <TooltipHead title={state.level === "gm" ? gmina.name : powiatLabel(powiat)} context={state.level === "gm" ? powiatLabel(powiat) : null} />
       <TooltipSection rows={[
-        { label: "Średnio", value: `${number(a.weight ? a.sum / a.weight : 0, 1)} ${unit}` },
+        { label: "Średnio", value: `${number(mean(a), 1)} ${unit}${meanBefore}` },
         { label: "Najdalej", value: `${number(a.max)} ${unit}` },
         { label: `Ponad ${FAR_LIMIT[state.metric]} ${unit}`, value: `${number(a.weight ? (a.far / a.weight) * 100 : 0, 1)}% ${state.who === "pat" ? "pacjentów" : "mieszkańców"}` },
       ]} />
     </>;
   }
+  // Symulacja: wartość przed zmianą obok, gdy się różni.
+  const was = (k: number, unitText: string) => {
+    const v = before ? before.nearest[cell * 4 + k] : nearest[cell * 4 + k];
+    return Math.abs(v - nearest[cell * 4 + k]) > 0.4 ? ` (przed: ${number(v)} ${unitText})` : "";
+  };
   return <>
     <TooltipHead title={gmina.name} context={`${powiatLabel(powiat)} · komórka ${base.size[cell] === 1 ? "500 m" : "1 km"}`} />
     <TooltipSection rows={[
-      { label: "Do najbliższej", value: `${number(nearest[cell * 4 + 1])} min` },
-      { label: "W szczycie", value: `${number(nearest[cell * 4 + 2])} min` },
-      { label: "Drogą", value: `${number(nearest[cell * 4 + 3])} km` },
+      { label: "Do najbliższej", value: `${number(nearest[cell * 4 + 1])} min${was(1, "min")}` },
+      { label: "W szczycie", value: `${number(nearest[cell * 4 + 2])} min${was(2, "min")}` },
+      { label: "Drogą", value: `${number(nearest[cell * 4 + 3])} km${was(3, "km")}` },
       { label: "Mieszkańcy", value: `ok. ${number(base.population[cell])}` },
     ]} />
     {address ? <TooltipNote>Najbliżej: {address}</TooltipNote> : null}
@@ -227,7 +237,9 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
   const [name, city, owNfz, key] = match.provider; const nip = key.split("|")[1];
   const wards = question.rows[match.row][4];
   const kocEstimate = question.rows[match.row][5] === 1;
-  const closed = data.closed.has(match.row);
+  const closed = data.closed.has(site);
+  // Placówka z kilkoma adresami w pytaniu: zamknięcie dotyczy tego adresu.
+  const here = match.sites.length > 1 ? " pod tym adresem" : "";
   const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
@@ -243,8 +255,8 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
     {/* Symulacja (zasady 12): przyciski tylko w przypiętym dymku; najechanie podpowiada kliknięcie. */}
     {onSimulate ? <div className={styles.tipActions}>
       {closed ? <button type="button" onClick={() => onSimulate("restore")}>Przywróć placówkę</button> : <>
-        <button type="button" onClick={() => onSimulate("ward")}>{match.group === "out" ? "Wyłącz te świadczenia" : "Zamknij oddział"}</button>
-        <button type="button" onClick={() => onSimulate("hospital")}>Zamknij cały szpital</button>
+        <button type="button" onClick={() => onSimulate("ward")}>{match.group === "out" ? "Wyłącz te świadczenia" : "Zamknij oddział"}{here}</button>
+        <button type="button" onClick={() => onSimulate("hospital")}>{here ? "Zamknij szpital pod tym adresem" : "Zamknij cały szpital"}</button>
       </>}
     </div> : closed ? null : <TooltipNote>Kliknij kropkę, aby zamknąć placówkę w symulacji.</TooltipNote>}
   </>;
@@ -258,9 +270,10 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
   const renderer = L.canvas({ pane: "dots", padding: 0.3 });
   const max = Math.max(1, ...data.matches.map((m) => m.value)); const zoom = map.getZoom();
   // Mniejsze kropki na wierzchu; zamknięte w symulacji na samej górze.
-  const order = [...data.matches].reverse(); order.sort((a, b) => Number(data.closed.has(a.row)) - Number(data.closed.has(b.row)));
-  for (const match of order) for (const site of match.sites) {
-    const closed = data.closed.has(match.row);
+  const items = [...data.matches].reverse().flatMap((match) => match.sites.map((site) => ({ match, site })));
+  items.sort((a, b) => Number(data.closed.has(a.site)) - Number(data.closed.has(b.site)));
+  for (const { match, site } of items) {
+    const closed = data.closed.has(site);
     const [, place, share] = data.table.sites[site]; const p = data.base.places[data.table.places[place]];
     const radius = dotRadius((match.value * share) / max, zoom);
     const marker = L.circleMarker([p.lat, p.lon], {

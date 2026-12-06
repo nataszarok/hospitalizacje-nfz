@@ -212,6 +212,15 @@ describe("wykresy i tabela mapy oddziałów", () => {
     expect(screen.getByText("warmińsko-mazurskie · 99,5% ponad 45 min")).toBeInTheDocument();
     expect(screen.getByText("66,5 min")).toBeInTheDocument();
   });
+  it("ranking przy symulacji: średnia przed zmianą, gdy się różni", () => {
+    const rows: FarUnit[] = [
+      { kind: "gm", index: 0, name: "Ryczywół", context: "pow. obornicki", mean: 56.2, max: 70, farShare: 0.8 },
+      { kind: "gm", index: 1, name: "Oborniki", context: "pow. obornicki", mean: 30, max: 40, farShare: 0 },
+    ];
+    render(<FarthestUnitsList rows={rows} metric="min" before={(kind, index) => (index === 0 ? 24.1 : 30)} />);
+    expect(screen.getByText("pow. obornicki · 80,0% ponad 45 min · przed zmianą 24,1 min")).toBeInTheDocument();
+    expect(screen.getByText("pow. obornicki · 0,0% ponad 45 min")).toBeInTheDocument();
+  });
 });
 
 describe("pasek ustawień nad mapą (telefon)", () => {

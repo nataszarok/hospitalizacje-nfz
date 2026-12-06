@@ -3,8 +3,8 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { SimulationBar, SimulationDialog } from "@/components/wardMap/WardSimulation";
-import type { WardQuestion, WardQuestionsFile } from "@/lib/wardMap";
+import { ReceiversTable, SimulationBar, SimulationDialog } from "@/components/wardMap/WardSimulation";
+import type { WardBase, WardQuestion, WardQuestionsFile } from "@/lib/wardMap";
 import type { ClosureImpact } from "@/lib/wardSimulation";
 
 vi.mock("@mantine/core", () => ({ Portal: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -25,7 +25,7 @@ const IMPACT: ClosureImpact = {
     { place: 1, name: "SZPITAL W CHEŁMIE", city: "Chełm", current: 900, added: 212, sameAddress: false, beds: 30 }],
 };
 const dialog = (impact: ClosureImpact, extra: Partial<Parameters<typeof SimulationDialog>[0]> = {}) => render(<SimulationDialog impact={impact} question={PORODY}
-  closures={[{ provider: "03|2", ward: "porody" }]} files={FILES} base={{ gminy: [{ name: "Krasnystaw" }] as never }} onClose={() => {}} onUndo={() => {}} {...extra} />);
+  closures={[{ provider: "03|2", ward: "porody", place: null }]} files={FILES} base={{ gminy: [{ name: "Krasnystaw" }], places: [] } as unknown as WardBase} onClose={() => {}} onUndo={() => {}} {...extra} />);
 
 describe("symulacja: pasek nad mapą", () => {
   it("bez zamknięć nic nie pokazuje", () => {
@@ -34,10 +34,10 @@ describe("symulacja: pasek nad mapą", () => {
   });
   it("chip na zamknięcie (✕ cofa je), „Podsumowanie”, „Wyczyść”", () => {
     const onRemove = vi.fn(), onSummary = vi.fn(), onClear = vi.fn();
-    render(<SimulationBar closures={[{ provider: "03|2", ward: "porody" }, { provider: "03|1", ward: null }]} files={FILES} onRemove={onRemove} onSummary={onSummary} onClear={onClear} />);
+    render(<SimulationBar closures={[{ provider: "03|2", ward: "porody", place: null }, { provider: "03|1", ward: null, place: null }]} files={FILES} onRemove={onRemove} onSummary={onSummary} onClear={onClear} />);
     expect(screen.getByRole("button", { name: "Cofnij zamknięcie: SZPITAL POWIATOWY W KRASNYMSTAWIE · porody" })).toHaveTextContent("(Krasnystaw) · porody");
     fireEvent.click(screen.getByRole("button", { name: "Cofnij zamknięcie: SZPITAL W ZAMOŚCIU · cały szpital" }));
-    expect(onRemove).toHaveBeenCalledWith({ provider: "03|1", ward: null });
+    expect(onRemove).toHaveBeenCalledWith({ provider: "03|1", ward: null, place: null });
     fireEvent.click(screen.getByRole("button", { name: "Podsumowanie" }));
     fireEvent.click(screen.getByRole("button", { name: "Wyczyść" }));
     expect(onSummary).toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe("symulacja: okno podsumowania", () => {
     expect(points).toHaveTextContent("Kogo dotyczy: 8300 osób (kobiety 18–44)");
     expect(points).toHaveTextContent("mniej więcej tyle, ile miał oddział");
     expect(points).toHaveTextContent("Najbardziej odczuje: gmina Krasnystaw (9 → 34 min).");
-    expect(points).toHaveTextContent("Dokąd pojadą: Zamość (+400), Chełm (+212).");
+    expect(points).not.toHaveTextContent("Dokąd pojadą");
   });
   it("ten sam adres: nikt nie ma dalej, oddział pod tym adresem przejmie pacjentów", () => {
     dialog({ ...IMPACT, affected: 0, sameAddress: 612, worst: null, gminy: [], receivers: [{ ...IMPACT.receivers[0], name: "OŚRODEK KARDIOLOGII", added: 612, current: 300, sameAddress: true }] });
@@ -70,7 +70,7 @@ describe("symulacja: okno podsumowania", () => {
   });
   it("brak hospitalizacji w pytaniu; kilka zmian w tytule; przyciski", () => {
     const onClose = vi.fn(), onUndo = vi.fn();
-    dialog({ ...IMPACT, moved: 0, affected: 0, receivers: [] }, { closures: [{ provider: "03|2", ward: "kardiologia" }, { provider: "03|1", ward: null }], onClose, onUndo });
+    dialog({ ...IMPACT, moved: 0, affected: 0, receivers: [] }, { closures: [{ provider: "03|2", ward: "kardiologia", place: null }, { provider: "03|1", ward: null, place: null }], onClose, onUndo });
     expect(screen.getByRole("dialog", { name: "Symulacja: 2 zmiany" })).toBeInTheDocument();
     expect(screen.getByText(/nie mają w 2025 r\./)).toHaveTextContent("w pytaniu „Gdzie są porodówki”. Wybierz inny oddział w panelu.");
     expect(document.querySelector("dl")).toBeNull();
@@ -80,5 +80,21 @@ describe("symulacja: okno podsumowania", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+  it("zamknięcie pod jednym adresem: adres w pasku i w nagłówku okna", () => {
+    const places = [{ label: "Sanatoryjna 34, Kowanówko" }] as unknown as WardBase["places"];
+    render(<SimulationBar closures={[{ provider: "03|2", ward: "porody", place: 0 }]} files={FILES} places={places} onRemove={() => {}} onSummary={() => {}} onClear={() => {}} />);
+    expect(screen.getByRole("region", { name: "Symulacja" })).toHaveTextContent("(Sanatoryjna 34, Kowanówko) · porody");
+    cleanup();
+    dialog(IMPACT, { closures: [{ provider: "03|2", ward: null, place: 0 }], base: { gminy: [{ name: "Krasnystaw" }], places } as unknown as WardBase });
+    expect(screen.getByText("Symulacja zamknięcia · Sanatoryjna 34, Kowanówko")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Bez: szpital · SZPITAL POWIATOWY W KRASNYMSTAWIE" })).toBeInTheDocument();
+  });
+  it("tabela „Dokąd pojadą”: miasto, łóżka, dziś, przybędzie", () => {
+    render(<ReceiversTable impact={IMPACT} />);
+    expect([...document.querySelectorAll("tbody tr")].map((r) => r.textContent)).toEqual([
+      "ZamośćSZPITAL W ZAMOŚCIU4048 na łóżko po zmianie1500+400+27%",
+      "ChełmSZPITAL W CHEŁMIE3037 na łóżko po zmianie900+212+24%",
+    ]);
   });
 });

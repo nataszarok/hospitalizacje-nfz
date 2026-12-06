@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decodeWardBase, decodeWardTable, nearestTable, questionMatches, type WardBaseFile, type WardQuestion, type WardTableFile } from "@/lib/wardMap";
-import { closedRows, closureImpact, expectedComparison, isClosed, parseClosure, patientGroup } from "@/lib/wardSimulation";
+import { closedSites, closes, closureImpact, expectedComparison, parseClosure, patientGroup, type WardClosure } from "@/lib/wardSimulation";
 
 // Trzy komórki 1 km po 1000 kobiet 18–44 w jednej gminie; dwa adresy: 0 (szpitale A i C pod jednym adresem) i 1 (szpital B).
 function cellBytes(cells: [e: number, n: number, size: number, gmina: number, pop: number][]): string {
@@ -39,23 +39,31 @@ const TABLE: WardTableFile = {
 const base = decodeWardBase(BASE);
 const table = decodeWardTable(TABLE, PORODY, base);
 const matches = questionMatches(PORODY, table, PROVIDERS, "na");
-const impactOf = (closures: Parameters<typeof closedRows>[2]) => closureImpact(base, table, PORODY, matches, "na", closedRows(PORODY, PROVIDERS, closures));
+const c = (provider: string, ward: string | null, place: number | null = null): WardClosure => ({ provider, ward, place });
+const impactOf = (closures: WardClosure[]) => closureImpact(base, table, PORODY, matches, "na", closedSites(PORODY, table, PROVIDERS, closures));
 
 describe("symulacja: zamknięcia", () => {
-  it("zapis w adresie: szpital albo szpital z oddziałem; błędne wartości = null", () => {
-    expect(parseClosure("07|123")).toEqual({ provider: "07|123", ward: null });
-    expect(parseClosure("07|123:porody")).toEqual({ provider: "07|123", ward: "porody" });
+  it("zapis w adresie: szpital, oddział, adres; błędne wartości = null", () => {
+    expect(parseClosure("07|123")).toEqual(c("07|123", null));
+    expect(parseClosure("07|123:porody")).toEqual(c("07|123", "porody"));
+    expect(parseClosure("07|123:porody@308")).toEqual(c("07|123", "porody", 308));
+    expect(parseClosure("07|123@5")).toEqual(c("07|123", null, 5));
+    expect(parseClosure("07|123@x")).toBeNull();
     expect(parseClosure("07")).toBeNull();
     expect(parseClosure("07|12:a:b")).toBeNull();
     expect(parseClosure("07|12:Zła nazwa")).toBeNull();
   });
   it("zamknięty szpital zamyka placówkę w każdym pytaniu, zamknięty oddział — tylko w pytaniach tego oddziału", () => {
-    expect(isClosed([{ provider: "03|2", ward: null }], "03|2", PORODY)).toBe(true);
-    expect(isClosed([{ provider: "03|2", ward: "kardiologia" }], "03|2", PORODY)).toBe(false);
-    expect([...closedRows(PORODY, PROVIDERS, [{ provider: "03|2", ward: "porody" }, { provider: "03|3", ward: null }])]).toEqual([1, 2]);
+    expect(closes(c("03|2", null), "03|2", PORODY, 1)).toBe(true);
+    expect(closes(c("03|2", "kardiologia"), "03|2", PORODY, 1)).toBe(false);
+    expect([...closedSites(PORODY, table, PROVIDERS, [c("03|2", "porody"), c("03|3", null)])]).toEqual([1, 2]);
+  });
+  it("zamknięcie z adresem dotyczy tylko tego adresu placówki", () => {
+    expect([...closedSites(PORODY, table, PROVIDERS, [c("03|1", null, 0)])]).toEqual([0]);
+    expect([...closedSites(PORODY, table, PROVIDERS, [c("03|1", null, 1)])]).toEqual([]);
   });
   it("najbliższy adres pomija zamknięte placówki", () => {
-    const after = nearestTable(base, table, matches, "na", new Set([1]));
+    const after = nearestTable(base, table, matches, "na", new Set([1]));  // adres szpitala B
     expect([after[1], after[5], after[9]]).toEqual([10, 50, 40]);
   });
 });
@@ -81,9 +89,9 @@ describe("symulacja: grupa pacjentów", () => {
 
 describe("symulacja: wynik zamknięcia", () => {
   it("zamknięcie szpitala B: dalej mają komórki 1 i 2; pacjenci jadą pod adres 0", () => {
-    const r = impactOf([{ provider: "03|2", ward: "porody" }]);
+    const r = impactOf([c("03|2", "porody")]);
     expect(r.moved).toBe(60);
-    expect(r.closedCities).toEqual(["Krasnystaw"]);
+    expect(r.closedCities).toEqual(["Krasnystaw"]);  // miejscowość adresu
     expect(r.affected).toBe(2000);
     expect(r.before).toBe(15);
     expect(r.after).toBe(45);
@@ -100,7 +108,7 @@ describe("symulacja: wynik zamknięcia", () => {
     expect(r.receivers[0].added).toBeCloseTo(60);
   });
   it("zamknięcie szpitala A: pod tym samym adresem zostaje szpital C — nikt nie ma dalej, C przejmie cały wolumen", () => {
-    const r = impactOf([{ provider: "03|1", ward: null }]);
+    const r = impactOf([c("03|1", null)]);
     expect(r.moved).toBe(100);
     expect(r.affected).toBe(0);
     expect(r.sameAddress).toBe(100);
@@ -108,7 +116,7 @@ describe("symulacja: wynik zamknięcia", () => {
     expect(r.receivers).toEqual([expect.objectContaining({ place: 0, name: "SZPITAL C", current: 40, added: 100, sameAddress: true })]);
   });
   it("zamknięcie poza pytaniem: nic do przeniesienia", () => {
-    const r = impactOf([{ provider: "03|2", ward: "kardiologia" }]);
+    const r = impactOf([c("03|2", "kardiologia")]);
     expect(r.moved).toBe(0);
     expect(r.affected).toBe(0);
     expect(r.receivers).toEqual([]);

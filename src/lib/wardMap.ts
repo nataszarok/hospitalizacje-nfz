@@ -323,11 +323,11 @@ function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places"
 
 /**
  * Najbliższy adres każdej komórki wśród placówek widocznych w pytaniu. „Na oddziale” — lista szpitali z oddziałem,
- * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału. `closed`: wiersze placówek zamkniętych w symulacji.
+ * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału. `closed`: adresy (indeksy `table.sites`) zamknięte w symulacji.
  */
 export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel, closed?: Set<number>): NearestTable {
-  const active = new Set(matches.map((m) => m.row).filter((row) => !closed?.has(row)));
-  const open = table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0])));
+  const active = new Set(matches.map((m) => m.row));
+  const open = table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0]) && !closed?.has(si)));
   if (!table.nearOff || rel === "na") return scanNearest(base, table, table.near, open);
   const off = scanNearest(base, table, table.nearOff, open);
   const on = scanNearest(base, table, table.near, open);

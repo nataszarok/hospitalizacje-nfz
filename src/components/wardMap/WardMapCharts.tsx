@@ -246,12 +246,17 @@ export function MapCornerPanel({ label, title, help, children }: { label: string
  * Ranking pod mapą: jednostki z najdłuższym średnim dojazdem, w kolumnach (kolejność w dół kolumn).
  * Wiersz: nazwa, średni dojazd; w dopisku województwo (powiat gminy) i odsetek z dojazdem ponad próg.
  */
-export function FarthestUnitsList({ rows, metric }: { rows: FarUnit[]; metric: WardMetric }) {
+/** `before`: symulacja — średnia jednostki przed zmianą (pokazana, gdy różni się od obecnej). */
+export function FarthestUnitsList({ rows, metric, before }: { rows: FarUnit[]; metric: WardMetric; before?: (kind: "gm" | "pw", index: number) => number | null }) {
   const unit = travelUnit(metric);
   return <ol className={styles.sideList}>
-    {rows.map((row) => <li key={`${row.kind}${row.index}`}>
-      <span className={styles.sideName}>{row.name}<small>{[row.context, `${percent(row.farShare * 100)} ponad ${FAR_LIMIT[metric]} ${unit}`].filter(Boolean).join(" · ")}</small></span>
+    {rows.map((row) => {
+      const was = before?.(row.kind, row.index);
+      const change = was !== null && was !== undefined && Math.abs(was - row.mean) >= 0.05 ? `przed zmianą ${number(was, 1)} ${unit}` : null;
+      return <li key={`${row.kind}${row.index}`}>
+      <span className={styles.sideName}>{row.name}<small>{[row.context, `${percent(row.farShare * 100)} ponad ${FAR_LIMIT[metric]} ${unit}`, change].filter(Boolean).join(" · ")}</small></span>
       <b>{number(row.mean, 1)} {unit}</b>
-    </li>)}
+    </li>;
+    })}
   </ol>;
 }

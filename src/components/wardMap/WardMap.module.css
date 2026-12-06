@@ -982,3 +982,90 @@
     margin-left: 0;
   }
 }
+
+/* Okno symulacji: mapa zmiany i tabela „Dokąd pojadą”. */
+.simSection {
+  margin: 0 0 14px;
+}
+
+.simSection h3 {
+  margin: 0 0 8px;
+  color: var(--color-heading);
+  font-size: var(--fs-md);
+}
+
+.changeMap {
+  margin: 0 0 10px;
+}
+
+.changeMap canvas {
+  display: block;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.changeLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+
+.changeLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.changeLegend i {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-badge);
+}
+
+.changeLegend i.changeDot {
+  box-sizing: border-box;
+  border: 2px solid var(--color-background);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+
+.simTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.simTable th,
+.simTable td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: right;
+  vertical-align: top;
+}
+
+.simTable th:first-child {
+  padding-left: 0;
+  text-align: left;
+  font-weight: var(--fw-regular);
+}
+
+.simTable thead th {
+  color: var(--color-text-secondary);
+  font-weight: var(--fw-semibold);
+}
+
+.simTable small {
+  display: block;
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 639px) {
+  .simTable th:nth-child(2),
+  .simTable td:nth-child(2) {
+    display: none;
+  }
+}

@@ -44,10 +44,10 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
   });
   it("symulacja: zamknięte szpitale i oddziały w parametrze `zamkniete` (powtarzalny); błędne wartości pomijamy", () => {
-    const state = parse("zamkniete=07%7C123:kardiologia&zamkniete=10%7C456,zle,07%7C123:kardiologia,07%7C9:a:b");
-    expect(state.closed).toEqual([{ provider: "07|123", ward: "kardiologia" }, { provider: "10|456", ward: null }]);
+    const state = parse("zamkniete=07%7C123:kardiologia&zamkniete=10%7C456,zle,07%7C123:kardiologia,07%7C9:a:b,07%7C123:kardiologia@308");
+    expect(state.closed).toEqual([{ provider: "07|123", ward: "kardiologia", place: null }, { provider: "10|456", ward: null, place: null }, { provider: "07|123", ward: "kardiologia", place: 308 }]);
     const params = wardMapSearchParams(state, QUESTIONS);
-    expect(params.getAll("zamkniete")).toEqual(["07|123:kardiologia", "10|456"]);
+    expect(params.getAll("zamkniete")).toEqual(["07|123:kardiologia", "10|456", "07|123:kardiologia@308"]);
     expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
   });
 });

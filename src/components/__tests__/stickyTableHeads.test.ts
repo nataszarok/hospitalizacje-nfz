@@ -15,6 +15,7 @@ const CHART_TABLES = ["heatWrap"];
 const EXCEPTIONS: Record<string, string> = {
   "components/ChartTooltip.tsx": "tabela w dymku wykresu, kilka wierszy",
   "components/wardMap/WardMapCharts.tsx": "tabela placówek pod mapą oddziałów: najwyżej 4 wiersze (grupy i łącznie)",
+  "components/wardMap/WardSimulation.tsx": "tabela „Dokąd pojadą” w oknie symulacji: najwyżej 6 wierszy",
   "components/HospitalAnalysisTab.tsx": "widok Profil bez strony (zostaje w kodzie)",
   "components/jgp/JgpCatalog.tsx": "własny przyklejony nagłówek z tytułem tabeli (JgpCatalog.module.css)",
   "components/hospitals/HospitalCatalog.tsx": "tabela katalogu JGP (JgpCatalog.module.css): ten sam przyklejony nagłówek",
