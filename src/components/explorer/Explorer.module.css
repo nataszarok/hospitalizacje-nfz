@@ -296,6 +296,7 @@
 
 /* Widoki-pytania: przyciski-pigułki jak spis treści kart portalu. */
 .views {
+  container: explorer-views / inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -515,6 +516,34 @@
 
 .groupLink:hover {
   border-color: var(--color-primary);
+}
+
+/* Rząd widoków zawsze w jednej linii (poza telefonem, gdzie przewija się w poziomie). Gdy brakuje miejsca:
+   najpierw link do karty grupy, potem nieaktywne widoki zostają samą ikoną (pełna nazwa w `title` i dla czytnika). */
+@container explorer-views (max-width: 979px) {
+  .groupLink {
+    gap: 0;
+    padding: 0 11px;
+  }
+
+  .groupLink .viewLabel {
+    max-width: 0;
+    opacity: 0;
+  }
+}
+
+@media (min-width: 641px) {
+  @container explorer-views (max-width: 779px) {
+    .viewButton:not(.viewButtonActive) {
+      gap: 0;
+      padding: 0 11px;
+    }
+
+    .viewButton:not(.viewButtonActive) .viewLabel {
+      max-width: 0;
+      opacity: 0;
+    }
+  }
 }
 
 .viewStack {

@@ -42,7 +42,9 @@ export function ExplorerSidebar(props: ExplorerSidebarProps) {
   // „Gdzie”: rok jako oś czasu z odtwarzaniem (mapa w kolejnych latach), w pozostałych widokach — lista lat.
   const onYearIndex = useCallback((index: number) => setYear(years[index]), [setYear, years]);
   // Długość pobytu: filtr widoku, w którym go ustawiono (W czasie, Kto leczy, Tryb przyjęcia; nie Gdzie).
+  // W „Czas hospitalizacji” nie filtruje: wskazuje część hospitalizacji, której udział pokazuje oś Y (zawsze co najmniej jeden przedział).
   const durationFilter = view !== "regions";
+  const durationShare = view === "stay";
   // „W czasie”: trend ma podział na województwa, nie na miasta (miasto bywa jednym szpitalem) — obszar to tylko województwa.
   const regionsOnly = view === "trend";
   const shownAreas = regionsOnly ? props.areas.filter((area) => area.kind === "region") : props.areas;
@@ -93,8 +95,10 @@ export function ExplorerSidebar(props: ExplorerSidebarProps) {
       </Field> : null}
     </Section>
 
-    {durationFilter ? <Section title="Filtry">
-      <Field label="Długość pobytu" htmlFor="durations" help="Tylko hospitalizacje z wybranych przedziałów długości pobytu. Bez wyboru: wszystkie. Filtr działa tylko w bieżącym widoku. W widoku W czasie pokazuje lata (dane miesięczne nie mają podziału na długość pobytu).">
+    {durationFilter ? <Section title={durationShare ? "Miara" : "Filtry"}>
+      <Field label="Długość pobytu" htmlFor="durations" help={durationShare
+        ? "Oś Y: udział hospitalizacji z wybranych przedziałów długości pobytu we wszystkich hospitalizacjach. Bez wyboru: 0 dni. Wybór dotyczy tylko tego widoku."
+        : "Tylko hospitalizacje z wybranych przedziałów długości pobytu. Bez wyboru: wszystkie. Filtr działa tylko w bieżącym widoku. W widoku W czasie pokazuje lata (dane miesięczne nie mają podziału na długość pobytu)."}>
         <ListPicker
           id="durations"
           selected={props.durations}
@@ -103,6 +107,7 @@ export function ExplorerSidebar(props: ExplorerSidebarProps) {
           placeholder={(count) => count ? "Dodaj przedział" : "Wszystkie przedziały"}
           listLabel="Wybrane przedziały długości pobytu"
           label={(value) => value}
+          min={durationShare ? 1 : 0}
         />
       </Field>
     </Section> : null}
@@ -141,12 +146,14 @@ type PickerOption = { value: string; label: string };
  * Pole wyszukiwania i lista wybranych pozycji pod nim (wspólny wzór pól panelu: grupy JGP, obszar, długość pobytu).
  * Wybrana pozycja znika z podpowiedzi; Enter dodaje pierwszą pasującą. Lista nie zostawia pustego miejsca w polu.
  */
-function ListPicker({ id, selected, onChange, data, max, placeholder, listLabel, limit, lead, label, detail, removeLabel }: {
+function ListPicker({ id, selected, onChange, data, max, min = 0, placeholder, listLabel, limit, lead, label, detail, removeLabel }: {
   id: string;
   selected: string[];
   onChange: (values: string[]) => void;
   data: PickerOption[] | { group: string; items: PickerOption[] }[];
   max?: number;
+  /** Najmniej pozycji: przy tej liczbie lista nie ma przycisków usuwania. */
+  min?: number;
   placeholder: (count: number) => string;
   listLabel: string;
   limit?: number;
@@ -189,11 +196,11 @@ function ListPicker({ id, selected, onChange, data, max, placeholder, listLabel,
         return <li key={value} className={`${styles.picked} ${lead ? "" : styles.pickedPlain}`}>
           {lead ? lead(value, index) : null}
           <span className={styles.pickedName} title={name}>{name}{detail ? <small className={styles.pickedDetail}> · {detail(value)}</small> : null}</span>
-          <button type="button" className={styles.pickedRemove} aria-label={removeLabel ? removeLabel(value) : `Usuń ${name}`} onClick={() => onChange(selected.filter((item) => item !== value))}>×</button>
+          {selected.length > min ? <button type="button" className={styles.pickedRemove} aria-label={removeLabel ? removeLabel(value) : `Usuń ${name}`} onClick={() => onChange(selected.filter((item) => item !== value))}>×</button> : null}
         </li>;
       })}
     </ul> : null}
-    {selected.length >= 2 ? <button type="button" className={styles.pickedClear} onClick={() => onChange([])}>Usuń wszystkie</button> : null}
+    {selected.length >= 2 && min === 0 ? <button type="button" className={styles.pickedClear} onClick={() => onChange([])}>Usuń wszystkie</button> : null}
   </div>;
 }
 

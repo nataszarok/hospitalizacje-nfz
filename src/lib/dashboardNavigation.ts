@@ -39,6 +39,7 @@ export function navigationFromDashboardHref(href: string): DashboardNavigation |
   const tab = url.searchParams.get("t");
   if (tab === "k") return { tab: "mortality" };
   if (tab === "a") return { tab: "admissions" };
+  if (tab === "p") return { tab: "stay" };
   if (tab === "g") return { tab: "regions" };
   return { tab: "trend" };
 }

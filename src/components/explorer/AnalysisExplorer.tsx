@@ -11,6 +11,7 @@ import { ExplorerSidebar } from "@/components/explorer/ExplorerSidebar";
 import { RegionView } from "@/components/explorer/RegionView";
 import { ExplorerKpis, type ExplorerKpi } from "@/components/explorer/ExplorerKpis";
 import { MortalityTab } from "@/components/MortalityTab";
+import { StayTab } from "@/components/StayTab";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { PortalIcon, type PortalIconName } from "@/components/portal/PortalIcon";
@@ -20,13 +21,14 @@ import { DASHBOARD_HREFS, DASHBOARD_TAB_NAVIGATE_EVENT, type DashboardNavigation
 import { dashboardUrlSearch, legacyAnalysisRedirect, readFocusParam, resolveDashboardYear, type DashboardActiveTab } from "@/lib/dashboardUrlState";
 import type { MortalityDisplayMode } from "@/lib/mortality";
 import { jgpHref } from "@/lib/portalLinks";
-import { bootDurations, explorerBoot, explorerResults, peekExplorerBoot } from "@/lib/explorerBoot";
+import { bootDurations, explorerBoot, explorerDurations, explorerResults, peekExplorerBoot } from "@/lib/explorerBoot";
+import { stayDurationsLabel } from "@/lib/stay";
 import {
   loadHospitalizationIndex, loadRegionalTrends, loadStaticDataset, loadTrends, productTrend,
   referenceFromDataset, trendsForRegions,
 } from "@/lib/staticData";
 import { incompleteCoverage, yearChangePct } from "@/lib/trends";
-import type { AdmissionPayload, AxisMode, EstimationMethod, MortalityPayload, ProductOption, ReferencePayload } from "@/lib/types";
+import type { AdmissionPayload, AxisMode, EstimationMethod, MortalityPayload, ProductOption, ReferencePayload, StayPayload } from "@/lib/types";
 import styles from "./Explorer.module.css";
 import { EstimateBadge } from "@/components/portal/EstimateBadge";
 
@@ -44,6 +46,7 @@ const EMPTY_KPI = { facilities: 0, hospitalizations: 0, deaths: 0, mortalityPct:
 const EMPTY_GEO_STATS = { regions: [], cities: [] };
 const EMPTY_DATA: MortalityPayload = { rows: [], current: EMPTY_KPI, baseline: EMPTY_KPI, hasComparison: false, areaStats: EMPTY_GEO_STATS, baselineAreaStats: EMPTY_GEO_STATS };
 const EMPTY_ADMISSION_DATA: AdmissionPayload = { rows: [], areaStats: EMPTY_GEO_STATS };
+const EMPTY_STAY_DATA: StayPayload = { rows: [] };
 
 /** Widoki-pytania eksploratora (kolejność zakładek). */
 /** Widoki eksploratora; `help` = objaśnienie wykresu pod „?” na końcu pytania (widoki bez własnego tytułu wykresu). */
@@ -53,6 +56,8 @@ export const EXPLORER_VIEWS: { tab: DashboardActiveTab; label: string; question:
     help: "Przełącznik „Liczba hospitalizacji” zmienia jednostkę osi X. Obszar wybrany w panelu jest wyróżniony kolorem." },
   { tab: "admissions", label: "Tryb przyjęcia", question: "Jaka część przyjęć jest nagła?", icon: "bed",
     help: "Każdy punkt to świadczeniodawca: liczba hospitalizacji i udział przyjęć nagłych (kody 2 i 3) we wszystkich hospitalizacjach. Linia kropkowana: średnia wszystkich świadczeniodawców. Przełącznik zmienia jednostkę osi X. Obszar wybrany w panelu jest wyróżniony kolorem." },
+  { tab: "stay", label: "Czas hospitalizacji", question: "Jak długo trwają hospitalizacje?", icon: "calendar",
+    help: "Każdy punkt to świadczeniodawca: liczba hospitalizacji i udział hospitalizacji z przedziałów długości pobytu wybranych w panelu (bez wyboru: 0 dni) we wszystkich hospitalizacjach. Linia kropkowana: średnia wszystkich świadczeniodawców. Przełącznik zmienia jednostkę osi X. Obszar wybrany w panelu jest wyróżniony kolorem." },
   { tab: "regions", label: "Gdzie", question: "Jak hospitalizacje rozkładają się na województwa i miasta?", icon: "pin" },
 ];
 
@@ -119,6 +124,9 @@ function ExplorerApp() {
   const [admissionData, setAdmissionData] = useState<AdmissionPayload>(results?.admissionData ?? EMPTY_ADMISSION_DATA);
   // Przyjęcia nagłe w obszarze (pasek liczb) i zmiana hospitalizacji r/r z trendów (klucz = zakres, dla którego ją policzono).
   const [areaUrgent, setAreaUrgent] = useState(results?.areaUrgent ?? 0);
+  // „Czas hospitalizacji”: wykres (cały kraj) i pobyty z wybranych przedziałów w obszarze (pasek liczb).
+  const [stayData, setStayData] = useState<StayPayload>(results?.stayData ?? EMPTY_STAY_DATA);
+  const [areaStay, setAreaStay] = useState(results?.areaStay ?? 0);
   const [trendChange, setTrendChange] = useState<{ key: string; pct: number | null } | null>(null);
   const [selectedProducts, setSelectedProducts] = useState<string[]>(boot?.urlState.selectedProducts ?? []);
   // Opisy grup ze wszystkich wczytanych lat: nazwa wybranej grupy zostaje, gdy rok nie ma jej w katalogu.
@@ -130,6 +138,7 @@ function ExplorerApp() {
   const [method, setMethod] = useState<EstimationMethod>(boot?.urlState.method ?? "min");
   const [axisMode, setAxisMode] = useState<AxisMode>(boot?.urlState.axisMode ?? "total");
   const [admissionAxisMode, setAdmissionAxisMode] = useState<AxisMode>(boot?.urlState.admissionAxisMode ?? "total");
+  const [stayAxisMode, setStayAxisMode] = useState<AxisMode>(boot?.urlState.stayAxisMode ?? "total");
   const [funnel, setFunnel] = useState(Boolean(boot?.urlState.funnel));
   const [loading, setLoading] = useState(!boot);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +152,13 @@ function ExplorerApp() {
   const [year, setYear] = useState(boot?.year ?? "");
   // Wyniki ze startu są już policzone: pierwsze przeliczenie po zamontowaniu pomijamy.
   const skipFirstRefresh = useRef(Boolean(boot?.results));
-  const durations = useMemo(() => activeTab === "regions" ? [] : durationsByTab[activeTab] ?? [], [activeTab, durationsByTab]);
+  // Wybór długości pobytu w panelu bieżącego widoku; w „Czas hospitalizacji” to licznik udziału (oś Y), nie filtr.
+  const tabDurations = useMemo(() => activeTab === "regions" ? [] : durationsByTab[activeTab] ?? [], [activeTab, durationsByTab]);
+  const { durations, stayDurations } = useMemo(
+    () => explorerDurations(activeTab, tabDurations, reference?.durations ?? []),
+    [activeTab, tabDurations, reference?.durations],
+  );
+  const stayKey = stayDurations.join("|");
   const setDurations = useCallback((next: SetStateAction<string[]>) => setDurationsByTab((current) => ({
     ...current,
     [activeTab]: typeof next === "function" ? next(current[activeTab] ?? []) : next,
@@ -174,6 +189,7 @@ function ExplorerApp() {
         setMethod(urlState.method);
         setAxisMode(urlState.axisMode);
         setAdmissionAxisMode(urlState.admissionAxisMode);
+        setStayAxisMode(urlState.stayAxisMode ?? "total");
         setFunnel(Boolean(urlState.funnel));
         setActiveTab(urlState.activeTab);
         setYears(index.years);
@@ -232,16 +248,20 @@ function ExplorerApp() {
           setAreaData(null);
           setAdmissionData(EMPTY_ADMISSION_DATA);
           setAreaUrgent(0);
+          setStayData(EMPTY_STAY_DATA);
+          setAreaStay(0);
           setError(null);
           setLoading(false);
           return;
         }
         setError(null);
-        const next = explorerResults(dataset, { products: selectedProducts, durations, method, areas });
+        const next = explorerResults(dataset, { products: selectedProducts, durations, stayDurations: stayKey ? stayKey.split("|") : [], method, areas });
         setData(next.data);
         setAreaData(next.areaData);
         setAdmissionData(next.admissionData);
         setAreaUrgent(next.areaUrgent);
+        setStayData(next.stayData);
+        setAreaStay(next.areaStay);
         setLoading(false);
       } catch (err) {
         if (cancelled) return;
@@ -251,17 +271,17 @@ function ExplorerApp() {
     };
     void refreshData();
     return () => { cancelled = true; };
-  }, [reference, urlStateReady, year, selectedProducts, durations, method, areas]);
+  }, [reference, urlStateReady, year, selectedProducts, durations, stayKey, method, areas]);
 
   useEffect(() => {
     if (!reference || !urlStateReady) return;
     const search = dashboardUrlSearch(reference, {
       // Próg hospitalizacji i dodatkowe wyróżnienia usunięte z panelu: wykres jest interaktywny, obszar wyróżnia sam.
-      selectedProducts, durations, method, minHosp: 0, axisMode, admissionAxisMode, funnel, geoMode: "regions",
+      selectedProducts, durations: tabDurations, method, minHosp: 0, axisMode, admissionAxisMode, stayAxisMode, funnel, geoMode: "regions",
       highlightedRegions: [], highlightedCities: [], activeTab, areas, year, focus,
     }, latestYear);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
-  }, [reference, urlStateReady, selectedProducts, durations, method, axisMode, admissionAxisMode, funnel, activeTab, areas, year, focus, latestYear]);
+  }, [reference, urlStateReady, selectedProducts, tabDurations, method, axisMode, admissionAxisMode, stayAxisMode, funnel, activeTab, areas, year, focus, latestYear]);
 
   // Trend miesięczny ma podział na województwa, nie na miasta (miasto bywa jednym szpitalem): „W czasie” bierze tylko
   // województwa, a miasta wybrane w innych widokach pomija. Kilka województw = ich suma.
@@ -302,13 +322,23 @@ function ExplorerApp() {
     const hospitalNote = hasComparison
       ? `${percent(share(current.hospitalizations, baseline.hospitalizations))} wszystkich (filtr długości pobytu)`
       : yearChange === null ? `w ${kpiYear} r.` : `${yearChange > 0 ? "+" : ""}${percent(yearChange)} r/r`;
-    return [
-      { label: `Hospitalizacje ${kpiYear}`, value: integer(current.hospitalizations), note: hospitalNote, help: "Hospitalizacje wybranych grup JGP w obszarze i roku. Zmiana r/r z danych miesięcznych NFZ: dla kraju i województwa, bez filtra długości pobytu." },
-      { label: "Śmiertelność", value: percent(current.mortalityPct), note: `${integer(current.deaths)} zgonów w szpitalu`, help: "Zgony w szpitalu / hospitalizacje." },
-      { label: "Przyjęcia nagłe", value: percent(share(areaUrgent, current.hospitalizations)), note: "udział w hospitalizacjach", help: "Przyjęcia w trybie nagłym (kody 2 i 3) / hospitalizacje." },
-      { label: "Świadczeniodawcy", value: integer(current.facilities), note: hasComparison ? `z ${integer(baseline.facilities)} bez filtra` : "rozliczający hospitalizacje", help: "Świadczeniodawca = oddział NFZ + NIP, który rozlicza hospitalizacje wybranych grup w obszarze." },
+    const hospitalizations: ExplorerKpi = { label: `Hospitalizacje ${kpiYear}`, value: integer(current.hospitalizations), note: hospitalNote, help: "Hospitalizacje wybranych grup JGP w obszarze i roku. Zmiana r/r z danych miesięcznych NFZ: dla kraju i województwa, bez filtra długości pobytu." };
+    const mortality: ExplorerKpi = { label: "Śmiertelność", value: percent(current.mortalityPct), note: `${integer(current.deaths)} zgonów w szpitalu`, help: "Zgony w szpitalu / hospitalizacje." };
+    const providers: ExplorerKpi = { label: "Świadczeniodawcy", value: integer(current.facilities), note: hasComparison ? `z ${integer(baseline.facilities)} bez filtra` : "rozliczający hospitalizacje", help: "Świadczeniodawca = oddział NFZ + NIP, który rozlicza hospitalizacje wybranych grup w obszarze." };
+    // „Czas hospitalizacji”: zamiast przyjęć nagłych — udział pobytów z wybranych przedziałów (wartość z osi Y), zaraz po hospitalizacjach.
+    if (activeTab === "stay") return [
+      hospitalizations,
+      { label: `Pobyty ${stayDurationsLabel(stayDurations)}`, value: percent(share(areaStay, current.hospitalizations)), note: `${integer(areaStay)} hospitalizacji`, help: "Hospitalizacje z przedziałów długości pobytu wybranych w panelu / wszystkie hospitalizacje. Bez wyboru: pobyty 0 dni." },
+      mortality,
+      providers,
     ];
-  }, [areaData, data, reference, yearChange, areaUrgent]);
+    return [
+      hospitalizations,
+      mortality,
+      { label: "Przyjęcia nagłe", value: percent(share(areaUrgent, current.hospitalizations)), note: "udział w hospitalizacjach", help: "Przyjęcia w trybie nagłym (kody 2 i 3) / hospitalizacje." },
+      providers,
+    ];
+  }, [areaData, data, reference, yearChange, areaUrgent, activeTab, stayDurations, areaStay]);
 
   // Tryb analizy chowa też nagłówek portalu (pasek u góry okna wysuwa go po najechaniu): znacznik na <html>.
   useEffect(() => {
@@ -398,7 +428,7 @@ function ExplorerApp() {
           knownProducts={knownProducts}
           areas={areas}
           setAreas={setAreas}
-          durations={durations}
+          durations={activeTab === "stay" ? stayDurations : durations}
           setDurations={setDurations}
         />
       </aside>
@@ -411,10 +441,10 @@ function ExplorerApp() {
             className={`${styles.viewButton} ${activeTab === view.tab ? styles.viewButtonActive : ""}`}
             aria-current={activeTab === view.tab ? "page" : undefined}
             onClick={() => setActiveTab(view.tab)}
-            title={focus ? view.label : undefined}
+            title={view.label}
           ><PortalIcon name={view.icon} size={18} /><span className={styles.viewLabel}>{view.label}</span></button>)}
           <div className={styles.viewActions}>
-            {groupPage ? <Link className={styles.groupLink} href={groupPage} title={focus ? `Wszystko o grupie ${singleProduct?.jgpCode}` : undefined}>
+            {groupPage ? <Link className={styles.groupLink} href={groupPage} title={`Wszystko o grupie ${singleProduct?.jgpCode}`}>
               <PortalIcon name="book" size={17} /><span className={styles.viewLabel}>Wszystko o grupie {singleProduct?.jgpCode} →</span>
             </Link> : null}
             <button
@@ -444,6 +474,19 @@ function ExplorerApp() {
 
         {activeTab === "trend" ? <TrendView productCodes={selectedProducts} method={method} regions={trendArea.regions} areaLabel={trendArea.label} areaNote={trendArea.note} durations={durations} displayMode={jgpDisplayChoice ?? "per_jgp"} onDisplayModeChange={setJgpDisplayMode} />
           : activeTab === "regions" ? <RegionView productCodes={selectedProducts} year={reference.analysisYear} method={method} areas={areas} onAreasChange={setAreas} />
+          : activeTab === "stay" ? <StayTab
+            reference={reference}
+            data={stayData}
+            durations={stayDurations}
+            loading={loading}
+            error={error}
+            selectedProducts={selectedProducts}
+            axisMode={stayAxisMode}
+            setAxisMode={setStayAxisMode}
+            highlightAreas={areas}
+            displayMode={jgpDisplayMode}
+            setDisplayMode={setJgpDisplayMode}
+          />
           : activeTab === "mortality" ? <MortalityTab
             reference={reference}
             data={data}

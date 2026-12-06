@@ -24,6 +24,7 @@ import {
   measureAxis,
   paddedRange,
   HIGHLIGHT_COLORS,
+  legendRowTraces,
   makeDimensionLegendTraces,
   makeHoverTrace,
   PLOTLY_CONFIG,
@@ -235,14 +236,16 @@ export function MortalityChart({
         });
       }
 
-      traces.push(...makeDimensionLegendTraces({
-        geoTitle: areaHighlightTitle(highlightAreas),
-        geoSelection,
-        geoLabel,
-        productCodes: isCombined ? [] : productCodes,
-        productLabel: (code) => productByCode.get(code)?.jgpCode ?? code,
-      }));
-      if (funnel) traces.push(...funnelLegendTraces());
+      traces.push(...legendRowTraces([
+        ...makeDimensionLegendTraces({
+          geoTitle: areaHighlightTitle(highlightAreas),
+          geoSelection,
+          geoLabel,
+          productCodes: isCombined ? [] : productCodes,
+          productLabel: (code) => productByCode.get(code)?.jgpCode ?? code,
+        }),
+        ...(funnel ? funnelLegendTraces() : []),
+      ]));
 
       const hoverTraceIndex = traces.length;
       traces.push(makeHoverTrace());

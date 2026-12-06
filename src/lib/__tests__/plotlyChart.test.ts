@@ -95,7 +95,7 @@ describe("monthAxis — oś X miesięcy", () => {
   });
 });
 
-import { axisTitle, baselineShape, categoryAxis, chartHoverLabel, chartLayout, getCommonPlotLayout, hoverTemplate, measureAxis, paddedRange } from "@/lib/plotlyChart";
+import { axisTitle, baselineShape, categoryAxis, chartHoverLabel, chartLayout, getCommonPlotLayout, hoverTemplate, legendRowTraces, measureAxis, paddedRange } from "@/lib/plotlyChart";
 import { CHART_COLORS } from "@/lib/chartPalette";
 
 describe("motyw wykresów", () => {
@@ -181,5 +181,28 @@ describe("wrapChartLabel — długie nazwy w dymku i podpisie", () => {
   it("krótkiej nazwy nie zmienia; słowo dłuższe niż linia zostaje całe; nadmiarowe spacje znikają", () => {
     expect(wrapChartLabel("Szpital w Nowej Soli")).toBe("Szpital w Nowej Soli");
     expect(wrapChartLabel("A  BARDZODLUGIESLOWO", 8)).toBe("A<br>BARDZODLUGIESLOWO");
+  });
+});
+
+describe("legenda wykresów punktowych eksploratora", () => {
+  it("stoi nad wykresem, w rzędzie na środku, bez tła: nie zasłania punktów; dół bez pustego pasa", () => {
+    vi.stubGlobal("window", { innerHeight: 900, innerWidth: 1440 });
+    const { legend, margin } = getCommonPlotLayout(true);
+    expect(legend).toMatchObject({ orientation: "h", yref: "container", y: 1, yanchor: "top", x: 0.5, xanchor: "center", traceorder: "normal" });
+    expect(margin.b).toBe(60);
+    vi.unstubAllGlobals();
+  });
+
+  it("tytuł pierwszej grupy zostaje, tytuły kolejnych grup to pozycje bez znaku przed swoją grupą", () => {
+    const traces = legendRowTraces([
+      { name: "Pozostałe", legendgroup: "geography", legendgrouptitle: { text: "Województwa" } },
+      { name: "Mazowieckie", legendgroup: "geography" },
+      { name: "E10", legendgroup: "products", legendgrouptitle: { text: "Kod JGP" } },
+      { name: "E11", legendgroup: "products" },
+    ]);
+    expect(traces.map((trace) => trace.name)).toEqual(["Pozostałe", "Mazowieckie", "Kod JGP", "E10", "E11"]);
+    expect(traces[0].legendgrouptitle).toEqual({ text: "Województwa" });
+    expect(traces[2]).toMatchObject({ legendgroup: "products", marker: { opacity: 0 } });
+    expect(traces[3].legendgrouptitle).toBeUndefined();
   });
 });

@@ -13,7 +13,7 @@ const reference: ReferencePayload = {
   products: [{ code: "P1", jgpCode: "E10", name: "OZW", label: "E10 — OZW" }, { code: "P2", jgpCode: "F99", name: "Inna", label: "F99 — Inna" }],
   regions: [{ owNfz: "07", name: "Mazowieckie" }],
   cities: ["Warszawa"],
-  durations: ["0-1"],
+  durations: ["0-1", "2-3"],
 };
 const emptyKpi = { facilities: 0, hospitalizations: 0, deaths: 0, mortalityPct: 0 };
 const trends = { years: ["2024", "2025"], products: [], monthly: [], regional: [] };
@@ -44,6 +44,7 @@ vi.mock("@/lib/staticData", () => ({
   referenceFromDataset: (d: { analysisYear: string }) => ({ ...reference, analysisYear: d.analysisYear }),
   mortalityFromDataset: (...args: unknown[]) => mortalityFromDataset(...args),
   admissionsFromDataset: (_d: unknown, q: { areas?: unknown[] }) => ({ rows: [{ urgentAdmissions: q.areas?.length ? 1 : 2 }], areaStats: emptyGeo }),
+  stayFromDataset: (_d: unknown, q: { durations: string[] }) => ({ rows: [{ hospitalizations: 10, stayHospitalizations: q.durations.includes("2-3") ? 7 : 3 }] }),
   loadTrends: () => Promise.resolve(trends),
   loadRegionalTrends: () => Promise.resolve({ owNfz: "07", rows: [] }),
   trendsForRegions: (t: unknown) => t,
@@ -56,6 +57,7 @@ vi.mock("@/components/explorer/ExplorerSidebar", () => ({
     <button onClick={() => setAreas([{ kind: "city", city: "Warszawa" }])}>miasto Warszawa</button>
     <button onClick={() => setAreas([{ kind: "region", owNfz: "07" }, { kind: "city", city: "Warszawa" }])}>województwo i miasto</button>
     <button onClick={() => setDurations(["0-1"])}>krótkie pobyty</button>
+    <button onClick={() => setDurations(["2-3"])}>dłuższe pobyty</button>
     <button onClick={() => setYear("2024")}>rok 2024</button>
     <button onClick={() => setSelectedProducts(["P1", "P2"])}>dwie grupy</button>
   </section>,
@@ -69,6 +71,7 @@ vi.mock("@/components/MortalityTab", () => ({
   </div>,
 }));
 vi.mock("@/components/AdmissionTab", () => ({ AdmissionTab: () => <div>widok: tryb przyjęcia</div> }));
+vi.mock("@/components/StayTab", () => ({ StayTab: ({ durations }: { durations: string[] }) => <div>widok: czas hospitalizacji/{durations.join(",")}</div> }));
 vi.mock("@/components/explorer/RegionView", () => ({ RegionView: ({ year }: { year: string }) => <div>widok: gdzie/{year}</div> }));
 vi.mock("@/components/trends/TrendView", () => ({
   TrendView: ({ productCodes, method, regions, areaLabel, areaNote, durations, displayMode, onDisplayModeChange }: { productCodes: string[]; method: string; regions?: string[]; areaLabel?: string; areaNote?: string | null; durations?: string[]; displayMode?: string; onDisplayModeChange?: (v: string) => void }) => <div>
@@ -129,11 +132,11 @@ describe("AnalysisExplorer — start", () => {
 });
 
 describe("AnalysisExplorer", () => {
-  it("ma cztery widoki-pytania i domyślnie otwiera „W czasie”", async () => {
+  it("ma pięć widoków-pytań i domyślnie otwiera „W czasie”", async () => {
     render(<AnalysisExplorer />);
     expect(await screen.findByText("widok: w czasie/P1/min")).toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Widoki analizy" });
-    expect([...tabs.querySelectorAll("button[aria-current], button:not([aria-pressed])")].map((b) => b.textContent)).toEqual(["W czasie", "Kto leczy", "Tryb przyjęcia", "Gdzie"]);
+    expect([...tabs.querySelectorAll("button[aria-current], button:not([aria-pressed])")].map((b) => b.textContent)).toEqual(["W czasie", "Kto leczy", "Tryb przyjęcia", "Czas hospitalizacji", "Gdzie"]);
     expect(screen.getByText("Jak zmieniała się liczba hospitalizacji?")).toBeInTheDocument();
     expect(screen.getByText("E10 — OZW · cała Polska · 2024–2025")).toBeInTheDocument();
     expect(window.location.search).toBe("");
@@ -225,6 +228,26 @@ describe("AnalysisExplorer", () => {
     await waitFor(() => expect(mortalityFromDataset).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ durations: [] })));
     fireEvent.click(screen.getByRole("button", { name: "W czasie" }));
     expect(screen.getByText("trend długość pobytu: 0-1")).toBeInTheDocument();
+  });
+
+  it("Czas hospitalizacji: długość pobytu to oś Y (domyślnie najkrótszy przedział), nie filtr danych", async () => {
+    render(<AnalysisExplorer />);
+    fireEvent.click(await screen.findByRole("button", { name: "Czas hospitalizacji" }));
+    expect(await screen.findByText("widok: czas hospitalizacji/0-1")).toBeInTheDocument();
+    expect(screen.getByText("długość pobytu: 0-1")).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe("?t=p"));
+    const labels = () => [...screen.getByLabelText("Liczby wybranego zakresu").querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(labels()).toEqual(["Hospitalizacje 2025", "Pobyty 0-1", "Śmiertelność", "Świadczeniodawcy"]);
+    // 3 pobyty 0-1 na 10 hospitalizacji.
+    expect(await screen.findByText("30,0%")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "dłuższe pobyty" }));
+    expect(await screen.findByText("widok: czas hospitalizacji/2-3")).toBeInTheDocument();
+    expect(await screen.findByText("70,0%")).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe("?d=2-3&t=p"));
+    expect(mortalityFromDataset).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ durations: [] }));
+    // Wybór dotyczy tylko tego widoku.
+    fireEvent.click(screen.getByRole("button", { name: "Kto leczy" }));
+    expect(screen.getByText("długość pobytu: wszystkie")).toBeInTheDocument();
   });
 
   it("dla miasta wyróżnia świadczeniodawców z tego miasta", async () => {
