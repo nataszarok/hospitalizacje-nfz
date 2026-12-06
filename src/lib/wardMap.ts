@@ -69,8 +69,11 @@ export interface WardQuestionsFile {
   questions: Record<string, WardQuestion>;
 }
 
-/** Adres pytania: wiersz placówki, adres lokalny (indeks w `places`), udział wolumenu placówki, rodzaj (0 RPWDL, 1 adres szpitala, 2 punkt miasta). */
-export type WardSiteTuple = [row: number, place: number, share: number, kind: 0 | 1 | 2];
+/**
+ * Adres pytania: wiersz placówki, adres lokalny (indeks w `places`), udział wolumenu placówki, rodzaj (0 RPWDL, 1 adres szpitala,
+ * 2 punkt miasta), łóżka oddziału pod adresem z RPWDL (0 = brak danych; symulacja „dokąd pojadą”).
+ */
+export type WardSiteTuple = [row: number, place: number, share: number, kind: 0 | 1 | 2, beds: number];
 
 export interface WardTableFile {
   version: 1;
@@ -320,10 +323,10 @@ function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places"
 
 /**
  * Najbliższy adres każdej komórki wśród placówek widocznych w pytaniu. „Na oddziale” — lista szpitali z oddziałem,
- * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału.
+ * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału. `closed`: wiersze placówek zamkniętych w symulacji.
  */
-export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel): NearestTable {
-  const active = new Set(matches.map((m) => m.row));
+export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel, closed?: Set<number>): NearestTable {
+  const active = new Set(matches.map((m) => m.row).filter((row) => !closed?.has(row)));
   const open = table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0])));
   if (!table.nearOff || rel === "na") return scanNearest(base, table, table.near, open);
   const off = scanNearest(base, table, table.nearOff, open);

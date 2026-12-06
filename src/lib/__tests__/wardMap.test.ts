@@ -42,7 +42,7 @@ const QUESTION: WardQuestion = {
 };
 const PROVIDERS: [string, string, string, string][] = [["SZPITAL A", "WARSZAWA", "07", "07|1"], ["SZPITAL B", "ŁOMIANKI", "07", "07|2"]];
 const TABLE: WardTableFile = {
-  version: 1, K: 2, places: [0, 1], sites: [[0, 0, 1, 0], [1, 1, 1, 0]],
+  version: 1, K: 2, places: [0, 1], sites: [[0, 0, 1, 0, 30], [1, 1, 1, 0, 0]],
   near: nearBytes([[[0, 12, 20, 9]], [[0, 25, 40, 20]], [[0, 50, 70, 45]], []], 2),
   nearOff: nearBytes([[[1, 30, 40, 25]], [[1, 8, 10, 6]], [[1, 60, 80, 50]], []], 2),
 };

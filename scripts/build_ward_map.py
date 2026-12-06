@@ -16,7 +16,8 @@ Wynik (gzip):
 
 Wiersz placówki: [placówka, na oddziale, poza oddziałem, wszystkie hosp. oddziału, top oddziały [[kod, hosp.]], znacznik]
 (znacznik: 1 = porody szacowane z programu KOC, 2 = szpital z oddziałem dla dzieci w wariancie dla dzieci).
-Adres pytania (site): [wiersz, adres w base.places, udział wolumenu placówki, rodzaj (0 adres RPWDL, 1 adres szpitala, 2 punkt miasta)].
+Adres pytania (site): [wiersz, adres w base.places, udział wolumenu placówki, rodzaj (0 adres RPWDL, 1 adres szpitala, 2 punkt miasta),
+łóżka oddziału pod adresem z RPWDL (0 = brak danych; symulacja „dokąd pojadą”)].
 
 Użycie: python3 scripts/build_ward_map.py
 """
@@ -97,9 +98,9 @@ def main():
     for pid, p in presets.items():
         table = read_js(SRC / f"tables/{pid}.js")
         rows = [[r[0], r[3], r[4], r[5], r[6], r[8]] for r in p["rows"]]
-        sites = [[s[0], s[1], s[2], s[3]] for s in table["sites"]]
+        sites = [[s[0], s[1], s[2], s[3], s[4]] for s in table["sites"]]
         assert all(s[0] < len(rows) for s in sites), f"{pid}: adres wskazuje brakujący wiersz"
-        assert all(lp < len(table["places"]) for _, lp, _, _ in sites), f"{pid}: zły adres lokalny"
+        assert all(lp < len(table["places"]) for _, lp, *_ in sites), f"{pid}: zły adres lokalny"
         assert all(g < len(base["places"]) for g in table["places"]), f"{pid}: adres spoza base.places"
         for key in ("near", "nearOff"):
             if key in table: assert len(base64.b64decode(table[key])) == n_cells * table["K"] * 5, f"{pid}: {key} zła długość"

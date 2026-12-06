@@ -11,7 +11,7 @@ import {
   type FacilityStat, type FarUnit, type WardDotGroup, type WardMetric, type WardQuestion, type WardRel,
 } from "@/lib/wardMap";
 import type { WardMapState } from "@/lib/wardMapUrlState";
-import { DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
+import { DOT_FILL, REACH_IN, REACH_OUT, CLOSED_FILL } from "./wardMapColors";
 import styles from "./WardMap.module.css";
 
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -28,7 +28,11 @@ export function dotGroups(question: WardQuestion, rel: WardRel): [WardDotGroup, 
   return question.jLabel ? groups.slice(0, 1) : groups.filter(([group]) => group !== "out");
 }
 
-export function WardMapLegend({ question, state, reach, onClearReach }: { question: WardQuestion; state: WardMapState; reach: number | null; onClearReach: () => void }) {
+export function WardMapLegend({ question, state, reach, onClearReach, closed = false }: {
+  question: WardQuestion; state: WardMapState; reach: number | null; onClearReach: () => void;
+  /** Symulacja: na mapie są zamknięte placówki. */
+  closed?: boolean;
+}) {
   const unit = travelUnit(state.metric);
   const shown = dotGroups(question, state.rel);
   return <div className={styles.legend}>
@@ -36,6 +40,7 @@ export function WardMapLegend({ question, state, reach, onClearReach }: { questi
       <b>Placówki</b>
       {shown.map(([group, label]) => <span key={group}><i className={styles.legendDot} style={{ background: DOT_FILL[group], borderColor: group === "out" ? CHART_COLORS.data : CHART_COLORS.background, boxShadow: `0 0 0 1px ${CHART_COLORS.data}` }} />{label}</span>)}
       {question.rows.some((row) => row[5] === 1) ? <span><i className={`${styles.legendDot} ${styles.legendDotDashed}`} />porody szacowane (program KOC)</span> : null}
+      {closed ? <span><i className={styles.legendDot} style={{ background: CLOSED_FILL, borderColor: CHART_COLORS.background, boxShadow: `0 0 0 1px ${CLOSED_FILL}` }} />zamknięte w symulacji</span> : null}
       <span className={styles.legendNote}>Wielkość kropki = hospitalizacje 2025</span>
     </div>
     <div className={styles.legendGroup}>

@@ -38,9 +38,16 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(parse("korki=szczyt&miara=km").traffic).toBe("free");
   });
   it("zapis i odczyt dają ten sam stan", () => {
-    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 } };
+    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 }, closed: [] };
     const params = wardMapSearchParams(state, QUESTIONS);
     expect(params.toString()).toBe("oddzial=ortopedia&wariant=dzieci&korki=szczyt&jednostka=powiaty&mapa=52.41%2C16.92%2C11");
+    expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
+  });
+  it("symulacja: zamknięte szpitale i oddziały w parametrze `zamkniete` (powtarzalny); błędne wartości pomijamy", () => {
+    const state = parse("zamkniete=07%7C123:kardiologia&zamkniete=10%7C456,zle,07%7C123:kardiologia,07%7C9:a:b");
+    expect(state.closed).toEqual([{ provider: "07|123", ward: "kardiologia" }, { provider: "10|456", ward: null }]);
+    const params = wardMapSearchParams(state, QUESTIONS);
+    expect(params.getAll("zamkniete")).toEqual(["07|123:kardiologia", "10|456"]);
     expect(parseWardMapState(params, QUESTIONS)).toEqual(state);
   });
 });

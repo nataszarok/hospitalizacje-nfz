@@ -1,4 +1,5 @@
 import { WARD_MAP_PATH } from "@/lib/dashboardNavigation";
+import { closureParam, parseClosure, sameClosure, type WardClosure } from "@/lib/wardSimulation";
 import { defaultRel, type WardLevel, type WardMetric, type WardQuestion, type WardRel, type WardTraffic, type WardWho } from "@/lib/wardMap";
 
 /** Adres mapy oddziałów (menu „Szpitale”). */
@@ -17,6 +18,8 @@ export interface WardMapState {
   level: WardLevel;
   /** Środek i przybliżenie mapy; `null` = cała Polska. */
   view: WardMapView | null;
+  /** Symulacja: zamknięte oddziały i szpitale (kolejność zamykania). */
+  closed: WardClosure[];
 }
 
 const REL_PARAM: Record<WardRel, string> = { na: "na", all: "wszystkie" };
@@ -24,13 +27,13 @@ const REL_PARAM: Record<WardRel, string> = { na: "na", all: "wszystkie" };
 export function defaultWardMapState(questions: Record<string, WardQuestion>): WardMapState {
   const question = questions[DEFAULT_WARD_QUESTION] ? DEFAULT_WARD_QUESTION : Object.keys(questions)[0];
   // Mapa liczy zawsze oczekiwanych pacjentów (waga według płci i wieku mieszkańców); bez wyboru w panelu.
-  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "pat", level: "cell", view: null };
+  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "pat", level: "cell", view: null, closed: [] };
 }
 
 /**
  * Stan z adresu: `oddzial` (adres oddziału), `wariant` (np. dzieci), `swiadczenia` (pytanie o grupy JGP), `gdzie`
  * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `jednostka=gminy|powiaty`,
- * `mapa=szer,dł,przybliżenie`. Nieznane wartości = domyślne.
+ * `mapa=szer,dł,przybliżenie`, `zamkniete=OW|NIP` (cały szpital) albo `OW|NIP:oddział` (powtarzalny). Nieznane wartości = domyślne.
  */
 export function parseWardMapState(params: URLSearchParams, questions: Record<string, WardQuestion>): WardMapState {
   const state = defaultWardMapState(questions);
@@ -56,6 +59,10 @@ export function parseWardMapState(params: URLSearchParams, questions: Record<str
   if (view?.length === 3 && view.every(Number.isFinite) && view[0] > 48 && view[0] < 56 && view[1] > 13 && view[1] < 25 && view[2] >= 5 && view[2] <= 16) {
     state.view = { lat: view[0], lon: view[1], zoom: view[2] };
   }
+  for (const value of params.getAll("zamkniete").flatMap((v) => v.split(","))) {
+    const closure = parseClosure(value);
+    if (closure && !state.closed.some((c) => sameClosure(c, closure))) state.closed.push(closure);
+  }
   return state;
 }
 
@@ -70,6 +77,7 @@ export function wardMapSearchParams(state: WardMapState, questions: Record<strin
   if (state.metric === "km") params.set("miara", "km");
   if (state.traffic === "peak" && state.metric === "min") params.set("korki", "szczyt");
   if (state.level !== "cell") params.set("jednostka", state.level === "gm" ? "gminy" : "powiaty");
+  state.closed.forEach((closure) => params.append("zamkniete", closureParam(closure)));
   if (state.view) params.set("mapa", `${state.view.lat.toFixed(2)},${state.view.lon.toFixed(2)},${Math.round(state.view.zoom * 4) / 4}`);
   return params;
 }

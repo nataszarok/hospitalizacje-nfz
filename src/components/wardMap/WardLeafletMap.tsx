@@ -15,7 +15,7 @@ import {
 } from "@/lib/wardMap";
 import type { WardMapState, WardMapView } from "@/lib/wardMapUrlState";
 import styles from "./WardMap.module.css";
-import { DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
+import { CLOSED_FILL, DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
 
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
@@ -30,7 +30,12 @@ interface MapData {
   wardNames: Record<string, string>;
   /** Próg z suwaka rozkładu (min albo km): tło dwubarwne — do progu i dalej; `null` = skala dojazdu. */
   reach: number | null;
+  /** Wiersze placówek zamkniętych w symulacji (kropka w kolorze sygnału). */
+  closed: Set<number>;
 }
+
+/** Symulacja z dymku kropki: zamknij oddział placówki, cały szpital albo przywróć placówkę. */
+export type SimulateAction = "ward" | "hospital" | "restore";
 
 /** Dymek: komórka (najechanie na tło), adres placówki (najechanie na kropkę) albo przypięty adres (kliknięcie). */
 type Hover =
@@ -43,8 +48,12 @@ type Hover =
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
  * `overlay`: legenda w lewym dolnym rogu mapy. Przycisk „cała Polska” w lewym górnym rogu (tam mapa kraju jest pusta);
  * `topOverlay`: element obok niego, w lewym górnym rogu (np. przycisk i panel placówek).
+ * `onSimulate`: przyciski symulacji w przypiętym dymku kropki (zamknij oddział / cały szpital, przywróć).
  */
-export function WardLeafletMap({ data, onViewChange, overlay, topOverlay }: { data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: ReactNode }) {
+export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimulate }: {
+  data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: ReactNode;
+  onSimulate?: (match: WardMatch, action: SimulateAction) => void;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
@@ -177,7 +186,9 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay }: { da
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
       interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">
-      {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} /> : <SiteTooltip data={data} match={hover.match} site={hover.site} />}
+      {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} />
+        : <SiteTooltip data={data} match={hover.match} site={hover.site}
+          onSimulate={hover.pinned && onSimulate ? (action) => { setHover(null); onSimulate(hover.match, action); } : undefined} />}
     </ChartTooltip> : null}
   </div>;
 }
@@ -210,12 +221,13 @@ function CellTooltip({ data, cell }: { data: MapData; cell: number }) {
   </>;
 }
 
-function SiteTooltip({ data, match, site }: { data: MapData; match: WardMatch; site: number }) {
+function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: WardMatch; site: number; onSimulate?: (action: SimulateAction) => void }) {
   const { base, table, question, state, wardNames } = data;
   const [, place, share, kind] = table.sites[site]; const p = base.places[table.places[place]];
   const [name, city, owNfz, key] = match.provider; const nip = key.split("|")[1];
   const wards = question.rows[match.row][4];
   const kocEstimate = question.rows[match.row][5] === 1;
+  const closed = data.closed.has(match.row);
   const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
@@ -227,6 +239,14 @@ function SiteTooltip({ data, match, site }: { data: MapData; match: WardMatch; s
       rows={wards.map(([ward, count]) => ({ label: wardNames[ward] ?? ward, value: number(count) }))} /> : null}
     {kind ? <TooltipNote>{kind === 1 ? "Adres szpitala (oddział bez adresu w RPWDL)" : "Punkt miasta (placówka bez adresu w RPWDL)"}</TooltipNote> : null}
     {hospitalHref(owNfz, nip) ? <TooltipNote><HospitalLink owNfz={owNfz} nip={nip}>Karta szpitala →</HospitalLink></TooltipNote> : null}
+    {closed ? <TooltipNote><span className={styles.tipClosed}>Zamknięte w symulacji</span></TooltipNote> : null}
+    {/* Symulacja (zasady 12): przyciski tylko w przypiętym dymku; najechanie podpowiada kliknięcie. */}
+    {onSimulate ? <div className={styles.tipActions}>
+      {closed ? <button type="button" onClick={() => onSimulate("restore")}>Przywróć placówkę</button> : <>
+        <button type="button" onClick={() => onSimulate("ward")}>{match.group === "out" ? "Wyłącz te świadczenia" : "Zamknij oddział"}</button>
+        <button type="button" onClick={() => onSimulate("hospital")}>Zamknij cały szpital</button>
+      </>}
+    </div> : closed ? null : <TooltipNote>Kliknij kropkę, aby zamknąć placówkę w symulacji.</TooltipNote>}
   </>;
 }
 
@@ -237,13 +257,15 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
   layer.clearLayers();
   const renderer = L.canvas({ pane: "dots", padding: 0.3 });
   const max = Math.max(1, ...data.matches.map((m) => m.value)); const zoom = map.getZoom();
-  // Mniejsze kropki na wierzchu.
-  for (const match of [...data.matches].reverse()) for (const site of match.sites) {
+  // Mniejsze kropki na wierzchu; zamknięte w symulacji na samej górze.
+  const order = [...data.matches].reverse(); order.sort((a, b) => Number(data.closed.has(a.row)) - Number(data.closed.has(b.row)));
+  for (const match of order) for (const site of match.sites) {
+    const closed = data.closed.has(match.row);
     const [, place, share] = data.table.sites[site]; const p = data.base.places[data.table.places[place]];
     const radius = dotRadius((match.value * share) / max, zoom);
     const marker = L.circleMarker([p.lat, p.lon], {
-      renderer, radius, fillColor: DOT_FILL[match.group], fillOpacity: 1, weight: 1.5,
-      color: match.group === "out" ? CHART_COLORS.data : CHART_COLORS.background,
+      renderer, radius: closed ? Math.max(radius, 5) : radius, fillColor: closed ? CLOSED_FILL : DOT_FILL[match.group], fillOpacity: 1, weight: 1.5,
+      color: match.group === "out" && !closed ? CHART_COLORS.data : CHART_COLORS.background,
       dashArray: data.question.rows[match.row][5] === 1 ? "3 2" : undefined,
     });
     const anchor = (): Box => {
