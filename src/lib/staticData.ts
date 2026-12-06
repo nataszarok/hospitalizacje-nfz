@@ -373,6 +373,29 @@ export function admissionsFromDataset(d: StaticDataset, q: StaticQuery): Admissi
   return { rows, areaStats:summarizeAdmissionGeographies(rows) };
 }
 
+/**
+ * Widok „Czas hospitalizacji”: hospitalizacje świadczeniodawcy (każda długość pobytu) i hospitalizacje z przedziałów
+ * `q.durations` (licznik udziału). Długość pobytu nie filtruje tu danych, tylko wskazuje część całości.
+ */
+export function stayFromDataset(d: StaticDataset, q: StaticQuery): import("@/lib/types").StayPayload {
+  if (!q.products.length) return { rows: [] };
+  const selected = new Set(q.products), durations = new Set(q.durations), inArea = areasMatcher(d, q.areas);
+  const grouped = new Map<string,{ow:string;nip:string;product:string;h:number;stay:number}>();
+  for (const f of d.facts) {
+    const [ow,nip,product,duration,,hSim,hMin] = f;
+    if (!selected.has(product) || (inArea && !inArea(ow,nip))) continue;
+    const key=`${ow}|${nip}|${product}`; const g=grouped.get(key)??{ow,nip,product,h:0,stay:0}; const h=q.method==="sim"?hSim:hMin;
+    g.h+=h; if (durations.has(duration)) g.stay+=h; grouped.set(key,g);
+  }
+  const c=context(d);
+  const rows=[...grouped.values()].filter((g)=>g.h>0).map((g)=>{
+    const f=c.facilities.get(`${g.ow}|${g.nip}`);
+    return { owNfz:g.ow, nip:g.nip, productCode:g.product, providerName:f?.name??"", city:f?.city??"", voivodeship:c.regions.get(g.ow)??g.ow,
+      population:c.populations.get(g.ow)??0, hospitalizations:g.h, stayHospitalizations:g.stay };
+  }).sort((a,b)=>b.hospitalizations-a.hospitalizations||a.owNfz.localeCompare(b.owNfz)||a.nip.localeCompare(b.nip));
+  return { rows };
+}
+
 export function hospitalDirectoryFromDataset(d: StaticDataset): import("@/lib/types").HospitalDirectoryEntry[] {
   return d.facilities.map(([owNfz, nip, name, city]) => ({ key: `${owNfz}|${nip}`, owNfz, nip, name, city }));
 }

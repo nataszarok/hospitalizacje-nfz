@@ -20,7 +20,7 @@ export function jgpHref(jgpCode: string | null | undefined) {
 }
 
 /** Widoki eksploratora `/analizy` (parametr `t`; bez parametru: W czasie). */
-const EXPLORER_TABS = { trend: null, mortality: "k", admissions: "a", regions: "g" } as const;
+const EXPLORER_TABS = { trend: null, mortality: "k", admissions: "a", stay: "p", regions: "g" } as const;
 
 /** Adres widoku eksploratora dla grupy JGP, z rokiem i województwami (obszar `ow`). */
 export function explorerHref(jgpCode: string, view: keyof typeof EXPLORER_TABS, { year, regions = [] }: { year?: string; regions?: string[] } = {}) {

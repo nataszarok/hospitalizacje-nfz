@@ -93,6 +93,25 @@ export interface AdmissionRow {
   urgentAdmissionsPer100k: number;
 }
 
+/** Wiersz widoku „Czas hospitalizacji”: świadczeniodawca × grupa JGP. */
+export interface StayRow {
+  owNfz: string;
+  nip: string;
+  productCode: string;
+  providerName: string;
+  city: string;
+  voivodeship: string;
+  population: number;
+  /** Wszystkie hospitalizacje (każda długość pobytu): mianownik udziału. */
+  hospitalizations: number;
+  /** Hospitalizacje z wybranych przedziałów długości pobytu: licznik udziału. */
+  stayHospitalizations: number;
+}
+
+export interface StayPayload {
+  rows: StayRow[];
+}
+
 export interface AdmissionAreaStatGroup {
   key: string;
   name: string;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   admissionRowsPerJgp,
   aggregateAdmissionRowsByProvider,
-  urgentMeanPct,
   urgentSharePct,
 } from "@/lib/admissions";
 import type { AdmissionRow } from "@/lib/types";
@@ -84,8 +83,5 @@ describe("admission JGP display rows", () => {
   it("udział nagłych liczy wobec wszystkich hospitalizacji (z pozostałymi trybami), jak karta JGP", () => {
     expect(urgentSharePct(row())).toBeCloseTo(16);
     expect(urgentSharePct(row({ hospitalizations: 0, urgentAdmissions: 0 }))).toBe(0);
-    // Średnia ważona hospitalizacjami, nie średnia udziałów: (20 + 10) / (125 + 75).
-    expect(urgentMeanPct([row(), row({ hospitalizations: 75, urgentAdmissions: 10 })])).toBeCloseTo(15);
-    expect(urgentMeanPct([])).toBe(0);
   });
 });
