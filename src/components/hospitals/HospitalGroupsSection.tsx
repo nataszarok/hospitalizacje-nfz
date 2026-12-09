@@ -6,7 +6,9 @@ import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { Sparkline } from "@/components/jgp/JgpCatalog";
 import { CellTip } from "@/components/CellTip";
 import { SortableTableHeader } from "@/components/SortableTableHeader";
+import { ProceduralBadge } from "@/components/portal/ProceduralBadge";
 import { plnScale } from "@/lib/formatters";
+import { matchesKind, type CatalogKind } from "@/lib/jgpCatalogUrlState";
 import { plural } from "@/lib/jgpDescription";
 import type { HospitalGroupRow, HospitalPageData } from "@/lib/hospitalPage";
 import { funnelStatus, type FunnelStatus } from "@/lib/jgpCard";
@@ -48,6 +50,8 @@ interface GroupLine {
   /** Udział szpitala w kwocie NFZ za grupę w całej Polsce (%). */
   nationalShare: number | null;
   status: FunnelStatus | null;
+  /** Grupa zabiegowa (katalog NFZ, „*”). */
+  procedural: boolean;
   deaths: number;
   expected: number;
 }
@@ -55,7 +59,7 @@ interface GroupLine {
 /** Linie tabeli w roku karty: grupy z hospitalizacjami albo kwotą NFZ. */
 export function groupLines(groups: HospitalGroupRow[], yearIndex: number): GroupLine[] {
   return groups.flatMap((row) => {
-    const [code, name, hosp, rank, providers, pln, deaths, nationalHosp, nationalDeaths, nationalPln] = row;
+    const [code, name, hosp, rank, providers, pln, deaths, nationalHosp, nationalDeaths, nationalPln, procedural] = row;
     const hospitalizations = hosp[yearIndex] ?? 0;
     const value = pln[yearIndex] ?? 0;
     if (!hospitalizations && !value) return [];
@@ -69,26 +73,32 @@ export function groupLines(groups: HospitalGroupRow[], yearIndex: number): Group
       rank: rank[yearIndex], providers: providers[yearIndex], mortality, nationalMortality,
       nationalShare: value && nationalPln[yearIndex] ? (value / nationalPln[yearIndex]) * 100 : null,
       status: nationalMortality !== null && hospitalizations && expected >= MIN_EXPECTED_DEATHS ? funnelStatus(mortality, nationalMortality, hospitalizations) : null,
-      deaths: deaths[yearIndex], expected,
+      procedural, deaths: deaths[yearIndex], expected,
     }];
   });
 }
 
+const KIND_OPTIONS: [CatalogKind, string][] = [["all", "Wszystkie"], ["procedural", "Zabiegowe"], ["conservative", "Zachowawcze"]];
+
 /**
  * „Za ile leczy?”: grupy JGP szpitala w roku karty — hospitalizacje, kwota NFZ, miejsce w Polsce, śmiertelność wobec Polski
  * i trend wszystkich lat. Sortowanie kolumn; domyślnie od największej liczby hospitalizacji.
+ * Filtr rodzaju (zabiegowe / zachowawcze) zawęża tylko tabelę; zdanie nad tabelą opisuje wszystkie grupy. Grupa zabiegowa ma plakietkę.
  * Kolumny (DESIGN.md 7.1): grupa, hospitalizacje i kwota zawsze; miejsce i śmiertelność od 640 px; zmiana kwoty i trend od 900 px.
  */
 export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
   const year = data.years[yearIndex];
   const [sort, setSort] = useState<SortState<SortKey>>(null);
   const [all, setAll] = useState(false);
+  const [kind, setKind] = useState<CatalogKind>("all");
   const lines = useMemo(() => groupLines(data.groups, yearIndex), [data.groups, yearIndex]);
+  const kindCount = (option: CatalogKind) => lines.filter((line) => matchesKind(option, line.procedural)).length;
   const sorted = useMemo(() => {
-    if (!sort) return [...lines].sort((a, b) => b.hospitalizations - a.hospitalizations || b.value - a.value || a.code.localeCompare(b.code));
+    const kept = lines.filter((line) => matchesKind(kind, line.procedural));
+    if (!sort) return kept.sort((a, b) => b.hospitalizations - a.hospitalizations || b.value - a.value || a.code.localeCompare(b.code));
     // Brak wartości („—”) zawsze na końcu.
     const missing = sort.direction === "asc" ? Infinity : -Infinity;
-    return sortTableRows(lines, sort.direction, (line) => {
+    return sortTableRows(kept, sort.direction, (line) => {
       switch (sort.key) {
         case "name": return line.code;
         case "hospitalizations": return line.hospitalizations;
@@ -98,7 +108,7 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         case "mortality": return line.hospitalizations ? line.mortality : missing;
       }
     });
-  }, [lines, sort]);
+  }, [lines, kind, sort]);
   const hasPln = lines.some((line) => line.value > 0);
   // Wspólna jednostka kolumny kwot w nagłówku (DESIGN.md 3.1).
   const scale = plnScale(lines.flatMap((line) => line.value ? [line.value] : []));
@@ -120,12 +130,19 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         ["Kropka śmiertelności", "— odchylenie od Polski (granice 95% i 99,8%), bez korekty o wiek i stan pacjentów. Ciepły kolor: powyżej Polski poza granicą przypadku, niebieski: poniżej, szary: w granicach."],
         `Kropka bez wypełnienia: za mało zgonów do oceny (mniej niż ${MIN_EXPECTED_DEATHS} zgon oczekiwany przy śmiertelności jak w Polsce).`,
         ["Mini-wykres", "— hospitalizacje szpitala w grupie we wszystkich latach, skala wiersza (kształt, nie wielkość)."],
+        ["Plakietka „zabiegowa”", "— grupa JGP oznaczona w katalogu NFZ „*” (z zabiegiem albo operacją); grupa bez plakietki jest zachowawcza."],
+        "Przełącznik Wszystkie / Zabiegowe / Zachowawcze zawęża tabelę.",
         "Kod prowadzi do karty grupy z tym szpitalem.",
       ]} />
     {hasPln && top ? <p className={base.lead}>
       W {year} r. NFZ rozliczył ze szpitalem <b>{scale.format(totalValue)} {scale.unit}</b> za {groupsWord(lines.filter((line) => line.value > 0).length)}.
       Najwięcej: <b>{top.code}</b> ({decimal((top.value / totalValue) * 100, 0)}%).
     </p> : <p className={base.lead}>W {year} r. szpital miał hospitalizacje w {integer(lines.length)} {lines.length === 1 ? "grupie" : "grupach"} JGP. Kwoty NFZ za grupy są od 2019 r.</p>}
+    {/* Przełącznik pod nagłówkiem (jak „Miara” w „Ile?”): w nagłówku ścisnąłby tytuł na telefonie (DESIGN.md 7.1b). */}
+    <div className={base.segmented} role="group" aria-label="Rodzaj grup JGP">
+      {KIND_OPTIONS.map(([option, label]) => <button key={option} type="button" aria-pressed={kind === option} disabled={option !== "all" && !kindCount(option)}
+        title={`${label}: ${groupsWord(kindCount(option))}`} onClick={() => { setKind(option); setAll(false); }}>{label}</button>)}
+    </div>
     <div className={`priority-table ${styles.tableWrap}`}>
       <table className={`${base.table} sticky-head`}>
         <thead><tr>
@@ -140,7 +157,7 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         <tbody>
           {shown.map((line) => <tr key={line.code}>
             <td>
-              <Link href={`/jgp/${encodeURIComponent(line.code)}?osrodek=${encodeURIComponent(data.key)}`} className={base.code}>{line.code}</Link> {line.name}
+              <Link href={`/jgp/${encodeURIComponent(line.code)}?osrodek=${encodeURIComponent(data.key)}`} className={base.code}>{line.code}</Link> {line.name}{line.procedural ? <ProceduralBadge /> : null}
               <span className={styles.groupName}>
                 {[
                   line.nationalMortality === null ? null : `Polska: ${pct(line.nationalMortality)} śmiertelności`,
