@@ -9,7 +9,6 @@ import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { PeriodToggle } from "@/components/jgp/PeriodToggle";
 import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
-import { KIND_PARTS } from "@/components/shareParts";
 import { GroupsSection } from "./HospitalGroupsSection";
 import { HospitalFinanceTab } from "./HospitalFinanceTab";
 import { HospitalStructureTab } from "./HospitalStructureTab";
@@ -122,9 +121,6 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
         const stay = activeYears.length >= STAY_MIN_YEARS ? <StaySection data={data} yearIndex={yearIndex} /> : null;
         return concentration && stay ? <div className={tabs.pair}>{concentration}{stay}</div> : concentration ?? stay;
       })()}
-      {/* Na dole: rodzaj grup w latach, na tych samych zasadach co „Jak długo leżą?” (od `STAY_MIN_YEARS` lat, słupki bez podpisów,
-          udziały w dymku). Udział roku karty (i udział przyjęć nagłych) jest w nagłówku; % nagłych w czasie — miara w „Ile?”. */}
-      {activeYears.length >= STAY_MIN_YEARS ? <KindSection data={data} yearIndex={yearIndex} /> : null}
     </div>}
   </>;
 }
@@ -254,45 +250,6 @@ function TreatsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex:
         ...order.map((letter, i) => ({ key: letter, label: label(letter), short: letter, dark: i < 2, value: sections.get(letter)![y], className: SECTION_CLASSES[i] })),
         { key: "other", label: "pozostałe", value: total(y) - order.reduce((sum, letter) => sum + sections.get(letter)![y], 0), className: styles.partOther },
       ],
-    }))} />
-  </section>;
-}
-
-/** Udział w najbliższym wcześniejszym roku z hospitalizacjami szpitala (`value` = `null` bez nich); `null` bez takiego roku. */
-function previousShare(years: string[], yearIndex: number, value: (y: number) => number | null) {
-  for (let y = yearIndex - 1; y >= 0; y--) {
-    const shareOf = value(y);
-    if (shareOf !== null) return { year: years[y], share: shareOf };
-  }
-  return null;
-}
-
-/**
- * „Zabiegowe czy zachowawcze?”: hospitalizacje w grupach JGP zabiegowych i zachowawczych we wszystkich latach karty.
- * Rodzaj grupy z katalogu NFZ („*” w nazwie), jak w katalogu `/jgp` i w tabeli „Za ile leczy?”.
- */
-function KindSection({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
-  const rows = useMemo(() => kindsByYear(data.groups, data.years), [data]);
-  const total = (y: number) => rows[y].procedural + rows[y].conservative;
-  const proceduralShare = (y: number) => total(y) ? share(rows[y].procedural, total(y)) : null;
-  const now = proceduralShare(yearIndex);
-  const before = previousShare(data.years, yearIndex, proceduralShare);
-  return <section className={tabs.sec} aria-labelledby="s-rodzaj">
-    <SectionHead id="s-rodzaj" question="Zabiegowe czy zachowawcze?" context="Rodzaj grup JGP w latach"
-      helpLabel="Jak czytać rodzaj grup" help={[
-        "Najedź na rok albo go dotknij, żeby zobaczyć udziały.",
-        ["Zabiegowe", "— grupy JGP oznaczone w katalogu NFZ „*” (z zabiegiem albo operacją)."],
-        ["Zachowawcze", "— pozostałe grupy JGP (leczenie bez zabiegu)."],
-        "Rodzaj zależy od grupy JGP, do której NFZ zaliczył pobyt, nie od oddziału.",
-        "Hospitalizacje metodą konserwatywną (<5 = 1).",
-      ]} />
-    {now !== null ? <p className={base.lead}>
-      W {data.years[yearIndex]} r. <b>{pctWord(now)}</b> hospitalizacji było w grupach zabiegowych{before ? <> ({before.year} r.: {pctWord(before.share)})</> : null}.
-    </p> : null}
-    <ShareLegend parts={[...KIND_PARTS]} />
-    <ShareBars ariaLabel="Grupy zabiegowe i zachowawcze w latach" rows={data.years.map((year, y) => ({
-      key: year, label: year, on: y === yearIndex,
-      parts: KIND_PARTS.map((part) => ({ ...part, value: rows[y][part.key] })),
     }))} />
   </section>;
 }
