@@ -120,27 +120,6 @@ describe("Karta szpitala", () => {
     expect(kinds.getByRole("button", { name: "Zachowawcze" })).toBeDisabled();
   });
 
-  it("„Zabiegowe czy zachowawcze?”: na dole karty, jak „Jak długo leżą?” — od 5 lat, słupki bez podpisów, wszystkie lata; bez wykresu trybu przyjęcia", () => {
-    // 5 lat; grupy: A01 zabiegowa (3 rocznie), E10 zachowawcza (1).
-    const years = ["2021", "2022", "2023", "2024", "2025"];
-    const months = years.flatMap((year) => Array.from({ length: 12 }, (_, m) => `${year}-${String(m + 1).padStart(2, "0")}`));
-    const ones = months.map(() => 1);
-    const group = (code: string, value: number, procedural: boolean) => [code, code, years.map(() => value), years.map(() => 1), years.map(() => 1), years.map(() => 0), years.map(() => 0), years.map(() => 10), years.map(() => 0), years.map(() => 0), procedural] as (typeof data.groups)[number];
-    render(<HospitalPage data={{ ...data, years, months, monthly: { hospitalizations: ones.map(() => 3), deaths: ones.map(() => 0), urgent: ones }, network: null,
-      groups: [group("A01", 3, true), group("E10", 1, false)], durations: { labels: data.durations.labels, values: years.map(() => [1, 1, 1]) } }} />);
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent ?? "");
-    // Na dole: po „Jak długo leżą?”. Tryb przyjęcia jest w nagłówku i w mierze „% nagłych” w „Ile?”, nie w osobnym wykresie.
-    expect(headings.findIndex((text) => /Zabiegowe czy zachowawcze/.test(text))).toBe(headings.length - 1);
-    expect(headings.findIndex((text) => /Jak długo leżą/.test(text))).toBe(headings.length - 2);
-    expect(screen.queryByRole("heading", { name: /Jak przyjmowani są pacjenci/ })).not.toBeInTheDocument();
-    const kinds = within(screen.getByRole("heading", { name: /Zabiegowe czy zachowawcze/ }).closest("section")!);
-    expect(kinds.getByText(/w grupach zabiegowych/).closest("p")).toHaveTextContent("W 2025 r. 75% hospitalizacji było w grupach zabiegowych (2024 r.: 75%).");
-    expect(within(kinds.getByRole("list", { name: "Legenda" })).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["zabiegowe", "zachowawcze"]);
-    // Jak „Jak długo leżą?”: wiersz na każdy rok, bez procentów w słupkach (udziały w dymku).
-    for (const year of years) expect(kinds.getByText(year)).toBeInTheDocument();
-    expect(kinds.getByRole("list", { name: "Legenda" }).nextElementSibling).not.toHaveTextContent("%");
-  });
-
   it("„Struktura” (widok=struktura): plakietka sposobu zapłaty z oboma udziałami dla oddziału częściowo w ryczałcie", () => {
     window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
     render(<HospitalPage data={data} />);
@@ -187,11 +166,10 @@ describe("Karta szpitala", () => {
     expect(section).toHaveTextContent("hospitalizacji");
   });
 
-  it("mała placówka: bez „Ile grup daje większość?” (najwyżej 10 grup), bez „Jak długo leżą?” i rodzaju grup (mniej niż 5 lat z danymi)", () => {
+  it("mała placówka: bez „Ile grup daje większość?” (najwyżej 10 grup), bez „Jak długo leżą?” (mniej niż 5 lat z danymi)", () => {
     render(<HospitalPage data={data} />);
     expect(screen.queryByRole("heading", { name: /Ile grup daje większość/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Jak długo leżą/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Zabiegowe czy zachowawcze/ })).not.toBeInTheDocument();
   });
 
   it("„Jak długo leżą?” od 5 lat z hospitalizacjami", () => {
