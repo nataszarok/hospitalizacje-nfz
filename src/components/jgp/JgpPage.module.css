@@ -195,6 +195,15 @@
   background: var(--color-border);
 }
 
+/* Rodzaj grupy JGP: zachowawcze — granat, zabiegowe — błękit fartucha (jak części szpitala w strukturze). */
+.segmentConservative {
+  background: var(--color-data-strong);
+}
+
+.segmentProcedural {
+  background: var(--color-data-soft);
+}
+
 .selectedMetrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -2,7 +2,7 @@ import type { FinancialRecordSummary } from "@/lib/hospitalHomeStats";
 import { latestNetResult } from "@/lib/hospitalCatalog";
 import type { JgpGroupFile } from "@/lib/jgpPage";
 import type { FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
-import type { StaticDataset, TrendsDataset } from "@/lib/staticData";
+import { isProceduralJgpName, type StaticDataset, type TrendsDataset } from "@/lib/staticData";
 import { buildHospitalFinance, type HospitalContractsFile, type HospitalFinance, type LumpIndex } from "@/lib/hospitalFinance";
 import { buildHospitalStructure, type HospitalStructure, type HospitalStructureFile } from "@/lib/hospitalStructure";
 
@@ -15,11 +15,12 @@ export type HospitalWard = [code: string, name: string, beds: number, fields: st
 /**
  * Grupa JGP szpitala w latach: kod, nazwa, hospitalizacje szpitala, miejsce szpitala w Polsce (0 = szpital bez grupy w roku),
  * liczba ośrodków grupy, rozliczenia NFZ szpitala w zł (0 = brak kwoty), zgony w szpitalu, a dla całej Polski (wszystkie ośrodki
- * grupy): hospitalizacje, zgony i rozliczenia NFZ w zł. Tablice mają długość `years`.
+ * grupy): hospitalizacje, zgony i rozliczenia NFZ w zł. Tablice mają długość `years`. Na końcu: czy grupa jest zabiegowa
+ * (w katalogu NFZ nazwa najnowszego produktu kończy się „*”, `isProceduralJgpName`).
  */
 export type HospitalGroupRow = [
   code: string, name: string, hospitalizations: number[], rank: number[], providers: number[], valuePln: number[],
-  deaths: number[], nationalHospitalizations: number[], nationalDeaths: number[], nationalPln: number[],
+  deaths: number[], nationalHospitalizations: number[], nationalDeaths: number[], nationalPln: number[], procedural: boolean,
 ];
 
 /**
@@ -201,10 +202,14 @@ export function buildHospitalCards(keys: readonly string[], trends: TrendsDatase
 
   const network: MonthlySeries = { hospitalizations: zeros(), deaths: zeros(), urgent: zeros() };
 
-  // Nazwa grupy: z najnowszego produktu o tym kodzie.
+  // Nazwa grupy i rodzaj (zabiegowa / zachowawcza): z najnowszego produktu o tym kodzie.
   const groupNames = new Map<string, string>();
+  const procedural = new Map<string, boolean>();
   for (const [, jgp, productName, productYears] of trends.products) {
-    if (jgp && productName && (!groupNames.has(jgp) || productYears.includes(years.at(-1)!))) groupNames.set(jgp, productName.replace(/\s*\*\s*$/, "").trim());
+    if (jgp && productName && (!groupNames.has(jgp) || productYears.includes(years.at(-1)!))) {
+      groupNames.set(jgp, productName.replace(/\s*\*\s*$/, "").trim());
+      procedural.set(jgp, isProceduralJgpName(productName));
+    }
   }
 
   const labels = [...new Set(datasets.flatMap((dataset) => dataset.facts.map((fact) => fact[3]).filter(Boolean)))].sort((a, b) => durationOrder(a) - durationOrder(b));
@@ -254,7 +259,7 @@ export function buildHospitalCards(keys: readonly string[], trends: TrendsDatase
       const valuePln = years.map((year) => amounts[year]?.find(([key]) => key === provider)?.[1] ?? 0);
       parts(provider).groups.push([
         file.jgp, groupNames.get(file.jgp) ?? file.jgp, own, rank, sortedByYear.map((list) => list.length), valuePln,
-        deathsOf.get(p) ?? years.map(() => 0), nationalHosp, nationalDeaths, nationalPln,
+        deathsOf.get(p) ?? years.map(() => 0), nationalHosp, nationalDeaths, nationalPln, procedural.get(file.jgp) ?? false,
       ]);
     });
   }
@@ -346,3 +351,10 @@ export function sectionTotals(groups: HospitalGroupRow[], years: string[]): Map<
 
 /** Suma miesięcy każdego roku. */
 export const yearlySums = (values: number[], years: string[]) => years.map((_, y) => values.slice(y * 12, y * 12 + 12).reduce((sum, value) => sum + value, 0));
+
+/** Hospitalizacje szpitala w grupach zabiegowych i zachowawczych w latach. */
+export function kindsByYear(groups: HospitalGroupRow[], years: string[]): { procedural: number; conservative: number }[] {
+  const out = years.map(() => ({ procedural: 0, conservative: 0 }));
+  for (const row of groups) row[2].forEach((value, y) => { out[y][row[10] ? "procedural" : "conservative"] += value; });
+  return out;
+}
