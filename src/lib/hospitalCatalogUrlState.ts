@@ -9,7 +9,7 @@ export const CATALOG_PHONE_QUERY = "(max-width: 700px)";
 
 /**
  * Stan katalogu `/szpitale` w adresie: `widok=mapa|lista` (wybrany widok; bez parametru — domyślny dla ekranu), `q` (szukaj), `woj` (kod OW NFZ), `miasto` (miasto siedziby wielkimi literami,
- * jak w danych NFZ; wybór kropki na mapie), `siec=tak|nie|<poziom 0–5>`, `min` (próg hospitalizacji),
+ * jak w danych NFZ; wybór kropki na mapie), `siec=tak|nie|<poziom 0–5>`, `min` albo `max` (próg hospitalizacji w najnowszym roku, jeden naraz),
  * `sort=zmiana|smiertelnosc|lozka|wynik|nazwa` i `kier=rosnaco|malejaco` (tylko gdy inny niż domyślny dla kolumny).
  */
 export interface HospitalCatalogUrlState {
@@ -18,16 +18,37 @@ export interface HospitalCatalogUrlState {
   region: string;
   city: string;
   psz: PszFilter;
-  minLatest: number;
+  volume: HospitalVolumeFilter | null;
   sort: { key: HospitalSortKey; desc: boolean };
 }
 
-export const HOSPITAL_MIN_OPTIONS = [0, 1000, 5000, 20000];
 /**
- * Domyślnie bez progu: lista i mapa pokazują wszystkich świadczeniodawców z hospitalizacjami w którymkolwiek roku
- * (bez hospitalizacji w najnowszym roku — na końcu listy, bez kropki). Próg zawęża do większych.
+ * Próg hospitalizacji w najnowszym roku: „co najmniej” (`min`) albo „najwyżej” (`max`) — jedna kontrolka, jeden próg naraz.
+ * Domyślnie (`null`) bez progu: lista i mapa pokazują wszystkich świadczeniodawców z hospitalizacjami w którymkolwiek roku
+ * (bez hospitalizacji w najnowszym roku — na końcu listy, bez kropki).
  */
-export const DEFAULT_HOSPITAL_MIN = 0;
+export interface HospitalVolumeFilter {
+  bound: "min" | "max";
+  value: number;
+}
+export const HOSPITAL_VOLUME_OPTIONS = [1000, 5000, 20000];
+
+/**
+ * Czy szpital mieści się w progu. „Najwyżej” pomija szpitale bez hospitalizacji w najnowszym roku:
+ * szuka małych szpitali, które leczą, a nie podmiotów, które przestały leczyć.
+ */
+export function matchesHospitalVolume(latest: number, volume: HospitalVolumeFilter | null) {
+  if (!volume) return true;
+  return volume.bound === "min" ? latest >= volume.value : latest > 0 && latest <= volume.value;
+}
+
+/** Wartość opcji listy progu (`min:1000`, `max:5000`; pusta = bez progu) i odczyt z powrotem. */
+export const hospitalVolumeValue = (volume: HospitalVolumeFilter | null) => volume ? `${volume.bound}:${volume.value}` : "";
+export function readHospitalVolumeValue(value: string): HospitalVolumeFilter | null {
+  const [bound, number] = value.split(":");
+  const parsed = Number(number);
+  return (bound === "min" || bound === "max") && HOSPITAL_VOLUME_OPTIONS.includes(parsed) ? { bound, value: parsed } : null;
+}
 
 /** Domyślny kierunek: liczby malejąco, nazwa alfabetycznie. */
 export const defaultHospitalSortDesc = (key: HospitalSortKey) => key !== "name";
@@ -38,7 +59,7 @@ export const DEFAULT_HOSPITAL_CATALOG_STATE: HospitalCatalogUrlState = {
   region: "",
   city: "",
   psz: "all",
-  minLatest: DEFAULT_HOSPITAL_MIN,
+  volume: null,
   sort: { key: "latest", desc: true },
 };
 
@@ -52,7 +73,8 @@ function readPsz(value: string | null): PszFilter {
 
 export function readHospitalCatalogUrlState(search: string): HospitalCatalogUrlState {
   const params = new URLSearchParams(search);
-  const min = params.has("min") ? Number(params.get("min")) : DEFAULT_HOSPITAL_MIN;
+  // Oba parametry w adresie (ręcznie wpisane): wygrywa `min`.
+  const volume = readHospitalVolumeValue(params.has("min") ? `min:${params.get("min")}` : params.has("max") ? `max:${params.get("max")}` : "");
   const key = (Object.entries(SORT_PARAM) as [HospitalSortKey, string][]).find(([, param]) => param === params.get("sort"))?.[0] ?? "latest";
   const direction = params.get("kier");
   return {
@@ -61,7 +83,7 @@ export function readHospitalCatalogUrlState(search: string): HospitalCatalogUrlS
     region: /^\d{2}$/.test(params.get("woj") ?? "") ? params.get("woj")! : "",
     city: params.get("miasto")?.trim().toLocaleUpperCase("pl-PL") ?? "",
     psz: readPsz(params.get("siec")),
-    minLatest: HOSPITAL_MIN_OPTIONS.includes(min) ? min : DEFAULT_HOSPITAL_MIN,
+    volume,
     sort: { key, desc: direction === "rosnaco" ? false : direction === "malejaco" ? true : defaultHospitalSortDesc(key) },
   };
 }
@@ -73,7 +95,7 @@ export function hospitalCatalogUrlSearch(state: HospitalCatalogUrlState) {
   if (state.region) params.set("woj", state.region);
   if (state.city) params.set("miasto", state.city);
   if (state.psz !== "all") params.set("siec", state.psz === "in" ? "tak" : state.psz === "out" ? "nie" : String(state.psz));
-  if (state.minLatest !== DEFAULT_HOSPITAL_MIN) params.set("min", String(state.minLatest));
+  if (state.volume) params.set(state.volume.bound, String(state.volume.value));
   if (state.sort.key !== "latest") params.set("sort", SORT_PARAM[state.sort.key]);
   if (state.sort.desc !== defaultHospitalSortDesc(state.sort.key)) params.set("kier", state.sort.desc ? "malejaco" : "rosnaco");
   const search = params.toString();
@@ -82,7 +104,7 @@ export function hospitalCatalogUrlSearch(state: HospitalCatalogUrlState) {
 
 /** Czy filtry różnią się od domyślnych (sortowanie nie jest filtrem). */
 export const hasActiveHospitalFilters = (state: HospitalCatalogUrlState) =>
-  Boolean(state.query.trim()) || Boolean(state.region) || Boolean(state.city) || state.psz !== "all" || state.minLatest !== DEFAULT_HOSPITAL_MIN;
+  Boolean(state.query.trim()) || Boolean(state.region) || Boolean(state.city) || state.psz !== "all" || state.volume !== null;
 
 /** Parametry dawnej strony `/szpitale` (profil i porównanie), które teraz obsługuje porównanie szpitali. */
 const LEGACY_EXPLORER_PARAMS = ["hospital", "hv", "m", "pd"];
