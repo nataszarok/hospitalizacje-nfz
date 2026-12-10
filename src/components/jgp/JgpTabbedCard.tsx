@@ -16,6 +16,7 @@ import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
+import { ADMISSION_PARTS } from "@/components/shareParts";
 import { FunnelLegend, SelectedLegendItem } from "@/components/jgp/FunnelLegend";
 import { FUNNEL_STATUS_COLORS, funnelLines, hasEnoughDeathsForFunnel, mortalityChartHelp } from "@/lib/mortalityFunnel";
 import { NO_CURVES, ProviderScatter, type ScatterCurve, type ScatterPoint } from "@/components/jgp/ProviderScatter";
@@ -599,11 +600,6 @@ function CostSection({ data, onYear }: { data: JgpPageData; onYear: (year: strin
   </section>;
 }
 
-const ADMISSION_PARTS = [
-  { key: "urgent", label: "nagłe", className: base.segmentUrgent },
-  { key: "planned", label: "planowe", className: base.segmentPlanned },
-  { key: "other", label: "pozostałe", className: base.segmentOther },
-] as const;
 
 function ProfileSection({ data }: { data: JgpPageData }) {
   return <section className={styles.sec} aria-labelledby="s-profil">

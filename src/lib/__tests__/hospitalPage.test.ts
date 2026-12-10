@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHospitalCards, buildHospitalPageData, hospitalResources, sectionTotals, wardPaymentByYear, wardPaymentStatus, yearlySums } from "@/lib/hospitalPage";
+import { buildHospitalCards, buildHospitalPageData, hospitalResources, kindsByYear, sectionTotals, wardPaymentByYear, wardPaymentStatus, yearlySums } from "@/lib/hospitalPage";
 import { ME, hospitalPageInput as input } from "@/lib/__tests__/fixtures/hospitalPageFixture";
 import { contractsFixture, paymentFixture } from "@/lib/__tests__/fixtures/hospitalFinanceFixture";
 import { FINANCE_BUCKETS } from "@/lib/hospitalFinance";
@@ -44,7 +44,8 @@ describe("buildHospitalPageData", () => {
     // H53 bez hospitalizacji szpitala nie trafia na kartę.
     // 2024: Beta 40 > szpital 15 → 2. miejsce; 2025: Gamma 50 > szpital 30 > Beta 20 → 2. miejsce z 3.
     // Zgony szpitala; Polska: wszystkie ośrodki grupy (55 i 100 hosp., 1 i 2 zgony), kwota grupy w Polsce z `valuePln.national`.
-    expect(data.groups).toEqual([["A01", "ZABIEG A", [15, 30], [2, 2], [2, 3], [0, 3_000_000], [1, 2], [55, 100], [1, 2], [0, 1000]]]);
+    // Rodzaj z najnowszego produktu: „ZABIEG A *” (2025) — zabiegowa, choć stary produkt nie miał „*”.
+    expect(data.groups).toEqual([["A01", "ZABIEG A", [15, 30], [2, 2], [2, 3], [0, 3_000_000], [1, 2], [55, 100], [1, 2], [0, 1000], true]]);
     expect(sectionTotals(data.groups, data.years).get("A")).toEqual([15, 30]);
   });
 
@@ -111,5 +112,18 @@ describe("hospitalResources — zaplecze z rejestru RPWDL", () => {
   it("bez profilu: null; bez poradni i lokalizacji: tylko komórki", () => {
     expect(hospitalResources(null)).toBeNull();
     expect(hospitalResources({ oz_nfz: "01", nip: "1", capabilities: { icu: { count: 1, beds: 2 } } })).toEqual({ capabilities: [["OIT", "2 łóżka"]], outpatient: null, locations: null });
+  });
+});
+
+describe("rodzaj grup w latach", () => {
+  it("kindsByYear: hospitalizacje grup zabiegowych i zachowawczych", () => {
+    const row = (code: string, hosp: number[], procedural: boolean) => [code, code, hosp, [], [], [], [], [], [], [], procedural] as unknown as Parameters<typeof kindsByYear>[0][number];
+    expect(kindsByYear([row("A01", [5, 10], true), row("E10", [7, 0], false), row("H01", [1, 2], true)], ["2024", "2025"]))
+      .toEqual([{ procedural: 6, conservative: 7 }, { procedural: 12, conservative: 0 }]);
+  });
+
+  it("karta z pliku: wszystkie grupy zabiegowe", () => {
+    const data = buildHospitalPageData(input)!;
+    expect(kindsByYear(data.groups, data.years)).toEqual([{ procedural: 15, conservative: 0 }, { procedural: 30, conservative: 0 }]);
   });
 });

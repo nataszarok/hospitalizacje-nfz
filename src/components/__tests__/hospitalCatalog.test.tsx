@@ -65,9 +65,9 @@ describe("Katalog szpitali", () => {
     expect(cells.slice(2)).toEqual(["6000", "−25,0%", "1,5%", "—", "—"]);
   });
 
-  it("filtruje po województwie, sieci i progu, zapisuje filtry w adresie; wyszukiwanie pomija próg", () => {
+  it("filtruje po województwie, sieci i progu, zapisuje filtry w adresie; próg działa też przy wyszukiwaniu", () => {
     render(<HospitalCatalogPage catalog={catalog} />);
-    fireEvent.change(screen.getByRole("combobox", { name: /Min\. hospitalizacji/ }), { target: { value: "5000" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /Hospitalizacje \(2025\)/ }), { target: { value: "min:5000" } });
     expect(names()).toEqual(["SZPITAL WOJEWÓDZKI W KOSZALINIE", "Szpital Beta"]);
     expect(window.location.search).toBe("?min=5000");
     fireEvent.change(screen.getByRole("combobox", { name: "Województwo" }), { target: { value: "07" } });
@@ -77,9 +77,23 @@ describe("Katalog szpitali", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Sieć szpitali (PSZ)" }), { target: { value: "in" } });
     expect(names()).toEqual(["SZPITAL WOJEWÓDZKI W KOSZALINIE"]);
     fireEvent.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
-    fireEvent.change(screen.getByRole("combobox", { name: /Min\. hospitalizacji/ }), { target: { value: "5000" } });
+    fireEvent.change(screen.getByRole("combobox", { name: /Hospitalizacje \(2025\)/ }), { target: { value: "min:5000" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Szukaj" }), { target: { value: "szpital" } });
+    expect(names()).toEqual(["SZPITAL WOJEWÓDZKI W KOSZALINIE", "Szpital Beta"]);
     fireEvent.change(screen.getByRole("searchbox", { name: "Szukaj" }), { target: { value: "oka" } });
+    expect(names()).toEqual([]);
+  });
+
+  it("próg „najwyżej”: jedna lista z grupami „Duże szpitale” i „Małe szpitale”; małe bez szpitali bez hospitalizacji w roku", () => {
+    render(<HospitalCatalogPage catalog={catalog} />);
+    const select = screen.getByRole("combobox", { name: /Hospitalizacje \(2025\)/ });
+    expect([...select.querySelectorAll("optgroup")].map((group) => group.label)).toEqual(["Duże szpitale", "Małe szpitale"]);
+    fireEvent.change(select, { target: { value: "max:1000" } });
     expect(names()).toEqual(["Klinika Oka"]);
+    expect(window.location.search).toBe("?max=1000");
+    fireEvent.change(select, { target: { value: "" } });
+    expect(window.location.search).toBe("");
+    expect(names()).toHaveLength(4);
   });
 
   it("sortuje po kolumnie i pokazuje największe zmiany r/r", () => {

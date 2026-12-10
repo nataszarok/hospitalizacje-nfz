@@ -33,7 +33,7 @@ const data = buildHospitalPageData(hospitalPageInput)!;
 // Szpital z więcej niż 10 grupami JGP w roku (sekcja „Ile grup daje większość?”) i hospitalizacjami w 5 latach („Jak długo leżą?”).
 const rich = {
   ...data,
-  groups: Array.from({ length: 11 }, (_, i) => [`A${String(i + 1).padStart(2, "0")}`, `ZABIEG ${i + 1}`, [15, 30], [2, 2], [2, 3], [0, 3_000_000], [1, 2], [55, 100], [4, 2], [0, 10_000_000]] as (typeof data.groups)[number]),
+  groups: Array.from({ length: 11 }, (_, i) => [`A${String(i + 1).padStart(2, "0")}`, `ZABIEG ${i + 1}`, [15, 30], [2, 2], [2, 3], [0, 3_000_000], [1, 2], [55, 100], [4, 2], [0, 10_000_000], i % 2 === 0] as (typeof data.groups)[number]),
 };
 type Trace = { name: string; line?: { dash?: string; color: string } };
 
@@ -47,7 +47,9 @@ describe("Karta szpitala", () => {
     expect(kpis.getByText("Hospitalizacje 2025").nextSibling).toHaveTextContent("30 hospitalizacji");
     // Telefon: pasek faktów — słowo po liczbie (ukryte na szerokim ekranie, CardKpis).
     expect(kpis.getByText("Łóżka szpitalne (stan 2026)").nextSibling).toHaveTextContent(/łóż(ko|ka|ek)$/);
-    expect(kpis.getByText("+100,0% r/r")).toBeInTheDocument();
+    // Dopiski: zmiana r/r i udział przyjęć nagłych (2025: 30 z 30); udział hospitalizacji w grupach zabiegowych (A01 zabiegowa).
+    expect(kpis.getByText("+100,0% r/r · 100% nagłych")).toBeInTheDocument();
+    expect(kpis.getByText("Grupy JGP 2025").parentElement).toHaveTextContent("100% hosp. w zabiegowych");
     expect(screen.getByRole("link", { name: /^Porównanie z podobnymi szpitalami/ })).toHaveAttribute("href", "/szpitale/eksplorator?hospital=16%7C111&hv=c");
   });
 
@@ -79,7 +81,7 @@ describe("Karta szpitala", () => {
   });
 
   it("„Za ile leczy?”: 10 grup i „Pokaż wszystkie”; sortowanie po kwocie NFZ", () => {
-    const many = { ...rich, groups: [...rich.groups, ...Array.from({ length: 12 }, (_, i) => [`B${String(i + 1).padStart(2, "0")}`, `INNA ${i + 1}`, [1, 1], [9, 9], [9, 9], [0, 100_000 * (i + 1)], [0, 0], [10, 10], [0, 0], [0, 1_000_000]] as (typeof data.groups)[number])] };
+    const many = { ...rich, groups: [...rich.groups, ...Array.from({ length: 12 }, (_, i) => [`B${String(i + 1).padStart(2, "0")}`, `INNA ${i + 1}`, [1, 1], [9, 9], [9, 9], [0, 100_000 * (i + 1)], [0, 0], [10, 10], [0, 0], [0, 1_000_000], false] as (typeof data.groups)[number])] };
     render(<HospitalPage data={many} />);
     const section = screen.getByRole("heading", { name: /Za ile leczy/ }).closest("section")!;
     expect(within(section).getAllByRole("row")).toHaveLength(11);
@@ -89,6 +91,33 @@ describe("Karta szpitala", () => {
     expect(within(section).getAllByRole("row")).toHaveLength(24);
     fireEvent.click(within(section).getByRole("button", { name: /^NFZ/ }));
     expect(within(section).getAllByRole("row")[1]).toHaveTextContent("B01");
+  });
+
+  it("„Za ile leczy?”: plakietka „zabiegowa” tylko przy grupie zabiegowej; przełącznik zawęża tabelę i chowa „Pokaż wszystkie”", () => {
+    // `rich`: 11 grup, co druga zabiegowa (A01, A03 … A11: 6), plus 12 zachowawczych B01–B12.
+    const many = { ...rich, groups: [...rich.groups, ...Array.from({ length: 12 }, (_, i) => [`B${String(i + 1).padStart(2, "0")}`, `INNA ${i + 1}`, [1, 1], [9, 9], [9, 9], [0, 0], [0, 0], [10, 10], [0, 0], [0, 0], false] as (typeof data.groups)[number])] };
+    render(<HospitalPage data={many} />);
+    const section = within(screen.getByRole("heading", { name: /Za ile leczy/ }).closest("section")!);
+    const row = (code: string) => within(section.getByRole("link", { name: code }).closest("tr")!);
+    expect(row("A01").getByText("zabiegowa")).toBeInTheDocument();
+    expect(row("A02").queryByText("zabiegowa")).not.toBeInTheDocument();
+    const kinds = within(section.getByRole("group", { name: "Rodzaj grup JGP" }));
+    expect(kinds.getByRole("button", { name: "Wszystkie" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(kinds.getByRole("button", { name: "Zabiegowe" }));
+    expect(section.getAllByRole("row")).toHaveLength(7);
+    expect(section.queryByRole("button", { name: /Pokaż wszystkie/ })).not.toBeInTheDocument();
+    expect(section.getAllByText("zabiegowa")).toHaveLength(6);
+    fireEvent.click(kinds.getByRole("button", { name: "Zachowawcze" }));
+    expect(section.queryByText("zabiegowa")).not.toBeInTheDocument();
+    fireEvent.click(section.getByRole("button", { name: "Pokaż wszystkie (17)" }));
+    expect(section.getAllByRole("row")).toHaveLength(18);
+  });
+
+  it("przełącznik rodzaju: rodzaj bez grup w roku jest wyłączony", () => {
+    render(<HospitalPage data={data} />);
+    const kinds = within(screen.getByRole("group", { name: "Rodzaj grup JGP" }));
+    expect(kinds.getByRole("button", { name: "Zabiegowe" })).toBeEnabled();
+    expect(kinds.getByRole("button", { name: "Zachowawcze" })).toBeDisabled();
   });
 
   it("„Struktura” (widok=struktura): plakietka sposobu zapłaty z oboma udziałami dla oddziału częściowo w ryczałcie", () => {
@@ -137,7 +166,7 @@ describe("Karta szpitala", () => {
     expect(section).toHaveTextContent("hospitalizacji");
   });
 
-  it("mała placówka: bez „Ile grup daje większość?” (najwyżej 10 grup) i bez „Jak długo leżą?” (mniej niż 5 lat z danymi)", () => {
+  it("mała placówka: bez „Ile grup daje większość?” (najwyżej 10 grup), bez „Jak długo leżą?” (mniej niż 5 lat z danymi)", () => {
     render(<HospitalPage data={data} />);
     expect(screen.queryByRole("heading", { name: /Ile grup daje większość/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Jak długo leżą/ })).not.toBeInTheDocument();

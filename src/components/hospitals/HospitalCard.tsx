@@ -15,7 +15,7 @@ import { HospitalStructureTab } from "./HospitalStructureTab";
 import { acuteSummary } from "@/lib/hospitalStructure";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
-import { sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
+import { kindsByYear, sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
 import type { ChartPeriod } from "@/lib/jgpCard";
 import { plural } from "@/lib/jgpDescription";
 import { hospitalComparisonHref } from "@/lib/portalLinks";
@@ -27,6 +27,8 @@ import styles from "./HospitalCard.module.css";
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number, digits = 1) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const signedPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value))}%`;
+const share = (part: number, all: number) => all ? (part / all) * 100 : 0;
+const pctWord = (value: number) => `${decimal(value, 0)}%`;
 const signedPp = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value), 2)} pp`;
 
 const YEAR_PARAM = "rok";
@@ -126,6 +128,9 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
 function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
   const hosp = yearlySums(data.monthly.hospitalizations, data.years);
   const deaths = yearlySums(data.monthly.deaths, data.years);
+  const urgent = yearlySums(data.monthly.urgent, data.years);
+  const kinds = kindsByYear(data.groups, data.years)[yearIndex];
+  const kindsTotal = kinds.procedural + kinds.conservative;
   const networkHosp = data.network ? yearlySums(data.network.hospitalizations, data.years) : null;
   const networkDeaths = data.network ? yearlySums(data.network.deaths, data.years) : null;
   const year = data.years[yearIndex];
@@ -152,12 +157,17 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
       </p>
     </div>
     <CardKpis label="Liczby szpitala" items={[
-      { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: change === null ? "pierwszy rok" : `${signedPct(change)} r/r` },
+      { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: [change === null ? "pierwszy rok" : `${signedPct(change)} r/r`, hosp[yearIndex] ? `${pctWord(share(urgent[yearIndex], hosp[yearIndex]))} nagłych` : null].filter(Boolean).join(" · ") },
       { label: `Śmiertelność ${year}`, value: latestRate === null ? "—" : `${decimal(latestRate, 2)}%`, unit: latestRate === null ? undefined : "zgonów",
         note: [latestRate !== null && previousRate !== null ? `${signedPp(latestRate - previousRate)} r/r` : null, network !== null ? `sieć PSZ ${decimal(network, 2)}%` : null].filter(Boolean).join(" · ") },
       { label: `Łóżka szpitalne (stan ${data.rpwdlYear ?? "bieżący"})`, value: acute?.beds ? integer(acute.beds) : "—", unit: acute?.beds ? plural(acute.beds, "łóżko", "łóżka", "łóżek") : undefined,
         note: acute?.wards ? `${acute.wards} ${plural(acute.wards, "oddział", "oddziały", "oddziałów")}` : "brak profilu w rejestrze" },
-      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: leaders ? `${leaders} w pierwszej trójce w Polsce` : "z hospitalizacjami w roku" },
+      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: kindsTotal || leaders ? <>
+        {/* Dwie frazy w osobnych liniach: razem nie mieszczą się w jednej, a łamanie w środku frazy jest nieczytelne. */}
+        {kindsTotal ? `${pctWord(share(kinds.procedural, kindsTotal))} hosp. w zabiegowych` : null}
+        {kindsTotal && leaders ? <br /> : null}
+        {leaders ? `${leaders} w pierwszej trójce w Polsce` : null}
+      </> : "z hospitalizacjami w roku" },
     ]} />
   </header>;
 }
