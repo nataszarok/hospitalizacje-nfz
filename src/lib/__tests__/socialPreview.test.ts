@@ -14,7 +14,7 @@ function pageData(overrides: Partial<JgpPageData> = {}): JgpPageData {
     providerCount: 0, hospitalizations: 0, topProviders: [], providers: [], regions: [], regionYears: [],
     admissions: [], admissionYears: ["2017", "2018", "2019"], months,
     national: { hospitalizations: months.map((month) => month.startsWith("2019") ? 200 : 100), deaths: months.map(() => 0), urgent: months.map(() => 0) },
-    previousHospitalizations: null, valuation: null, valuePln: [], family: null, description: null,
+    previousHospitalizations: null, valuation: null, shifts: [], catalogGaps: months.map(() => false), valuePln: [], family: null, description: null,
     ...overrides,
   } as JgpPageData;
 }

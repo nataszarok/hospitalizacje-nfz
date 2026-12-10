@@ -34,7 +34,7 @@ function buildOptions(index: SearchIndex, query: string): Option[] {
     ...interpretations.map((item, i): Option => ({ id: `i${i}`, href: item.href, section: "Rozumiem pytanie jako", primary: item.parts.join(" · "), secondary: "" })),
     ...groups.map((hit): Option => ({
       id: `g-${hit.code}`, href: hit.href, section: "Grupy JGP", code: hit.code, primary: hit.name,
-      secondary: `${integer(hit.hospitalizations)} hosp. · ${index.year}`,
+      secondary: hit.year ? `${integer(hit.hospitalizations)} hosp. · ${hit.year} · grupa wycofana` : `${integer(hit.hospitalizations)} hosp. · ${index.year}`,
     })),
     ...hospitals.flatMap((hit): Option[] => hit.href ? [{
       id: `h-${hit.key}`, href: hit.href, section: "Szpitale", primary: hit.name,

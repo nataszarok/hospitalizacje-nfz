@@ -12,7 +12,7 @@ import { latestDatasetFixture, trendsFixture } from "@/lib/__tests__/fixtures/tr
 
 // Wykresy Plotly zastępujemy przyciskami: test sprawdza linie i wybór ośrodka.
 vi.mock("@/components/jgp/GroupLineChart", () => ({
-  GroupLineChart: ({ lines, onSelect, onHover, note, period }: { lines: { key: string; name: string; values: number[]; base?: number[]; tone?: string }[]; onSelect?: (key: string) => void; onHover?: (key: string | null) => void; note?: string; period?: string }) => <ul aria-label="Linie wykresu" data-note={note ?? ""} data-period={period ?? "month"}>
+  GroupLineChart: ({ lines, onSelect, onHover, note, period, markers }: { lines: { key: string; name: string; values: number[]; base?: number[]; tone?: string }[]; onSelect?: (key: string) => void; onHover?: (key: string | null) => void; note?: string; period?: string; markers?: { date: string; label: string; line?: boolean; triangle?: boolean }[] }) => <ul aria-label="Linie wykresu" data-note={note ?? ""} data-period={period ?? "month"} data-markers={(markers ?? []).map((marker) => `${marker.date} ${marker.label}${marker.line ? " |" : ""}${marker.triangle ? " ▲" : ""}`).join("|")}>
     {lines.map((line) => <li key={line.key} data-tone={line.tone ?? ""} data-base={line.base ? "tak" : ""}>
       <button type="button" onClick={() => onSelect?.(line.key)} onMouseEnter={() => onHover?.(line.key)} onMouseLeave={() => onHover?.(null)}>{line.name}: {line.values.reduce((a, b) => a + b, 0)}</button>
     </li>)}
@@ -476,6 +476,45 @@ describe("Karta w zakładkach — reguły telefonu jak na karcie szpitala (DESIG
       expect(within(section).getAllByRole("note", { name: /^Jak czytać/ }).length).toBeGreaterThan(0);
       expect(section.querySelector("p[class*='note']")).toBeNull();
     }
+  });
+
+  it("zmiana wyceny: stawka bieżąca przy tytule i w „Za ile?” (zmiana w roku katalogu), znaczniki wszystkich zmian na wykresie „Ile?” (bez reakcji w danych testowych: trójkąty)", () => {
+    const changed = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, {
+      ...extrasFixture, valuationChanges: [
+        { kod_jgp: "A01", od: "2024-07-01", pkt_hospitalizacja: 8207, pkt_przed: 7900 },
+        { kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: 8207 },
+      ],
+    })!;
+    const { container } = render(<JgpPage data={changed} />);
+    const meta = container.querySelector("header p:not([class*=desc])")!;
+    expect(meta).toHaveTextContent("Wycena 13 507 pkt od lipca 2025 (wcześniej 8207 pkt, +64,6%)");
+    const cost = container.querySelector("#s-koszt")!.closest("section")!;
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("13 507 pkt");
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("od lipca 2025, wcześniej 8207 pkt");
+    const chart = container.querySelector("#s-ile")!.closest("section")!.querySelector('[aria-label="Linie wykresu"]')!;
+    // Znaczniki wszystkich zmian w zakresie wykresu, także z poprzednich lat.
+    expect(chart.getAttribute("data-markers")).toBe("2024-06-16 wycena +3,9% ▲|2025-06-16 wycena +64,6% ▲");
+  });
+
+  it("wycena przy tytule i w „Za ile?” zmienia się z rokiem karty", () => {
+    const changed = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, {
+      ...extrasFixture, valuationChanges: [
+        { kod_jgp: "A01", od: "2024-07-01", pkt_hospitalizacja: 8207, pkt_przed: 7900 },
+        { kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: 8207 },
+      ],
+    })!;
+    const { container } = render(<JgpPage data={changed} />);
+    fireEvent.change(within(screen.getByRole("group", { name: "Rok karty" })).getByRole("combobox", { name: "Rok" }), { target: { value: "2024" } });
+    expect(container.querySelector("header p:not([class*=desc])")).toHaveTextContent("Wycena 8207 pkt od lipca 2024 (wcześniej 7900 pkt, +3,9%)");
+    const cost = container.querySelector("#s-koszt")!.closest("section")!;
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("Wycena 2024");
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("od lipca 2024, wcześniej 7900 pkt");
+  });
+
+  it("bez zmiany w ciągu roku: wycena z katalogu i wykres bez znaczników", () => {
+    const { container } = renderCard();
+    expect(container.querySelector("header p:not([class*=desc])")).toHaveTextContent(/^Wycena 8207 pkt\s*Dane:/);
+    expect(container.querySelector("#s-ile")!.closest("section")!.querySelector('[aria-label="Linie wykresu"]')!.getAttribute("data-markers")).toBe("");
   });
 
   it("„Za ile?”: wycena i kwota w zestawie boksów (`BoxSet`)", () => {

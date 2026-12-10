@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CHART_COLORS } from "@/lib/chartPalette";
-import { GroupLineChart, bandFill, markerLabelOnLeft, type ChartBand, type ChartLine, type ChartMarker } from "@/components/jgp/GroupLineChart";
+import { GroupLineChart, bandFill, markerLabelOnLeft, markerLabelRows, type ChartBand, type ChartLine, type ChartMarker } from "@/components/jgp/GroupLineChart";
 
 // Po narysowaniu wykres podpina zdarzenia Plotly do elementu: zapamiętujemy obsługę zdarzeń.
 // Osie z `_fullLayout`: x = indeks miesiąca × 10 px (daty przez `d2l`), y = 200 − wartość; marginesy 0.
@@ -35,7 +35,7 @@ const values = months.map((_, i) => i + 1);
 type Trace = { mode: string; x: string[]; y: (number | null)[]; hoverinfo?: string; opacity: number };
 type Layout = { height: number; xaxis: { ticklabelmode?: string; range?: string[] }; annotations: { text: string; x?: string }[]; shapes: { type: string; x0?: string; x1?: string; fillcolor?: string; line?: { dash?: string } }[] };
 
-async function draw(lines: ChartLine[], props: { period?: "month" | "year"; selectedLabel?: string; onSelect?: (key: string) => void; bands?: ChartBand[]; markers?: ChartMarker[] } = {}) {
+async function draw(lines: ChartLine[], props: { period?: "month" | "year"; selectedLabel?: string; onSelect?: (key: string) => void; bands?: ChartBand[]; markers?: ChartMarker[]; missing?: boolean[] } = {}) {
   render(<GroupLineChart months={months} lines={lines} valueLabel="hosp." ariaLabel="wykres" height={300} {...props} />);
   await waitFor(() => expect(react).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByRole("img", { name: "wykres" }).onmousemove).toBeTruthy());
@@ -229,6 +229,31 @@ describe("GroupLineChart — pasma i znaczniki", () => {
     expect(layout.annotations.find((item) => item.text === "koniec kontroli")?.x).toBe("2024-03-15");
   });
 
+  it("trójkąt na osi czasu: sam (bez linii i podpisu) albo pod linią, która kończy się nad nim", async () => {
+    const values = months.map((_, i) => i + 1);
+    const { layout } = await draw([{ key: "pl", name: "Polska", values }], { markers: [
+      { date: "2024-03-15", label: "wycena +3,1%", line: false, triangle: true, title: "Zmiana wyceny", details: ["917 → 945 pkt"] },
+      { date: "2024-06-15", label: "wycena +329,5%", triangle: true },
+      { date: "2024-08-15", label: "przejście do A66" },
+    ] });
+    const lines = layout.shapes.filter((shape) => shape.type === "line" && shape.line?.dash === "dot") as { x0?: string; y0?: number }[];
+    expect(lines.map((shape) => shape.x0)).toEqual(["2024-06-15", "2024-08-15"]);
+    expect(lines[0].y0).toBeGreaterThan(0);
+    expect(lines[1].y0).toBe(0);
+    const texts = layout.annotations.map((item) => item.text);
+    expect(texts).toContain("wycena +329,5%");
+    expect(texts).not.toContain("wycena +3,1%");
+    expect(layout.annotations.filter((item) => item.text === "▲").map((item) => item.x)).toEqual(["2024-03-15", "2024-06-15"]);
+  });
+
+  it("miesiące spoza źródła (`missing`): zero to przerwa w linii, wartość dodatnia zostaje", async () => {
+    const values: number[] = months.map((_, i) => i < 3 ? 0 : 5);
+    values[2] = 2;
+    const missing = months.map((_, i) => i < 3);
+    const { traces } = await draw([{ key: "pl", name: "Polska", values }], { missing });
+    expect(traces[0].y.slice(0, 4)).toEqual([null, null, 2, 5]);
+  });
+
   it("podpis znacznika przechodzi na lewą stronę linii, gdy na prawo się nie mieści", () => {
     const range = ["2017-01-01", "2025-12-31"];
     const marker = { date: "2024-02-06", label: "1. kontrola (H55)" };
@@ -239,6 +264,19 @@ describe("GroupLineChart — pasma i znaczniki", () => {
     // Szerokość nieznana: reguła ostatnich 20% osi.
     expect(markerLabelOnLeft(marker, range, 0)).toBe(false);
     expect(markerLabelOnLeft({ ...marker, date: "2025-08-04" }, range, 0)).toBe(true);
+  });
+
+  it("podpisy znaczników: niezachodzące w jednym wierszu, zachodzące wiersz niżej; bez szerokości — każdy w osobnym", () => {
+    const range = ["2017-01-01", "2025-12-31"];
+    const markers = [
+      { date: "2017-06-16", label: "wycena +6,3%" },
+      { date: "2019-06-16", label: "wycena +3,0%" },
+      { date: "2019-12-17", label: "wycena +10,0%" },
+      { date: "2025-06-16", label: "wycena +329,5%" },
+    ];
+    // 900 px: 2017 i 2019 daleko od siebie (wiersz 0); XII 2019 zachodzi na VII 2019 (wiersz 1); 2025 po lewej linii, wolny.
+    expect(markerLabelRows(markers, range, 900)).toEqual([0, 0, 1, 0]);
+    expect(markerLabelRows(markers, range, 0)).toEqual([0, 1, 2, 3]);
   });
 
   it("pasmo z kolorem: wypełnienie przezroczyste, krycie domyślne albo własne", () => {

@@ -84,8 +84,30 @@ describe("buildJgpPageData — plik grupy, wycena i podobne szpitale", () => {
   });
 
   it("dodaje wycenę i rozliczenia kraju w latach", () => {
-    expect(data.valuation).toEqual({ year: "2025", points: 8207, daysFinanced: 30, extraDayPoints: 353 });
+    expect(data.valuation).toEqual({ year: "2025", points: 8207, daysFinanced: 30, extraDayPoints: 353, steps: [], oldScale: null });
     expect(data.valuePln).toEqual([{ year: "2024", value: 900_000 }, { year: "2025", value: 1_200_000 }]);
+  });
+
+  it("dokłada zmiany wyceny grupy; grupa nowa w ciągu roku ma wycenę bez stawki z początku roku", () => {
+    const valuationChanges = [
+      { kod_jgp: "A01", od: "2019-07-01", pkt_hospitalizacja: 8207, pkt_przed: 7900 },
+      { kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: 8207 },
+      { kod_jgp: "A02", od: "2025-07-01", pkt_hospitalizacja: 11053, pkt_przed: 7263 },
+    ];
+    const changed = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, { ...extrasFixture, valuationChanges })!;
+    expect(changed.valuation).toMatchObject({ points: 8207, steps: [
+      { from: "2019-07-01", points: 8207, previous: 7900 },
+      { from: "2025-07-01", points: 13507, previous: 8207 },
+    ] });
+    const fresh = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, {
+      ...extrasFixture, valuations: [], valuationChanges: [{ kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: null }],
+    })!;
+    expect(fresh.valuation).toEqual({ year: "2025", points: null, daysFinanced: null, extraDayPoints: null, steps: [{ from: "2025-07-01", points: 13507, previous: null }], oldScale: null });
+    // Miesiące spoza katalogu (grupa od X 2025) i stawka w starej skali sprzed X 2017.
+    const gaps = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, { ...extrasFixture, valuationPeriods: { A01: [["2025-10", null]] }, oldScale: { A01: 16.5 } })!;
+    expect(gaps.catalogGaps.filter(Boolean)).toHaveLength(gaps.months.filter((month) => month < "2025-10").length);
+    expect(gaps.catalogGaps.at(-1)).toBe(false);
+    expect(gaps.valuation?.oldScale).toBe(16.5);
   });
 
   it("bez pliku grupy zostawia puste serie i brak wyceny", () => {

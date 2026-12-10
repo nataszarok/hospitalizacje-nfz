@@ -328,7 +328,62 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   }
   const codes = valuations.rows.map((row) => row[valuations.fields.indexOf("kod_jgp")]);
   if (!codes.length || new Set(codes).size !== codes.length) throw new Error("wyceny_jgp_2025.json.gz has no rows or duplicate group codes.");
-  console.log(`Valuations OK: ${codes.length} groups, ${(size / 1024).toFixed(1)} KiB.`);
+  // Zmiany wycen od 2017 r. (wersje CGM): dzień „RRRR-MM-01” do końca roku katalogu, stawka dodatnia i inna niż przed zmianą,
+  // jedna zmiana grupy na miesiąc. Stawka po ostatniej zmianie do końca roku = stawka katalogu xlsx tej grupy
+  // (dla zmian od X 2017: wcześniej punkty miały inną wartość, ok. 52 zł).
+  const changes = valuations.changes?.rows ?? [];
+  if (valuations.changes) {
+    const at = (field) => valuations.changes.fields.indexOf(field);
+    if (["kod_jgp", "od", "pkt_hospitalizacja", "pkt_przed"].some((field) => at(field) < 0)) throw new Error("wyceny_jgp_2025.json.gz: changes without kod_jgp/od/pkt_hospitalizacja/pkt_przed.");
+    const keys = new Set();
+    const last = new Map();
+    for (const row of changes) {
+      const [code, from, points, before] = [row[at("kod_jgp")], row[at("od")], row[at("pkt_hospitalizacja")], row[at("pkt_przed")]];
+      if (!/^\d{4}-\d{2}-01$/.test(from) || from > `${valuations.year}-12-31`) throw new Error(`wyceny_jgp_2025.json.gz: change ${code} from ${from} is outside the catalog years.`);
+      if (!(points > 0) || points === before) throw new Error(`wyceny_jgp_2025.json.gz: change ${code} from ${from} has no new points.`);
+      if (keys.has(`${code}|${from}`)) throw new Error(`wyceny_jgp_2025.json.gz: duplicate change ${code} from ${from}.`);
+      keys.add(`${code}|${from}`);
+      if (!last.has(code) || last.get(code)[0] < from) last.set(code, [from, points]);
+    }
+    const catalog = new Map(valuations.rows.map((row) => [row[valuations.fields.indexOf("kod_jgp")], row[valuations.fields.indexOf("pkt_hospitalizacja")]]));
+    const january = `${valuations.year}-01-01`;
+    for (const [code, [from, points]] of last) {
+      if (from >= "2017-10-01" && from <= january && catalog.has(code) && catalog.get(code) !== points) throw new Error(`wyceny_jgp_2025.json.gz: ${code} last change ${from} (${points}) differs from the catalog (${catalog.get(code)}).`);
+    }
+  }
+  // Miesiące grup w katalogu: rosnące, rozłączne okresy; stawki sprzed zmiany wartości punktu dodatnie.
+  const periods = valuations.changes.periods ?? {};
+  for (const [code, spans] of Object.entries(periods)) {
+    let last = "";
+    for (const [from, to] of spans) {
+      if (!/^\d{4}-\d{2}$/.test(from) || (to !== null && (!/^\d{4}-\d{2}$/.test(to) || to < from)) || from <= last) throw new Error(`wyceny_jgp_2025.json.gz: bad catalog period of ${code}: ${from}–${to}.`);
+      last = to ?? "9999-99";
+    }
+  }
+  const scale = valuations.changes.scale;
+  if (!scale || scale.od !== "2017-10-01" || !Object.values(scale.przed).every((value) => value > 0)) throw new Error("wyceny_jgp_2025.json.gz: missing point scale step of X 2017.");
+  console.log(`Valuations OK: ${codes.length} groups, ${changes.length} valuation changes since 2017, ${Object.keys(periods).length} groups with catalog periods, ${(size / 1024).toFixed(1)} KiB.`);
+}
+
+// Pary grup z przejściem pacjentów (scripts/build_jgp_shifts.py): grupy z kartą, różne, miesiąc, co najmniej 3 szpitale.
+{
+  const file = "build-data/jgp/shifts.json.gz";
+  {
+    const { data } = await readGzipJson(file);
+    if (JSON.stringify(data.fields) !== JSON.stringify(["od", "wzrost", "spadek", "przeniesione", "szpitale", "warunki"])) throw new Error(`${file}: unexpected fields.`);
+    const groups = new Set(JSON.parse(await readFile("build-data/jgp/index.json", "utf8")).groups);
+    const seen = new Set();
+    for (const [from, up, down, moved, hospitals, redefined] of data.rows) {
+      if (!Array.isArray(redefined) || redefined.some((code) => code !== up && code !== down)) throw new Error(`${file}: ${from} ${up}/${down} has bad changed conditions ${JSON.stringify(redefined)}.`);
+      if (!/^\d{4}-\d{2}-01$/.test(from)) throw new Error(`${file}: bad month ${from}.`);
+      if (!groups.has(up) || !groups.has(down) || up === down) throw new Error(`${file}: bad pair ${up} / ${down}.`);
+      if (!(moved > 0) || !(hospitals >= 3)) throw new Error(`${file}: ${from} ${up}/${down} has ${moved} hospitalizations in ${hospitals} hospitals.`);
+      const key = `${from}|${up}|${down}`;
+      if (seen.has(key)) throw new Error(`${file}: duplicate ${key}.`);
+      seen.add(key);
+    }
+    console.log(`Group shifts OK: ${data.rows.length} pairs confirmed in hospitals, ${data.rows.filter((row) => row[5].length).length} with changed group conditions.`);
+  }
 }
 
 // Sieć szpitali PSZ (scripts/build_psz.py): unikalne NIP-y, poziomy z listy.
