@@ -44,8 +44,14 @@ export const bandFill = (color: string, opacity = 0.10) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
-/** Znacznik zdarzenia (np. koniec kontroli): pionowa linia kropkowana z podpisem (DESIGN.md 6.2). */
-export interface ChartMarker { date: string; label: string }
+/**
+ * Znacznik zdarzenia (np. koniec kontroli): pionowa linia kropkowana z podpisem (DESIGN.md 6.2).
+ * `line: false` — bez linii i podpisu (zdarzenie drugorzędne, np. zmiana wyceny bez reakcji liczby hospitalizacji).
+ * `triangle` — mały trójkąt na osi czasu (np. każda zmiana wyceny); linia kończy się nad trójkątem.
+ * `title` i `details` — dymek po najechaniu na linię, podpis albo trójkąt; wskazany trójkąt rośnie i ciemnieje, jak wskazana kropka.
+ * Znacznik bez `title` i `details` (np. w artykułach) nie reaguje na najechanie.
+ */
+export interface ChartMarker { date: string; label: string; line?: boolean; triangle?: boolean; title?: string; details?: string[] }
 
 /** Marginesy wykresu w poziomie (px): oś wartości po lewej, odstęp po prawej. */
 const MARGIN_LEFT = 56;
@@ -53,6 +59,12 @@ const MARGIN_RIGHT = 16;
 /** Przybliżona szerokość znaku podpisu (font 12 px) i odstęp podpisu od linii. */
 const LABEL_CHAR_PX = 7;
 const LABEL_GAP_PX = 6;
+/** Odległość kursora od znacznika (px), przy której pokazujemy jego dymek; trójkąt reaguje tylko przy osi. */
+const MARKER_HIT_PX = 6;
+const TICK_HIT_PX = 14;
+/** Trójkąt na osi: wielkość znaku (px) zwykła i wskazana; linia znacznika kończy się nad nim. */
+const TRIANGLE_PX = 10;
+const TRIANGLE_HOVER_PX = 15;
 
 /**
  * Czy podpis znacznika ma stać po lewej stronie linii: na prawo od linii brakuje miejsca na cały podpis.
@@ -63,6 +75,29 @@ export function markerLabelOnLeft(marker: ChartMarker, range: [string, string] |
   const position = (Date.parse(marker.date) - from) / (to - from);
   if (!plotWidth) return position > 0.8;
   return (1 - position) * plotWidth < marker.label.length * LABEL_CHAR_PX + LABEL_GAP_PX;
+}
+
+/**
+ * Wiersz podpisu każdego znacznika (0 = górny): podpisy, które w poziomie nie zachodzą na siebie, stoją w jednym wierszu
+ * (np. kilka zmian wyceny w różnych latach), zachodzące schodzą wiersz niżej. Szerokość podpisu jak w `markerLabelOnLeft`.
+ * `plotWidth` 0 (szerokość nieznana) — każdy znacznik w osobnym wierszu.
+ */
+export function markerLabelRows(markers: readonly ChartMarker[], range: [string, string] | string[], plotWidth: number): number[] {
+  if (!plotWidth) return markers.map((_, i) => i);
+  const [from, to] = range.map((value) => Date.parse(value));
+  const ends: [number, number][][] = [];
+  const order = markers.map((marker, i) => ({ marker, i })).sort((a, b) => Date.parse(a.marker.date) - Date.parse(b.marker.date));
+  const rows = new Array<number>(markers.length);
+  for (const { marker, i } of order) {
+    const x = ((Date.parse(marker.date) - from) / (to - from)) * plotWidth;
+    const width = marker.label.length * LABEL_CHAR_PX + LABEL_GAP_PX;
+    const [x0, x1] = markerLabelOnLeft(marker, range, plotWidth) ? [x - width, x] : [x, x + width];
+    let row = ends.findIndex((spans) => spans.every(([a, b]) => x1 + LABEL_GAP_PX <= a || x0 >= b + LABEL_GAP_PX));
+    if (row < 0) row = ends.push([]) - 1;
+    ends[row].push([x0, x1]);
+    rows[i] = row;
+  }
+  return rows;
 }
 
 /** Kraniec pasma: od połowy miesiąca przed `from` do połowy miesiąca `to` (jak tło wybranego roku). */
@@ -119,6 +154,16 @@ function activeMask(line: ChartLine, period: ChartPeriod, months: string[]): boo
   return null;
 }
 
+/**
+ * Miesiące spoza źródła danych (`missing`, np. grupy JGP nie było wtedy w katalogu): zero to brak danych (przerwa w linii,
+ * DESIGN.md 6.4), nie 0. Wartość dodatnia zostaje (np. pojedyncze rozliczenia po wycofaniu grupy). Tylko tryb miesięcy.
+ */
+function withMissing(mask: boolean[] | null, line: ChartLine, period: ChartPeriod, missing?: readonly boolean[]): boolean[] | null {
+  if (!missing?.some(Boolean) || period === "year") return mask;
+  const activity = line.base ?? line.values;
+  return line.values.map((_, i) => (mask ? mask[i] : true) && !(missing[i] && !activity[i]));
+}
+
 /** Zakres osi miesięcy: pół miesiąca przed pierwszym i po ostatnim punkcie (punkt to 1. dzień miesiąca). */
 function monthRange(months: string[]): [string, string] {
   const [year, month] = months[0].split("-").map(Number);
@@ -142,9 +187,9 @@ function runs(mask: boolean[]): [number, number][] {
  * Lata: punkt = suma roku (udział z sum roku), linia łączy punkty. Z maską (`activeMask`) średnia 3M liczy się
  * osobno w każdym odcinku z danymi: miesiące bez danych nie zaniżają średniej po przerwie.
  */
-function seriesOf(line: ChartLine, period: ChartPeriod, months: string[]) {
+function seriesOf(line: ChartLine, period: ChartPeriod, months: string[], missing?: readonly boolean[]) {
   const points = line.base ? ratioSeries(line.values, line.base) : line.values as (number | null)[];
-  const mask = activeMask(line, period, months);
+  const mask = withMissing(activeMask(line, period, months), line, period, missing);
   if (mask) {
     const trimmed = points.map((value, i) => mask[i] ? value : null);
     if (period === "year") return { points: trimmed, average: trimmed };
@@ -176,7 +221,7 @@ const yearlyLine = (line: ChartLine, months: string[]): ChartLine => ({ ...line,
  * Wszystkie serie są typu `scattergl` (jak w eksploratorze): `restyle` serii SVG w trakcie najechania
  * przerysowuje dymek podpowiedzi, wywołuje kolejne najechanie i przepełnia stos.
  */
-export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = false, onSelect, onHover, height = 400, selectedColor = SELECTED, selectedLabel, highlightYear, note, fitAxis = false, period = "month", modeBar = true, bands = NO_BANDS, markers = NO_MARKERS }: {
+export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = false, onSelect, onHover, height = 400, selectedColor = SELECTED, selectedLabel, highlightYear, note, fitAxis = false, period = "month", modeBar = true, bands = NO_BANDS, markers = NO_MARKERS, missing }: {
   /** Miesiące jako „RRRR-MM”. */
   months: string[];
   /** „year”: suma każdego roku zamiast miesięcy (te same wymiary wykresu). */
@@ -207,6 +252,8 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
   bands?: ChartBand[];
   /** Znaczniki zdarzeń (data „RRRR-MM-DD”), np. koniec kontroli. */
   markers?: ChartMarker[];
+  /** Miesiące spoza źródła danych (`true`; np. grupy nie było w katalogu): zero w nich to przerwa w linii, nie 0. */
+  missing?: readonly boolean[];
 }) {
   const chartRef = useRef<HTMLDivElement>(null);
   usePlotResize(chartRef);
@@ -247,7 +294,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
       const width = (line: ChartLine) => emphasized(line) ? 2.5 : 1.5;
       const markerSize = (line: ChartLine) => (emphasized(line) ? 7 : 5) + (yearly ? 2 : 0);
       const percent = ordered.some((line) => line.base);
-      const series = new Map(ordered.map((line) => [line.key, seriesOf(line, period, months)]));
+      const series = new Map(ordered.map((line) => [line.key, seriesOf(line, period, months, missing)]));
       const shown = (value: number | null) => value === null ? "—" : percent ? `${value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : Math.round(value).toLocaleString("pl-PL");
       // Dwie serie na linię: kropki (wartości) i średnia 3M. Indeks serii = indeks śladu / 2.
       // Dymek rysuje `ChartTooltip`: Plotly tylko zgłasza najechanie („none”); linie tła pomija („skip”).
@@ -313,13 +360,20 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         if (rowWidth && rowWidth + item > legendWidth) { legendRows += 1; rowWidth = 0; }
         rowWidth += item;
       }
+      const lineMarkers = markers.filter((marker) => marker.line !== false);
+      const triangleMarkers = markers.filter((marker) => marker.triangle);
+      const margin = { l: MARGIN_LEFT, r: MARGIN_RIGHT, t: legend ? 14 + 22 * legendRows : 12, b: 44 + noteLines * 16 };
+      // Linia znacznika z trójkątem zaczyna się nad trójkątem (ułamek wysokości pola wykresu).
+      const aboveTriangle = (TRIANGLE_HOVER_PX + 2) / Math.max(1, height - margin.t - margin.b);
+      let labelsBefore = 0;
+      const shapesBefore = (highlightYear && months.some((month) => month.startsWith(highlightYear)) ? 1 : 0) + bands.length;
       await Plotly.react(plot, traces, {
         ...chartLayout(),
         // Najechanie liczy `nearestLine` (prawdziwa odległość od kropek i odcinków); hover Plotly wyłączony.
         hovermode: false,
         height,
         autosize: true,
-        margin: { l: MARGIN_LEFT, r: MARGIN_RIGHT, t: legend ? 14 + 22 * legendRows : 12, b: 44 + noteLines * 16 },
+        margin,
         showlegend: legend,
         legend: { orientation: "h", x: 0, y: 1, yanchor: "bottom", font: { size: 12 } },
         // Tło wybranego roku: od 1 stycznia do końca grudnia (pół miesiąca zapasu po obu stronach kropek).
@@ -334,7 +388,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
             const [x0, x1] = bandEdges(band.from, band.to);
             return { type: "rect", xref: "x", yref: "paper", layer: "below", x0, x1, y0: 0, y1: 1, fillcolor: band.color ? bandFill(band.color, band.opacity) : CHART_COLORS.dataFaint, line: { width: 0 } };
           }),
-          ...markers.map((marker) => ({ type: "line", xref: "x", yref: "paper", x0: marker.date, x1: marker.date, y0: 0, y1: 1, line: { color: CHART_COLORS.textSecondary, width: 1, dash: "dot" } })),
+          ...lineMarkers.map((marker) => ({ type: "line", xref: "x", yref: "paper", x0: marker.date, x1: marker.date, y0: marker.triangle ? aboveTriangle : 0, y1: 1, line: { color: CHART_COLORS.textSecondary, width: 1, dash: "dot" } })),
           ...(yAxis.range[0] <= 0 ? [baselineShape("y")] : []),
         ],
         // Podpis wybranego ośrodka przy ostatnim punkcie jego średniej 3M (wyrównany do prawej, nie wychodzi poza wykres).
@@ -347,15 +401,19 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           const last = lastAt >= 0 ? average[lastAt] : null;
           const label = line && last !== null && last !== undefined ? [{ x: x[lastAt], y: last, text: wrapChartLabel(selectedLabel!), xanchor: "right", yanchor: "bottom", align: "right", showarrow: false, font: { size: 12, color: selectedColor }, bgcolor: "rgba(255,255,255,0.85)" }] : [];
           const explain = noteText ? [{ xref: "paper", yref: "paper", x: 0, y: 0, yshift: -40, xanchor: "left", yanchor: "top", align: "left", showarrow: false, text: noteText, font: { size: 12, color: CHART_COLORS.textTertiary } }] : [];
-          // Podpisy u góry wykresu: pasma przy lewej krawędzi w pierwszym wierszu, każdy znacznik obok linii w kolejnym wierszu
-          // (pasma i znaczniki blisko siebie nie zasłaniają swoich podpisów).
+          // Podpisy u góry wykresu: pasma przy lewej krawędzi w pierwszym wierszu, znaczniki obok linii w kolejnych wierszach;
+          // podpisy, które nie zachodzą na siebie, w jednym wierszu (`markerLabelRows`).
           const bandLabels = bands.filter((band) => band.label).map((band) => ({ xref: "x", yref: "paper", x: bandEdges(band.from, band.to)[0], y: 1, xanchor: "left", yanchor: "top", showarrow: false, text: band.label, font: { size: 12, color: CHART_COLORS.textSecondary } }));
           // Podpis znacznika po lewej stronie linii, gdy na prawo od niej się nie mieści (wąski wykres na telefonie albo
           // znacznik przy prawej krawędzi). Szerokość podpisu z liczby znaków; bez szerokości wykresu (np. w testach) — ostatnie 20% osi.
           const plotWidth = Math.max(0, (plot.clientWidth || 0) - MARGIN_LEFT - MARGIN_RIGHT);
           const labelOnLeft = (marker: ChartMarker) => markerLabelOnLeft(marker, monthRange(months), plotWidth);
-          const markerLabels = markers.map((marker, i) => ({ xref: "x", yref: "paper", x: marker.date, y: 1, xanchor: labelOnLeft(marker) ? "right" : "left", yanchor: "top", xshift: labelOnLeft(marker) ? -3 : 3, yshift: -18 * (i + (bands.some((band) => band.label) ? 1 : 0)), showarrow: false, text: marker.label, font: { size: 12, color: CHART_COLORS.textSecondary }, bgcolor: "rgba(255,255,255,0.85)" }));
-          return [...label, ...explain, ...bandLabels, ...markerLabels];
+          const labelRows = markerLabelRows(lineMarkers, monthRange(months), plotWidth);
+          const markerLabels = lineMarkers.map((marker, i) => ({ xref: "x", yref: "paper", x: marker.date, y: 1, xanchor: labelOnLeft(marker) ? "right" : "left", yanchor: "top", xshift: labelOnLeft(marker) ? -3 : 3, yshift: -18 * (labelRows[i] + (bands.some((band) => band.label) ? 1 : 0)), showarrow: false, text: marker.label, font: { size: 12, color: CHART_COLORS.textSecondary }, bgcolor: "rgba(255,255,255,0.85)" }));
+          // Trójkąt stoi na osi czasu (nad podpisami osi), bez podpisu.
+          const triangles = triangleMarkers.map((marker) => ({ xref: "x", yref: "paper", x: marker.date, y: 0, xanchor: "center", yanchor: "bottom", showarrow: false, text: "▲", font: { size: TRIANGLE_PX, color: CHART_COLORS.textSecondary } }));
+          labelsBefore = label.length + explain.length + bandLabels.length;
+          return [...label, ...explain, ...bandLabels, ...markerLabels, ...triangles];
         })(),
         // Lata: podpis roku na środku roku (pod punktem), zakres od stycznia pierwszego do grudnia ostatniego roku.
         // Oś lat to kategorie (bez siatki); oś miesięcy ma siatkę tylko na granicy roku (podziałka co rok, DESIGN.md 6.1).
@@ -428,14 +486,82 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           "marker.color": [highlight, highlight, CHART_COLORS.text],
         }, overlay);
       };
+      // Znacznik pod kursorem: linia na całej wysokości wykresu, jej podpis albo trójkąt przy osi czasu.
+      let hoveredMarker: ChartMarker | null = null;
+      const labelIndex = (marker: ChartMarker) => lineMarkers.indexOf(marker) < 0 ? -1 : labelsBefore + lineMarkers.indexOf(marker);
+      const triangleIndex = (marker: ChartMarker) => triangleMarkers.indexOf(marker) < 0 ? -1 : labelsBefore + lineMarkers.length + triangleMarkers.indexOf(marker);
+      const hoverable = markers.filter((marker) => marker.title || marker.details?.length);
+      // `strong` — trafienie w trójkąt albo podpis: ma pierwszeństwo przed linią danych (trójkąt leży przy osi, gdzie
+      // stroma linia danych bywa bliżej niż promień dotyku). Sama linia znacznika — tylko gdy kursor nie trafia w dane.
+      const markerAt = (event: MouseEvent): { marker: ChartMarker; strong: boolean } | null => {
+        if (!hoverable.length) return null;
+        const rect = plot.getBoundingClientRect();
+        const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        let best: { marker: ChartMarker; distance: number; strong: boolean } | null = null;
+        for (const marker of hoverable) {
+          const pixel = plotlyDataPixel(plot, marker.date, yAxis.range[0]);
+          if (!pixel) continue;
+          const distance = Math.abs(pixel.x - point.x);
+          const onTriangle = Boolean(marker.triangle) && distance <= TICK_HIT_PX && Math.abs(point.y - pixel.y) <= TICK_HIT_PX;
+          const onLine = marker.line !== false && distance <= MARKER_HIT_PX && point.y <= pixel.y;
+          const labelBox = labelIndex(marker) >= 0 ? plot.querySelector(`.annotation[data-index="${labelIndex(marker)}"]`)?.getBoundingClientRect() : undefined;
+          const onLabel = Boolean(labelBox?.width) && event.clientX >= labelBox!.left && event.clientX <= labelBox!.right && event.clientY >= labelBox!.top && event.clientY <= labelBox!.bottom;
+          if (onLabel) return { marker, strong: true };
+          if ((onTriangle || onLine) && (!best || distance < best.distance)) best = { marker, distance, strong: onTriangle };
+        }
+        return best ? { marker: best.marker, strong: best.strong } : null;
+      };
+      // Wskazany znacznik: trójkąt rośnie i ciemnieje, linia ciemnieje (jak wskazana kropka serii).
+      const emphasize = (marker: ChartMarker, on: boolean) => {
+        const update: Record<string, unknown> = {};
+        const triangle = triangleIndex(marker);
+        if (triangle >= 0) {
+          update[`annotations[${triangle}].font.size`] = on ? TRIANGLE_HOVER_PX : TRIANGLE_PX;
+          update[`annotations[${triangle}].font.color`] = on ? CHART_COLORS.text : CHART_COLORS.textSecondary;
+        }
+        const line = lineMarkers.indexOf(marker);
+        if (line >= 0) update[`shapes[${shapesBefore + line}].line.color`] = on ? CHART_COLORS.text : CHART_COLORS.textSecondary;
+        if (Object.keys(update).length) void Plotly.relayout(plot, update);
+      };
+      const showMarker = (marker: ChartMarker, event: MouseEvent) => {
+        if (hoveredMarker === marker) return;
+        clearMarker();
+        clearHover();
+        hoveredMarker = marker;
+        emphasize(marker, true);
+        setTip({ anchor: { left: event.clientX - 7, top: event.clientY - 7, width: 14, height: 14 }, title: marker.title ?? marker.label, context: "", lines: marker.details ?? [] });
+      };
+      const clearMarker = () => {
+        if (!hoveredMarker) return;
+        emphasize(hoveredMarker, false);
+        hoveredMarker = null;
+        setTip(null);
+      };
       plot.onmousemove = (event: MouseEvent) => {
         if (cancelled) return;
+        const marker = markerAt(event);
+        if (marker?.strong) {
+          showMarker(marker.marker, event);
+          return;
+        }
         const hit = hitAt(event);
-        if (hit) showHover(hit.line, hit.index);
-        else clearHover();
+        if (hit) {
+          clearMarker();
+          showHover(hit.line, hit.index);
+          return;
+        }
+        if (marker) showMarker(marker.marker, event);
+        else {
+          clearMarker();
+          clearHover();
+        }
       };
       clearRef.current = clearHover;
-      plot.onmouseleave = () => { if (!cancelled) clearHover(); };
+      plot.onmouseleave = () => {
+        if (cancelled) return;
+        clearMarker();
+        clearHover();
+      };
       // Kliknięcie wybiera linię pod kursorem (ta sama, którą podświetla najechanie). Podświetlenie i dymek znikają
       // od razu, więc po zmianie wyboru nie zostają dwie wyróżnione linie.
       plot.onclick = (event: MouseEvent) => {
@@ -454,18 +580,24 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
       plot.onpointerup = (event: PointerEvent) => {
         const start = down;
         down = null;
-        if (cancelled || !start || !selectRef.current) return;
+        if (cancelled || !start) return;
         if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP) return;
         lastTouch = Date.now();
-        const hit = hitAt(event, HIT_DISTANCE * TOUCH_HIT_FACTOR);
-        if (!hit) return;
+        // Dotknięcie trójkąta albo podpisu, a bez linii danych pod palcem także linii znacznika, pokazuje dymek znacznika.
+        const marker = markerAt(event);
+        const hit = marker?.strong ? null : hitAt(event, HIT_DISTANCE * TOUCH_HIT_FACTOR);
+        if (!hit) {
+          if (marker) showMarker(marker.marker, event);
+          return;
+        }
+        if (!selectRef.current) return;
         clearHover();
         selectRef.current(hit.line.key);
       };
     };
     void render();
     return () => { cancelled = true; };
-  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, phone]);
+  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, missing, phone]);
 
   // Wysokość zarezerwowana od razu: wykres rysuje się asynchronicznie i nie przesuwa treści pod nim.
   return <div ref={shellRef} style={{ position: "relative" }}>

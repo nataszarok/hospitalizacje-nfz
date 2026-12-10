@@ -10,7 +10,7 @@ import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from 
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import { readJgpProse } from "@/lib/jgpProse";
-import { decodeValuations, type JgpValuation, type ValuationsFile } from "@/lib/valuations";
+import { decodeJgpShifts, decodeValuationCatalog, decodeValuationChanges, decodeValuations, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationsFile } from "@/lib/valuations";
 import { decodeJgpGroupFile, decodeStaticDataset, decodeTrends, type JgpGroupFileColumns, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
 import type { HospitalizationIndex, StaticDataset, TrendsDataset } from "@/lib/staticData";
 
@@ -72,6 +72,16 @@ export async function readJgpGroupFileFromDisk(jgpCode: string, dir = join(BUILD
   return readGzipJson(file, (raw: JgpGroupFileColumns) => decodeJgpGroupFile(raw));
 }
 
+/** Pary grup z przejściem pacjentów (`scripts/build_jgp_shifts.py`); pusta lista, gdy pliku nie zbudowano. */
+export async function readJgpShiftsFromDisk(file = join(BUILD_DATA_DIR, "jgp", "shifts.json.gz")): Promise<JgpShift[]> {
+  try {
+    await access(file);
+  } catch {
+    return [];
+  }
+  return readGzipJson(file, (raw: Parameters<typeof decodeJgpShifts>[0]) => decodeJgpShifts(raw));
+}
+
 /** Rozliczenia NFZ w zł (kraj w latach) ze wszystkich plików grup; `null`, gdy plików grup nie zbudowano. */
 export async function readJgpSettlementsFromDisk(dir = join(BUILD_DATA_DIR, "jgp")): Promise<Record<string, Record<string, number>> | null> {
   let groups: string[];
@@ -87,9 +97,9 @@ export async function readJgpSettlementsFromDisk(dir = join(BUILD_DATA_DIR, "jgp
 }
 
 /** Katalog wycen JGP (punkty) z rokiem katalogu. */
-export async function readValuationsFromDisk(file = join(DATA_DIR, "wyceny_jgp_2025.json.gz")): Promise<{ year: string; rows: JgpValuation[] }> {
+export async function readValuationsFromDisk(file = join(DATA_DIR, "wyceny_jgp_2025.json.gz")): Promise<{ year: string; rows: JgpValuation[]; changes: JgpValuationChange[]; periods: Record<string, [string, string | null][]>; oldScale: Record<string, number> }> {
   const data = await readGzipJson<ValuationsFile>(file);
-  return { year: data.year, rows: decodeValuations(data) };
+  return { year: data.year, rows: decodeValuations(data), changes: decodeValuationChanges(data), ...decodeValuationCatalog(data) };
 }
 
 /** Pary szpitali z modelu podobieństwa (tylko pola potrzebne stronie grupy). */

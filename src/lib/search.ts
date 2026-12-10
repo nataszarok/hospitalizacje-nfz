@@ -1,6 +1,6 @@
 import { formatCityName } from "@/lib/formatters";
 import { hospitalComparisonHref, hospitalHref, jgpHref } from "@/lib/portalLinks";
-import type { StaticDataset } from "@/lib/staticData";
+import { productTrend, type StaticDataset, type TrendsDataset } from "@/lib/staticData";
 
 /** Adres indeksu wyszukiwarki (plik budowany statycznie przez `src/app/szukaj.json/route.ts`). */
 export const SEARCH_INDEX_PATH = "/szukaj.json";
@@ -12,8 +12,11 @@ export const SEARCH_INDEX_PATH = "/szukaj.json";
 export interface SearchIndex {
   version: 1;
   year: string;
-  /** [kod JGP, nazwa, hospitalizacje w roku] — od największej liczby. */
-  groups: [string, string, number][];
+  /**
+   * [kod JGP, nazwa, hospitalizacje w roku] — od największej liczby. Na końcu grupy wycofane z katalogu (też mają kartę):
+   * [kod, nazwa, hospitalizacje w ostatnim roku grupy, ten rok].
+   */
+  groups: [string, string, number, string?][];
   /** [klucz OW|NIP, nazwa, miasto, kod OW NFZ, hospitalizacje w roku] — od największej liczby. */
   hospitals: [string, string, string, string, number][];
   /** [kod OW NFZ, nazwa województwa] */
@@ -21,7 +24,7 @@ export interface SearchIndex {
 }
 
 /** Indeks z danych jednego roku (metoda konserwatywna, jak na stronach grup). */
-export function buildSearchIndex(d: StaticDataset): SearchIndex {
+export function buildSearchIndex(d: StaticDataset, trends?: TrendsDataset): SearchIndex {
   const jgpByProduct = new Map(d.products.map(([code, jgp]) => [code, jgp]));
   const groupNames = new Map<string, string>();
   for (const [, jgp, name] of d.products) if (jgp && !groupNames.has(jgp)) groupNames.set(jgp, (name ?? jgp).replace(/\s*\*\s*$/, "").trim());
@@ -33,13 +36,35 @@ export function buildSearchIndex(d: StaticDataset): SearchIndex {
     const key = `${ow}|${nip}`;
     hospitalTotals.set(key, (hospitalTotals.get(key) ?? 0) + hMin);
   }
-  const groups = [...groupNames].map(([jgp, name]): [string, string, number] => [jgp, name, Math.round(groupTotals.get(jgp) ?? 0)])
+  const groups: SearchIndex["groups"] = [...groupNames].map(([jgp, name]): [string, string, number] => [jgp, name, Math.round(groupTotals.get(jgp) ?? 0)])
     .sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
+  if (trends) groups.push(...withdrawnGroups(trends, new Set(groupNames.keys())));
   const hospitals = d.facilities.map(([ow, nip, name, city]): [string, string, string, string, number] =>
     [`${ow}|${nip}`, name.trim(), city.trim(), ow, Math.round(hospitalTotals.get(`${ow}|${nip}`) ?? 0)])
     .filter((row) => row[4] > 0)
     .sort((a, b) => b[4] - a[4] || a[1].localeCompare(b[1], "pl"));
   return { version: 1, year: d.analysisYear, groups, hospitals, regions: d.regions.map(([ow, name]) => [ow, name]) };
+}
+
+/**
+ * Grupy spoza najnowszego roku (wycofane z katalogu, np. K27A, H87D): nazwa i hospitalizacje z ostatniego roku grupy
+ * w trendach (metoda konserwatywna), od największej liczby. Karta `/jgp/[kod]` jest dla każdej grupy z trendów.
+ */
+export function withdrawnGroups(t: TrendsDataset, current: ReadonlySet<string>): [string, string, number, string][] {
+  const products = new Map<string, { codes: string[]; name: string; years: Set<string> }>();
+  for (const [code, jgp, name, years] of t.products) {
+    if (!jgp || current.has(jgp)) continue;
+    const item = products.get(jgp) ?? { codes: [], name: (name ?? jgp).replace(/[\s*]+$/, "").trim(), years: new Set<string>() };
+    item.codes.push(code);
+    for (const year of years) item.years.add(year);
+    products.set(jgp, item);
+  }
+  return [...products].flatMap(([jgp, { codes, name, years }]): [string, string, number, string][] => {
+    const last = [...years].sort().at(-1);
+    if (!last) return [];
+    const point = productTrend(t, codes, "min").yearly.find((item) => item?.year === last);
+    return [[jgp, name, Math.round(point?.hospitalizations ?? 0), last]];
+  }).sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
 }
 
 // --- Tekst ---------------------------------------------------------------
@@ -116,7 +141,8 @@ function perspectiveOf(token: string): Perspective | null {
 
 // --- Wyniki podczas wpisywania -------------------------------------------
 
-export interface GroupHit { code: string; name: string; hospitalizations: number; href: string; hasPage: boolean }
+/** `year` — rok liczby hospitalizacji, gdy grupy nie ma w najnowszym roku (grupa wycofana). */
+export interface GroupHit { code: string; name: string; hospitalizations: number; href: string; hasPage: boolean; year?: string }
 /** Szpital w wynikach: `href` — karta szpitala (`null` bez karty: lista wyników go nie pokazuje, porównanie działa dla każdego). */
 export interface HospitalHit { key: string; name: string; city: string; region: string; hospitalizations: number; href: string | null }
 
@@ -124,9 +150,9 @@ function groupHref(code: string) {
   return jgpHref(code) ?? `/analizy?jgp=${encodeURIComponent(code)}`;
 }
 
-// Każda grupa z indeksu (najnowszy rok danych) ma kartę `/jgp/[kod]`.
-function toGroupHit([code, name, hospitalizations]: SearchIndex["groups"][number]): GroupHit {
-  return { code, name, hospitalizations, href: groupHref(code), hasPage: true };
+// Każda grupa z indeksu (także wycofana) ma kartę `/jgp/[kod]`.
+function toGroupHit([code, name, hospitalizations, year]: SearchIndex["groups"][number]): GroupHit {
+  return { code, name, hospitalizations, href: groupHref(code), hasPage: true, ...(year ? { year } : {}) };
 }
 
 function toHospitalHit(index: SearchIndex, [key, name, city, ow, hospitalizations]: SearchIndex["hospitals"][number]): HospitalHit {

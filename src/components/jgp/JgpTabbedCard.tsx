@@ -31,6 +31,7 @@ import type { JgpPageData, JgpProviderRow } from "@/lib/jgpPage";
 import { MIN_FACILITY_HOSPITALIZATIONS } from "@/lib/regions";
 import { plural } from "@/lib/jgpDescription";
 import { explorerHref } from "@/lib/portalLinks";
+import { formatOldPoints, formatValuationDate, OLD_POINT_PLN, POINT_SCALE_FROM, valuationChangePct, valuationForYear, valuationMarkers } from "@/lib/valuations";
 import { nextSortState, sortTableRows, type SortState } from "@/lib/tableSort";
 import base from "./JgpPage.module.css";
 import styles from "./JgpTabs.module.css";
@@ -262,6 +263,9 @@ function CardHeader({ data }: { data: JgpPageData }) {
   const previousProviders = yearIndex > 0 ? data.providers.filter((row) => (providerYearTotals(row)[yearIndex - 1] ?? 0) > 0).length : null;
   const change = yearChangePct(data.hospitalizations, data.previousHospitalizations);
   const range = data.catalogYears.length > 1 ? `${data.catalogYears[0]}–${data.catalogYears.at(-1)}` : data.catalogYears[0] ?? data.year;
+  // Wycena w roku karty (zmienia się z wyborem roku): stawka z końca roku i zmiana w ciągu roku.
+  const valuationNow = data.valuation ? valuationForYear(data.valuation, data.year) : null;
+  const valuationStep = valuationNow?.steps.at(-1) ?? null;
   return <header className={styles.head}>
     <div className={styles.headText}>
       <nav className={base.breadcrumbs} aria-label="Ścieżka"><Link href="/jgp">Grupy JGP</Link> <span aria-hidden>›</span> <span>{data.jgpCode}</span></nav>
@@ -272,7 +276,15 @@ function CardHeader({ data }: { data: JgpPageData }) {
         <InfoTip ariaLabel="Źródło opisu grupy" label={data.description.source} /></p> : null}
       {/* Jeden wiersz faktów, jak na karcie szpitala. Wybrane województwa są w pasku filtra pod zakładkami (`RegionFilterBar`). */}
       <p className={styles.meta}>
-        {data.valuation?.points ? <span>Wycena <b>{integer(data.valuation.points)} pkt</b><span className={styles.metaExtra}> (katalog {data.valuation.year})</span></span> : null}
+        {valuationNow ? <span>Wycena <b>{integer(valuationNow.points)} pkt</b>{valuationStep
+          // Zmiana w ciągu roku (np. nowe taryfy od 1 lipca): stawka z końca roku, miesiąc zmiany i stawka sprzed zmiany.
+          ? <> od {formatValuationDate(valuationStep.from)}<span className={styles.metaExtra}>{valuationStep.previous
+            ? ` (wcześniej ${integer(valuationStep.previous)} pkt, ${signedPct(valuationChangePct(valuationStep)!)})`
+            : " (nowa grupa)"}</span></>
+          // 2017: do września punkt w starej skali (52 zł).
+          : valuationNow.oldScale !== null
+            ? <> od {formatValuationDate(POINT_SCALE_FROM)}<span className={styles.metaExtra}> (wcześniej {formatOldPoints(valuationNow.oldScale)} pkt × {OLD_POINT_PLN} zł)</span></>
+            : null}</span> : null}
         <span>Dane: <b>{range}</b></span>
       </p>
     </div>
@@ -338,6 +350,7 @@ function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onR
   }, [data, linePool, regions, metric]);
   // Województwa mają tylko liczby hospitalizacji miesięcznie, więc przy wybranych województwach wykres pokazuje liczby.
   const shown = METRICS[regions.length ? "hospitalizations" : metric];
+  const markers = useMemo(() => valuationMarkers(data), [data]);
   return <>
     <section className={styles.sec} aria-labelledby="s-ile">
       {/* Jak „Ile?” na karcie szpitala: krótki dopisek (miara i okres) zostaje na telefonie, przypis wykresu jest w „?”. */}
@@ -348,11 +361,15 @@ function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onR
           ["Śmiertelność i % nagłych", "— udział zgonów i przyjęć w trybie nagłym w hospitalizacjach grupy."],
           ...(regions.length ? ["Linie: wybrane województwa, w kolorach z mapy. Przy wybranych województwach wykres pokazuje liczbę hospitalizacji."] : []),
           `Wykres pokazuje wszystkie lata; tło oznacza rok karty (${data.year}).`,
+          ...(markers.some((marker) => marker.triangle) ? [["Trójkąty na osi", "— zmiany wyceny grupy od 2017 r. (miesiąc wejścia w życie nowej stawki). Zmiana wartości punktu w X 2017 r. nie jest zmianą wyceny."] as HelpLine] : []),
+          ...(markers.some((marker) => marker.line) ? [["Linie kropkowane", "— zmiana wyceny, po której liczba hospitalizacji zmieniła się o co najmniej 25% i 30 miesięcznie (6 miesięcy po zmianie wobec 6 miesięcy przed i wobec tych samych miesięcy rok wcześniej; bez danych sprzed roku linii nie ma), albo przejście pacjentów do innej grupy lub z innej grupy, widoczne w tych samych szpitalach. Nowa grupa ma sam trójkąt. Dymek podaje, czy w tym miesiącu katalog JGP zmienił warunki kwalifikacji grup pary."] as HelpLine] : []),
+          ...(markers.length ? ["Najechanie na trójkąt, linię albo jej podpis pokazuje stawkę przed i po zmianie, liczbę hospitalizacji i grupę, z której lub do której przeszli pacjenci."] : []),
+          ...(data.catalogGaps.some(Boolean) ? ["Przerwa w linii: grupy nie było wtedy w katalogu JGP."] : []),
         ]} />
       {!regions.length ? <div className={base.segmented} role="group" aria-label="Miara">
         {(Object.keys(METRICS) as Metric[]).map((key) => <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}>{METRICS[key].button}</button>)}
       </div> : null}
-      <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} legend={regions.length > 0} height={420} highlightYear={data.year} fitAxis={!regions.length && metric === "urgent"} period={period} modeBar={false} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
+      <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} legend={regions.length > 0} height={420} highlightYear={data.year} fitAxis={!regions.length && metric === "urgent"} period={period} modeBar={false} markers={markers} missing={data.catalogGaps} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
     </section>
     <RegionsSection data={data} map={map} regions={regions} onToggle={onToggleRegion} onYear={onYear} onRegionYear={onRegionYear} onShowProviders={onShowProviders} />
     {/* „Za ile?” i „Jak przyjmowani są pacjenci?” w jednym wierszu (2 kolumny, na wąskim ekranie jedna pod drugą). */}
@@ -513,16 +530,31 @@ function CostSection({ data, onYear }: { data: JgpPageData; onYear: (year: strin
   const change = latest && previous?.value ? ((latest.value - previous.value) / previous.value) * 100 : null;
   const shellRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ year: string; amount: string; pick: boolean; anchor: Box } | null>(null);
+  // Wycena w roku karty: stawka na koniec roku i zmiana w ciągu roku (od 2017 r., `valuationForYear`).
+  const valuationIn = (year: string) => data.valuation ? valuationForYear(data.valuation, year) : null;
+  const valuationYear = valuationIn(data.year);
+  const valuationStep = valuationYear?.steps.at(-1) ?? null;
+  const oldScale = valuationYear?.oldScale ?? null;
+  const valuationText = (year: string) => {
+    const item = valuationIn(year);
+    if (!item) return null;
+    const step = item.steps.at(-1);
+    return step ? `${step.previous ? `${integer(step.previous)} → ` : "nowa grupa: "}${integer(step.points)} pkt od ${formatValuationDate(step.from)}` : `${integer(item.points)} pkt`;
+  };
   return <section className={styles.sec} aria-labelledby="s-koszt">
     <SectionHead id="s-koszt" question="Za ile?" context="Wycena i kwota świadczeń NFZ, wszystkie lata"
       helpLabel="Jak czytać „Za ile?”" help={[
-        ["Wycena", "— punkty za hospitalizację w katalogu JGP NFZ."],
+        ["Wycena", "— punkty za hospitalizację w katalogu JGP NFZ w roku karty (od 2017 r.); po zmianie w ciągu roku: stawka z końca roku, wcześniejsza w opisie boksu. Najechanie na słupek pokazuje wycenę w tym roku."],
         ["Słupki", `— kwota świadczeń rozliczonych przez NFZ w ${scale.unit} (zestawienie produktów JGP). Najechanie pokazuje kwotę z jednostką, kliknięcie słupka zmienia rok karty.`],
         "Karta nie dzieli kwoty przez liczbę hospitalizacji: zestawienie NFZ liczy pacjentów, a pacjent może mieć kilka hospitalizacji.",
       ]} />
     {/* Zestaw boksów jak na karcie szpitala (DESIGN.md 7.1a): jedna linia albo zwarta lista. */}
     <BoxSet label="Wycena i kwota" items={[
-      { key: "valuation", label: `Wycena (katalog ${data.valuation?.year ?? ""})`, value: <b>{data.valuation?.points ? `${integer(data.valuation.points)} pkt` : "—"}</b>, what: "za hospitalizację" },
+      { key: "valuation", label: `Wycena ${data.year}`, value: <b>{valuationYear ? `${integer(valuationYear.points)} pkt` : "—"}</b>,
+        what: valuationStep
+          ? `od ${formatValuationDate(valuationStep.from)}${valuationStep.previous ? `, wcześniej ${integer(valuationStep.previous)} pkt` : ", nowa grupa"}`
+          : oldScale !== null ? `od ${formatValuationDate(POINT_SCALE_FROM)}, wcześniej ${formatOldPoints(oldScale)} pkt × ${OLD_POINT_PLN} zł`
+          : valuationYear ? "za hospitalizację" : "brak wyceny w tym roku" },
       { key: "value", label: `Kwota świadczeń ${latest?.year ?? ""}`, value: <b>{latest ? formatPln(latest.value) : "—"}</b>, what: change === null ? "brak poprzedniego roku" : `${signedPct(change)} r/r` },
     ]} />
     {bars.length ? <div ref={shellRef} className={styles.costBars} role="group" aria-label={`Kwota świadczeń NFZ za ${data.jgpCode} w latach`} onMouseLeave={() => setTip(null)}>
@@ -561,7 +593,7 @@ function CostSection({ data, onYear }: { data: JgpPageData; onYear: (year: strin
       })}
       {tip ? <ChartTooltip anchor={tip.anchor} container={shellRef} kind="bar">
         <TooltipHead title={tip.year} context={`Kwota świadczeń NFZ · ${data.jgpCode}`} />
-        <TooltipLines lines={[<b key="v">{tip.amount}</b>, ...(tip.pick && tip.year !== data.year ? ["Kliknij, żeby pokazać ten rok."] : [])]} />
+        <TooltipLines lines={[<b key="v">{tip.amount}</b>, ...(valuationText(tip.year) ? [`Wycena: ${valuationText(tip.year)}`] : []), ...(tip.pick && tip.year !== data.year ? ["Kliknij, żeby pokazać ten rok."] : [])]} />
       </ChartTooltip> : null}
     </div> : <p className={base.note}>Brak danych o rozliczeniach w złotych.</p>}
   </section>;

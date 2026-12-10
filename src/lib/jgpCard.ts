@@ -369,6 +369,7 @@ export function limitToCatalogYears(data: JgpPageData): JgpPageData {
     ...data,
     admissionYears: data.admissionYears.slice(from, to),
     months: data.months.slice(from * 12, to * 12),
+    catalogGaps: data.catalogGaps.slice(from * 12, to * 12),
     national: { hospitalizations: months(data.national.hospitalizations), deaths: months(data.national.deaths), urgent: months(data.national.urgent) },
     providers,
     topProviders: data.topProviders.map((row) => byKey.get(row.key) ?? row),
