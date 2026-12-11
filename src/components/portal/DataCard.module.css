@@ -22,4 +22,11 @@
 .legendStart { justify-content: flex-start; margin: 0 0 20px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 12px; height: 12px; border-radius: var(--radius-badge); display: inline-block; }
+/* Układ `aside`: tekst 25% po lewej, wykres 75%; karta na cały wiersz. Do 900 px tekst nad wykresem. */
+.aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 0 28px; scroll-margin-top: 92px; }
+.asideText { min-width: 0; }
+.asideText .description { margin-top: 4px; font-size: var(--fs-md); }
+.asideChart { justify-content: flex-start; }
+.asideFooter { grid-column: 1 / -1; }
+@media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } }
 @media (max-width: 550px) { .card { padding: 18px 16px 14px; } .link { margin-left: 0; } }

@@ -105,7 +105,7 @@ export function FinanceYearBars({ items, selected, format, label }: {
   format: (value: number) => string;
   label: string;
 }) {
-  const width = 520, top = 24, bottom = 40, height = 190;
+  const width = 700, top = 24, bottom = 40, height = 220;
   const values = items.map((i) => i.value);
   const lo = Math.min(0, ...values), hi = Math.max(0, ...values);
   const span = hi - lo || 1;

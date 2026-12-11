@@ -64,9 +64,9 @@ describe("zestawienia", () => {
     ["3", "C", "Z", 1, "SP ZOZ", [], { "2025": row({ ...base, wynagrodzenia: null }) }, []],
   ]));
 
-  it("filtruje według poziomu i formy", () => {
-    expect(filterHospitals(report.hospitals, { level: "I stopnia", form: "" }).map((h) => h.nip)).toEqual(["1", "2"]);
-    expect(filterHospitals(report.hospitals, { level: "", form: "SP ZOZ" }).map((h) => h.nip)).toEqual(["1", "3"]);
+  it("filtruje według poziomu sieci", () => {
+    expect(filterHospitals(report.hospitals, "I stopnia").map((h) => h.nip)).toEqual(["1", "2"]);
+    expect(filterHospitals(report.hospitals, "")).toHaveLength(3);
   });
 
   it("odsetek ze stratą w poziomach; rok poprzedni tylko dla szpitali z oboma latami", () => {
@@ -75,8 +75,15 @@ describe("zestawienia", () => {
     expect(rows[1]).toMatchObject({ level: "II stopnia", count: 1, prevShare: null });
   });
 
-  it("wynik razem liczy każdy rok osobno", () => {
-    expect(resultByYear(report.hospitals, ["2024", "2025"])).toEqual([{ year: "2024", count: 2, total: 0 }, { year: "2025", count: 3, total: -6 }]);
+  it("wynik razem: tylko szpitale ze sprawozdaniem za rok raportu, w każdym roku osobno", () => {
+    expect(resultByYear(report.hospitals, ["2024", "2025"], "2025")).toEqual([{ year: "2024", count: 2, total: 0 }, { year: "2025", count: 3, total: -6 }]);
+    // Grupa roku 2024: szpitale 1 i 2; lata po roku grupy pomijamy.
+    expect(resultByYear(report.hospitals.filter((h) => h.nip !== "3"), ["2024", "2025"], "2024")).toEqual([{ year: "2024", count: 2, total: 0 }]);
+  });
+
+  it("wynik razem pomija szpitale bez roku raportu także we wcześniejszych latach", () => {
+    const onlyOld = decodeFinanceReport(file([["9", "Stary", "X", 0, "SP ZOZ", [], { "2024": row({ ...base, wynik_netto: 50 }) }, []]]));
+    expect(resultByYear([...report.hospitals, ...onlyOld.hospitals], ["2024", "2025"], "2025")[0]).toEqual({ year: "2024", count: 2, total: 0 });
   });
 
   it("struktura kosztów tylko ze szpitali z podziałem kosztów", () => {
@@ -108,11 +115,16 @@ describe("pomocnicze", () => {
     expect(previousYear(["2024", "2025"], "2024")).toBeNull();
   });
 
-  it("kropka mapy: większa luka płynności = większa kropka; bez luki najmniejsza", () => {
-    expect(liquidityDotRadius(0, 100)).toBe(LIQUIDITY_DOT_RADIUS.min);
-    expect(liquidityDotRadius(null, 100)).toBe(LIQUIDITY_DOT_RADIUS.min);
-    expect(liquidityDotRadius(100, 100)).toBe(LIQUIDITY_DOT_RADIUS.max);
-    expect(liquidityDotRadius(25, 100)).toBeGreaterThan(liquidityDotRadius(4, 100));
+  it("kropka mapy: im niższa płynność, tym większa kropka (skala log, z granicami)", () => {
+    const { min, max } = LIQUIDITY_DOT_RADIUS;
+    expect(liquidityDotRadius(null)).toBe(min);
+    expect(liquidityDotRadius(2)).toBe(min);
+    expect(liquidityDotRadius(5)).toBe(min);
+    expect(liquidityDotRadius(0.125)).toBe(max);
+    expect(liquidityDotRadius(0.01)).toBe(max);
+    expect(liquidityDotRadius(0.5)).toBeGreaterThan(liquidityDotRadius(1));
+    // Każde podwojenie płynności: ten sam krok promienia.
+    expect(liquidityDotRadius(0.5) - liquidityDotRadius(1)).toBeCloseTo(liquidityDotRadius(1) - liquidityDotRadius(2));
   });
 
   it("płynność w trzech grupach udziału kadry", () => {

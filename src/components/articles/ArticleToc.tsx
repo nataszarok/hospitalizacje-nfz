@@ -7,15 +7,21 @@ export interface ArticleTocItem { id: string; label: string }
  * Do 1100 px: zwinięty `<details>` nad tekstem, żeby tekst zaczynał się na pierwszym ekranie telefonu.
  * Lista jest w HTML dwa razy; CSS pokazuje jedną wersję (bez JS, bez przesunięcia układu po załadowaniu).
  */
-export function ArticleToc({ items }: { items: readonly ArticleTocItem[] }) {
+export function ArticleToc({ items, title = "W tym tekście", className }: {
+  items: readonly ArticleTocItem[];
+  /** Nagłówek listy, np. „W tym raporcie” (raport z wykresami w tym samym układzie). */
+  title?: string;
+  /** Dodatkowa klasa (np. spis w przyklejonej kolumnie strony, która sama jest przyklejona). */
+  className?: string;
+}) {
   const list = <ol>{items.map((item) => <li key={item.id}><a href={`#${item.id}`}>{item.label}</a></li>)}</ol>;
-  return <nav className={styles.toc} aria-label="Spis treści">
+  return <nav className={`${styles.toc} ${className ?? ""}`} aria-label="Spis treści">
     <div className={styles.tocWide}>
-      <span className={styles.tocTitle}>W tym tekście</span>
+      <span className={styles.tocTitle}>{title}</span>
       {list}
     </div>
     <details className={styles.tocNarrow}>
-      <summary>W tym tekście <span>{items.length} części</span></summary>
+      <summary>{title} <span>{items.length} części</span></summary>
       {list}
     </details>
   </nav>;

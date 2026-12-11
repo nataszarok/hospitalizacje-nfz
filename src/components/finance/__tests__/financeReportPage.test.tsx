@@ -47,7 +47,7 @@ describe("FinanceReportPage", () => {
   it("pokazuje najnowszy rok: KPI, odsetek strat i tabelę od największej straty", async () => {
     render(<FinanceReportPage />);
     const table = await screen.findByRole("table");
-    expect(screen.getByText("Szpitale ze stratą")).toBeInTheDocument();
+    expect(screen.getByText("Szpitale ze stratą", { selector: "dt" })).toBeInTheDocument();
     const names = within(table).getAllByRole("row").slice(2).map((tr) => tr.querySelector("td")?.textContent ?? "");
     expect(names.map((n) => n.split(/Warszawa|Katowice/)[0])).toEqual(["Szpital Alfa", "Szpital Gamma", "Szpital Beta"]);
     // Szpital bez karty: nazwa bez linku.
@@ -57,14 +57,34 @@ describe("FinanceReportPage", () => {
     expect(within(table).getByTitle("Wynagrodzenia i ubezpieczenia: szacunek")).toHaveTextContent("*");
   });
 
-  it("filtr formy i rok zapisują się w adresie i zawężają tabelę", async () => {
+  it("jedyny filtr to poziom sieci: zapisuje się w adresie i zawęża tabelę; bez wyboru roku i formy", async () => {
     render(<FinanceReportPage />);
     await screen.findByRole("table");
-    fireEvent.change(screen.getByLabelText("Forma"), { target: { value: "spółka" } });
-    expect(window.location.search).toBe("?forma=spolka");
+    expect(screen.queryByLabelText("Rok")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Forma")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Sieć szpitali (PSZ)"), { target: { value: "1" } });
+    expect(window.location.search).toBe("?poziom=1");
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
-    fireEvent.change(screen.getByLabelText("Rok"), { target: { value: "2024" } });
-    expect(window.location.search).toBe("?rok=2024&forma=spolka");
+  });
+
+  it("spis treści prowadzi do każdej karty raportu i do tabeli", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const toc = screen.getAllByRole("navigation", { name: "Spis treści" })[0];
+    for (const link of within(toc).getAllByRole("link")) {
+      const id = link.getAttribute("href")!.slice(1);
+      // Karta wzrostu kosztów wymaga dwóch lat z podziałem kosztów — fixture ją ma.
+      expect(document.getElementById(id), id).not.toBeNull();
+    }
+  });
+
+  it("wynik razem: tylko szpitale ze sprawozdaniem za najnowszy rok, także w roku poprzednim", async () => {
+    render(<FinanceReportPage />);
+    const chart = await screen.findByRole("img", { name: /Wynik netto razem w latach/ });
+    // 2024: Alfa (+1 mln) i Gamma (−1 mln); 2025: Alfa, Beta, Gamma.
+    expect(chart.getAttribute("aria-label")).toMatch(/2024 — 0 tys\. zł/);
+    expect(within(chart).getByText("2 szpitale")).toBeInTheDocument();
+    expect(within(chart).getByText("3 szpitale")).toBeInTheDocument();
   });
 
   it("czyta stan z adresu przy wejściu", async () => {
@@ -75,7 +95,7 @@ describe("FinanceReportPage", () => {
     expect(screen.getByLabelText("Sieć szpitali (PSZ)")).toHaveValue("1");
   });
 
-  it("mapa płynności: im gorsza płynność, tym ciemniejsza kropka; większa luka = większa kropka", async () => {
+  it("mapa płynności: im niższa płynność, tym ciemniejsza i większa kropka", async () => {
     render(<FinanceReportPage />);
     await waitFor(() => expect(screen.getByRole("button", { name: /Szpital Alfa, Warszawa/ })).toBeInTheDocument());
     const alfa = screen.getByRole("button", { name: /Szpital Alfa, Warszawa/ });
@@ -85,9 +105,9 @@ describe("FinanceReportPage", () => {
     expect(beta).toHaveAttribute("fill", SEVERITY_COLORS[3]);
     expect(Number(alfa.getAttribute("r"))).toBeGreaterThan(Number(gamma.getAttribute("r")));
     expect(Number(gamma.getAttribute("r"))).toBeGreaterThan(Number(beta.getAttribute("r")));
-    expect(Number(beta.getAttribute("r"))).toBe(liquidityDotRadius(0, 1));
-    // Panel największej luki: tylko szpitale z luką, od największej.
-    const side = screen.getByRole("complementary", { name: "Największa luka płynności" });
+    expect(Number(beta.getAttribute("r"))).toBe(liquidityDotRadius(1.5));
+    // Lista najniższej płynności: tylko szpitale z płynnością poniżej 1, od najniższej.
+    const side = screen.getByRole("complementary", { name: "Najniższa płynność" });
     expect(within(side).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringMatching(/^Szpital Alfa/), expect.stringMatching(/^Szpital Gamma/)]);
   });
 });

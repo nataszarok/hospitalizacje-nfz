@@ -1,9 +1,28 @@
 /* Raport „Finanse szpitali” (/finanse): dane na niebiesko, „ciemniej = gorzej” w skali SEVERITY_COLORS (chartPalette.ts). */
-.filters { margin-top: 24px; }
-.block { margin-top: 16px; }
+/* Układ: po lewej (220 px, jak spis treści artykułu) filtr sieci i spis treści — przyklejone; po prawej karty, każda w wierszu. */
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 40px; padding-top: 32px; }
+.side { position: sticky; top: calc(var(--atlas-header-height, 75px) + 16px); align-self: start; display: grid; gap: 24px; }
+/* Spis w kolumnie, która sama jest przyklejona: bez własnego przyklejenia. */
+.toc { position: static; }
+.sideFilter { display: grid; gap: 4px; }
+.sideFilter select { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); font: inherit; font-size: var(--fs-base); color: var(--color-text); }
+.sideFilter select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.content { min-width: 0; display: grid; gap: 16px; align-content: start; }
+.section { display: grid; gap: 16px; }
+.section + .section { padding-top: 32px; }
+.section > h2 { margin-bottom: 0; }
+.tableSection { scroll-margin-top: 92px; }
+.mapBlock { display: grid; gap: 8px; }
+/* Lista najniższej płynności w kolumnie tekstu karty mapy. */
+.lowest { margin-top: 12px; }
+.lowest h4 { margin: 0 0 6px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--color-text-tertiary); }
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; }
+  .side { position: static; gap: 8px; }
+  .sideFilter { max-width: 320px; }
+}
 .negative { color: #b42318; }
 .muted { color: var(--color-text-tertiary); font-size: var(--fs-sm); }
-.cardTitle { font-size: var(--fs-xl); letter-spacing: -.02em; line-height: 1.25; margin: 0 0 12px; }
 
 /* Wiersze z paskami. */
 .rows { position: relative; display: grid; gap: 2px; }

@@ -111,15 +111,10 @@ export function decodeFinanceReport(file: FinanceReportFile): FinanceReport {
   return { levels: file.levels, years: file.years, latest: file.latest, hospitals };
 }
 
-export interface FinanceFilters { level: string; form: string }
-
-/** Szpitale po filtrach poziomu i formy (pusty filtr = wszystkie). */
-export function filterHospitals(hospitals: FinanceHospital[], { level, form }: FinanceFilters): FinanceHospital[] {
-  return hospitals.filter((h) => (!level || h.level === level) && (!form || h.form === form));
+/** Szpitale jednego poziomu sieci PSZ (pusty poziom = wszystkie). */
+export function filterHospitals(hospitals: FinanceHospital[], level: string): FinanceHospital[] {
+  return hospitals.filter((h) => !level || h.level === level);
 }
-
-/** Formy prawne w kolejności przełącznika. */
-export const FINANCE_FORMS = ["SP ZOZ", "spółka", "instytut"] as const;
 
 export const total = <T,>(list: T[], value: (item: T) => number | null) => list.reduce((a, item) => a + (value(item) ?? 0), 0);
 
@@ -152,11 +147,17 @@ export function lossesByLevel(hospitals: FinanceHospital[], levels: string[], ye
   });
 }
 
-/** Wynik netto razem w każdym roku raportu (każdy rok: szpitale ze sprawozdaniem za ten rok). */
-export const resultByYear = (hospitals: FinanceHospital[], years: string[]) => years.map((year) => {
-  const rows = rowsForYear(hospitals, year);
-  return { year, count: rows.length, total: total(rows, (r) => r.year.values.wynik_netto) };
-});
+/**
+ * Wynik netto razem w latach raportu dla szpitali ze sprawozdaniem za rok `cohort` (rok raportu): wcześniejsze lata
+ * sumują tylko te szpitale, więc słupki dotyczą tej samej grupy (szpital bez sprawozdania za dany rok w nim nie wchodzi).
+ */
+export function resultByYear(hospitals: FinanceHospital[], years: string[], cohort: string) {
+  const group = hospitals.filter((h) => h.years[cohort]);
+  return years.filter((year) => year <= cohort).map((year) => {
+    const rows = rowsForYear(group, year);
+    return { year, count: rows.length, total: total(rows, (r) => r.year.values.wynik_netto) };
+  });
+}
 
 /** Części struktury kosztów (kolejność = kolejność w słupku). */
 export const COST_PARTS = [
@@ -251,12 +252,17 @@ export function bucketRows(rows: FinanceRow[], buckets: FinanceBucket[], value: 
   return { buckets: out, count: n };
 }
 
-/** Promień kropki na mapie płynności (jednostki mapy o szerokości 1000): większa luka płynności = większa kropka. */
-export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 15 } as const;
-export function liquidityDotRadius(gap: number | null, maxGap: number): number {
-  const { min, max } = LIQUIDITY_DOT_RADIUS;
-  if (!gap || gap <= 0 || maxGap <= 0) return min;
-  return min + (max - min) * Math.sqrt(Math.min(gap, maxGap) / maxGap);
+/**
+ * Promień kropki na mapie płynności (jednostki mapy o szerokości 1000): im niższa płynność bieżąca, tym większa kropka.
+ * Skala logarytmiczna (jak oś wykresu punktowego): płynność `best` i wyższa — najmniejsza kropka, `worst` i niższa — największa;
+ * każde podwojenie płynności zmniejsza promień o ten sam krok. Bez płynności — najmniejsza kropka.
+ */
+export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 14, best: 2, worst: 0.125 } as const;
+export function liquidityDotRadius(liquidity: number | null): number {
+  const { min, max, best, worst } = LIQUIDITY_DOT_RADIUS;
+  if (liquidity === null || !Number.isFinite(liquidity)) return min;
+  const clamped = Math.min(best, Math.max(worst, liquidity));
+  return min + (max - min) * (Math.log2(best / clamped) / Math.log2(best / worst));
 }
 
 /**

@@ -23,11 +23,30 @@ export interface DataCardProps {
   /** `start`: wykres od góry (karty obok siebie z listami mają wiersze na tej samej wysokości). */
   chartAlign?: "center" | "start";
   headingLevel?: 2 | 3;
+  /**
+   * `aside`: tekst (etykieta, tytuł, wniosek, opis) w wąskiej kolumnie po lewej (25%), wykres obok (75%); stopka pod obiema.
+   * Karta zajmuje cały wiersz (raport: jedna karta = jeden wiersz). Do 900 px tekst nad wykresem.
+   */
+  layout?: "stack" | "aside";
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, estimate = true, wide = false, chartAlign = "center", headingLevel = 3 }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack" }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  if (layout === "aside") return <article id={`${id}-karta`} className={`${styles.card} ${styles.aside}`} aria-labelledby={id}>
+    <div className={styles.asideText}>
+      <span className={styles.kicker}>{kicker}</span>
+      <Heading id={id} className={styles.title}>{title}</Heading>
+      {lead ? <p className={styles.lead}>{lead}</p> : null}
+      {description ? <div className={styles.description}>{description}</div> : null}
+    </div>
+    <div className={`${styles.chart} ${styles.asideChart}`}>{children}</div>
+    <footer className={`${styles.footer} ${styles.asideFooter}`}>
+      {estimate ? <EstimateBadge /> : null}
+      <span className={styles.source}>{source}</span>
+      {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
+    </footer>
+  </article>;
   return <article className={`${styles.card} ${wide ? styles.wide : ""} ${chartAlign === "start" ? styles.alignStart : ""}`} aria-labelledby={id}>
     <span className={styles.kicker}>{kicker}</span>
     <Heading id={id} className={styles.title}>{title}</Heading>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
-import { bucketOf, LIQUIDITY_BUCKETS, LIQUIDITY_DOT_RADIUS, liquidityDotRadius, type FinanceRow } from "@/lib/financeReport";
+import { bucketOf, LIQUIDITY_BUCKETS, liquidityDotRadius, type FinanceRow } from "@/lib/financeReport";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { catalogFacilityDots } from "@/lib/hospitalCatalog";
 import type { RegionsMap } from "@/lib/jgpCard";
@@ -17,16 +17,21 @@ import catalog from "@/components/hospitals/HospitalCatalog.module.css";
 import { FinanceLegend, ratio } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
-/** Szpitale z największą luką płynności w panelu obok mapy. */
+/** Szpitale z najniższą płynnością w panelu obok mapy. */
 const SIDE_ROWS = 10;
+
+/** Legenda mapy: przykładowa płynność z każdego przedziału (od najgorszego). */
+const LIQUIDITY_LEGEND = [
+  { label: "poniżej 0,5", value: 0.25 }, { label: "0,5–1", value: 0.7 }, { label: "1–1,5", value: 1.2 }, { label: "1,5–2", value: 1.7 }, { label: "2 i więcej", value: 2 },
+];
 
 interface MapRow { key: string; city: string; latest: number; row: FinanceRow }
 
 /**
  * Mapa płynności szpitali (układ i wygląd jak mapa katalogu `/szpitale`): kropka = szpital w mieście siedziby,
  * placówki jednego miasta upakowane wokół jego punktu (`catalogFacilityDots`).
- * Oba znaki mówią o problemie: **większa kropka = większa luka płynności w złotych** (zobowiązania krótkoterminowe ponad aktywa
- * obrotowe; szpital z płynnością ≥ 1 ma najmniejszą kropkę), **ciemniejszy kolor = niższa płynność bieżąca** (`SEVERITY_COLORS`).
+ * Oba znaki mówią o płynności bieżącej: **im niższa, tym większa kropka** (`liquidityDotRadius`, skala log)
+ * i **tym ciemniejszy kolor** (`SEVERITY_COLORS`). Szpital z płynnością 2 i więcej ma najmniejszą, najjaśniejszą kropkę.
  * Kliknięcie kropki otwiera kartę szpitala.
  */
 export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: string }) {
@@ -40,16 +45,15 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
       .catch(() => { if (!cancelled) setFailed(true); });
     return () => { cancelled = true; };
   }, []);
-  const maxGap = useMemo(() => Math.max(1, ...rows.map((r) => r.year.liquidityGap ?? 0)), [rows]);
-  // `latest` = luka + 1 (dodatnia: każdy szpital z danymi ma kropkę); promień liczy luka.
+  // `latest` = 1 / płynność (dodatnia, wyższa = gorzej: upakowanie miasta zaczyna od największej kropki); promień liczy płynność.
   const { dots, missing } = useMemo(() => {
     if (!maps) return { dots: [], missing: 0 };
-    const mapRows: MapRow[] = rows.filter((r) => r.year.liquidity !== null).map((row) => ({ key: row.hospital.nip, city: row.hospital.city, latest: (row.year.liquidityGap ?? 0) + 1, row }));
-    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(value - 1, maxGap));
-  }, [maps, rows, maxGap]);
+    const mapRows: MapRow[] = rows.filter((r) => r.year.liquidity !== null && r.year.liquidity > 0)
+      .map((row) => ({ key: row.hospital.nip, city: row.hospital.city, latest: 1 / row.year.liquidity!, row }));
+    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(1 / value));
+  }, [maps, rows]);
   // Duże kropki pod spodem, małe na wierzchu (żadna nie znika pod większą).
   const ordered = useMemo(() => [...dots].sort((a, b) => b.r - a.r), [dots]);
-  const worst = useMemo(() => rows.filter((r) => (r.year.liquidityGap ?? 0) > 0).sort((a, b) => b.year.liquidityGap! - a.year.liquidityGap!), [rows]);
   const [hover, setHover] = useState<{ row: FinanceRow; anchor: Box } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, height] = maps?.regions.viewBox ?? [1000, 946];
@@ -58,9 +62,8 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
     if (href) router.push(href);
   };
 
-  return <section className={catalog.mapCard} aria-labelledby="finanse-mapa">
-    <h3 id="finanse-mapa" className={styles.cardTitle}>Gdzie są szpitale z problemem płynności?</h3>
-    <div className={catalog.mapGrid}>
+  // Tytuł, opis i lista najgorszych są w karcie (`DataCard layout="aside"`, `LowestLiquidityList`); tu sama mapa z legendą.
+  return <div className={styles.mapBlock}>
       <div ref={wrapRef} className={catalog.mapWrap} onMouseLeave={() => setHover(null)}>
         {maps ? <svg className={catalog.map} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Mapa: płynność bieżąca szpitali w ${year} r.`}>
           {maps.regions.regions.map(([code, name, path]) => <path key={code} d={path} className={styles.mapRegion}><title>{name}</title></path>)}
@@ -98,32 +101,28 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
             hover.row.hospital.regions.length ? "Kliknij, aby otworzyć kartę szpitala" : "Szpital bez karty",
           ]} />
         </ChartTooltip> : null}
-        <FinanceLegend items={LIQUIDITY_BUCKETS.map((b) => ({ label: `płynność ${b.label}`, color: SEVERITY_COLORS[b.level], ring: b.level >= 3 }))} />
-        {/* Klucz wielkości: luka płynności w złotych (bez luki — najmniejsza kropka). */}
-        <FinanceLegend items={[
-          { label: "bez luki płynności", color: SEVERITY_COLORS[4], ring: true, size: LIQUIDITY_DOT_RADIUS.min * 2 },
-          { label: `luka ${formatPln(maxGap / 4)}`, color: SEVERITY_COLORS[1], size: liquidityDotRadius(maxGap / 4, maxGap) * 2 },
-          { label: `luka ${formatPln(maxGap)}`, color: SEVERITY_COLORS[1], size: LIQUIDITY_DOT_RADIUS.max * 2 },
-        ]} />
+        {/* Jedna legenda na oba znaki: kolor i wielkość kropki dla przykładowej płynności z każdego przedziału. */}
+        <FinanceLegend items={LIQUIDITY_LEGEND.map(({ label, value }) => {
+          const level = bucketOf(LIQUIDITY_BUCKETS, value)?.level ?? 4;
+          return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value) * 1.2) };
+        })} />
       </div>
-      <aside className={catalog.mapSide} aria-label="Największa luka płynności">
-        <h3>Największa luka płynności</h3>
-        <p className={catalog.mapNote}>{worst.length} {worst.length === 1 ? "szpital ma" : "szpitali ma"} zobowiązania krótkoterminowe większe niż aktywa obrotowe.</p>
+      {missing ? <p className={catalog.mapNote}>{missing} szpitali bez punktu: siedziba spoza słownika miast.</p> : null}
+  </div>;
+}
+
+/** Szpitale z najniższą płynnością (płynność poniżej 1), od najgorszego: lista obok mapy płynności. */
+export function LowestLiquidityList({ rows }: { rows: FinanceRow[] }) {
+  const worst = useMemo(() => rows.filter((r) => r.year.liquidity !== null && r.year.liquidity < 1).sort((a, b) => a.year.liquidity! - b.year.liquidity!), [rows]);
+  return <aside className={`${catalog.mapSide} ${styles.lowest}`} aria-label="Najniższa płynność">
+        <h4>Najniższa płynność</h4>
         <ol className={catalog.mapList}>
           {worst.slice(0, SIDE_ROWS).map((r) => <li key={r.hospital.nip}>
             {r.hospital.regions[0]
               ? <HospitalLink owNfz={r.hospital.regions[0]} nip={r.hospital.nip} title={r.hospital.name}>{r.hospital.name}</HospitalLink>
               : <span title={r.hospital.name}>{r.hospital.name}</span>}
-            <b>{formatPln(r.year.liquidityGap!)}</b>
+            <b title={`Luka płynności: ${formatPln(r.year.liquidityGap ?? 0)}`}>{ratio(r.year.liquidity)}</b>
           </li>)}
         </ol>
-      </aside>
-    </div>
-    <p className={catalog.mapNote}>
-      Kropka: szpital w mieście siedziby (sprawozdanie obejmuje wszystkie jego placówki). Kolor: płynność bieżąca, czyli aktywa obrotowe
-      podzielone przez zobowiązania krótkoterminowe — im ciemniej, tym gorzej. Wielkość: luka płynności, czyli o ile zobowiązania
-      krótkoterminowe przewyższają aktywa obrotowe (w złotych) — im większa kropka, tym większy problem; szpitale bez luki mają najmniejszą kropkę.
-      Bilans na 31 grudnia {year} r.{missing ? ` ${missing} szpitali bez punktu: siedziba spoza słownika miast.` : ""}
-    </p>
-  </section>;
+  </aside>;
 }

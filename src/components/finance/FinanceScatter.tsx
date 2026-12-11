@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
-import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
-import { bucketOf, LIQUIDITY_BUCKETS, type FinanceRow } from "@/lib/financeReport";
+import { CHART_COLORS } from "@/lib/chartPalette";
+import type { FinanceRow } from "@/lib/financeReport";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { hospitalHref } from "@/lib/portalLinks";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
@@ -16,8 +16,9 @@ const Y_MIN = 0.125, Y_MAX = 8;
 const Y_TICKS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
 
 /**
- * Wykres punktowy: udział kadry w kosztach operacyjnych (oś X) i płynność bieżąca (oś Y, logarytmiczna). Kolor kropki jak na mapie
- * płynności (ciemniej = gorzej). Linia odniesienia na 1: aktywa obrotowe równe zobowiązaniom krótkoterminowym.
+ * Wykres punktowy: udział kadry w kosztach operacyjnych (oś X) i płynność bieżąca (oś Y, logarytmiczna). Jeden kolor danych:
+ * płynność pokazuje już oś, drugi znak (skala kolorów) nic by nie dodał. Linia odniesienia na 1: aktywa obrotowe równe
+ * zobowiązaniom krótkoterminowym.
  * Punkt poza zakresem osi stoi na krawędzi jako pusty krążek (DESIGN.md 6.4, p. 7); dymek ma prawdziwą wartość.
  */
 export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: string }) {
@@ -54,14 +55,14 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
       {points.map((row) => {
         const v = row.year.liquidity!;
         const outside = v < Y_MIN || v > Y_MAX;
-        const level = bucketOf(LIQUIDITY_BUCKETS, v)?.level ?? 4;
         return <circle
           key={row.hospital.nip}
           cx={x(row.year.staffShare!)}
           cy={y(v)}
           r={outside ? 4.5 : 4}
-          fill={outside ? CHART_COLORS.background : SEVERITY_COLORS[level]}
-          stroke={outside || level >= 3 ? CHART_COLORS.dataMid : CHART_COLORS.background}
+          fill={outside ? CHART_COLORS.background : CHART_COLORS.data}
+          fillOpacity={outside ? 1 : 0.7}
+          stroke={outside ? CHART_COLORS.data : CHART_COLORS.background}
           strokeWidth={outside ? 1.5 : 0.8}
           className={styles.point}
           role="button"
