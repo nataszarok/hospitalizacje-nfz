@@ -37,7 +37,7 @@ const PAY_PARTS = [{ key: "lump", label: "w zakresach ryczałtowych", fill: CHAR
 const FULL_SHARE = 5;
 
 /**
- * Zakładka „Finanse” karty szpitala (docs/karta-szpitala.html): od ogółu do szczegółu — ile NFZ płaci w latach, za co płaci w roku karty,
+ * Zakładka „Umowa NFZ” karty szpitala (`?widok=umowa`, docs/karta-szpitala.html): od ogółu do szczegółu — ile NFZ płaci w latach, za co płaci w roku karty,
  * ile grup JGP idzie przez ryczałt, jak NFZ płaci za oddziały i które sekcje JGP dają najwięcej pieniędzy.
  * Kliknięcie słupka zmienia rok karty.
  */

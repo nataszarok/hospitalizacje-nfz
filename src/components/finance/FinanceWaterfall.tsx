@@ -6,16 +6,22 @@ import type { WaterfallStep } from "@/lib/financeReport";
 import { useHoverTip, signedPercent } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
+const REST_NOTE = "Różnica między kosztami operacyjnymi razem a sumą kosztów według rodzaju (np. zmiana stanu produktów).";
+
 /**
- * Wykres wodospadowy w wierszach: każdy rodzaj kosztów dokłada swój przyrost do sumy od zera; ostatni wiersz to przyrost
- * razem (pełny pasek od zera). Spadek idzie w lewo, jaśniejszym błękitem. Największy krok granatem (jedno wyróżnienie).
+ * Wykres wodospadowy w wierszach: każda pozycja (np. rodzaj kosztów) dokłada swój przyrost do sumy od zera; ostatni wiersz
+ * to suma (pełny pasek od zera). Spadek idzie w lewo, jaśniejszym błękitem. Największy krok granatem (jedno wyróżnienie).
  * HTML, więc etykiety łamią się na telefonie.
  */
-export function FinanceWaterfall({ steps, total, details, format, label, totalLabel }: {
+export function FinanceWaterfall({ steps, total, details = {}, format, label, totalLabel, restNote = REST_NOTE, totalVerb = "Przyrost razem" }: {
   steps: WaterfallStep[];
   total: number;
   /** Do dymka: wartości w obu latach i zmiana procentowa pozycji. */
-  details: Record<string, { before: number; now: number; change: number | null }>;
+  details?: Record<string, { before: number; now: number; change: number | null }>;
+  /** Dymek kroku „rest” (reszta do sumy). */
+  restNote?: string;
+  /** Dymek wiersza sumy: „Przyrost razem” albo np. „Wynik netto”. */
+  totalVerb?: string;
   format: (value: number) => string;
   label: string;
   totalLabel: string;
@@ -45,12 +51,12 @@ export function FinanceWaterfall({ steps, total, details, format, label, totalLa
     </div>
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close}>
       {active ? <>
-        <TooltipHead title={active.label} context={`Przyrost ${signed(active.delta)}`} />
+        <TooltipHead title={active.label} context={signed(active.delta)} />
         <TooltipLines lines={detail ? [<>Wcześniej: {format(detail.before)}</>, <>Teraz: {format(detail.now)}</>, <>Zmiana: <b>{signedPercent(detail.change)}</b></>]
-          : ["Różnica między kosztami operacyjnymi razem a sumą kosztów według rodzaju (np. zmiana stanu produktów)."]} />
+          : active.key === "rest" ? [restNote] : [<>Po tym kroku: <b>{signed(active.to)}</b></>]} />
       </> : <>
         <TooltipHead title={totalLabel} />
-        <TooltipLines lines={[<>Przyrost razem: <b>{signed(total)}</b></>]} />
+        <TooltipLines lines={[<>{totalVerb}: <b>{signed(total)}</b></>]} />
       </>}
     </ChartTooltip> : null}
   </div>;

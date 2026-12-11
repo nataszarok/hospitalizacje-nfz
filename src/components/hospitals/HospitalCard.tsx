@@ -11,6 +11,7 @@ import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { GroupsSection } from "./HospitalGroupsSection";
 import { HospitalFinanceTab } from "./HospitalFinanceTab";
+import { HospitalStatementTab } from "./HospitalStatementTab";
 import { HospitalStructureTab } from "./HospitalStructureTab";
 import { acuteSummary } from "@/lib/hospitalStructure";
 import { formatCityName, formatPln } from "@/lib/formatters";
@@ -34,7 +35,7 @@ const signedPp = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}
 const YEAR_PARAM = "rok";
 const PERIOD_PARAM = "okres";
 const TAB_PARAM = "widok";
-type CardTab = "przeglad" | "struktura" | "finanse";
+type CardTab = "przeglad" | "struktura" | "finanse" | "umowa";
 type CardState = { year: string; period: ChartPeriod; tab: CardTab };
 const TOP_SECTIONS = 5;
 const SECTION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part3, styles.part4];
@@ -43,9 +44,17 @@ const DURATION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part4
 
 /**
  * Stan karty w adresie: `rok` (bez parametru = najnowszy rok), `okres=miesiace` (wykres „Ile?” domyślnie w latach)
- * i `widok=struktura` / `widok=finanse` (zakładka; bez parametru = Działalność; Finanse tylko gdy karta je ma).
+ * i `widok=struktura` / `widok=finanse` / `widok=umowa` (zakładka; bez parametru = Działalność). Finanse (sprawozdanie z KRS)
+ * i Umowa NFZ tylko, gdy karta je ma. Dawne `widok=finanse` (zakładka umów) bez sprawozdania otwiera Umowę NFZ.
  */
-function useCardState(years: string[], hasFinance: boolean) {
+export function readCardTab(param: string | null, hasStatement: boolean, hasContracts: boolean): CardTab {
+  if (param === "struktura") return "struktura";
+  if (param === "finanse" && hasStatement) return "finanse";
+  if ((param === "umowa" || param === "finanse") && hasContracts) return "umowa";
+  return "przeglad";
+}
+
+function useCardState(years: string[], hasStatement: boolean, hasContracts: boolean) {
   const latest = years.at(-1)!;
   const [state, setState] = useState<CardState>({ year: latest, period: "year", tab: "przeglad" });
   useEffect(() => {
@@ -55,13 +64,13 @@ function useCardState(years: string[], hasFinance: boolean) {
       setState({
         year: year && years.includes(year) ? year : latest,
         period: params.get(PERIOD_PARAM) === "miesiace" ? "month" : "year",
-        tab: params.get(TAB_PARAM) === "struktura" ? "struktura" : hasFinance && params.get(TAB_PARAM) === "finanse" ? "finanse" : "przeglad",
+        tab: readCardTab(params.get(TAB_PARAM), hasStatement, hasContracts),
       });
     };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, [years, latest, hasFinance]);
+  }, [years, latest, hasStatement, hasContracts]);
   const current = useRef(state);
   useEffect(() => { current.current = state; }, [state]);
   const write = useCallback((patch: Partial<CardState>) => {
@@ -79,7 +88,8 @@ function useCardState(years: string[], hasFinance: boolean) {
 
 /**
  * Karta szpitala `/szpitale/[nip]` w układzie karty grupy JGP. Zakładki: „Działalność” (hospitalizacje, grupy JGP),
- * „Struktura” (oddziały, budynki, poradnie, sposób zapłaty — `HospitalStructureTab`) i „Finanse” (szpitale sieci PSZ z umowami NFZ);
+ * „Struktura” (oddziały, budynki, poradnie, sposób zapłaty — `HospitalStructureTab`), „Finanse” (sprawozdanie finansowe z KRS —
+ * `HospitalStatementTab`) i „Umowa NFZ” (szpitale sieci PSZ z umowami NFZ — `HospitalFinanceTab`);
  * „Porównanie” jest zapowiedziane. Wewnętrzny klucz pierwszej zakładki zostaje „przeglad” (adres bez parametru).
  */
 export function HospitalCard({ data }: { data: HospitalPageData }) {
@@ -90,7 +100,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
     const active = data.years.filter((_, y) => totals[y] > 0);
     return active.length ? active : data.years;
   }, [data]);
-  const { state, write } = useCardState(activeYears, data.finance !== null);
+  const { state, write } = useCardState(activeYears, data.statement !== null, data.finance !== null);
   const yearIndex = data.years.indexOf(state.year);
   const onYear = (year: string) => write({ year });
   return <>
@@ -99,14 +109,15 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
       <div className={tabs.tabs} role="tablist" aria-label="Zakładki karty">
         <button type="button" role="tab" id="tab-przeglad" aria-controls="panel-przeglad" aria-selected={state.tab === "przeglad"} onClick={() => write({ tab: "przeglad" })}>Działalność</button>
         <button type="button" role="tab" id="tab-struktura" aria-controls="panel-struktura" aria-selected={state.tab === "struktura"} onClick={() => write({ tab: "struktura" })}>Struktura</button>
-        {data.finance ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : null}
-        {[...(data.finance ? [] : ["Finanse"]), "Porównanie"].map((label) => <button key={label} type="button" role="tab" aria-selected="false" aria-disabled="true" className={styles.tabSoon} title="Zakładka w przygotowaniu">
-          {label}<small>wkrótce</small>
-        </button>)}
+        {data.statement ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : soonTab("Finanse")}
+        {data.finance ? <button type="button" role="tab" id="tab-umowa" aria-controls="panel-umowa" aria-selected={state.tab === "umowa"} onClick={() => write({ tab: "umowa" })}>Umowa NFZ</button> : null}
+        {soonTab("Porównanie")}
       </div>
       <CardYears years={activeYears} selected={state.year} onSelect={onYear} />
     </div>
-    {state.tab === "finanse" && data.finance ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
+    {state.tab === "finanse" && data.statement ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
+      <HospitalStatementTab data={data} statement={data.statement} yearIndex={yearIndex} />
+    </div> : state.tab === "umowa" && data.finance ? <div role="tabpanel" id="panel-umowa" aria-labelledby="tab-umowa" className={tabs.panel}>
       <HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} />
     </div> : state.tab === "struktura" ? <div role="tabpanel" id="panel-struktura" aria-labelledby="tab-struktura" className={tabs.panel}>
       <HospitalStructureTab data={data} yearIndex={yearIndex} />
@@ -123,6 +134,13 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
       })()}
     </div>}
   </>;
+}
+
+/** Zakładka zapowiedziana: nieaktywna, z dopiskiem „wkrótce”. */
+function soonTab(label: string) {
+  return <button key={label} type="button" role="tab" aria-selected="false" aria-disabled="true" className={styles.tabSoon} title="Zakładka w przygotowaniu">
+    {label}<small>wkrótce</small>
+  </button>;
 }
 
 function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {

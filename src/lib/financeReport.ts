@@ -214,9 +214,9 @@ export interface WaterfallStep { key: string; label: string; delta: number; from
 /**
  * Wodospad przyrostu kosztów: kolejne pozycje (w podanej kolejności) dokładają swój przyrost do sumy od zera.
  * Różnica między przyrostem kosztów operacyjnych razem a sumą pozycji (np. zmiana stanu produktów) idzie do kroku
- * „Pozostałe zmiany”, gdy przekracza 0,5% przyrostu razem — wtedy ostatni krok kończy się dokładnie na `totalDelta`.
+ * „Pozostałe zmiany” (`restLabel`), gdy przekracza 0,5% przyrostu razem — wtedy ostatni krok kończy się dokładnie na `totalDelta`.
  */
-export function waterfallSteps(parts: { key: string; label: string; delta: number }[], totalDelta: number): WaterfallStep[] {
+export function waterfallSteps(parts: { key: string; label: string; delta: number }[], totalDelta: number, restLabel = "Pozostałe zmiany kosztów operacyjnych"): WaterfallStep[] {
   const steps: WaterfallStep[] = [];
   let sum = 0;
   for (const part of parts) {
@@ -224,7 +224,7 @@ export function waterfallSteps(parts: { key: string; label: string; delta: numbe
     sum += part.delta;
   }
   const rest = totalDelta - sum;
-  if (Math.abs(rest) > 0.005 * Math.abs(totalDelta)) steps.push({ key: "rest", label: "Pozostałe zmiany kosztów operacyjnych", delta: rest, from: sum, to: totalDelta });
+  if (Math.abs(rest) > 0.005 * Math.abs(totalDelta)) steps.push({ key: "rest", label: restLabel, delta: rest, from: sum, to: totalDelta });
   return steps;
 }
 
