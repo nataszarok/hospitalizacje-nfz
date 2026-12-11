@@ -254,15 +254,17 @@ export function bucketRows(rows: FinanceRow[], buckets: FinanceBucket[], value: 
 
 /**
  * Promień kropki na mapie płynności (jednostki mapy o szerokości 1000): im niższa płynność bieżąca, tym większa kropka.
- * Skala logarytmiczna (jak oś wykresu punktowego): płynność `best` i wyższa — najmniejsza kropka, `worst` i niższa — największa;
- * każde podwojenie płynności zmniejsza promień o ten sam krok. Bez płynności — najmniejsza kropka.
+ * Najpierw położenie płynności na skali log2 między `best` (i wyżej: 0) a `worst` (i niżej: 1), potem potęga `power`:
+ * skala wypukła — przy dobrej płynności promień prawie się nie zmienia, przy najniższej rośnie najszybciej, więc wyróżniają
+ * się szpitale najmniej płynne. Bez płynności — najmniejsza kropka.
  */
-export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 14, best: 2, worst: 0.125 } as const;
+export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 15, best: 2, worst: 0.125, power: 2.5 } as const;
 export function liquidityDotRadius(liquidity: number | null): number {
-  const { min, max, best, worst } = LIQUIDITY_DOT_RADIUS;
+  const { min, max, best, worst, power } = LIQUIDITY_DOT_RADIUS;
   if (liquidity === null || !Number.isFinite(liquidity)) return min;
   const clamped = Math.min(best, Math.max(worst, liquidity));
-  return min + (max - min) * (Math.log2(best / clamped) / Math.log2(best / worst));
+  const t = Math.log2(best / clamped) / Math.log2(best / worst);
+  return min + (max - min) * t ** power;
 }
 
 /**

@@ -115,7 +115,7 @@ describe("pomocnicze", () => {
     expect(previousYear(["2024", "2025"], "2024")).toBeNull();
   });
 
-  it("kropka mapy: im niższa płynność, tym większa kropka (skala log, z granicami)", () => {
+  it("kropka mapy: im niższa płynność, tym większa kropka (skala wypukła, z granicami)", () => {
     const { min, max } = LIQUIDITY_DOT_RADIUS;
     expect(liquidityDotRadius(null)).toBe(min);
     expect(liquidityDotRadius(2)).toBe(min);
@@ -123,8 +123,13 @@ describe("pomocnicze", () => {
     expect(liquidityDotRadius(0.125)).toBe(max);
     expect(liquidityDotRadius(0.01)).toBe(max);
     expect(liquidityDotRadius(0.5)).toBeGreaterThan(liquidityDotRadius(1));
-    // Każde podwojenie płynności: ten sam krok promienia.
-    expect(liquidityDotRadius(0.5) - liquidityDotRadius(1)).toBeCloseTo(liquidityDotRadius(1) - liquidityDotRadius(2));
+    // Skala wypukła: przy niskiej płynności każde jej zmniejszenie o połowę powiększa kropkę bardziej niż przy wysokiej.
+    const step = (v: number) => liquidityDotRadius(v / 2) - liquidityDotRadius(v);
+    expect(step(0.25)).toBeGreaterThan(step(0.5));
+    expect(step(0.5)).toBeGreaterThan(step(1));
+    expect(step(1)).toBeGreaterThan(step(2));
+    // Płynność 1 (granica pokrycia) ma kropkę bliżej najmniejszej niż największej.
+    expect(liquidityDotRadius(1) - min).toBeLessThan((max - min) / 10);
   });
 
   it("płynność w trzech grupach udziału kadry", () => {

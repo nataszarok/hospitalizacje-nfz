@@ -17,8 +17,8 @@ import catalog from "@/components/hospitals/HospitalCatalog.module.css";
 import { FinanceLegend, ratio } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
-/** Szpitale z najniższą płynnością w panelu obok mapy. */
-const SIDE_ROWS = 10;
+/** Szpitale z najniższą płynnością w liście obok mapy (lista wypełnia kolumnę tekstu karty, równo z mapą). */
+const SIDE_ROWS = 14;
 
 /** Legenda mapy: przykładowa płynność z każdego przedziału (od najgorszego). */
 const LIQUIDITY_LEGEND = [

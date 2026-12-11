@@ -11,15 +11,27 @@ import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { percent, ratio } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
-/** Oś płynności: skala logarytmiczna od 1/8 do 8 (0,5 i 2 leżą tak samo daleko od 1). Wartości poza zakresem stoją na krawędzi. */
-const Y_MIN = 0.125, Y_MAX = 8;
-const Y_TICKS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
+/**
+ * Zakres osi płynności (skala log2): od potęgi dwójki pod najniższą wartością do potęgi nad najwyższą, zawsze z 1 w środku
+ * zakresu albo w nim — oś obejmuje wszystkie punkty, nic nie stoi na krawędzi. Podziałka co podwojenie.
+ */
+export function liquidityAxis(values: number[]): { min: number; max: number; ticks: number[] } {
+  const positive = values.filter((v) => v > 0 && Number.isFinite(v));
+  const lo = Math.min(0, Math.floor(Math.log2(Math.min(...positive, 1))));
+  const hi = Math.max(0, Math.ceil(Math.log2(Math.max(...positive, 1))));
+  const ticks: number[] = [];
+  for (let e = lo; e <= hi; e += 1) ticks.push(2 ** e);
+  return { min: 2 ** lo, max: 2 ** hi, ticks };
+}
+
+/** Podpis podziałki: liczba po polsku, do 3 cyfr znaczących (0,0625 → „0,063”). */
+const tickLabel = (v: number) => v.toLocaleString("pl-PL", { maximumSignificantDigits: 3 });
 
 /**
  * Wykres punktowy: udział kadry w kosztach operacyjnych (oś X) i płynność bieżąca (oś Y, logarytmiczna). Jeden kolor danych:
  * płynność pokazuje już oś, drugi znak (skala kolorów) nic by nie dodał. Linia odniesienia na 1: aktywa obrotowe równe
  * zobowiązaniom krótkoterminowym.
- * Punkt poza zakresem osi stoi na krawędzi jako pusty krążek (DESIGN.md 6.4, p. 7); dymek ma prawdziwą wartość.
+ * Oś pionowa obejmuje wszystkie punkty (`liquidityAxis`).
  */
 export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: string }) {
   const router = useRouter();
@@ -30,9 +42,10 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
   const width = 720, height = 380, left = 48, right = 16, top = 22, bottom = 46;
   const shares = points.map((r) => r.year.staffShare!);
   const x0 = Math.max(0, Math.floor(Math.min(...shares) * 10) / 10), x1 = Math.min(1, Math.ceil(Math.max(...shares) * 10) / 10);
-  const log = (v: number) => Math.log2(Math.min(Y_MAX, Math.max(Y_MIN, v)));
+  const axis = liquidityAxis(points.map((r) => r.year.liquidity!));
+  const log = (v: number) => Math.log2(v);
   const x = (v: number) => left + ((v - x0) / (x1 - x0 || 1)) * (width - left - right);
-  const y = (v: number) => top + ((log(Y_MAX) - log(v)) / (log(Y_MAX) - log(Y_MIN))) * (height - top - bottom);
+  const y = (v: number) => top + ((log(axis.max) - log(v)) / (log(axis.max) - log(axis.min))) * (height - top - bottom);
   const xTicks: number[] = [];
   for (let v = x0; v <= x1 + 1e-9; v += 0.1) xTicks.push(Math.round(v * 10) / 10);
   const open = (row: FinanceRow) => {
@@ -41,9 +54,9 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
   };
   return <div ref={wrapRef} className={styles.scatterWrap} onMouseLeave={() => setHover(null)}>
     <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Wykres: płynność bieżąca a udział kadry w kosztach, ${year} r.`}>
-      {Y_TICKS.map((v) => <g key={v}>
+      {axis.ticks.map((v) => <g key={v}>
         <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className={styles.grid} />
-        <text x={left - 8} y={y(v) + 4} className={styles.axisLabelEnd}>{v.toLocaleString("pl-PL")}</text>
+        <text x={left - 8} y={y(v) + 4} className={styles.axisLabelEnd}>{tickLabel(v)}</text>
       </g>)}
       {xTicks.map((v) => <g key={v}>
         <line x1={x(v)} x2={x(v)} y1={top} y2={height - bottom} className={styles.grid} />
@@ -54,16 +67,15 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
       <text x={(left + width - right) / 2} y={height - 6} className={styles.tick}>kadra w kosztach operacyjnych (wynagrodzenia, ubezpieczenia, usługi obce)</text>
       {points.map((row) => {
         const v = row.year.liquidity!;
-        const outside = v < Y_MIN || v > Y_MAX;
         return <circle
           key={row.hospital.nip}
           cx={x(row.year.staffShare!)}
           cy={y(v)}
-          r={outside ? 4.5 : 4}
-          fill={outside ? CHART_COLORS.background : CHART_COLORS.data}
-          fillOpacity={outside ? 1 : 0.7}
-          stroke={outside ? CHART_COLORS.data : CHART_COLORS.background}
-          strokeWidth={outside ? 1.5 : 0.8}
+          r={4}
+          fill={CHART_COLORS.data}
+          fillOpacity={0.7}
+          stroke={CHART_COLORS.background}
+          strokeWidth={0.8}
           className={styles.point}
           role="button"
           tabIndex={0}

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { PortalIcon } from "@/components/portal/PortalIcon";
 import styles from "./DataCard.module.css";
 import { EstimateBadge } from "./EstimateBadge";
+import { HelpLines, InfoTip } from "@/components/InfoTip";
 
 export const HOSPITALIZATION_SOURCE = "Dane NFZ o hospitalizacjach";
 
@@ -16,7 +17,10 @@ export interface DataCardProps {
   description?: ReactNode;
   href?: string;
   cta?: string;
-  source?: string;
+  /** Źródło w stopce; `null` — bez źródła (np. raport ze wspólnym źródłem na dole strony). Bez źródła, plakietki i linku karta nie ma stopki. */
+  source?: string | null;
+  /** Objaśnienie pod „?” za tytułem (DESIGN.md 6.3): treść pomocnicza, która nie mieści się obok wykresu. */
+  help?: (string | [term: string, text: string])[];
   /** Dane z estymacją wartości „<5” (znacznik „Szacunek”). */
   estimate?: boolean;
   wide?: boolean;
@@ -31,33 +35,31 @@ export interface DataCardProps {
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack" }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack" }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
+  const heading = <Heading id={id} className={styles.title}>{title}{help?.length ? <> <InfoTip ariaLabel={`Jak czytać: ${title}`} label={<HelpLines lines={help} />} /></> : null}</Heading>;
+  const footer = estimate || source || (href && cta) ? <footer className={`${styles.footer} ${layout === "aside" ? styles.asideFooter : ""}`}>
+    {estimate ? <EstimateBadge /> : null}
+    {source ? <span className={styles.source}>{source}</span> : null}
+    {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
+  </footer> : null;
   if (layout === "aside") return <article id={`${id}-karta`} className={`${styles.card} ${styles.aside}`} aria-labelledby={id}>
     <div className={styles.asideText}>
       <span className={styles.kicker}>{kicker}</span>
-      <Heading id={id} className={styles.title}>{title}</Heading>
+      {heading}
       {lead ? <p className={styles.lead}>{lead}</p> : null}
       {description ? <div className={styles.description}>{description}</div> : null}
     </div>
     <div className={`${styles.chart} ${styles.asideChart}`}>{children}</div>
-    <footer className={`${styles.footer} ${styles.asideFooter}`}>
-      {estimate ? <EstimateBadge /> : null}
-      <span className={styles.source}>{source}</span>
-      {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
-    </footer>
+    {footer}
   </article>;
   return <article className={`${styles.card} ${wide ? styles.wide : ""} ${chartAlign === "start" ? styles.alignStart : ""}`} aria-labelledby={id}>
     <span className={styles.kicker}>{kicker}</span>
-    <Heading id={id} className={styles.title}>{title}</Heading>
+    {heading}
     {lead ? <p className={styles.lead}>{lead}</p> : null}
     <div className={`${styles.chart} ${chartAlign === "start" ? styles.chartStart : ""}`}>{children}</div>
     {description ? <div className={styles.description}>{description}</div> : null}
-    <footer className={styles.footer}>
-      {estimate ? <EstimateBadge /> : null}
-      <span className={styles.source}>{source}</span>
-      {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
-    </footer>
+    {footer}
   </article>;
 }
 

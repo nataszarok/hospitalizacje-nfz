@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FinanceReportPage } from "@/components/finance/FinanceReportPage";
 import { sortFinanceRows } from "@/components/finance/FinanceTable";
+import { liquidityAxis } from "@/components/finance/FinanceScatter";
 import { SEVERITY_COLORS } from "@/lib/chartPalette";
 import { decodeFinanceReport, FINANCE_FIELDS, liquidityDotRadius, rowsForYear, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
 import type { RegionsMap } from "@/lib/jgpCard";
@@ -118,5 +119,15 @@ describe("sortFinanceRows", () => {
     expect(sortFinanceRows(rows, { key: "liquidity", desc: false }).map((r) => r.hospital.nip)).toEqual(["6691044410", "333", "222"]);
     expect(sortFinanceRows(rows, { key: "result", desc: true }).map((r) => r.hospital.nip)).toEqual(["222", "333", "6691044410"]);
     expect(sortFinanceRows(rows, { key: "name", desc: true }).map((r) => r.hospital.nip)).toEqual(["333", "222", "6691044410"]);
+  });
+});
+
+describe("liquidityAxis", () => {
+  it("obejmuje wszystkie punkty: od potęgi dwójki pod najniższą do potęgi nad najwyższą, podziałka co podwojenie", () => {
+    expect(liquidityAxis([0.08, 1.2, 11.2])).toEqual({ min: 0.0625, max: 16, ticks: [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16] });
+  });
+  it("zawsze zawiera 1 (linia odniesienia)", () => {
+    expect(liquidityAxis([2.5, 3])).toEqual({ min: 1, max: 4, ticks: [1, 2, 4] });
+    expect(liquidityAxis([0.3, 0.6])).toEqual({ min: 0.25, max: 1, ticks: [0.25, 0.5, 1] });
   });
 });
