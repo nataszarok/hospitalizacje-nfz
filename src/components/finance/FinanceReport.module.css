@@ -1,0 +1,55 @@
+/* Raport „Finanse szpitali” (/finanse): dane na niebiesko, „ciemniej = gorzej” w skali SEVERITY_COLORS (chartPalette.ts). */
+.filters { margin-top: 24px; }
+.block { margin-top: 16px; }
+.negative { color: #b42318; }
+.muted { color: var(--color-text-tertiary); font-size: var(--fs-sm); }
+.cardTitle { font-size: var(--fs-xl); letter-spacing: -.02em; line-height: 1.25; margin: 0 0 12px; }
+
+/* Wiersze z paskami. */
+.rows { position: relative; display: grid; gap: 2px; }
+.row, .stackRow { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px; gap: 4px 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--color-border); font-size: var(--fs-base); outline: none; cursor: default; }
+.stackRow { grid-template-columns: minmax(110px, 30%) minmax(0, 1fr); }
+.row:hover, .row:focus-visible { background: var(--color-background-muted); }
+.rowLabel { min-width: 0; line-height: 1.25; }
+.rowLabel small, .rowValue small { display: block; color: var(--color-text-tertiary); font-size: var(--fs-xs); }
+.rowBar { position: relative; height: 18px; }
+.rowBar i { position: absolute; left: 0; border-radius: var(--radius-badge); }
+.rowCur { top: 0; height: 12px; min-width: 2px; }
+.rowPrev { top: 14px; height: 4px; background: var(--color-border-strong); }
+.rowValue { text-align: right; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.stack { display: flex; height: 18px; border-radius: var(--radius-badge); overflow: hidden; gap: 1px; background: var(--color-background); }
+.stack span { display: block; height: 100%; outline: none; cursor: default; }
+.stack span:hover, .stack span:focus-visible { box-shadow: inset 0 0 0 2px var(--color-text); }
+
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend + .legend { margin-top: 6px; }
+.legend i { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: var(--radius-badge); }
+.legendRing { box-shadow: inset 0 0 0 1px var(--color-data-mid); }
+
+/* Wykresy SVG. */
+.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.grid { stroke: var(--color-chart-grid); stroke-width: 1; }
+.baseline { stroke: var(--color-border-strong); stroke-width: 1; }
+.tick { fill: var(--color-text-tertiary); font-size: var(--fs-sm); text-anchor: middle; }
+.tickOn { fill: var(--color-text); font-weight: var(--fw-bold); }
+.axisLabelEnd { fill: var(--color-text-tertiary); font-size: var(--fs-sm); text-anchor: end; font-variant-numeric: tabular-nums; }
+.bar { fill: var(--color-data-soft); }
+.barOn { fill: var(--color-data); }
+.barValue { fill: var(--color-text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.barValue.negative { fill: #b42318; }
+.reference { stroke: var(--color-text-secondary); stroke-width: 1.2; stroke-dasharray: 5 4; }
+/* Obwódka w kolorze tła: podpis czytelny nad punktami. */
+.referenceLabel { fill: var(--color-text-secondary); font-size: var(--fs-xs); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.scatterWrap { position: relative; }
+.point { cursor: pointer; outline: none; }
+.point:hover, .point:focus-visible { stroke: var(--color-text); stroke-width: 2; }
+
+/* Mapa płynności: regiony bez wyboru, kropki jak na mapie katalogu. */
+.mapRegion { fill: var(--color-background-muted); stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.mapDot { cursor: pointer; outline: none; }
+.mapDot:hover, .mapDot:focus-visible { stroke: var(--color-text); stroke-width: 2; }
+
+@media (max-width: 700px) {
+  .row { grid-template-columns: minmax(90px, 36%) minmax(0, 1fr) 76px; }
+}

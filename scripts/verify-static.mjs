@@ -394,3 +394,20 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   if (psz.rows.some(([nip, level]) => !/^\d{10}$/.test(nip) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid NIP or level.");
   console.log(`PSZ OK: ${nips.length} providers (list ${psz.listDate}), ${(size / 1024).toFixed(1)} KiB.`);
 }
+
+// Raport finansów szpitali (scripts/build_finance_report.py): tylko szpitale sieci PSZ, pola i lata zgodne z nagłówkiem.
+{
+  const { data: psz } = await readGzipJson("public/data/psz.json.gz");
+  const pszNips = new Set(psz.rows.map(([nip]) => nip));
+  const { size, data } = await readGzipJson("public/data/finance/hospitals.json.gz");
+  if (data.version !== 1 || !data.years.length || data.latest !== data.years.at(-1)) throw new Error("finance/hospitals.json.gz is not version 1 or has no report years.");
+  if (data.hospitals.length < 0.9 * pszNips.size) throw new Error(`finance/hospitals.json.gz covers only ${data.hospitals.length} of ${pszNips.size} PSZ hospitals.`);
+  for (const [nip, name, , level, , regions, years, estimated] of data.hospitals) {
+    if (!pszNips.has(nip) || !name || !data.levels[level]) throw new Error(`finance/hospitals.json.gz: ${nip} is not a PSZ hospital or has no name or level.`);
+    if (regions.some((ow) => !/^\d{2}$/.test(ow))) throw new Error(`finance/hospitals.json.gz: ${nip} has an invalid OW code.`);
+    if (Object.values(years).some((row) => row.length !== data.fields.length)) throw new Error(`finance/hospitals.json.gz: ${nip} has a row of the wrong length.`);
+    if (estimated.some((year) => !years[year])) throw new Error(`finance/hospitals.json.gz: ${nip} marks a missing year as estimated.`);
+  }
+  const latest = data.hospitals.filter(([, , , , , , years]) => years[data.latest]).length;
+  console.log(`Finance OK: ${data.hospitals.length} PSZ hospitals, ${latest} with ${data.latest}, ${(size / 1024).toFixed(1)} KiB.`);
+}

@@ -43,3 +43,8 @@ export const OTHER_POINT = "rgba(152, 162, 179, 0.5)";
 /** Ośrodki, gdy nic nie jest wyróżnione. */
 export const BASE_POINT = "rgba(40, 86, 163, 0.55)";
 
+/**
+ * Skala „ciemniej = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
+ * (najjaśniejszy błękit). Sekwencyjna skala błękitów z DESIGN.md 6, w odwrotnej kolejności niż „więcej = ciemniej”.
+ */
+export const SEVERITY_COLORS = [CHART_COLORS.dataStrong, CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataFaint] as const;

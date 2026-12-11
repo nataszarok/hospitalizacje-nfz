@@ -1,0 +1,281 @@
+/**
+ * Raport finansów szpitali (`/finanse`): sprawozdania finansowe z KRS (RDF) szpitali sieci PSZ.
+ * Plik `public/data/finance/hospitals.json.gz` buduje `scripts/build_finance_report.py`. Każdy rok liczymy osobno:
+ * zestawienie za rok obejmuje szpitale, które złożyły sprawozdanie za ten rok. Porównania r/r: tylko szpitale z oboma latami.
+ */
+
+/** Pola w pliku (kolejność kolumn jak `FIELDS` w `build_finance_report.py`). */
+export const FINANCE_FIELDS = [
+  "przychody_netto", "pozostale_przychody_operacyjne", "przychody_finansowe",
+  "koszty_operacyjne", "pozostale_koszty_operacyjne", "koszty_finansowe", "wynik_netto",
+  "amortyzacja", "materialy_energia", "uslugi_obce", "podatki_oplaty", "wynagrodzenia", "ubezpieczenia_swiadczenia",
+  "pozostale_koszty_rodzajowe", "wartosc_towarow",
+  "aktywa", "aktywa_obrotowe", "fundusz_wlasny", "zobowiazania_dlugoterminowe", "zobowiazania_krotkoterminowe",
+  "zobowiazania_dostawy_uslugi",
+] as const;
+export type FinanceField = (typeof FINANCE_FIELDS)[number];
+
+/** Szpital w pliku: NIP, nazwa, MIASTO, poziom PSZ (indeks), forma, OW NFZ z kartą szpitala, lata, lata z szacunkiem B.V/B.VI. */
+export type FinanceHospitalTuple = [string, string, string, number, string, string[], Record<string, (number | null)[]>, string[]];
+export interface FinanceReportFile {
+  version: 1;
+  fields: string[];
+  levels: string[];
+  years: string[];
+  latest: string;
+  hospitals: FinanceHospitalTuple[];
+}
+
+/** Rok szpitala: pola sprawozdania i wartości pochodne. `null` = brak pozycji albo brak mianownika. */
+export interface FinanceYear {
+  values: Record<FinanceField, number | null>;
+  /** Przychody: netto ze sprzedaży, pozostałe operacyjne i finansowe. */
+  revenue: number | null;
+  /** Wynagrodzenia i ubezpieczenia z innymi świadczeniami (B.V + B.VI). */
+  staff: number | null;
+  /** Zobowiązania długo- i krótkoterminowe (bez rezerw). */
+  debt: number | null;
+  /** Wynik netto / przychody. */
+  margin: number | null;
+  /** Kadra w kosztach operacyjnych: wynagrodzenia, ubezpieczenia i usługi obce (kontrakty) / koszty operacyjne. */
+  staffShare: number | null;
+  debtToRevenue: number | null;
+  /** Płynność bieżąca: aktywa obrotowe / zobowiązania krótkoterminowe. */
+  liquidity: number | null;
+  /** Luka płynności (zł): o ile zobowiązania krótkoterminowe przewyższają aktywa obrotowe; 0, gdy płynność ≥ 1. */
+  liquidityGap: number | null;
+  /** Pozostałe koszty operacyjne według rodzaju (bez kadry, usług obcych, materiałów i amortyzacji). */
+  otherCosts: number | null;
+  /** B.V i B.VI to szacunek (nota podaje je jedną kwotą). */
+  estimated: boolean;
+}
+
+export interface FinanceHospital {
+  nip: string;
+  name: string;
+  /** Miasto siedziby wielkimi literami (klucz mapy miast). */
+  city: string;
+  level: string;
+  form: string;
+  /** OW NFZ, w których szpital ma kartę (link do karty: pierwszy). */
+  regions: string[];
+  years: Record<string, FinanceYear>;
+}
+
+export interface FinanceReport {
+  levels: string[];
+  years: string[];
+  latest: string;
+  hospitals: FinanceHospital[];
+}
+
+const sumOrNull = (...values: (number | null)[]) => values.some((v) => v !== null) ? values.reduce<number>((a, v) => a + (v ?? 0), 0) : null;
+export const ratioOrNull = (a: number | null, b: number | null) => a === null || b === null || b === 0 ? null : a / b;
+
+/** Wartości pochodne roku z pól sprawozdania. */
+export function deriveFinanceYear(values: Record<FinanceField, number | null>, estimated = false): FinanceYear {
+  const v = values;
+  const staff = v.wynagrodzenia === null ? null : sumOrNull(v.wynagrodzenia, v.ubezpieczenia_swiadczenia);
+  const revenue = sumOrNull(v.przychody_netto, v.pozostale_przychody_operacyjne, v.przychody_finansowe);
+  const debt = sumOrNull(v.zobowiazania_dlugoterminowe, v.zobowiazania_krotkoterminowe);
+  const costs = v.koszty_operacyjne;
+  const liquidity = ratioOrNull(v.aktywa_obrotowe, v.zobowiazania_krotkoterminowe);
+  return {
+    values,
+    revenue,
+    staff,
+    debt,
+    margin: ratioOrNull(v.wynik_netto, revenue),
+    staffShare: staff === null ? null : ratioOrNull(sumOrNull(staff, v.uslugi_obce), costs),
+    debtToRevenue: ratioOrNull(debt, revenue),
+    liquidity,
+    liquidityGap: v.aktywa_obrotowe === null || v.zobowiazania_krotkoterminowe === null ? null
+      : Math.max(0, v.zobowiazania_krotkoterminowe - v.aktywa_obrotowe),
+    otherCosts: costs === null || staff === null ? null
+      : Math.max(0, costs - staff - (v.uslugi_obce ?? 0) - (v.materialy_energia ?? 0) - (v.amortyzacja ?? 0)),
+    estimated,
+  };
+}
+
+/** Odtwarza szpitale z krotek pliku. Pola spoza `FINANCE_FIELDS` pomija, brakujące pola = `null`. */
+export function decodeFinanceReport(file: FinanceReportFile): FinanceReport {
+  if (file.version !== 1) throw new Error("Nieznana wersja pliku finansów.");
+  const index = FINANCE_FIELDS.map((field) => file.fields.indexOf(field));
+  const hospitals = file.hospitals.map(([nip, name, city, level, form, regions, years, estimated]) => ({
+    nip, name, city, level: file.levels[level] ?? "", form, regions,
+    years: Object.fromEntries(Object.entries(years).map(([year, row]) => [year, deriveFinanceYear(
+      Object.fromEntries(FINANCE_FIELDS.map((field, i) => [field, index[i] < 0 ? null : row[index[i]] ?? null])) as Record<FinanceField, number | null>,
+      estimated.includes(year),
+    )])),
+  }));
+  return { levels: file.levels, years: file.years, latest: file.latest, hospitals };
+}
+
+export interface FinanceFilters { level: string; form: string }
+
+/** Szpitale po filtrach poziomu i formy (pusty filtr = wszystkie). */
+export function filterHospitals(hospitals: FinanceHospital[], { level, form }: FinanceFilters): FinanceHospital[] {
+  return hospitals.filter((h) => (!level || h.level === level) && (!form || h.form === form));
+}
+
+/** Formy prawne w kolejności przełącznika. */
+export const FINANCE_FORMS = ["SP ZOZ", "spółka", "instytut"] as const;
+
+export const total = <T,>(list: T[], value: (item: T) => number | null) => list.reduce((a, item) => a + (value(item) ?? 0), 0);
+
+export function median(values: (number | null)[]): number | null {
+  const sorted = values.filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function previousYear(years: string[], year: string): string | null {
+  const i = years.indexOf(year);
+  return i > 0 ? years[i - 1] : null;
+}
+
+/** Szpital z rokiem (wiersz zestawienia). */
+export interface FinanceRow { hospital: FinanceHospital; year: FinanceYear }
+export const rowsForYear = (hospitals: FinanceHospital[], year: string): FinanceRow[] =>
+  hospitals.flatMap((hospital) => hospital.years[year] ? [{ hospital, year: hospital.years[year] }] : []);
+
+/** Odsetek szpitali ze stratą netto w grupach poziomu PSZ; rok poprzedni tylko dla szpitali z oboma latami. */
+export function lossesByLevel(hospitals: FinanceHospital[], levels: string[], year: string, prev: string | null) {
+  return levels.flatMap((level) => {
+    const group = hospitals.filter((h) => h.level === level && h.years[year]);
+    if (!group.length) return [];
+    const losses = group.filter((h) => (h.years[year].values.wynik_netto ?? 0) < 0).length;
+    const both = prev ? group.filter((h) => h.years[prev]) : [];
+    const prevLosses = both.filter((h) => (h.years[prev!].values.wynik_netto ?? 0) < 0).length;
+    return [{ level, count: group.length, losses, share: losses / group.length, prevShare: both.length ? prevLosses / both.length : null, prevCount: both.length }];
+  });
+}
+
+/** Wynik netto razem w każdym roku raportu (każdy rok: szpitale ze sprawozdaniem za ten rok). */
+export const resultByYear = (hospitals: FinanceHospital[], years: string[]) => years.map((year) => {
+  const rows = rowsForYear(hospitals, year);
+  return { year, count: rows.length, total: total(rows, (r) => r.year.values.wynik_netto) };
+});
+
+/** Części struktury kosztów (kolejność = kolejność w słupku). */
+export const COST_PARTS = [
+  { key: "staff", label: "Wynagrodzenia i ubezpieczenia" },
+  { key: "uslugi_obce", label: "Usługi obce (w tym kontrakty lekarzy)" },
+  { key: "materialy_energia", label: "Materiały i energia (w tym leki)" },
+  { key: "amortyzacja", label: "Amortyzacja" },
+  { key: "otherCosts", label: "Pozostałe" },
+] as const;
+export type CostPartKey = (typeof COST_PARTS)[number]["key"];
+
+function costPart(year: FinanceYear, key: CostPartKey): number | null {
+  return key === "staff" ? year.staff : key === "otherCosts" ? year.otherCosts : year.values[key];
+}
+
+/** Struktura kosztów grupy: sumy części u szpitali z podziałem kosztów według rodzaju. */
+export function costStructure(rows: FinanceRow[]) {
+  const withSplit = rows.filter((r) => r.year.staff !== null);
+  const parts = COST_PARTS.map((part) => ({ ...part, value: total(withSplit, (r) => costPart(r.year, part.key)) }));
+  return { count: withSplit.length, parts, total: parts.reduce((a, p) => a + p.value, 0) };
+}
+
+/** Pozycje kosztów według rodzaju w porównaniu r/r. */
+export const GROWTH_PARTS = [
+  { key: "wynagrodzenia", label: "Wynagrodzenia" },
+  { key: "ubezpieczenia_swiadczenia", label: "Ubezpieczenia społeczne i inne świadczenia" },
+  { key: "uslugi_obce", label: "Usługi obce (w tym kontrakty lekarzy)" },
+  { key: "materialy_energia", label: "Materiały i energia (w tym leki)" },
+  { key: "amortyzacja", label: "Amortyzacja" },
+  { key: "podatki_oplaty", label: "Podatki i opłaty" },
+  { key: "pozostale_koszty_rodzajowe", label: "Pozostałe koszty rodzajowe" },
+  { key: "wartosc_towarow", label: "Wartość sprzedanych towarów" },
+] as const satisfies readonly { key: FinanceField; label: string }[];
+
+/**
+ * Wzrost kosztów r/r: te same szpitale, oba lata z podziałem kosztów według rodzaju (bez tego nie wiadomo, które pozycje rosły).
+ * Pozycje od największego przyrostu w złotych.
+ */
+export function costGrowth(hospitals: FinanceHospital[], year: string, prev: string) {
+  const group = hospitals.filter((h) => h.years[year]?.staff != null && h.years[prev]?.staff != null);
+  const sum = (field: FinanceField, y: string) => total(group, (h) => h.years[y].values[field]);
+  const parts = GROWTH_PARTS.map((part) => {
+    const now = sum(part.key, year), before = sum(part.key, prev);
+    return { ...part, now, before, delta: now - before, change: ratioOrNull(now - before, before) };
+  }).filter((p) => p.now || p.before).sort((a, b) => b.delta - a.delta);
+  const costNow = sum("koszty_operacyjne", year), costBefore = sum("koszty_operacyjne", prev);
+  const revenue = (y: string) => total(group, (h) => h.years[y].values.przychody_netto);
+  return { count: group.length, parts, costNow, costBefore, costDelta: costNow - costBefore, revenueChange: ratioOrNull(revenue(year) - revenue(prev), revenue(prev)) };
+}
+
+/** Przedział wartości: od (włącznie) do (wyłącznie). `level`: stopień skali od 0 (najgorzej) do 4. */
+export interface FinanceBucket { from: number; to: number; label: string; level: number }
+
+/** Płynność bieżąca: pięć przedziałów, stopień 0 = najgorzej (najciemniej na mapie i wykresach). */
+export const LIQUIDITY_BUCKETS: FinanceBucket[] = [
+  { from: -Infinity, to: 0.5, label: "poniżej 0,5", level: 0 },
+  { from: 0.5, to: 1, label: "0,5–1", level: 1 },
+  { from: 1, to: 1.5, label: "1–1,5", level: 2 },
+  { from: 1.5, to: 2, label: "1,5–2", level: 3 },
+  { from: 2, to: Infinity, label: "2 i więcej", level: 4 },
+];
+/** Zobowiązania / przychody: stopień 0 = najgorzej. */
+export const DEBT_BUCKETS: FinanceBucket[] = [
+  { from: 1, to: Infinity, label: "ponad roczne przychody", level: 0 },
+  { from: 0.6, to: 1, label: "60–100% przychodów", level: 1 },
+  { from: 0.4, to: 0.6, label: "40–60%", level: 2 },
+  { from: 0.2, to: 0.4, label: "20–40%", level: 3 },
+  { from: -Infinity, to: 0.2, label: "do 20%", level: 4 },
+];
+/** Marża netto: stopień 0 = najgorzej. */
+export const MARGIN_BUCKETS: FinanceBucket[] = [
+  { from: -Infinity, to: -0.1, label: "strata ponad 10%", level: 0 },
+  { from: -0.1, to: -0.05, label: "strata 5–10%", level: 1 },
+  { from: -0.05, to: 0, label: "strata do 5%", level: 2 },
+  { from: 0, to: 0.05, label: "zysk do 5%", level: 3 },
+  { from: 0.05, to: Infinity, label: "zysk ponad 5%", level: 4 },
+];
+
+export const bucketOf = (buckets: FinanceBucket[], value: number | null) =>
+  value === null || !Number.isFinite(value) ? null : buckets.find((b) => value >= b.from && value < b.to) ?? null;
+
+/** Szpitale w przedziałach (kolejność przedziałów jak w liście); w przedziale od najmniejszej wartości. */
+export function bucketRows(rows: FinanceRow[], buckets: FinanceBucket[], value: (row: FinanceRow) => number | null) {
+  const out = buckets.map((bucket) => ({ bucket, rows: [] as { row: FinanceRow; value: number }[] }));
+  for (const row of rows) {
+    const v = value(row);
+    const b = bucketOf(buckets, v);
+    if (b) out[buckets.indexOf(b)].rows.push({ row, value: v! });
+  }
+  out.forEach((b) => b.rows.sort((x, y) => x.value - y.value));
+  const n = out.reduce((a, b) => a + b.rows.length, 0);
+  return { buckets: out, count: n };
+}
+
+/** Promień kropki na mapie płynności (jednostki mapy o szerokości 1000): większa luka płynności = większa kropka. */
+export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 15 } as const;
+export function liquidityDotRadius(gap: number | null, maxGap: number): number {
+  const { min, max } = LIQUIDITY_DOT_RADIUS;
+  if (!gap || gap <= 0 || maxGap <= 0) return min;
+  return min + (max - min) * Math.sqrt(Math.min(gap, maxGap) / maxGap);
+}
+
+/**
+ * Płynność a udział kadry w kosztach: trzy grupy szpitali według udziału kadry (po tyle samo szpitali),
+ * w każdej mediana płynności i odsetek szpitali z płynnością poniżej 1.
+ */
+export function liquidityByStaffShare(rows: FinanceRow[]) {
+  const points = rows.filter((r) => r.year.staffShare !== null && r.year.liquidity !== null && r.year.liquidity > 0)
+    .sort((a, b) => a.year.staffShare! - b.year.staffShare!);
+  const n = points.length;
+  if (n < 3) return { count: n, groups: [] };
+  const cuts = [0, Math.round(n / 3), Math.round((2 * n) / 3), n];
+  const groups = [0, 1, 2].map((i) => {
+    const group = points.slice(cuts[i], cuts[i + 1]);
+    return {
+      from: group[0].year.staffShare!, to: group.at(-1)!.year.staffShare!, count: group.length,
+      liquidity: median(group.map((r) => r.year.liquidity)),
+      below1: group.filter((r) => r.year.liquidity! < 1).length / group.length,
+    };
+  });
+  return { count: n, groups };
+}
