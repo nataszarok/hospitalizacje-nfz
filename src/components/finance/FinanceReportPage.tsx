@@ -105,10 +105,13 @@ export function FinanceReportPage() {
     kpis={view ? (() => {
       const losers = view.rows.filter((r) => (r.year.values.wynik_netto ?? 0) < 0).length;
       const result = total(view.rows, (r) => r.year.values.wynik_netto);
+      const revenue = total(view.rows, (r) => r.year.revenue);
+      const debt = total(view.rows, (r) => r.year.debt);
+      // Cztery boksy: przychody, wynik, zobowiązania, odsetek ze stratą. Liczba szpitali raportu jest w dopisku przychodów.
       return [
-        { label: `Szpitale ze sprawozdaniem ${year}`, value: view.rows.length.toLocaleString("pl-PL"), unit: plural(view.rows.length, "szpital", "szpitale", "szpitali"), note: view.missing ? `${view.missing} bez sprawozdania za ${year} r.` : "sieć PSZ" },
-        { label: "Przychody razem", value: formatPln(total(view.rows, (r) => r.year.revenue)), note: `${year} r.` },
-        { label: "Wynik netto razem", value: formatPln(result), note: `${result < 0 ? "strata" : "zysk"} w ${year} r.` },
+        { label: `Przychody razem ${year}`, value: formatPln(revenue), note: `${hospitals(view.rows.length)}${view.missing ? `, ${view.missing} bez sprawozdania` : ""}` },
+        { label: `Wynik netto razem ${year}`, value: formatPln(result), note: result < 0 ? "łączna strata" : "łączny zysk" },
+        { label: `Zobowiązania razem ${year}`, value: formatPln(debt), note: `${percent(revenue ? debt / revenue : null)} rocznych przychodów` },
         { label: "Szpitale ze stratą", value: percent(view.rows.length ? losers / view.rows.length : null), unit: "ze stratą", note: hospitals(losers) },
       ];
     })() : undefined}
