@@ -32,10 +32,15 @@ export interface DataCardProps {
    * Karta zajmuje cały wiersz (raport: jedna karta = jeden wiersz). Do 900 px tekst nad wykresem.
    */
   layout?: "stack" | "aside";
+  /**
+   * Tylko `aside`: wysokość karty wyznacza wykres, a kolumna tekstu jest do niej przycięta (np. lista obok mapy pokazuje
+   * tyle wierszy, ile się mieści — `useFitList`). Do 900 px (tekst nad wykresem) bez przycięcia.
+   */
+  fitText?: boolean;
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack" }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack", fitText = false }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const heading = <Heading id={id} className={styles.title}>{title}{help?.length ? <> <InfoTip ariaLabel={`Jak czytać: ${title}`} label={<HelpLines lines={help} />} /></> : null}</Heading>;
   const footer = estimate || source || (href && cta) ? <footer className={`${styles.footer} ${layout === "aside" ? styles.asideFooter : ""}`}>
@@ -44,7 +49,7 @@ export function DataCard({ id, kicker, title, lead, children, description, href,
     {href && cta ? <Link className={styles.link} href={href}>{cta} <PortalIcon name="arrow" size={16} /></Link> : null}
   </footer> : null;
   if (layout === "aside") return <article id={`${id}-karta`} className={`${styles.card} ${styles.aside}`} aria-labelledby={id}>
-    <div className={styles.asideText}>
+    <div className={`${styles.asideText} ${fitText ? styles.asideTextFit : ""}`}>
       <span className={styles.kicker}>{kicker}</span>
       {heading}
       {lead ? <p className={styles.lead}>{lead}</p> : null}

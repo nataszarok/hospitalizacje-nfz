@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bucketRows, costGrowth, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, filterHospitals, LIQUIDITY_BUCKETS,
-  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, liquidityDotRadius, lossesByLevel, median, previousYear, resultByYear, rowsForYear,
+  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, waterfallSteps, liquidityDotRadius, lossesByLevel, median, previousYear, resultByYear, rowsForYear,
   type FinanceField, type FinanceReportFile,
 } from "@/lib/financeReport";
 
@@ -138,5 +138,15 @@ describe("pomocnicze", () => {
     expect(count).toBe(6);
     expect(groups.map((g) => g.liquidity)).toEqual([1.75, 1, 0.5]);
     expect(groups[2].below1).toBe(1);
+  });
+});
+
+describe("waterfallSteps", () => {
+  it("kumuluje przyrosty od zera; reszta do razem jako osobny krok", () => {
+    const steps = waterfallSteps([{ key: "a", label: "A", delta: 6 }, { key: "b", label: "B", delta: 3 }, { key: "c", label: "C", delta: -1 }], 10);
+    expect(steps.map((s) => [s.key, s.from, s.to])).toEqual([["a", 0, 6], ["b", 6, 9], ["c", 9, 8], ["rest", 8, 10]]);
+  });
+  it("bez kroku reszty, gdy suma pozycji prawie równa się przyrostowi razem", () => {
+    expect(waterfallSteps([{ key: "a", label: "A", delta: 1000 }], 1003).map((s) => s.key)).toEqual(["a"]);
   });
 });

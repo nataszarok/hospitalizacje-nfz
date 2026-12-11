@@ -3,10 +3,11 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
+import { useElementWidth } from "@/lib/useElementWidth";
 import styles from "./FinanceReport.module.css";
 
 /** Dymek wykresu HTML: najechanie, fokus, dotknięcie (arkusz na telefonie). */
-function useHoverTip() {
+export function useHoverTip() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ key: string; anchor: Box } | null>(null);
   const bind = (key: string) => ({
@@ -55,38 +56,6 @@ export function FinanceBarRows({ rows, label }: { rows: FinanceBarRow[]; label: 
   </div>;
 }
 
-/** Część słupka 100% struktury kosztów. */
-export interface FinanceStackPart { key: string; label: string; value: number; color: string }
-
-/** Struktura w wierszach: słupek 100% z częściami; dymek części z udziałem i kwotą. */
-export function FinanceStackRows({ rows, format, label }: {
-  rows: { key: string; label: ReactNode; sub?: ReactNode; parts: FinanceStackPart[] }[];
-  format: (value: number) => string;
-  label: string;
-}) {
-  const { wrapRef, hover, close, bind } = useHoverTip();
-  const share = (value: number, parts: FinanceStackPart[]) => value / (parts.reduce((a, p) => a + p.value, 0) || 1);
-  const [rowKey, partKey] = hover?.key.split("|") ?? [];
-  const row = rows.find((r) => r.key === rowKey);
-  const part = row?.parts.find((p) => p.key === partKey);
-  return <div ref={wrapRef} className={styles.rows} role="list" aria-label={label}>
-    {rows.map((r) => {
-      const total = r.parts.reduce((a, p) => a + p.value, 0);
-      return <div key={r.key} role="listitem" className={styles.stackRow}>
-        <div className={styles.rowLabel}>{r.label}{r.sub ? <small>{r.sub}</small> : null}</div>
-        {total ? <div className={styles.stack}>
-          {r.parts.map((p) => p.value > 0 ? <span key={p.key} style={{ width: `${(p.value / total) * 100}%`, background: p.color }}
-            aria-label={`${p.label}: ${Math.round(share(p.value, r.parts) * 100)}%`} {...bind(`${r.key}|${p.key}`)} /> : null)}
-        </div> : <span className={styles.muted}>brak podziału kosztów</span>}
-      </div>;
-    })}
-    {hover && row && part ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close} sheetTitle={part.label}>
-      <TooltipHead title={part.label} context={row.label} />
-      <TooltipLines lines={[<>Udział w kosztach: <b>{percent(share(part.value, row.parts))}</b></>, <>Kwota: <b>{format(part.value)}</b></>]} />
-    </ChartTooltip> : null}
-  </div>;
-}
-
 /** Legenda: kolor + nazwa (w kolejności części). */
 export function FinanceLegend({ items }: { items: { label: string; color: string; ring?: boolean; size?: number }[] }) {
   return <ul className={styles.legend} aria-label="Legenda">
@@ -105,7 +74,9 @@ export function FinanceYearBars({ items, selected, format, label }: {
   format: (value: number) => string;
   label: string;
 }) {
-  const width = 700, top = 24, bottom = 40, height = 220;
+  // Szerokość w pikselach kontenera: podpisy mają ten sam rozmiar na komputerze i telefonie.
+  const { ref, width: measured } = useElementWidth();
+  const width = measured || 700, top = 24, bottom = 40, height = 220;
   const values = items.map((i) => i.value);
   const lo = Math.min(0, ...values), hi = Math.max(0, ...values);
   const span = hi - lo || 1;
@@ -113,7 +84,7 @@ export function FinanceYearBars({ items, selected, format, label }: {
   const min = lo < 0 ? lo - span * 0.22 : 0, max = hi + span * 0.14;
   const y = (v: number) => top + ((max - v) / (max - min)) * (height - top - bottom);
   const step = width / Math.max(items.length, 1), barWidth = Math.min(46, step * 0.5);
-  return <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label}: ${items.map((i) => `${i.year} — ${format(i.value)}`).join(", ")}`}>
+  return <div ref={ref}><svg className={styles.chart} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label}: ${items.map((i) => `${i.year} — ${format(i.value)}`).join(", ")}`}>
     {items.map((item, i) => {
       const x = i * step + (step - barWidth) / 2, y1 = y(Math.max(0, item.value)), y2 = y(Math.min(0, item.value));
       const on = item.year === selected;
@@ -125,7 +96,7 @@ export function FinanceYearBars({ items, selected, format, label }: {
       </g>;
     })}
     <line x1="0" x2={width} y1={y(0)} y2={y(0)} className={styles.baseline} />
-  </svg>;
+  </svg></div>;
 }
 
 export const percent = (value: number | null, digits = 0) => value === null || !Number.isFinite(value) ? "—"

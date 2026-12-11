@@ -9,19 +9,23 @@ import { formatCityName, formatPln } from "@/lib/formatters";
 import { hospitalHref } from "@/lib/portalLinks";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { percent, ratio } from "./FinanceCharts";
+import { useElementWidth } from "@/lib/useElementWidth";
 import styles from "./FinanceReport.module.css";
 
+/** Podziałka osi płynności: co podwojenie, od 0,125 do 8 (punkty poza nią są w zakresie osi, wartość pokazuje dymek). */
+export const LIQUIDITY_TICKS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
+/** Margines zakresu osi poza skrajnym punktem albo skrajną podziałką, w jednostkach log2 (ok. 1/6 podwojenia). */
+const AXIS_PAD = 0.15;
+
 /**
- * Zakres osi płynności (skala log2): od potęgi dwójki pod najniższą wartością do potęgi nad najwyższą, zawsze z 1 w środku
- * zakresu albo w nim — oś obejmuje wszystkie punkty, nic nie stoi na krawędzi. Podziałka co podwojenie.
+ * Zakres osi płynności (skala log2): podziałka zawsze 0,125–8, a zakres sięga dalej, gdy punkty leżą poza nią —
+ * z małym marginesem, tak że oś obejmuje wszystkie punkty.
  */
 export function liquidityAxis(values: number[]): { min: number; max: number; ticks: number[] } {
-  const positive = values.filter((v) => v > 0 && Number.isFinite(v));
-  const lo = Math.min(0, Math.floor(Math.log2(Math.min(...positive, 1))));
-  const hi = Math.max(0, Math.ceil(Math.log2(Math.max(...positive, 1))));
-  const ticks: number[] = [];
-  for (let e = lo; e <= hi; e += 1) ticks.push(2 ** e);
-  return { min: 2 ** lo, max: 2 ** hi, ticks };
+  const logs = values.filter((v) => v > 0 && Number.isFinite(v)).map(Math.log2);
+  const lo = Math.min(Math.log2(LIQUIDITY_TICKS[0]), ...logs) - AXIS_PAD;
+  const hi = Math.max(Math.log2(LIQUIDITY_TICKS.at(-1)!), ...logs) + AXIS_PAD;
+  return { min: 2 ** lo, max: 2 ** hi, ticks: LIQUIDITY_TICKS };
 }
 
 /** Podpis podziałki: liczba po polsku, do 3 cyfr znaczących (0,0625 → „0,063”). */
@@ -38,8 +42,11 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
   const points = rows.filter((r) => r.year.staffShare !== null && r.year.liquidity !== null && r.year.liquidity > 0);
   const [hover, setHover] = useState<{ row: FinanceRow; anchor: Box } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // Szerokość w pikselach kontenera: podpisy osi mają ten sam rozmiar na komputerze i telefonie.
+  const { ref: sizeRef, width: measured } = useElementWidth();
   if (!points.length) return <p className={styles.muted}>Brak szpitali z podziałem kosztów według rodzaju.</p>;
-  const width = 720, height = 380, left = 48, right = 16, top = 22, bottom = 46;
+  const width = measured || 720, narrow = width < 520;
+  const height = narrow ? 340 : 380, left = 44, right = 12, top = 22, bottom = 46;
   const shares = points.map((r) => r.year.staffShare!);
   const x0 = Math.max(0, Math.floor(Math.min(...shares) * 10) / 10), x1 = Math.min(1, Math.ceil(Math.max(...shares) * 10) / 10);
   const axis = liquidityAxis(points.map((r) => r.year.liquidity!));
@@ -47,13 +54,14 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
   const x = (v: number) => left + ((v - x0) / (x1 - x0 || 1)) * (width - left - right);
   const y = (v: number) => top + ((log(axis.max) - log(v)) / (log(axis.max) - log(axis.min))) * (height - top - bottom);
   const xTicks: number[] = [];
-  for (let v = x0; v <= x1 + 1e-9; v += 0.1) xTicks.push(Math.round(v * 10) / 10);
+  // Na wąskim ekranie podziałka co 20%, żeby podpisy się nie stykały.
+  for (let v = x0; v <= x1 + 1e-9; v += narrow ? 0.2 : 0.1) xTicks.push(Math.round(v * 10) / 10);
   const open = (row: FinanceRow) => {
     const href = row.hospital.regions[0] ? hospitalHref(row.hospital.regions[0], row.hospital.nip) : null;
     if (href) router.push(href);
   };
-  return <div ref={wrapRef} className={styles.scatterWrap} onMouseLeave={() => setHover(null)}>
-    <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Wykres: płynność bieżąca a udział kadry w kosztach, ${year} r.`}>
+  return <div ref={(node) => { wrapRef.current = node; sizeRef(node); }} className={styles.scatterWrap} onMouseLeave={() => setHover(null)}>
+    <svg className={styles.chart} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Wykres: płynność bieżąca a udział kadry w kosztach, ${year} r.`}>
       {axis.ticks.map((v) => <g key={v}>
         <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className={styles.grid} />
         <text x={left - 8} y={y(v) + 4} className={styles.axisLabelEnd}>{tickLabel(v)}</text>
@@ -64,7 +72,7 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
       </g>)}
       <line x1={left} x2={width - right} y1={y(1)} y2={y(1)} className={styles.reference} />
       <text x={left - 8} y={top - 9} className={styles.axisLabelEnd}>płynność</text>
-      <text x={(left + width - right) / 2} y={height - 6} className={styles.tick}>kadra w kosztach operacyjnych (wynagrodzenia, ubezpieczenia, usługi obce)</text>
+      <text x={(left + width - right) / 2} y={height - 6} className={styles.tick}>{narrow ? "kadra w kosztach operacyjnych" : "kadra w kosztach operacyjnych (wynagrodzenia, ubezpieczenia, usługi obce)"}</text>
       {points.map((row) => {
         const v = row.year.liquidity!;
         return <circle
@@ -88,7 +96,7 @@ export function FinanceScatter({ rows, year }: { rows: FinanceRow[]; year: strin
           onBlur={() => setHover(null)}
         />;
       })}
-      <text x={left + 6} y={y(1) - 6} className={styles.referenceLabel}>1 = aktywa obrotowe równe zobowiązaniom krótkoterminowym</text>
+      <text x={left + 6} y={y(1) - 6} className={styles.referenceLabel}>{narrow ? "1 = pokrycie zobowiązań bieżących" : "1 = aktywa obrotowe równe zobowiązaniom krótkoterminowym"}</text>
     </svg>
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef}>
       <TooltipHead title={hover.row.hospital.name} context={`${formatCityName(hover.row.hospital.city)} · ${hover.row.hospital.level}`} />

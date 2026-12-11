@@ -14,7 +14,10 @@
 .tableSection { scroll-margin-top: 92px; }
 .mapBlock { display: grid; gap: 8px; }
 /* Lista najniższej płynności w kolumnie tekstu karty mapy. */
-.lowest { margin-top: 12px; }
+.lowest { margin-top: 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Lista wypełnia resztę kolumny tekstu i jest przycięta (`useFitList`); na telefonie 10 wierszy. */
+.lowestList { flex: 1; min-height: 0; overflow: hidden; }
+@media (max-width: 900px) { .lowestList li:nth-child(n + 11) { display: none; } }
 .lowest h4 { margin: 0 0 6px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .08em; color: var(--color-text-tertiary); }
 @media (max-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; }
@@ -26,8 +29,7 @@
 
 /* Wiersze z paskami. */
 .rows { position: relative; display: grid; gap: 2px; }
-.row, .stackRow { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px; gap: 4px 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--color-border); font-size: var(--fs-base); outline: none; cursor: default; }
-.stackRow { grid-template-columns: minmax(110px, 30%) minmax(0, 1fr); }
+.row { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px; gap: 4px 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--color-border); font-size: var(--fs-base); outline: none; cursor: default; }
 .row:hover, .row:focus-visible { background: var(--color-background-muted); }
 .rowLabel { min-width: 0; line-height: 1.25; }
 .rowLabel small, .rowValue small { display: block; color: var(--color-text-tertiary); font-size: var(--fs-xs); }
@@ -36,9 +38,6 @@
 .rowCur { top: 0; height: 12px; min-width: 2px; }
 .rowPrev { top: 14px; height: 4px; background: var(--color-border-strong); }
 .rowValue { text-align: right; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
-.stack { display: flex; height: 18px; border-radius: var(--radius-badge); overflow: hidden; gap: 1px; background: var(--color-background); }
-.stack span { display: block; height: 100%; outline: none; cursor: default; }
-.stack span:hover, .stack span:focus-visible { box-shadow: inset 0 0 0 2px var(--color-text); }
 
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; font-size: var(--fs-sm); color: var(--color-text-secondary); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
@@ -71,4 +70,64 @@
 
 @media (max-width: 700px) {
   .row { grid-template-columns: minmax(90px, 36%) minmax(0, 1fr) 76px; }
+}
+
+/* Wykres hantlowy: pusta kropka = rok poprzedni, pełna = bieżący, łącznik = zmiana. */
+.dumbbellAxis { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px; gap: 0 12px; padding: 0 4px 4px; }
+.dumbbellTicks { position: relative; height: 16px; font-size: var(--fs-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.dumbbellTicks span { position: absolute; transform: translateX(-50%); }
+.dumbbellTrack { position: relative; height: 18px; }
+.dumbbellTrack i { position: absolute; top: 50%; }
+.dumbbellGrid { top: 0 !important; bottom: 0; width: 1px; height: 100%; background: var(--color-chart-grid); }
+.dumbbellLink { height: 3px; margin-top: -1.5px; background: var(--color-data-soft); border-radius: var(--radius-badge); }
+.dumbbellPrev, .dumbbellNow { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; }
+.dumbbellPrev { background: var(--color-surface); box-shadow: inset 0 0 0 2px var(--color-data-mid); }
+.dumbbellNow { background: var(--color-data); box-shadow: 0 0 0 2px var(--color-surface); }
+.legend i.dumbbellPrevKey { border-radius: 50%; background: var(--color-surface); box-shadow: inset 0 0 0 2px var(--color-data-mid); }
+.legend i.dumbbellNowKey { border-radius: 50%; background: var(--color-data); }
+
+/* Mapa drzewa: prostokąty w pikselach kontenera, odstęp 2 px w kolorze tła. */
+.treemapWrap { position: relative; }
+.treemap { position: relative; width: 100%; }
+.treemapCell { position: absolute; box-sizing: border-box; border: 1px solid var(--color-surface); padding: 8px 10px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; color: var(--color-text); outline: none; cursor: default; }
+.treemapCell:hover, .treemapCell:focus-visible { box-shadow: inset 0 0 0 2px var(--color-text); }
+.treemapCell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.treemapCell span { font-size: var(--fs-sm); line-height: 1.3; }
+.treemapCell small { font-size: var(--fs-xs); opacity: .85; }
+.treemapDark { color: #fff; }
+
+/* Wodospad: pasek od skumulowanej sumy; linia zera; wiersz „razem” oddzielony. */
+.waterfallBar { position: absolute; top: 3px; height: 12px; border-radius: var(--radius-badge); }
+.waterfallZero { position: absolute; top: -4px; bottom: -4px; width: 1.5px; background: var(--color-border-strong); }
+.waterfallTotal { border-top: 2px solid var(--color-border-strong); font-weight: var(--fw-semibold); }
+
+/* Wykres gofrowy: kratka = szpital, siatka zawija się do szerokości. */
+.waffleWrap { position: relative; }
+.waffle { display: grid; grid-template-columns: repeat(auto-fill, minmax(11px, 1fr)); gap: 2px; }
+.waffle i { display: block; aspect-ratio: 1; border-radius: var(--radius-badge); cursor: default; }
+.waffle i:hover { box-shadow: 0 0 0 2px var(--color-text); }
+.waffleLight { box-shadow: inset 0 0 0 1px var(--color-data-mid); }
+.waffleLegend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px 16px; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.waffleLegend li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 0 6px; align-items: center; }
+.waffleLegend i { width: 12px; height: 12px; border-radius: var(--radius-badge); grid-row: 1; grid-column: 1; }
+.waffleLegend span { grid-row: 1; grid-column: 2; }
+.waffleLegend b { grid-column: 2; font-size: var(--fs-lg); color: var(--color-text); font-variant-numeric: tabular-nums; }
+.waffleLegend small { grid-column: 2; color: var(--color-text-tertiary); }
+
+@media (max-width: 700px) {
+  .dumbbellAxis { grid-template-columns: minmax(90px, 36%) minmax(0, 1fr) 76px; }
+  .waffle { grid-template-columns: repeat(auto-fill, minmax(9px, 1fr)); gap: 1.5px; }
+}
+
+/*
+ * Telefon: wiersz w dwóch liniach — etykieta i wartość u góry, pasek na całą szerokość pod spodem. Dotyczy wszystkich
+ * wykresów wierszowych raportu (paski, hantle, wodospad); oś hantli bez pustych kolumn, równo z paskiem.
+ */
+@media (max-width: 560px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label value" "bar bar"; gap: 6px 12px; padding: 8px 4px; }
+  .rowLabel { grid-area: label; }
+  .rowValue { grid-area: value; }
+  .rowBar, .dumbbellTrack { grid-area: bar; }
+  .dumbbellAxis { grid-template-columns: minmax(0, 1fr); padding: 0 4px 2px; }
+  .dumbbellAxis > span { display: none; }
 }

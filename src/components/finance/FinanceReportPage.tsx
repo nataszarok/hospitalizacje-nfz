@@ -9,8 +9,8 @@ import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import {
-  bucketRows, costGrowth, costStructure, COST_PARTS, DEBT_BUCKETS, filterHospitals, LIQUIDITY_BUCKETS, liquidityByStaffShare,
-  lossesByLevel, median, previousYear, resultByYear, rowsForYear, total, type FinanceBucket, type FinanceReport, type FinanceRow,
+  bucketRows, costGrowth, costStructure, DEBT_BUCKETS, filterHospitals, LIQUIDITY_BUCKETS, liquidityByStaffShare,
+  lossesByLevel, median, previousYear, resultByYear, rowsForYear, total, waterfallSteps, type FinanceBucket, type FinanceReport, type FinanceRow,
 } from "@/lib/financeReport";
 import { DEFAULT_FINANCE_STATE, financeUrlSearch, readFinanceUrlState, type FinanceUrlState } from "@/lib/financeUrlState";
 import { formatPln } from "@/lib/formatters";
@@ -18,7 +18,11 @@ import { plural } from "@/lib/jgpDescription";
 import { loadFinanceReport } from "@/lib/staticData";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import summary from "@/components/summary/HospitalizationSummaryPage.module.css";
-import { FinanceBarRows, FinanceLegend, FinanceStackRows, FinanceYearBars, percent, ratio, signedPercent, type FinanceBarRow } from "./FinanceCharts";
+import { FinanceBarRows, FinanceYearBars, percent, ratio, signedPercent, type FinanceBarRow } from "./FinanceCharts";
+import { FinanceDumbbell } from "./FinanceDumbbell";
+import { FinanceTreemap } from "./FinanceTreemap";
+import { FinanceWaffle } from "./FinanceWaffle";
+import { FinanceWaterfall } from "./FinanceWaterfall";
 import { FinanceLiquidityMap, LowestLiquidityList } from "./FinanceLiquidityMap";
 import { FinanceScatter } from "./FinanceScatter";
 import { FinanceTable } from "./FinanceTable";
@@ -149,7 +153,6 @@ export function FinanceReportPage() {
   const staffAndServices = allStructure.total ? (allStructure.parts[0].value + allStructure.parts[1].value) / allStructure.total : null;
   const growth = prev ? costGrowth(view.list, year, prev) : null;
   const growthTop = growth?.parts[0];
-  const growthMax = Math.max(...(growth?.parts.map((p) => p.delta) ?? [1]), 1);
   const negativeEquity = rows.filter((r) => (r.year.values.fundusz_wlasny ?? 0) < 0).length;
   const debt = total(rows, (r) => r.year.debt);
   const below1 = rows.filter((r) => r.year.liquidity !== null && r.year.liquidity < 1).length;
@@ -187,7 +190,7 @@ export function FinanceReportPage() {
           <DataCard id="finanse-straty" {...card} kicker={`Wynik · ${year}`} title="Ile szpitali kończy rok ze stratą?"
             lead={<><strong>{percent(rows.length ? rows.filter((r) => (r.year.values.wynik_netto ?? 0) < 0).length / rows.length : null)}</strong> szpitali ma stratę netto w {year} r.</>}
             help={[
-              `Pasek: odsetek szpitali ze stratą w poziomie sieci. Cienki pasek pod spodem: ${prev ?? "rok poprzedni"}, te same szpitale (ze sprawozdaniami za oba lata).`,
+              `Wiersz: poziom sieci. Pełna kropka: odsetek szpitali ze stratą w ${year} r. Pusta kropka: ${prev ?? "rok poprzedni"}, te same szpitale (ze sprawozdaniami za oba lata).`,
               "Strata netto: pozycja „Zysk (strata) netto” rachunku zysków i strat poniżej zera.",
             ]}
             description={<>
@@ -195,9 +198,8 @@ export function FinanceReportPage() {
               {losersCount ? <p>Łączna strata {hospitals(losersCount)} ze stratą: <b>{formatPln(lossTotal)}</b>.</p> : null}
               {prevLossShare !== null ? <p>Rok wcześniej stratę miało {percent(prevLossShare)} tych samych szpitali. Odsetek wzrósł w {lossUp} z {withPrev.length} poziomów sieci.</p> : null}
             </>}>
-            <FinanceBarRows label="Odsetek szpitali ze stratą według poziomu sieci" rows={losses.map((l) => ({
-              key: l.level, label: l.level, sub: hospitals(l.count), value: l.share, previous: l.prevShare, color: CHART_COLORS.data,
-              valueText: percent(l.share), valueSub: l.prevShare === null ? undefined : `${prev}: ${percent(l.prevShare)}`,
+            <FinanceDumbbell label="Odsetek szpitali ze stratą według poziomu sieci" previousLabel={prev ?? "rok poprzedni"} currentLabel={year} rows={losses.map((l) => ({
+              key: l.level, label: l.level, sub: hospitals(l.count), value: l.share, previous: l.prevShare,
               tooltip: { title: `Szpitale ${l.level}`, context: `${year} r.`, lines: [<>Ze stratą: <b>{l.losses} z {l.count}</b></>, ...(l.prevShare === null ? [] : [<>{prev} r. (te same {l.prevCount}): {percent(l.prevShare)}</>])] },
             }))} />
           </DataCard>
@@ -227,10 +229,10 @@ export function FinanceReportPage() {
               <p>Wynagrodzenia i ubezpieczenia: <b>{percent(structureShare("staff"))}</b>. Usługi obce, w tym kontrakty lekarzy: <b>{percent(structureShare("uslugi_obce"))}</b>.</p>
               <p>Materiały i energia, w tym leki: <b>{percent(structureShare("materialy_energia"))}</b>. Amortyzacja: {percent(structureShare("amortyzacja"))}.</p>
               {staffByLevel.length > 1 ? <p>Największy udział kadry mają szpitale <b>{staffByLevel[0].level}</b> ({percent(staffByLevel[0].share)}), najmniejszy — {staffByLevel.at(-1)!.level} ({percent(staffByLevel.at(-1)!.share)}).</p> : null}
-              <p>Najedź na część paska, aby zobaczyć kwotę.</p>
+              <p>Pole prostokąta to kwota. Poziom sieci wybierz w filtrze po lewej.</p>
             </>}>
-            <FinanceStackRows label="Struktura kosztów według poziomu sieci" rows={structureRows} format={formatPln} />
-            <FinanceLegend items={COST_PARTS.map((p, i) => ({ label: p.label, color: COST_COLORS[i] }))} />
+            <FinanceTreemap label="Struktura kosztów operacyjnych" format={formatPln}
+              items={allStructure.parts.map((p, i) => ({ key: p.key, label: p.label, value: p.value, color: COST_COLORS[i], dark: i < 2 }))} />
           </DataCard>
           {growth && growthTop && prev ? <DataCard id="finanse-wzrost" {...card} kicker={`Koszty · ${prev}–${year}`} title="Które koszty rosły najbardziej?"
             lead={<><strong>{growth.costDelta > 0 ? "+" : ""}{formatPln(growth.costDelta)}</strong> kosztów operacyjnych w {year} wobec {prev} r. ({signedPercent(growth.costBefore ? growth.costDelta / growth.costBefore : null)}; przychody netto {signedPercent(growth.revenueChange)}).</>}
@@ -241,11 +243,9 @@ export function FinanceReportPage() {
               <p>Średnio na szpital: {growth.costDelta > 0 ? "+" : ""}{formatPln(growth.costDelta / growth.count)} kosztów w ciągu roku.</p>
               {growth.revenueChange !== null && growth.costBefore ? <p>Koszty rosły {growth.costDelta / growth.costBefore > growth.revenueChange ? "szybciej" : "wolniej"} niż przychody ze sprzedaży.</p> : null}
             </>}>
-            <FinanceBarRows label="Przyrost kosztów według rodzaju" rows={growth.parts.map((p) => ({
-              key: p.key, label: p.label, value: Math.max(0, p.delta) / growthMax, color: p === growthTop ? CHART_COLORS.dataStrong : CHART_COLORS.data,
-              valueText: `${p.delta > 0 ? "+" : ""}${formatPln(p.delta)}`, valueSub: `${signedPercent(p.change)} r/r`,
-              tooltip: { title: p.label, lines: [<>{prev} r.: {formatPln(p.before)}</>, <>{year} r.: {formatPln(p.now)}</>, <>Zmiana: <b>{p.delta > 0 ? "+" : ""}{formatPln(p.delta)}</b> ({signedPercent(p.change)})</>] },
-            }))} />
+            <FinanceWaterfall label="Przyrost kosztów według rodzaju" format={formatPln} total={growth.costDelta} totalLabel={`Koszty operacyjne razem, ${prev}→${year}`}
+              steps={waterfallSteps(growth.parts, growth.costDelta)}
+              details={Object.fromEntries(growth.parts.map((p) => [p.key, { before: p.before, now: p.now, change: p.change }]))} />
           </DataCard> : null}
         </section>
 
@@ -267,14 +267,14 @@ export function FinanceReportPage() {
           </DataCard>
           <DataCard id="finanse-plynnosc" {...card} kicker={`Płynność · ${year}`} title="Czy szpitale mają z czego płacić bieżące rachunki?"
             lead={<><strong>{hospitals(below1)}</strong> ma płynność bieżącą poniżej 1. Mediana: {ratio(median(rows.map((r) => d(r).liquidity)))}.</>}
-            help={["Płynność bieżąca: aktywa obrotowe podzielone przez zobowiązania krótkoterminowe.", "Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."]}
+            help={["Kratka: jeden szpital, od najniższej płynności. Kolor: przedział płynności, im ciemniej, tym gorzej.", "Płynność bieżąca: aktywa obrotowe podzielone przez zobowiązania krótkoterminowe.", "Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."]}
             description={<>
               <p>Poniżej 0,5: <b>{hospitals(liquidityBelowHalf)}</b>. Ich majątek obrotowy pokrywa mniej niż połowę zobowiązań bieżących.</p>
               <p>Luka płynności razem: {formatPln(liquidityGapTotal)}. O tyle zobowiązania krótkoterminowe przewyższają aktywa obrotowe.</p>
             </>}>
-            <FinanceBarRows label="Szpitale według płynności bieżącej" rows={bucketBarRows(rows, LIQUIDITY_BUCKETS, (r) => d(r).liquidity, ratio)} />
+            <FinanceWaffle label="Szpitale według płynności bieżącej" rows={rows} buckets={LIQUIDITY_BUCKETS} value={(r) => d(r).liquidity} format={ratio} />
           </DataCard>
-          <DataCard id="finanse-mapa" {...card} kicker={`Płynność · ${year}`} title="Gdzie są szpitale z problemem płynności?"
+          <DataCard id="finanse-mapa" {...card} fitText kicker={`Płynność · ${year}`} title="Gdzie są szpitale z problemem płynności?"
             lead={<>Im niższa płynność, tym <strong>większa i ciemniejsza</strong> kropka.</>}
             help={[
               "Kropka: szpital w mieście siedziby; sprawozdanie obejmuje wszystkie jego placówki.",

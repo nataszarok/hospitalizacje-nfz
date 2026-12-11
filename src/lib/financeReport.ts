@@ -208,6 +208,26 @@ export function costGrowth(hospitals: FinanceHospital[], year: string, prev: str
   return { count: group.length, parts, costNow, costBefore, costDelta: costNow - costBefore, revenueChange: ratioOrNull(revenue(year) - revenue(prev), revenue(prev)) };
 }
 
+/** Krok wykresu wodospadowego: przyrost pozycji od skumulowanej sumy `from` do `to`. */
+export interface WaterfallStep { key: string; label: string; delta: number; from: number; to: number }
+
+/**
+ * Wodospad przyrostu kosztów: kolejne pozycje (w podanej kolejności) dokładają swój przyrost do sumy od zera.
+ * Różnica między przyrostem kosztów operacyjnych razem a sumą pozycji (np. zmiana stanu produktów) idzie do kroku
+ * „Pozostałe zmiany”, gdy przekracza 0,5% przyrostu razem — wtedy ostatni krok kończy się dokładnie na `totalDelta`.
+ */
+export function waterfallSteps(parts: { key: string; label: string; delta: number }[], totalDelta: number): WaterfallStep[] {
+  const steps: WaterfallStep[] = [];
+  let sum = 0;
+  for (const part of parts) {
+    steps.push({ key: part.key, label: part.label, delta: part.delta, from: sum, to: sum + part.delta });
+    sum += part.delta;
+  }
+  const rest = totalDelta - sum;
+  if (Math.abs(rest) > 0.005 * Math.abs(totalDelta)) steps.push({ key: "rest", label: "Pozostałe zmiany kosztów operacyjnych", delta: rest, from: sum, to: totalDelta });
+  return steps;
+}
+
 /** Przedział wartości: od (włącznie) do (wyłącznie). `level`: stopień skali od 0 (najgorzej) do 4. */
 export interface FinanceBucket { from: number; to: number; label: string; level: number }
 
@@ -258,7 +278,8 @@ export function bucketRows(rows: FinanceRow[], buckets: FinanceBucket[], value: 
  * skala wypukła — przy dobrej płynności promień prawie się nie zmienia, przy najniższej rośnie najszybciej, więc wyróżniają
  * się szpitale najmniej płynne. Bez płynności — najmniejsza kropka.
  */
-export const LIQUIDITY_DOT_RADIUS = { min: 2.5, max: 15, best: 2, worst: 0.125, power: 2.5 } as const;
+// `min` 4: najmniejsza kropka (płynność 2 i więcej — wszystkie tej samej wielkości) nadal widoczna i łatwa do wskazania.
+export const LIQUIDITY_DOT_RADIUS = { min: 4, max: 16, best: 2, worst: 0.125, power: 2.5 } as const;
 export function liquidityDotRadius(liquidity: number | null): number {
   const { min, max, best, worst, power } = LIQUIDITY_DOT_RADIUS;
   if (liquidity === null || !Number.isFinite(liquidity)) return min;

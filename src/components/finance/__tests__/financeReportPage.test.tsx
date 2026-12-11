@@ -6,8 +6,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { FinanceReportPage } from "@/components/finance/FinanceReportPage";
 import { sortFinanceRows } from "@/components/finance/FinanceTable";
 import { liquidityAxis } from "@/components/finance/FinanceScatter";
+import { dumbbellDomain } from "@/components/finance/FinanceDumbbell";
+import { FinanceWaffle } from "@/components/finance/FinanceWaffle";
+import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { SEVERITY_COLORS } from "@/lib/chartPalette";
-import { decodeFinanceReport, FINANCE_FIELDS, liquidityDotRadius, rowsForYear, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
+import { decodeFinanceReport, FINANCE_FIELDS, LIQUIDITY_BUCKETS, liquidityDotRadius, rowsForYear, waterfallSteps, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
 import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap } from "@/lib/regions";
 
@@ -123,11 +126,43 @@ describe("sortFinanceRows", () => {
 });
 
 describe("liquidityAxis", () => {
-  it("obejmuje wszystkie punkty: od potęgi dwójki pod najniższą do potęgi nad najwyższą, podziałka co podwojenie", () => {
-    expect(liquidityAxis([0.08, 1.2, 11.2])).toEqual({ min: 0.0625, max: 16, ticks: [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16] });
+  it("podziałka zawsze 0,125–8; zakres z marginesem obejmuje punkty poza podziałką", () => {
+    const axis = liquidityAxis([0.08, 1.2, 11.2]);
+    expect(axis.ticks).toEqual([0.125, 0.25, 0.5, 1, 2, 4, 8]);
+    expect(axis.min).toBeLessThan(0.08);
+    expect(axis.min).toBeGreaterThan(0.0625);
+    expect(axis.max).toBeGreaterThan(11.2);
+    expect(axis.max).toBeLessThan(16);
   });
-  it("zawsze zawiera 1 (linia odniesienia)", () => {
-    expect(liquidityAxis([2.5, 3])).toEqual({ min: 1, max: 4, ticks: [1, 2, 4] });
-    expect(liquidityAxis([0.3, 0.6])).toEqual({ min: 0.25, max: 1, ticks: [0.25, 0.5, 1] });
+  it("bez punktów poza podziałką: zakres to podziałka z małym marginesem", () => {
+    const axis = liquidityAxis([0.3, 2]);
+    expect(axis.min).toBeCloseTo(0.125 / 2 ** 0.15);
+    expect(axis.max).toBeCloseTo(8 * 2 ** 0.15);
+  });
+});
+
+describe("dumbbellDomain", () => {
+  it("zakres z zapasem do pełnych 10%, w granicach 0–100%", () => {
+    expect(dumbbellDomain([0.22, 0.61])).toEqual([0.1, 0.7]);
+    expect(dumbbellDomain([0.02, 0.98])).toEqual([0, 1]);
+  });
+});
+
+describe("FinanceWaffle", () => {
+  it("kratka na szpital; legenda z liczbą szpitali", () => {
+    const rows = rowsForYear(decodeFinanceReport(file).hospitals, "2025");
+    const { container } = render(<FinanceWaffle label="Płynność" rows={rows} buckets={LIQUIDITY_BUCKETS} value={(r) => r.year.liquidity} format={String} />);
+    const cells = container.querySelectorAll("[data-cell]");
+    expect(cells).toHaveLength(rows.length);
+    const total = [...container.querySelectorAll("li b")].reduce((a, b) => a + Number(b.textContent), 0);
+    expect(total).toBe(rows.length);
+  });
+});
+
+describe("FinanceWaterfall", () => {
+  it("wiersz na pozycję i wiersz razem", () => {
+    const steps = waterfallSteps([{ key: "a", label: "Wynagrodzenia", delta: 6 }, { key: "b", label: "Leki", delta: -1 }], 5);
+    render(<FinanceWaterfall label="Przyrost" steps={steps} total={5} details={{}} format={(v) => `${v} zł`} totalLabel="Razem" />);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Wynagrodzenia+6 zł", "Leki-1 zł", "Razem+5 zł"]);
   });
 });

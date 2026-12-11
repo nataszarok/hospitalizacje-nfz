@@ -27,6 +27,9 @@
 .asideText { min-width: 0; }
 .asideText .description { margin-top: 4px; font-size: var(--fs-md); }
 .asideChart { justify-content: flex-start; }
+/* Tekst przycięty do wysokości wykresu: `contain: size` — kolumna nie wpływa na wysokość wiersza, a rozciąga się do niej. */
+.asideTextFit { contain: size; overflow: hidden; display: flex; flex-direction: column; }
+.asideTextFit > .description { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .asideFooter { grid-column: 1 / -1; }
-@media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } }
+@media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } .asideTextFit { contain: none; overflow: visible; } }
 @media (max-width: 550px) { .card { padding: 18px 16px 14px; } .link { margin-left: 0; } }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
@@ -17,8 +17,34 @@ import catalog from "@/components/hospitals/HospitalCatalog.module.css";
 import { FinanceLegend, ratio } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
-/** Szpitale z najniższą płynnością w liście obok mapy (lista wypełnia kolumnę tekstu karty, równo z mapą). */
-const SIDE_ROWS = 14;
+/**
+ * Najwięcej szpitali w liście obok mapy. Lista jest przycięta do wysokości mapy (`useFitList`): widać tyle całych wierszy,
+ * ile się mieści; na telefonie (lista pod tekstem, nad mapą) — 10 wierszy (CSS).
+ */
+const SIDE_ROWS = 30;
+
+/**
+ * Ukrywa (`visibility: hidden`) wiersze listy, które nie mieszczą się w całości w jej wysokości. Wiersze zostają w układzie,
+ * więc pomiar nie zmienia położenia pozostałych. Bez ResizeObserver (testy) — wszystkie wiersze widoczne.
+ */
+function useFitList() {
+  const ref = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const fit = () => {
+      const bottom = list.getBoundingClientRect().top + list.clientHeight;
+      for (const item of Array.from(list.children) as HTMLElement[]) {
+        item.style.visibility = item.getBoundingClientRect().bottom <= bottom + 1 ? "" : "hidden";
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(list);
+    fit();
+    return () => observer.disconnect();
+  });
+  return ref;
+}
 
 /** Legenda mapy: przykładowa płynność z każdego przedziału (od najgorszego). */
 const LIQUIDITY_LEGEND = [
@@ -114,9 +140,10 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
 /** Szpitale z najniższą płynnością (płynność poniżej 1), od najgorszego: lista obok mapy płynności. */
 export function LowestLiquidityList({ rows }: { rows: FinanceRow[] }) {
   const worst = useMemo(() => rows.filter((r) => r.year.liquidity !== null && r.year.liquidity < 1).sort((a, b) => a.year.liquidity! - b.year.liquidity!), [rows]);
+  const listRef = useFitList();
   return <aside className={`${catalog.mapSide} ${styles.lowest}`} aria-label="Najniższa płynność">
         <h4>Najniższa płynność</h4>
-        <ol className={catalog.mapList}>
+        <ol ref={listRef} className={`${catalog.mapList} ${styles.lowestList}`}>
           {worst.slice(0, SIDE_ROWS).map((r) => <li key={r.hospital.nip}>
             {r.hospital.regions[0]
               ? <HospitalLink owNfz={r.hospital.regions[0]} nip={r.hospital.nip} title={r.hospital.name}>{r.hospital.name}</HospitalLink>

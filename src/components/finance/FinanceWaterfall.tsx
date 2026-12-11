@@ -1,0 +1,57 @@
+"use client";
+
+import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { CHART_COLORS } from "@/lib/chartPalette";
+import type { WaterfallStep } from "@/lib/financeReport";
+import { useHoverTip, signedPercent } from "./FinanceCharts";
+import styles from "./FinanceReport.module.css";
+
+/**
+ * Wykres wodospadowy w wierszach: każdy rodzaj kosztów dokłada swój przyrost do sumy od zera; ostatni wiersz to przyrost
+ * razem (pełny pasek od zera). Spadek idzie w lewo, jaśniejszym błękitem. Największy krok granatem (jedno wyróżnienie).
+ * HTML, więc etykiety łamią się na telefonie.
+ */
+export function FinanceWaterfall({ steps, total, details, format, label, totalLabel }: {
+  steps: WaterfallStep[];
+  total: number;
+  /** Do dymka: wartości w obu latach i zmiana procentowa pozycji. */
+  details: Record<string, { before: number; now: number; change: number | null }>;
+  format: (value: number) => string;
+  label: string;
+  totalLabel: string;
+}) {
+  const { wrapRef, hover, close, bind } = useHoverTip();
+  const ends = [0, total, ...steps.flatMap((s) => [s.from, s.to])];
+  const lo = Math.min(...ends), hi = Math.max(...ends);
+  const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
+  const top = steps.reduce((a, s) => (s.delta > a.delta ? s : a), steps[0]);
+  const signed = (v: number) => `${v > 0 ? "+" : ""}${format(v)}`;
+  const row = (key: string, text: string, from: number, to: number, color: string, value: string, sub?: string) =>
+    <div key={key} role="listitem" className={styles.row} {...bind(key)}>
+      <div className={styles.rowLabel}>{text}</div>
+      <div className={styles.rowBar} aria-hidden>
+        <i className={styles.waterfallBar} style={{ left: `${pos(Math.min(from, to))}%`, width: `${Math.max(0.4, Math.abs(pos(to) - pos(from)))}%`, background: color }} />
+        <i className={styles.waterfallZero} style={{ left: `${pos(0)}%` }} />
+      </div>
+      <div className={styles.rowValue}>{value}{sub ? <small>{sub}</small> : null}</div>
+    </div>;
+  const active = steps.find((s) => s.key === hover?.key);
+  const detail = active ? details[active.key] : null;
+  return <div ref={wrapRef} className={styles.rows}>
+    <div role="list" aria-label={label}>
+      {steps.map((s) => row(s.key, s.label, s.from, s.to, s.delta < 0 ? CHART_COLORS.dataSoft : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data,
+        signed(s.delta), details[s.key]?.change != null ? `${signedPercent(details[s.key].change)} r/r` : undefined))}
+      <div className={styles.waterfallTotal}>{row("total", totalLabel, 0, total, CHART_COLORS.dataMid, signed(total))}</div>
+    </div>
+    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close}>
+      {active ? <>
+        <TooltipHead title={active.label} context={`Przyrost ${signed(active.delta)}`} />
+        <TooltipLines lines={detail ? [<>Wcześniej: {format(detail.before)}</>, <>Teraz: {format(detail.now)}</>, <>Zmiana: <b>{signedPercent(detail.change)}</b></>]
+          : ["Różnica między kosztami operacyjnymi razem a sumą kosztów według rodzaju (np. zmiana stanu produktów)."]} />
+      </> : <>
+        <TooltipHead title={totalLabel} />
+        <TooltipLines lines={[<>Przyrost razem: <b>{signed(total)}</b></>]} />
+      </>}
+    </ChartTooltip> : null}
+  </div>;
+}
