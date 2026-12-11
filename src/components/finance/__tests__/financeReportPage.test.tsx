@@ -7,7 +7,7 @@ import { FinanceReportPage } from "@/components/finance/FinanceReportPage";
 import { sortFinanceRows } from "@/components/finance/FinanceTable";
 import { liquidityAxis } from "@/components/finance/FinanceScatter";
 import { dumbbellDomain } from "@/components/finance/FinanceDumbbell";
-import { FinanceWaffle } from "@/components/finance/FinanceWaffle";
+import { FinanceWaffle, waffleColumns } from "@/components/finance/FinanceWaffle";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { SEVERITY_COLORS } from "@/lib/chartPalette";
 import { decodeFinanceReport, FINANCE_FIELDS, LIQUIDITY_BUCKETS, liquidityDotRadius, rowsForYear, waterfallSteps, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
@@ -156,6 +156,20 @@ describe("FinanceWaffle", () => {
     expect(cells).toHaveLength(rows.length);
     const total = [...container.querySelectorAll("li b")].reduce((a, b) => a + Number(b.textContent), 0);
     expect(total).toBe(rows.length);
+  });
+});
+
+describe("waffleColumns", () => {
+  it("siatka wypełnia zadaną wysokość, ostatni rząd możliwie pełny", () => {
+    const cols = waffleColumns(520, 676, 230);
+    expect(520 % cols).toBe(0);
+    const cell = (676 - 2 * (cols - 1)) / cols;
+    expect(Math.ceil(520 / cols) * (cell + 2)).toBeGreaterThan(200);
+    expect(Math.ceil(520 / cols) * (cell + 2)).toBeLessThan(270);
+  });
+  it("mała liczba szpitali: kratka nie większa niż 28 px", () => {
+    const cols = waffleColumns(27, 676, 230);
+    expect((676 - 2 * (cols - 1)) / cols).toBeLessThanOrEqual(28);
   });
 });
 
