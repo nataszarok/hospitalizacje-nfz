@@ -90,7 +90,7 @@ function useCardState(years: string[], hasStatement: boolean, hasContracts: bool
  * Karta szpitala `/szpitale/[nip]` w układzie karty grupy JGP. Zakładki: „Działalność” (hospitalizacje, grupy JGP),
  * „Struktura” (oddziały, budynki, poradnie, sposób zapłaty — `HospitalStructureTab`), „Finanse” (sprawozdanie finansowe z KRS —
  * `HospitalStatementTab`) i „Umowa NFZ” (szpitale sieci PSZ z umowami NFZ — `HospitalFinanceTab`);
- * „Porównanie” jest zapowiedziane. Wewnętrzny klucz pierwszej zakładki zostaje „przeglad” (adres bez parametru).
+ * „Porównanie” jest zapowiedziane. Szpital bez sprawozdania nie ma zakładki „Finanse”, bez umów NFZ — „Umowy NFZ”. Wewnętrzny klucz pierwszej zakładki zostaje „przeglad” (adres bez parametru).
  */
 export function HospitalCard({ data }: { data: HospitalPageData }) {
   // Rok karty tylko spośród lat z hospitalizacjami szpitala (np. świadczeniodawca, który przestał leczyć w 2022 r.);
@@ -109,7 +109,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
       <div className={tabs.tabs} role="tablist" aria-label="Zakładki karty">
         <button type="button" role="tab" id="tab-przeglad" aria-controls="panel-przeglad" aria-selected={state.tab === "przeglad"} onClick={() => write({ tab: "przeglad" })}>Działalność</button>
         <button type="button" role="tab" id="tab-struktura" aria-controls="panel-struktura" aria-selected={state.tab === "struktura"} onClick={() => write({ tab: "struktura" })}>Struktura</button>
-        {data.statement ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : soonTab("Finanse")}
+        {data.statement ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : null}
         {data.finance ? <button type="button" role="tab" id="tab-umowa" aria-controls="panel-umowa" aria-selected={state.tab === "umowa"} onClick={() => write({ tab: "umowa" })}>Umowa NFZ</button> : null}
         {soonTab("Porównanie")}
       </div>

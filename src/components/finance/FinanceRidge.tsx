@@ -154,29 +154,3 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
     </ChartTooltip> : null}
   </div>;
 }
-
-/** Wspólny zakres osi dla zestawu gór (wiersze jedna pod drugą): od 2. do 98. percentyla wszystkich wartości razem. */
-export function sharedRidgeDomain(values: number[], log = false): [number, number] {
-  const t = (v: number) => log ? Math.log2(Math.max(v, 1 / 64)) : v;
-  return ridgeDomain(values.map(t).sort((a, b) => a - b));
-}
-
-/** Wiersz zestawu gór: nazwa grupy, dopisek (np. liczba szpitali) i jej obiekty. */
-export interface RidgeSetRow { key: string; label: string; sub?: string; points: RidgePoint[]; median?: number | null; on?: boolean }
-
-/**
- * Zestaw gór jedna pod drugą (np. poziomy sieci): wspólna oś, nazwa grupy po lewej (na telefonie nad górą),
- * podpisy osi tylko pod ostatnią górą. Grupa `on` ma nazwę pogrubioną.
- */
-export function FinanceRidgeSet({ rows, label, valueLabel, format, tickFormat, log = false }: {
-  rows: RidgeSetRow[]; label: string; valueLabel: string; format: (value: number) => string; tickFormat?: (value: number) => string; log?: boolean;
-}) {
-  const domain = sharedRidgeDomain(rows.flatMap((r) => r.points.map((p) => p.value)), log);
-  return <ol className={styles.set} aria-label={label}>
-    {rows.map((row, i) => <li key={row.key} className={row.on ? styles.setOn : undefined}>
-      <span className={styles.setLabel}>{row.label}{row.sub ? <small>{row.sub}</small> : null}</span>
-      <FinanceRidge compact points={row.points} median={row.median} domain={domain} log={log} ticks={i === rows.length - 1}
-        label={`${row.label}: ${row.points.length} obiektów`} valueLabel={valueLabel} format={format} tickFormat={tickFormat} />
-    </li>)}
-  </ol>;
-}

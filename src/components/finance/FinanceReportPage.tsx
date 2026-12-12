@@ -22,7 +22,7 @@ import catalog from "@/components/jgp/JgpCatalog.module.css";
 import summary from "@/components/summary/HospitalizationSummaryPage.module.css";
 import { FinanceBarRows, FinanceYearBars, percent, ratio, signedPercent, type FinanceBarRow } from "./FinanceCharts";
 import { FinanceDumbbell } from "./FinanceDumbbell";
-import { FinanceRidgeSet } from "./FinanceRidge";
+import { FinanceRidge } from "./FinanceRidge";
 import { FinanceTreemap } from "./FinanceTreemap";
 import { FinanceWaffle } from "./FinanceWaffle";
 import { FinanceWaterfall } from "./FinanceWaterfall";
@@ -255,8 +255,8 @@ export function FinanceReportPage() {
             lead={<>W połowie szpitali kadra to od <strong>{percent(staffDist.stats.q1)}</strong> do <strong>{percent(staffDist.stats.q3)}</strong> kosztów operacyjnych. Mediana: {percent(staffDist.stats.median)}.</>}
             help={[
               `Udział w kosztach działalności operacyjnej: ${measure.long}. Przełącznik nad wykresem zmienia miarę.`,
-              "Góra: ile szpitali ma dany udział. Ciemniejszy pas: środkowa połowa szpitali. Linia kropkowana: mediana grupy. Kropka pod górą: jeden szpital.",
-              "Wspólna oś dla wszystkich gór, od 2. do 98. percentyla: szpitale skrajne stoją na końcach osi. Wysokość każdej góry liczona osobno.",
+              "Góra: ile szpitali ma dany udział. Ciemniejszy pas: środkowa połowa szpitali. Linia kropkowana: mediana. Kropka pod górą: jeden szpital.",
+              "Oś od 2. do 98. percentyla: szpitale skrajne stoją na końcach osi. Filtr poziomu po lewej zawęża wykres do jednego poziomu sieci.",
               `Szpitale z podziałem kosztów według rodzaju: ${hospitals(staffDist.points.length)} z ${rows.length}.`,
             ]}
             description={<>
@@ -270,11 +270,8 @@ export function FinanceReportPage() {
               <div className={base.segmented} role="group" aria-label="Miara kosztów kadry">
                 {STAFF_MEASURES.map((m, i) => <button key={m.key} type="button" aria-pressed={i === staffMeasure} onClick={() => setStaffMeasure(i)}>{m.label}</button>)}
               </div>
-              <FinanceRidgeSet label={`Udział kadry w kosztach operacyjnych według poziomu sieci, ${year}`} valueLabel="Kadra w kosztach" format={(v) => percent(v)}
-                rows={[
-                  ...(staffDist.groups.length > 1 ? [{ key: "all", label: "Wszystkie szpitale", sub: hospitals(staffDist.points.length), on: true, points: staffDist.points.map(({ row, value }) => ridgePoint(row, value)) }] : []),
-                  ...staffDist.groups.map((g) => ({ key: g.level, label: g.level, sub: hospitals(g.points.length), median: g.median, points: g.points.map(({ row, value }) => ridgePoint(row, value)) })),
-                ]} />
+              <FinanceRidge label={`Udział kadry w kosztach operacyjnych: ${hospitals(staffDist.points.length)}, ${year}`} valueLabel="Kadra w kosztach" format={(v) => percent(v)}
+                points={staffDist.points.map(({ row, value }) => ridgePoint(row, value))} />
             </div>
           </DataCard> : null}
           {growth && growthTop && prev ? <DataCard id="finanse-wzrost" {...card} kicker={`Koszty · ${prev}–${year}`} title="Które koszty rosły najbardziej?"

@@ -60,11 +60,12 @@ describe("Karta szpitala", () => {
     expect(screen.getByRole("link", { name: /^Porównanie z podobnymi szpitalami/ })).toHaveAttribute("href", "/szpitale/eksplorator?hospital=16%7C111&hv=c");
   });
 
-  it("zakładki „Działalność” (aktywna) i „Struktura”; pozostałe zapowiedziane i wyłączone", () => {
+  it("zakładki „Działalność” (aktywna) i „Struktura”; bez danych finansowych bez zakładek Finanse i Umowa NFZ", () => {
     render(<HospitalPage data={data} />);
     expect(screen.getByRole("tab", { name: "Działalność" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Struktura" })).not.toHaveAttribute("aria-disabled");
-    for (const name of [/Finanse/, /Porównanie/]) expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("tab", { name: /Porównanie/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Działalność", "Struktura", "Porównaniewkrótce"]);
     // „Czym dysponuje?” przeniesione do zakładki „Struktura”.
     expect(screen.queryByRole("heading", { name: /Czym dysponuje/ })).not.toBeInTheDocument();
   });
@@ -270,10 +271,10 @@ describe("Karta szpitala", () => {
     const finance = buildHospitalFinance(contractsFixture, paymentFixture, { nip: "111", years: [{ year: 2025, revenue: 200_000_000, net_result: 5_000_000, net_margin: null }] }, data.years)!;
     const withFinance = { ...data, finance };
 
-    it("bez danych umów: bez zakładki Umowa NFZ; Finanse i Porównanie zapowiedziane, bez zakładki Grupy JGP", () => {
+    it("bez danych umów i sprawozdania: bez zakładek Umowa NFZ i Finanse, bez zakładki Grupy JGP", () => {
       render(<HospitalPage data={data} />);
       expect(screen.queryByRole("tab", { name: /Umowa NFZ/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("tab", { name: /Finanse/ })).toHaveAttribute("aria-disabled", "true");
+      expect(screen.queryByRole("tab", { name: /Finanse/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("tab", { name: /Grupy JGP/ })).not.toBeInTheDocument();
     });
 
