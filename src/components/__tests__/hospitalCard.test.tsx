@@ -287,7 +287,7 @@ describe("Karta szpitala", () => {
       }
       // Umowy 2025: 170 mln zł, +97,7% r/r; umowy to 85% przychodów.
       expect(screen.getByText("Umowy z NFZ 2025").nextSibling).toHaveTextContent("170 mln zł");
-      expect(screen.getByText("Umowy z NFZ / przychody").nextSibling).toHaveTextContent("85%");
+      expect(screen.getByText("Umowy z NFZ / sprzedaż").nextSibling).toHaveTextContent("85%");
       fireEvent.click(screen.getByRole("tab", { name: "Działalność" }));
       expect(window.location.search).toBe("");
     });
@@ -352,11 +352,15 @@ describe("Karta szpitala", () => {
       for (const question of ["Czy szpital pokrywa koszty?", "Na co szpital wydaje pieniądze?", "Ile szpital jest winien?", "Jak wypada na tle innych szpitali?", "Skąd te liczby?"]) {
         expect(screen.getByRole("heading", { name: new RegExp(question.replace("?", "\\?")) })).toBeInTheDocument();
       }
-      // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie).
+      // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie); góra każdej miary z opisem szpitala i mediany.
       expect(await screen.findByText(/Na tle 3 szpitali sieci PSZ/)).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Marża netto: ten szpital 2,7%, mediana sieci −2,0%/ })).toBeInTheDocument();
+      // Struktura kosztów jako mapa prostokątów, przyrost kosztów jako wodospad.
+      expect(screen.getByRole("list", { name: "Struktura kosztów operacyjnych, 2025" })).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Przyrost kosztów według rodzaju, 2024–2025" })).toHaveTextContent("+25,0 mln zł");
     });
 
-    it("wynik, koszty i zobowiązania roku karty; rok bez sprawozdania — najnowszy rok z dopiskiem", () => {
+    it("wynik, koszty i zobowiązania roku karty; rok bez sprawozdania — brak danych i przyciski lat", () => {
       window.history.replaceState(null, "", "/szpitale/111?widok=finanse");
       const { unmount } = render(<HospitalPage data={withStatement} />);
       const result = screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ }).closest("section")!;
@@ -372,7 +376,11 @@ describe("Karta szpitala", () => {
       unmount();
       window.history.replaceState(null, "", "/szpitale/111?widok=finanse&rok=2023");
       render(<HospitalPage data={{ ...withStatement, years: ["2023", ...withStatement.years.slice(1)] }} />);
-      expect(screen.getByText(/Sprawozdanie za 2023 r\. nie jest w danych KRS/)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /Brak danych o finansach/ })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /Czy szpital pokrywa koszty/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Pokaż 2025" }));
+      expect(new URLSearchParams(window.location.search).get("rok")).toBeNull();
+      expect(screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ })).toBeInTheDocument();
     });
   });
 });

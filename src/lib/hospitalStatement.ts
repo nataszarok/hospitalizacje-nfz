@@ -70,9 +70,6 @@ export function hospitalStatement(file: StatementFile | null, nip: string): Hosp
   };
 }
 
-/** Rok zakładki: rok karty, gdy sprawozdanie go ma, inaczej najnowszy rok sprawozdania. */
-export const statementYear = (statement: HospitalStatement, cardYear: string) => statement.byYear[cardYear] ? cardYear : statement.years.at(-1)!;
-
 /** Pozycja wykresu: klucz, nazwa i wartość roku. */
 export interface StatementPart { key: string; label: string; get: (y: StatementYear) => number | null }
 

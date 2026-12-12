@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { waterfallSteps } from "@/lib/financeReport";
-import { COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, statementYear, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
-import { compareRows } from "@/components/hospitals/HospitalStatementTab";
+import { COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
+import { compareRows, niceTicks, ridgeDensity } from "@/components/hospitals/HospitalStatementTab";
 import { readCardTab } from "@/components/hospitals/HospitalCard";
 import { financeReportFixture, statementFileFixture } from "./fixtures/hospitalStatementFixture";
 
@@ -23,11 +23,6 @@ describe("sprawozdanie szpitala (zakładka Finanse)", () => {
     const read = hospitalStatement({ version: 1, fields, hospitals: { "111": [krs, variant, reordered, []] } }, "111")!;
     expect(read.byYear["2025"].all.wynik_netto).toBe(6_000_000);
     expect(read.byYear["2025"].all.rezerwy).toBeNull();
-  });
-
-  it("rok zakładki: rok karty, gdy jest w sprawozdaniu, inaczej najnowszy", () => {
-    expect(statementYear(statement, "2024")).toBe("2024");
-    expect(statementYear(statement, "2019")).toBe("2025");
   });
 
   it("wartości pochodne: zadłużenie aktywów z rezerwami, dni zobowiązań wobec dostawców", () => {
@@ -57,6 +52,30 @@ describe("sprawozdanie szpitala (zakładka Finanse)", () => {
     const staff = rows.find((r) => r.metric.key === "staffShare")!;
     // Kadra szpitala: (70 + 14 + 60) / 210 = 69% wobec 80% w innych szpitalach: niższy udział nie jest gorszy.
     expect(staff.worse).toBe(false);
+  });
+
+  it("góra rozkładu: wszystkie szpitale w przedziałach (skrajne w ostatnich), wygładzenie zachowuje sumę w środku", () => {
+    const d = ridgeDensity([0.5, 0.5, 0.5, -10, 10], 0, 1, 10);
+    expect(d).toHaveLength(10);
+    // Trzy szpitale w przedziale 5 (0,5) rozlane na sąsiednie: 3 × 6/16 w środku.
+    expect(d[5]).toBeCloseTo(18 / 16);
+    expect(d[4]).toBeCloseTo(12 / 16);
+    // Wartości poza zakresem w skrajnych przedziałach.
+    expect(d[0]).toBeGreaterThan(0);
+    expect(d[9]).toBeGreaterThan(0);
+  });
+
+  it("okrągła podziałka: krok 1, 2 albo 5 × 10^n w zakresie", () => {
+    expect(niceTicks(0.43, 0.91, 5)).toEqual([0.5, 0.6, 0.7, 0.8, 0.9]);
+    expect(niceTicks(-0.28, 0.17, 5)).toEqual([-0.2, -0.1, 0, 0.1]);
+    expect(niceTicks(3, 115, 3)).toEqual([50, 100]);
+  });
+
+  it("odsetek szpitali, od których ten szpital jest lepszy (w kierunku miary)", () => {
+    const rows = compareRows(financeReportFixture.hospitals, "111", "III stopnia", "2025", statement.byYear["2025"]);
+    // Marża 2,7% wyższa niż we wszystkich trzech innych szpitalach.
+    expect(rows.find((r) => r.metric.key === "margin")!.better).toBe(1);
+    expect(rows.find((r) => r.metric.key === "margin")!.points.map((p) => p.name)).toEqual(["Szpital 201", "Szpital 202", "Szpital 203"]);
   });
 
   it("wodospad wyniku: reszta do sumy pod własną nazwą", () => {

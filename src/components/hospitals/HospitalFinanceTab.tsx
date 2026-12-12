@@ -64,9 +64,13 @@ function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onY
   const last = totals.length - 1 - [...totals].reverse().findIndex((value) => value > 0);
   let jump = -1;
   for (let y = first + 1; y <= last; y++) if (jump < 0 || totals[y] - totals[y - 1] > totals[jump] - totals[jump - 1]) jump = y;
-  const revenue = finance.revenue[yearIndex];
-  const net = finance.net[yearIndex];
-  const reported = data.years.filter((_, y) => finance.revenue[y] !== null);
+  // Przychody ze sprzedaży i wynik: ze sprawozdania z KRS (zakładka „Finanse”), gdy jest za ten rok; inaczej z dawnego pliku wyników.
+  const revenues = statementRevenues(data, finance);
+  const revenue = revenues[yearIndex];
+  const statementYear = data.statement?.byYear[year] ?? null;
+  const net = statementYear ? statementYear.all.wynik_netto : finance.net[yearIndex];
+  const margin = statementYear ? statementYear.margin : revenue && net !== null ? net / revenue : null;
+  const reported = data.years.filter((_, y) => revenues[y] !== null);
   const previous = yearIndex > 0 ? totals[yearIndex - 1] : 0;
   const parts: StackPart[] = FINANCE_GROUPS.map((label, group) => ({
     key: String(group), label, fill: GROUP_FILLS[group], hatch: group === 2,
@@ -77,7 +81,8 @@ function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onY
       helpLabel="Skąd są kwoty umów" help={[
         ["Umowy z NFZ", "— plan umów z aneksami (API NFZ „Umowy”), w czterech grupach według sposobu zapłaty."],
         "Sieć szpitali (PSZ) działa od października 2017 r., dlatego w 2017 r. ryczałt jest mały.",
-        ["Przychody", "— sprawozdanie finansowe szpitala, gdy jest w danych."],
+        ["Przychody ze sprzedaży", "— sprawozdanie finansowe szpitala z KRS (te same liczby co w zakładce „Finanse”). Bez dotacji i przychodów finansowych, które są w przychodach ogółem."],
+        ["Wynik netto i marża", "— jak w zakładce „Finanse”: marża to wynik netto podzielony przez przychody ogółem."],
         "Kliknięcie słupka zmienia rok karty; szczegóły roku są w następnej sekcji.",
       ]} />
     {first >= 0 ? <p className={base.lead}>
@@ -85,26 +90,31 @@ function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onY
         ? <>Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} z <b>{formatPln(totals[first])}</b> do <b>{formatPln(totals[last])}</b> ({decimal(totals[last] / totals[first])}×).</>
         : <>Umowy z NFZ są tylko za {data.years[first]} r.: <b>{formatPln(totals[first])}</b>.</>}
       {jump > 0 ? <> Największy skok: {data.years[jump]} r. (+{formatPln(totals[jump] - totals[jump - 1])}).</> : null}
-      {revenue ? <> Umowy z NFZ to <b>{pct((total / revenue) * 100)}</b> przychodów szpitala w {year} r.</> : null}
+      {revenue ? <> Plan umów z NFZ to <b>{pct((total / revenue) * 100)}</b> przychodów ze sprzedaży w {year} r.</> : null}
     </p> : null}
     <BoxSet label="Kwoty roku" items={[
       { key: "plan", label: `Umowy z NFZ ${year}`, value: <b>{formatPln(total)}</b>, what: previous ? `${signedPct(((total - previous) / previous) * 100)} r/r` : "pierwszy rok w danych" },
       ...(revenue ? [
-        { key: "revenue", label: `Przychody ${year}`, value: <b>{formatPln(revenue)}</b>, what: "sprawozdanie finansowe" },
-        ...(net !== null ? [{ key: "net", label: `Wynik netto ${year}`, value: <b className={net >= 0 ? styles.positive : styles.negative}>{net >= 0 ? "+" : "−"}{formatPln(Math.abs(net))}</b>, what: `marża ${decimal((net / revenue) * 100)}%` }] : []),
-        { key: "share", label: "Umowy z NFZ / przychody", value: <b>{pct((total / revenue) * 100)}</b>, what: year },
+        { key: "revenue", label: `Przychody ze sprzedaży ${year}`, value: <b>{formatPln(revenue)}</b>, what: "sprawozdanie finansowe" },
+        ...(net !== null ? [{ key: "net", label: `Wynik netto ${year}`, value: <b className={net >= 0 ? styles.positive : styles.negative}>{net >= 0 ? "+" : "−"}{formatPln(Math.abs(net))}</b>, what: margin === null ? undefined : `marża ${decimal(margin * 100)}%` }] : []),
+        { key: "share", label: "Umowy z NFZ / sprzedaż", value: <b>{pct((total / revenue) * 100)}</b>, what: "plan umowy, nie wpływy" },
       ] : [{ key: "report", label: "Sprawozdanie finansowe", value: <b>—</b>, what: `brak za ${year} r.${reported.length ? `; jest za ${reported.join(", ")} r.` : ""}` }]),
     ]} />
     <YearStackBars
       years={data.years} parts={parts} selected={yearIndex} onYear={onYear} context={`Umowy z NFZ · ${data.name}`}
-      marker={reported.length ? { label: "Przychody (sprawozdanie)", values: finance.revenue } : undefined}
+      marker={reported.length ? { label: "Przychody ze sprzedaży (sprawozdanie)", values: revenues } : undefined}
       ariaLabel="Umowy z NFZ w latach według sposobu zapłaty; kliknięcie roku zmienia rok karty"
     />
     <ul className={base.legend} aria-label="Legenda">
       {FINANCE_GROUPS.map((label, group) => <li key={label}><span className={`${base.swatch} ${GROUP_SWATCH[group]}`} aria-hidden />{label}</li>)}
-      {reported.length ? <li><span className={`${base.swatch} ${styles.markerKey}`} aria-hidden />przychody ze sprawozdania</li> : null}
+      {reported.length ? <li><span className={`${base.swatch} ${styles.markerKey}`} aria-hidden />przychody ze sprzedaży (sprawozdanie)</li> : null}
     </ul>
   </section>;
+}
+
+/** Przychody ze sprzedaży w latach karty: sprawozdanie z KRS, a gdy go nie ma za rok — dawny plik wyników (`financial_results`). */
+export function statementRevenues(data: HospitalPageData, finance: HospitalFinance): (number | null)[] {
+  return data.years.map((year, y) => data.statement?.byYear[year]?.all.przychody_netto ?? finance.revenue[y]);
 }
 
 /** Różnica indeksów słowami: „o 20 pkt wolniej / szybciej niż średnia” albo „tak jak średnia”. */

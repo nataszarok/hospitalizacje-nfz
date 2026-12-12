@@ -1,13 +1,26 @@
 /* Zakładka „Finanse” karty szpitala (sprawozdanie z KRS). Wiersze wykresów: FinanceReport.module.css. */
-.yearNote { margin-top: 12px; }
+.chartPad { padding: 8px 12px 4px; }
+.yearButtons { margin: 4px 12px 12px; }
 
-/* Pasek kropek „na tle innych”: szpitale sieci (błękit, półprzezroczyste), mediana (kreska), ten szpital (sygnał). */
-.strip { width: 100%; height: 26px; margin-top: -4px; }
-.strip svg { display: block; }
-.stripAxis { stroke: var(--color-chart-grid); }
-.stripDot { fill: var(--color-data); fill-opacity: .22; }
-.stripMedian { stroke: var(--color-text); stroke-width: 2; }
-.stripOwn { fill: var(--color-signal); stroke: var(--color-surface); stroke-width: 2; }
+/* Góry rozkładów „na tle innych”: pole rozkładu (błękit), kreski szpitali, mediana (przerywana), ten szpital (sygnał). */
+.ridges { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; gap: 14px; }
+.ridges > li { min-width: 0; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 6px; }
+.ridgeHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--fs-base); }
+.ridgeName small, .ridgeValue small { display: block; font-size: var(--fs-xs); color: var(--color-text-tertiary); font-weight: var(--fw-regular); }
+.ridgeValue { text-align: right; font-variant-numeric: tabular-nums; }
+.ridgeWrap { position: relative; min-width: 0; }
+.ridge { display: block; width: 100%; height: 100px; cursor: crosshair; }
+.ridgeArea { fill: var(--color-data-faint); stroke: var(--color-data-mid); stroke-width: 1.5; }
+.ridgeBase { stroke: var(--color-border-strong); }
+.rug { stroke: var(--color-data-soft); stroke-width: 1; }
+.rugLevel { stroke: var(--color-data); }
+.rugOn { stroke: var(--color-text); stroke-width: 2; }
+.ridgeTick { font-size: var(--fs-xs); fill: var(--color-text-tertiary); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.ridgeMedian { stroke: var(--color-text-secondary); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.ridgeLabel { font-size: var(--fs-xs); fill: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.ridgeOwn { stroke: var(--color-signal); stroke-width: 2; }
+.ridgeOwnDot { fill: var(--color-signal); stroke: var(--color-surface); stroke-width: 2; }
+.ridgeOwnLabel { font-size: var(--fs-xs); font-weight: var(--fw-semibold); fill: var(--color-signal); }
 .own { color: var(--color-signal); }
 
 .sources { margin: 0; padding: 8px 12px 4px 30px; display: grid; gap: 6px; font-size: var(--fs-base); color: var(--color-text-secondary); }
