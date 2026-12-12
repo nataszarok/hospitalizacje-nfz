@@ -80,14 +80,6 @@
 /* Liczba ujemna (strata, ujemny fundusz) w boksach. */
 .negative { color: var(--color-deviation-up) !important; }
 
-/* Przejście do innej zakładki karty z tekstu boksu: wygląda jak link (DESIGN.md 7.0), działa jak przycisk zakładki. */
-.tabLink {
-  padding: 0; border: 0; background: none; font: inherit; color: var(--color-primary-hover); cursor: pointer;
-  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
-}
-.tabLink:hover, .tabLink:active { color: var(--color-primary-active); }
-.tabLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-
 .swatchStrong { background: var(--color-data-strong); }
 .swatchSoft { background: var(--color-data-soft); }
 
@@ -288,20 +280,6 @@
   font-size: var(--fs-md);
   line-height: 1.5;
 }
-
-.tabLink {
-  margin: 8px 12px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.tabLink:hover { text-decoration: underline; }
 
 /* Wartość na końcu linii indeksu: szpital pogrubiony, odniesienia drugorzędne. */
 .endLabel,

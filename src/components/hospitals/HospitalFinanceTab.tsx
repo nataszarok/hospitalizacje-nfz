@@ -47,16 +47,14 @@ const FULL_SHARE = 5;
  * Zakładka „Umowa NFZ” karty szpitala (`?widok=umowa`, docs/karta-szpitala.html): od ogółu do szczegółu — ile NFZ płaci w latach, za co płaci w roku karty,
  * ile grup JGP idzie przez ryczałt, jak NFZ płaci za oddziały i które sekcje JGP dają najwięcej pieniędzy.
  * Każda liczba stoi w jednym miejscu: przychody, wynik i marża są w zakładce „Finanse”; tu tylko udział umów NFZ w przychodach
- * ze sprzedaży (most między zakładkami, z linkiem). Kliknięcie słupka zmienia rok karty.
+ * ze sprzedaży. Kliknięcie słupka zmienia rok karty.
  */
-export function HospitalFinanceTab({ data, finance, yearIndex, onYear, onFinance }: {
+export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: {
   data: HospitalPageData; finance: HospitalFinance; yearIndex: number; onYear: (year: string) => void;
-  /** Przejście do zakładki „Finanse” (sprawozdanie); bez sprawozdania — brak. */
-  onFinance?: () => void;
 }) {
   return <>
     {finance.lumpIndex ? <LumpIndexSection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} /> : null}
-    <MoneySection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} onFinance={onFinance} />
+    <MoneySection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} />
     <PaySection data={data} finance={finance} yearIndex={yearIndex} />
     <LumpSection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} />
     <WardPaySection data={data} finance={finance} yearIndex={yearIndex} />
@@ -71,7 +69,7 @@ type SectionProps = { data: HospitalPageData; finance: HospitalFinance; yearInde
  * „Ile NFZ płaci szpitalowi?”: plan umów w latach według czterech grup i znacznik przychodów ze sprzedaży.
  * Boksy: umowy roku i ich udział w przychodach ze sprzedaży. Wynik i marża są w zakładce „Finanse” (link w boksie).
  */
-function MoneySection({ data, finance, yearIndex, onYear, onFinance }: SectionProps & { onYear: (year: string) => void; onFinance?: () => void }) {
+function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onYear: (year: string) => void }) {
   const totals = planTotals(finance);
   const year = data.years[yearIndex];
   const total = totals[yearIndex];
@@ -82,7 +80,6 @@ function MoneySection({ data, finance, yearIndex, onYear, onFinance }: SectionPr
   // Przychody ze sprzedaży: ze sprawozdania z KRS (zakładka „Finanse”), gdy jest za ten rok; inaczej z dawnego pliku wyników.
   const revenues = statementRevenues(data, finance);
   const revenue = revenues[yearIndex];
-  const inStatement = !!data.statement?.byYear[year];
   const reported = data.years.filter((_, y) => revenues[y] !== null);
   const previous = yearIndex > 0 ? totals[yearIndex - 1] : 0;
   const parts: StackPart[] = FINANCE_GROUPS.map((label, group) => ({
@@ -108,7 +105,7 @@ function MoneySection({ data, finance, yearIndex, onYear, onFinance }: SectionPr
     <BoxSet label="Kwoty roku" items={[
       { key: "plan", label: `Umowy z NFZ ${year}`, value: <b>{formatPln(total)}</b>, what: previous ? `${signedPct(((total - previous) / previous) * 100)} r/r` : "pierwszy rok w danych" },
       revenue ? { key: "share", label: "Umowy z NFZ / sprzedaż", value: <b>{pct((total / revenue) * 100)}</b>,
-        what: inStatement && onFinance ? <>z {formatPln(revenue)} sprzedaży · <button type="button" className={styles.tabLink} onClick={onFinance}>wynik w zakładce Finanse →</button></> : `z ${formatPln(revenue)} sprzedaży` }
+        what: `z ${formatPln(revenue)} sprzedaży` }
         : { key: "report", label: "Umowy z NFZ / sprzedaż", value: <b>—</b>, what: `brak sprawozdania za ${year} r.${reported.length ? `; jest za ${reported.join(", ")} r.` : ""}` },
     ]} />
     <YearStackBars

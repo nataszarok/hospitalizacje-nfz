@@ -9,6 +9,7 @@ import { FinanceBarRows, percent, ratio, signedPercent } from "@/components/fina
 import { FinanceRidge } from "@/components/finance/FinanceRidge";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
+import { FinanceYearBars } from "@/components/finance/FinanceYearBars";
 import { Skeleton } from "@/components/portal/Skeleton";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
@@ -18,7 +19,6 @@ import type { HospitalPageData } from "@/lib/hospitalPage";
 import {
   COMPARE_METRICS, COST_ITEMS, DEBT_ITEMS, itemChanges, type HospitalStatement, type StatementPart, type StatementYear,
 } from "@/lib/hospitalStatement";
-import { planTotals } from "@/lib/hospitalFinance";
 import { plural } from "@/lib/jgpDescription";
 import { hospitalHref } from "@/lib/portalLinks";
 import { loadFinanceReport } from "@/lib/staticData";
@@ -44,10 +44,8 @@ const yoy = (now: number | null, prev: number | null) => now !== null && prev ? 
  * porównanie z siecią PSZ i źródło. Rok = rok karty; rok bez sprawozdania pokazuje tylko informację o braku danych
  * i przyciski lat ze sprawozdaniem. Wzór: makieta `docs/karta-szpitala-finanse-rdf.html`.
  */
-export function HospitalStatementTab({ data, statement, yearIndex, onYear, onContract }: {
+export function HospitalStatementTab({ data, statement, yearIndex, onYear }: {
   data: HospitalPageData; statement: HospitalStatement; yearIndex: number; onYear: (year: string) => void;
-  /** Przejście do zakładki „Umowa NFZ”; bez umów — brak. */
-  onContract?: () => void;
 }) {
   const year = data.years[yearIndex];
   const now = statement.byYear[year];
@@ -56,10 +54,8 @@ export function HospitalStatementTab({ data, statement, yearIndex, onYear, onCon
   const prev = prevYear ? statement.byYear[prevYear] : null;
   const shown = statement.years.filter((y) => y <= year).slice(-SHARE_YEARS);
   const props = { statement, year, now, prevYear, prev, shown };
-  // Most do zakładki „Umowa NFZ”: plan umów z NFZ roku (ta sama liczba co w pierwszym boksie tamtej zakładki).
-  const plan = data.finance ? planTotals(data.finance)[yearIndex] : 0;
   return <>
-    <ResultSection {...props} plan={plan} onContract={onContract} />
+    <ResultSection {...props} onYear={onYear} />
     <CostSection {...props} />
     <DebtSection {...props} />
     <CompareSection nip={data.nip} level={data.pszLevel} year={year} now={now} />
@@ -82,8 +78,8 @@ function NoStatement({ statement, year, onYear }: { statement: HospitalStatement
 
 type SectionProps = { statement: HospitalStatement; year: string; now: StatementYear; prevYear: string | null; prev: StatementYear | null; shown: string[] };
 
-/** „Czy szpital pokrywa koszty?”: boksy roku i wodospad od wyniku ze sprzedaży do wyniku netto. */
-function ResultSection({ year, now, prevYear, prev, plan, onContract }: SectionProps & { plan: number; onContract?: () => void }) {
+/** „Czy szpital pokrywa koszty?”: w jednym rzędzie przychody i koszty w latach (słupki) i wodospad od wyniku ze sprzedaży do wyniku netto. */
+function ResultSection({ statement, year, now, shown, onYear }: SectionProps & { onYear: (year: string) => void }) {
   const v = now.all;
   const net = v.wynik_netto;
   const sales = v.wynik_sprzedazy ?? (v.przychody_netto !== null && v.koszty_operacyjne !== null ? v.przychody_netto - v.koszty_operacyjne : null);
@@ -94,13 +90,23 @@ function ResultSection({ year, now, prevYear, prev, plan, onContract }: SectionP
     { key: "przychody_finansowe", label: "Przychody finansowe", delta: v.przychody_finansowe ?? 0 },
     { key: "koszty_finansowe", label: "Koszty finansowe (w tym odsetki)", delta: -(v.koszty_finansowe ?? 0) },
   ].filter((p) => p.delta !== 0);
+  // Ostatnie lata sprawozdań; gdy rok karty jest starszy — lata do roku karty.
+  const latest = statement.years.slice(-SHARE_YEARS);
+  const bars = (latest.includes(year) ? latest : shown).map((y) => {
+    const row = statement.byYear[y];
+    const salesRevenue = row.all.przychody_netto ?? 0, operating = row.all.koszty_operacyjne ?? 0;
+    return {
+      key: y, sales: salesRevenue, otherRevenue: (row.revenue ?? salesRevenue) - salesRevenue,
+      operatingCosts: operating, otherCosts: (row.costs ?? operating) - operating, net: row.all.wynik_netto, margin: row.margin,
+    };
+  });
   return <section className={tabs.sec} aria-labelledby="s-wynik-rdf">
     <SectionHead id="s-wynik-rdf" question="Czy szpital pokrywa koszty?" context={`Rachunek zysków i strat, ${year}`}
       helpLabel="Skąd są przychody i koszty" help={[
-        ["Przychody ogółem", "— przychody ze sprzedaży (głównie umowy z NFZ), pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i przychody finansowe."],
-        ["Umowy z NFZ (plan)", "— plan umów z aneksami z API NFZ; szczegóły w zakładce „Umowa NFZ”. Plan to nie wpływy, więc nie jest równy przychodom ze sprzedaży."],
-        ["Koszty ogółem", "— koszty działalności operacyjnej, pozostałe koszty operacyjne i koszty finansowe."],
-        ["Wykres", "— od wyniku ze sprzedaży do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
+        ["Przychody", "— przychody ze sprzedaży (głównie umowy z NFZ; ciemniej) oraz pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i finansowe (jaśniej)."],
+        ["Koszty", "— koszty działalności operacyjnej (ciemniej) oraz pozostałe koszty operacyjne i finansowe (jaśniej)."],
+        ["Nad słupkami", "— wynik netto i marża netto (wynik netto / przychody). Rok karty w pełnych kolorach; kliknij inny rok, żeby go wybrać."],
+        ["Skąd wynik netto?", "— od wyniku ze sprzedaży do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
         "Sprawozdanie dotyczy całego podmiotu (NIP): także poradni, ZOL i innych jednostek.",
       ]} />
     {net !== null && now.revenue ? <p className={base.lead}>
@@ -111,22 +117,17 @@ function ResultSection({ year, now, prevYear, prev, plan, onContract }: SectionP
         ? <> {sales < 0 ? `Na samej sprzedaży szpital traci ${formatPln(-sales)}. Wynik poprawiają pozostałe przychody operacyjne.` : `Sprzedaż daje ${formatPln(sales)} zysku. Wynik obniżają pozostałe koszty.`}</>
         : null}
     </p> : null}
-    <BoxSet label={`Wynik ${year}`} items={[
-      { key: "revenue", label: `Przychody ogółem ${year}`, value: <b>{now.revenue === null ? "—" : formatPln(now.revenue)}</b>, what: yoy(now.revenue, prev?.revenue ?? null) ?? "pierwszy rok w danych",
-        sub: [
-          ...(v.przychody_netto === null ? [] : [`w tym ze sprzedaży: ${formatPln(v.przychody_netto)}`]),
-          ...(plan > 0 ? [<>umowy z NFZ (plan): {formatPln(plan)}{onContract ? <> · <button type="button" className={fin.tabLink} onClick={onContract}>Umowa NFZ →</button></> : null}</>] : []),
-        ] },
-      { key: "costs", label: `Koszty ogółem ${year}`, value: <b>{now.costs === null ? "—" : formatPln(now.costs)}</b>, what: yoy(now.costs, prev?.costs ?? null) ?? "pierwszy rok w danych" },
-      { key: "net", label: `${net !== null && net < 0 ? "Strata" : "Zysk"} netto ${year}`, value: <b className={net !== null && net < 0 ? fin.negative : undefined}>{net === null ? "—" : signedPln(net)}</b>,
-        what: prev?.all.wynik_netto != null ? `${prevYear}: ${signedPln(prev.all.wynik_netto)}` : undefined },
-      { key: "margin", label: "Marża netto", value: <b>{percent(now.margin, 1)}</b>, what: "wynik netto / przychody" },
-    ]} />
-    {net !== null && parts.length ? <>
-      <h3 className={base.chartTitle}>Skąd wynik netto?</h3>
-      <FinanceWaterfall label={`Od wyniku ze sprzedaży do wyniku netto, ${year}`} format={formatPln} total={net} totalLabel={`Wynik netto ${year}`} totalVerb="Wynik netto"
-        steps={waterfallSteps(parts, net, "Podatek dochodowy i inne")} restNote="Podatek dochodowy i inne obowiązkowe obciążenia wyniku." />
-    </> : null}
+    <div className={styles.resultPair}>
+      <div>
+        <h3 className={base.chartTitle}>Przychody i koszty</h3>
+        <FinanceYearBars rows={bars} selected={year} onPick={onYear} format={formatPln} label={`Przychody i koszty w latach ${bars.map((b) => b.key).join(", ")}`} />
+      </div>
+      {net !== null && parts.length ? <div>
+        <h3 className={base.chartTitle}>Skąd wynik netto?</h3>
+        <FinanceWaterfall label={`Od wyniku ze sprzedaży do wyniku netto, ${year}`} format={formatPln} total={net} totalLabel={`Wynik netto ${year}`} totalVerb="Wynik netto"
+          steps={waterfallSteps(parts, net, "Podatek dochodowy i inne")} restNote="Podatek dochodowy i inne obowiązkowe obciążenia wyniku." />
+      </div> : null}
+    </div>
   </section>;
 }
 

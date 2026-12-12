@@ -116,9 +116,9 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
       <CardYears years={activeYears} selected={state.year} onSelect={onYear} />
     </div>
     {state.tab === "finanse" && data.statement ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
-      <HospitalStatementTab data={data} statement={data.statement} yearIndex={yearIndex} onYear={onYear} onContract={data.finance ? () => write({ tab: "umowa" }) : undefined} />
+      <HospitalStatementTab data={data} statement={data.statement} yearIndex={yearIndex} onYear={onYear} />
     </div> : state.tab === "umowa" && data.finance ? <div role="tabpanel" id="panel-umowa" aria-labelledby="tab-umowa" className={tabs.panel}>
-      <HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} onFinance={data.statement ? () => write({ tab: "finanse" }) : undefined} />
+      <HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} />
     </div> : state.tab === "struktura" ? <div role="tabpanel" id="panel-struktura" aria-labelledby="tab-struktura" className={tabs.panel}>
       <HospitalStructureTab data={data} yearIndex={yearIndex} />
     </div> : <div role="tabpanel" id="panel-przeglad" aria-labelledby="tab-przeglad" className={tabs.panel}>

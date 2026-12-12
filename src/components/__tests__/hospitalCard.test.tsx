@@ -374,13 +374,12 @@ describe("Karta szpitala", () => {
       const result = screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ }).closest("section")!;
       expect(result).toHaveTextContent("Tak. Zysk netto: 6,0 mln zł");
       expect(result).toHaveTextContent("Na samej sprzedaży szpital traci 10,0 mln zł.");
-      expect(within(result).getByText("Przychody ogółem 2025").nextSibling).toHaveTextContent("220 mln zł");
-      // Most do zakładki Umowa NFZ: plan umów roku i przejście; tam — udział w sprzedaży i powrót do Finansów.
-      expect(result).toHaveTextContent(/umowy z NFZ \(plan\): 170 mln zł/);
-      fireEvent.click(within(result).getByRole("button", { name: "Umowa NFZ →" }));
-      expect(new URLSearchParams(window.location.search).get("widok")).toBe("umowa");
-      fireEvent.click(screen.getByRole("button", { name: "wynik w zakładce Finanse →" }));
-      expect(new URLSearchParams(window.location.search).get("widok")).toBe("finanse");
+      // Słupki zamiast boksów: przychody i koszty w latach, wynik netto nad parą; rok karty bez przycisku, inny rok go wybiera.
+      const bars = within(result).getByRole("list", { name: /^Przychody i koszty w latach/ });
+      expect(within(bars).getByLabelText("Przychody: 220 mln zł")).toBeInTheDocument();
+      expect(within(result).queryByText(/Przychody ogółem/)).not.toBeInTheDocument();
+      // Bez przejść między zakładkami Finanse i Umowa NFZ.
+      expect(screen.queryByRole("button", { name: /Umowa NFZ →|w zakładce Finanse/ })).not.toBeInTheDocument();
       expect(within(result).getByRole("list", { name: /Od wyniku ze sprzedaży do wyniku netto/ })).toHaveTextContent("Wynik netto 2025+6,0 mln zł");
       const costs = screen.getByRole("heading", { name: /Na co szpital wydaje pieniądze/ }).closest("section")!;
       expect(costs).toHaveTextContent("Od 2024 r. koszty operacyjne wzrosły o 25,0 mln zł (+13,5%). Najbardziej zmieniła się pozycja „wynagrodzenia”: +10,0 mln zł.");
