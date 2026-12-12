@@ -30,14 +30,15 @@ export interface FinanceRidgeProps {
   median?: number | null;
   /** Podpisy osi pod paskiem kropek. */
   ticks?: boolean;
-  /** Niższa góra bez wiersza podpisu wybranego obiektu (wiersz zestawu gór). */
-  compact?: boolean;
+  /** Wysokość: `compact` — niska góra bez podpisu wybranego obiektu; `tall` — duży wykres na całą kartę (szerszy pasek kropek). */
+  size?: "compact" | "full" | "tall";
 }
 
 /** Wymiary w pikselach: wiersz podpisu szpitala, góra, pasek kropek, podpisy osi. */
 const SIZE = {
   full: { top: 38, base: 92, strip: 16, label: 30 },
   compact: { top: 16, base: 60, strip: 14, label: 11 },
+  tall: { top: 34, base: 230, strip: 52, label: 26 },
 } as const;
 const PAD = 10;
 const DOT = 2.3;
@@ -51,12 +52,13 @@ const CHAR = 6.3;
  * Najechanie pokazuje najbliższy obiekt w dymku; kliknięcie albo dotknięcie przypina dymek z linkiem do karty (gdy jest `href`).
  * Zakres osi: od 2. do 98. percentyla (skrajne obiekty stoją na końcach osi), chyba że podano wspólny `domain`.
  */
-export function FinanceRidge({ points, label, valueLabel, format, tickFormat = format, log = false, domain, own = null, median, ticks = true, compact = false }: FinanceRidgeProps) {
+export function FinanceRidge({ points, label, valueLabel, format, tickFormat = format, log = false, domain, own = null, median, ticks = true, size: variant = "full" }: FinanceRidgeProps) {
   const { ref, width } = useElementWidth();
   const wrapRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
   const [hover, setHover] = useState<{ point: RidgePoint; anchor: Box; pinned: boolean } | null>(null);
-  const size = SIZE[compact ? "compact" : "full"];
+  const size = SIZE[variant];
+  const compact = variant === "compact";
   const w = width || 600;
   const stripTop = size.base + 4, stripBottom = stripTop + size.strip;
   const h = stripBottom + (ticks ? 16 : 4);

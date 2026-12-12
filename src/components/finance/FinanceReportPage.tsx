@@ -257,21 +257,21 @@ export function FinanceReportPage() {
               `Udział w kosztach działalności operacyjnej: ${measure.long}. Przełącznik nad wykresem zmienia miarę.`,
               "Góra: ile szpitali ma dany udział. Ciemniejszy pas: środkowa połowa szpitali. Linia kropkowana: mediana. Kropka pod górą: jeden szpital.",
               "Oś od 2. do 98. percentyla: szpitale skrajne stoją na końcach osi. Filtr poziomu po lewej zawęża wykres do jednego poziomu sieci.",
+              "Usługi obce to zwykle kontrakty lekarzy i pielęgniarek. Bez nich udział jest niższy i bardziej różny: część szpitali zatrudnia na etat, część na kontrakt.",
+              "Najedź na kropkę, żeby zobaczyć szpital. Kliknij, żeby przypiąć dymek z linkiem do karty szpitala.",
               `Szpitale z podziałem kosztów według rodzaju: ${hospitals(staffDist.points.length)} z ${rows.length}.`,
             ]}
             description={<>
               {staffTop.length > 1 ? <p>Najwyższa mediana: szpitale <b>{staffTop[0].level}</b> ({percent(staffTop[0].median)}). Najniższa: {staffTop.at(-1)!.level} ({percent(staffTop.at(-1)!.median)}).</p> : null}
               <p>Co najmniej 80% kosztów na kadrę: <b>{hospitals(staffDist.above)}</b>.</p>
-              {staffMeasure === 0 ? <p>Usługi obce to zwykle kontrakty lekarzy i pielęgniarek. Bez nich udział jest niższy i bardziej różny: część szpitali zatrudnia na etat, część na kontrakt.</p>
-                : <p>Bez usług obcych szpitale z dużą liczbą kontraktów mają niski udział, choć kadra kosztuje je tyle samo.</p>}
-              <p>Najedź na kropkę, żeby zobaczyć szpital. Kliknij, żeby przejść do jego karty.</p>
+              {staffMeasure === 1 ? <p>Bez usług obcych szpitale z dużą liczbą kontraktów mają niski udział, choć kadra kosztuje je tyle samo.</p> : null}
             </>}>
             <div className={styles.ridgeCard}>
               <div className={base.segmented} role="group" aria-label="Miara kosztów kadry">
                 {STAFF_MEASURES.map((m, i) => <button key={m.key} type="button" aria-pressed={i === staffMeasure} onClick={() => setStaffMeasure(i)}>{m.label}</button>)}
               </div>
               <FinanceRidge label={`Udział kadry w kosztach operacyjnych: ${hospitals(staffDist.points.length)}, ${year}`} valueLabel="Kadra w kosztach" format={(v) => percent(v)}
-                points={staffDist.points.map(({ row, value }) => ridgePoint(row, value))} />
+                size="tall" points={staffDist.points.map(({ row, value }) => ridgePoint(row, value))} />
             </div>
           </DataCard> : null}
           {growth && growthTop && prev ? <DataCard id="finanse-wzrost" {...card} kicker={`Koszty · ${prev}–${year}`} title="Które koszty rosły najbardziej?"
