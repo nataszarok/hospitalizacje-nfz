@@ -1,7 +1,7 @@
 """Hospital names and legal forms from registers (KRS, RDF), shared by the finance report and the RDF mockups.
 
 pretty(): a register name (CAPITALS, full legal forms) in the form used on the site; short_form(): SP ZOZ / spółka / instytut.
-Name and city corrections written by hand: scripts/rdf_makieta/nazwy.csv (krs, nazwa, miasto), read by name_fixes().
+Name and city corrections written by hand: scripts/rdf_nazwy.csv (krs, nazwa, miasto), read by name_fixes().
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import csv
 import re
 from pathlib import Path
 
-NAME_FIXES = Path(__file__).resolve().parent / "rdf_makieta" / "nazwy.csv"
+NAME_FIXES = Path(__file__).resolve().parent / "rdf_nazwy.csv"
 
 KEEP_UPPER = {"SP", "ZOZ", "SPZOZ", "ZZOZ", "SPZZOZ", "SPZPZOZ", "USK", "UM", "PUM", "WUM", "II", "III", "IV", "S.A.",
               "MSWIA", "SZPZOZ", "PCK", "EMC", "ICZ"}

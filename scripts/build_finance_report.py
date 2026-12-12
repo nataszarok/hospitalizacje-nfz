@@ -5,7 +5,7 @@
 Inputs:
   data/rdf/finanse_rdf.json       statements, one entity per NIP (local RDF pipeline: build_rdf_finance.py)
   data/rdf/szpitale_lista.csv     name, city and legal form of each entity (build_rdf_hospital_list.py)
-  scripts/rdf_makieta/nazwy.csv   names and cities corrected by hand (rdf_names.name_fixes)
+  scripts/rdf_nazwy.csv           names and cities corrected by hand (rdf_names.name_fixes)
   public/data/psz.json.gz         PSZ network: NIP and level (build_psz.py); the report covers only this network
   build-data/hospitals/index.json hospital cards: the report links a hospital to its card (build_hospital_index.py)
 
