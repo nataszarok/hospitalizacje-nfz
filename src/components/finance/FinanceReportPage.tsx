@@ -10,16 +10,19 @@ import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import {
   bucketRows, costGrowth, costStructure, DEBT_BUCKETS, filterHospitals, LIQUIDITY_BUCKETS, liquidityByStaffShare,
-  lossesByLevel, median, previousYear, resultByYear, rowsForYear, total, waterfallSteps, type FinanceBucket, type FinanceReport, type FinanceRow,
+  lossesByLevel, median, previousYear, resultByYear, rowsForYear, STAFF_MEASURES, staffDistribution, total, waterfallSteps, type FinanceBucket, type FinanceReport, type FinanceRow,
 } from "@/lib/financeReport";
 import { DEFAULT_FINANCE_STATE, financeUrlSearch, readFinanceUrlState, type FinanceUrlState } from "@/lib/financeUrlState";
-import { formatPln } from "@/lib/formatters";
+import { formatCityName, formatPln } from "@/lib/formatters";
 import { plural } from "@/lib/jgpDescription";
+import { hospitalHref } from "@/lib/portalLinks";
 import { loadFinanceReport } from "@/lib/staticData";
+import base from "@/components/jgp/JgpPage.module.css";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import summary from "@/components/summary/HospitalizationSummaryPage.module.css";
 import { FinanceBarRows, FinanceYearBars, percent, ratio, signedPercent, type FinanceBarRow } from "./FinanceCharts";
 import { FinanceDumbbell } from "./FinanceDumbbell";
+import { FinanceRidgeSet } from "./FinanceRidge";
 import { FinanceTreemap } from "./FinanceTreemap";
 import { FinanceWaffle } from "./FinanceWaffle";
 import { FinanceWaterfall } from "./FinanceWaterfall";
@@ -39,6 +42,7 @@ export const FINANCE_TOC = [
   { id: "finanse-straty-karta", label: "Szpitale ze stratą" },
   { id: "finanse-wynik-karta", label: "Wynik netto razem" },
   { id: "finanse-struktura-karta", label: "Struktura kosztów" },
+  { id: "finanse-kadra-rozklad-karta", label: "Koszty kadry w szpitalach" },
   { id: "finanse-wzrost-karta", label: "Wzrost kosztów" },
   { id: "finanse-zobowiazania-karta", label: "Zobowiązania" },
   { id: "finanse-plynnosc-karta", label: "Płynność" },
@@ -46,6 +50,12 @@ export const FINANCE_TOC = [
   { id: "finanse-kadra-karta", label: "Kadra a płynność" },
   { id: "szpitale", label: "Wszystkie szpitale" },
 ] as const;
+
+/** Szpital jako kropka na górze rozkładu: nazwa, miasto i poziom w dymku, link do karty. */
+function ridgePoint(row: FinanceRow, value: number) {
+  const h = row.hospital;
+  return { key: h.nip, name: h.name, value, context: `${formatCityName(h.city)} · ${h.level}`, href: h.regions[0] ? hospitalHref(h.regions[0], h.nip) : null };
+}
 
 /** Wiersze przedziałów (np. płynność): liczba szpitali i udział, w dymku najgorsze szpitale przedziału. */
 function bucketBarRows(rows: FinanceRow[], buckets: FinanceBucket[], value: (row: FinanceRow) => number | null, format: (v: number) => string): FinanceBarRow[] {
@@ -75,6 +85,7 @@ export function FinanceReportPage() {
   const [report, setReport] = useState<FinanceReport | null>(null);
   const [failed, setFailed] = useState(false);
   const [state, setState] = useState<FinanceUrlState>(DEFAULT_FINANCE_STATE);
+  const [staffMeasure, setStaffMeasure] = useState(0);
   useEffect(() => {
     let cancelled = false;
     loadFinanceReport().then((data) => {
@@ -178,6 +189,9 @@ export function FinanceReportPage() {
     const sum = r.parts.reduce((a, p) => a + p.value, 0);
     return { level: r.label, share: sum ? (r.parts[0].value + r.parts[1].value) / sum : 0 };
   }).sort((a, b) => b.share - a.share);
+  const measure = STAFF_MEASURES[staffMeasure];
+  const staffDist = staffDistribution(rows, view.level ? [view.level] : report.levels, measure);
+  const staffTop = [...staffDist.groups].sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
   const shortDebt = total(rows, (r) => r.year.values.zobowiazania_krotkoterminowe);
   const supplierDebt = total(rows, (r) => r.year.values.zobowiazania_dostawy_uslugi);
   const liquidityGapTotal = total(rows, (r) => r.year.liquidityGap);
@@ -237,6 +251,32 @@ export function FinanceReportPage() {
             <FinanceTreemap label="Struktura kosztów operacyjnych" format={formatPln}
               items={allStructure.parts.map((p, i) => ({ key: p.key, label: p.label, value: p.value, color: COST_COLORS[i], dark: i < 2 }))} />
           </DataCard>
+          {staffDist.stats ? <DataCard id="finanse-kadra-rozklad" {...card} kicker={`Koszty · ${year}`} title="Ile kosztuje kadra w poszczególnych szpitalach?"
+            lead={<>W połowie szpitali kadra to od <strong>{percent(staffDist.stats.q1)}</strong> do <strong>{percent(staffDist.stats.q3)}</strong> kosztów operacyjnych. Mediana: {percent(staffDist.stats.median)}.</>}
+            help={[
+              `Udział w kosztach działalności operacyjnej: ${measure.long}. Przełącznik nad wykresem zmienia miarę.`,
+              "Góra: ile szpitali ma dany udział. Ciemniejszy pas: środkowa połowa szpitali. Linia kropkowana: mediana grupy. Kropka pod górą: jeden szpital.",
+              "Wspólna oś dla wszystkich gór, od 2. do 98. percentyla: szpitale skrajne stoją na końcach osi. Wysokość każdej góry liczona osobno.",
+              `Szpitale z podziałem kosztów według rodzaju: ${hospitals(staffDist.points.length)} z ${rows.length}.`,
+            ]}
+            description={<>
+              {staffTop.length > 1 ? <p>Najwyższa mediana: szpitale <b>{staffTop[0].level}</b> ({percent(staffTop[0].median)}). Najniższa: {staffTop.at(-1)!.level} ({percent(staffTop.at(-1)!.median)}).</p> : null}
+              <p>Co najmniej 80% kosztów na kadrę: <b>{hospitals(staffDist.above)}</b>.</p>
+              {staffMeasure === 0 ? <p>Usługi obce to zwykle kontrakty lekarzy i pielęgniarek. Bez nich udział jest niższy i bardziej różny: część szpitali zatrudnia na etat, część na kontrakt.</p>
+                : <p>Bez usług obcych szpitale z dużą liczbą kontraktów mają niski udział, choć kadra kosztuje je tyle samo.</p>}
+              <p>Najedź na kropkę, żeby zobaczyć szpital. Kliknij, żeby przejść do jego karty.</p>
+            </>}>
+            <div className={styles.ridgeCard}>
+              <div className={base.segmented} role="group" aria-label="Miara kosztów kadry">
+                {STAFF_MEASURES.map((m, i) => <button key={m.key} type="button" aria-pressed={i === staffMeasure} onClick={() => setStaffMeasure(i)}>{m.label}</button>)}
+              </div>
+              <FinanceRidgeSet label={`Udział kadry w kosztach operacyjnych według poziomu sieci, ${year}`} valueLabel="Kadra w kosztach" format={(v) => percent(v)}
+                rows={[
+                  ...(staffDist.groups.length > 1 ? [{ key: "all", label: "Wszystkie szpitale", sub: hospitals(staffDist.points.length), on: true, points: staffDist.points.map(({ row, value }) => ridgePoint(row, value)) }] : []),
+                  ...staffDist.groups.map((g) => ({ key: g.level, label: g.level, sub: hospitals(g.points.length), median: g.median, points: g.points.map(({ row, value }) => ridgePoint(row, value)) })),
+                ]} />
+            </div>
+          </DataCard> : null}
           {growth && growthTop && prev ? <DataCard id="finanse-wzrost" {...card} kicker={`Koszty · ${prev}–${year}`} title="Które koszty rosły najbardziej?"
             lead={<><strong>{growth.costDelta > 0 ? "+" : ""}{formatPln(growth.costDelta)}</strong> kosztów operacyjnych w {year} wobec {prev} r. ({signedPercent(growth.costBefore ? growth.costDelta / growth.costBefore : null)}; przychody netto {signedPercent(growth.revenueChange)}).</>}
             help={[`${hospitals(growth.count)} ze sprawozdaniami za oba lata i z podziałem kosztów według rodzaju: obie sumy dotyczą tych samych szpitali.`]}

@@ -288,6 +288,13 @@ describe("Karta szpitala", () => {
       // Umowy 2025: 170 mln zł, +97,7% r/r; umowy to 85% przychodów.
       expect(screen.getByText("Umowy z NFZ 2025").nextSibling).toHaveTextContent("170 mln zł");
       expect(screen.getByText("Umowy z NFZ / sprzedaż").nextSibling).toHaveTextContent("85%");
+      // Wynik i marża tylko w zakładce Finanse: tu ich nie ma.
+      expect(screen.queryByText(/^Wynik netto/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Przychody ze sprzedaży/)).not.toBeInTheDocument();
+      // „Za co płaci NFZ?”: udziały grup w jednym zdaniu, opis sposobu zapłaty w wierszu grupy tabeli.
+      const pay = screen.getByRole("heading", { name: /Za co płaci NFZ/ }).closest("section")!;
+      expect(pay).toHaveTextContent(/Plan umowy na 2025 r\. według sposobu zapłaty: ryczałt/);
+      expect(within(pay).getByRole("button", { name: /Ryczałt sieci szpitali i dopłaty/ }).closest("td")).toHaveTextContent("więcej pobytów nie daje więcej pieniędzy w tym roku");
       fireEvent.click(screen.getByRole("tab", { name: "Działalność" }));
       expect(window.location.search).toBe("");
     });
@@ -313,7 +320,7 @@ describe("Karta szpitala", () => {
       const section = screen.getByRole("heading", { name: /Jak rósł ryczałt/ }).closest("section")!;
       // Pierwsza sekcja zakładki.
       expect(within(screen.getByRole("tabpanel")).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Jak rósł ryczałt?");
-      expect(section).toHaveTextContent("W 2025 r. ryczałt szpitala to 184 mln zł, czyli 196 (2024 = 100): wzrost o 96%.");
+      expect(section).toHaveTextContent("W 2025 r. indeks ryczałtu szpitala to 196 (2024 = 100): wzrost o 96%.");
       expect(section).toHaveTextContent("Średnia 63 szpitali PSZ III stopnia: 216, czyli ryczałt szpitala wzrósł o 20 pkt mniej niż średnia szpitali PSZ III stopnia.");
       const year = within(section).getByRole("button", { name: "2025: Ten szpital 196, Średnia szpitali PSZ III stopnia 216, Średnia sieci PSZ 229" });
       expect(year).toHaveAttribute("aria-pressed", "true");
@@ -367,6 +374,12 @@ describe("Karta szpitala", () => {
       expect(result).toHaveTextContent("Tak. Zysk netto: 6,0 mln zł");
       expect(result).toHaveTextContent("Na samej sprzedaży szpital traci 10,0 mln zł.");
       expect(within(result).getByText("Przychody ogółem 2025").nextSibling).toHaveTextContent("220 mln zł");
+      // Most do zakładki Umowa NFZ: plan umów roku i przejście; tam — udział w sprzedaży i powrót do Finansów.
+      expect(result).toHaveTextContent(/umowy z NFZ \(plan\): 170 mln zł/);
+      fireEvent.click(within(result).getByRole("button", { name: "Umowa NFZ →" }));
+      expect(new URLSearchParams(window.location.search).get("widok")).toBe("umowa");
+      fireEvent.click(screen.getByRole("button", { name: "wynik w zakładce Finanse →" }));
+      expect(new URLSearchParams(window.location.search).get("widok")).toBe("finanse");
       expect(within(result).getByRole("list", { name: /Od wyniku ze sprzedaży do wyniku netto/ })).toHaveTextContent("Wynik netto 2025+6,0 mln zł");
       const costs = screen.getByRole("heading", { name: /Na co szpital wydaje pieniądze/ }).closest("section")!;
       expect(costs).toHaveTextContent("Od 2024 r. koszty operacyjne wzrosły o 25,0 mln zł (+13,5%). Najbardziej zmieniła się pozycja „wynagrodzenia”: +10,0 mln zł.");

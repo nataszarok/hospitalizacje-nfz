@@ -308,3 +308,33 @@ export function liquidityByStaffShare(rows: FinanceRow[]) {
   });
   return { count: n, groups };
 }
+
+/** Miary kosztów kadry w rozkładzie szpitali: z usługami obcymi (kontrakty) albo same wynagrodzenia i składki. */
+export const STAFF_MEASURES = [
+  { key: "kadra", label: "Z kontraktami", long: "wynagrodzenia, składki i usługi obce (w tym kontrakty)", get: (y: FinanceYear) => y.staffShare },
+  { key: "etaty", label: "Bez kontraktów", long: "wynagrodzenia i składki (bez usług obcych)", get: (y: FinanceYear) => ratioOrNull(y.staff, y.values.koszty_operacyjne) },
+] as const;
+export type StaffMeasure = (typeof STAFF_MEASURES)[number];
+
+const sortedQuantile = (sorted: number[], q: number) => {
+  const i = (sorted.length - 1) * q, lo = Math.floor(i);
+  return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (i - lo);
+};
+
+/**
+ * Rozkład udziału kadry w kosztach operacyjnych: wszystkie szpitale (mediana, kwartyle, ile powyżej `high`)
+ * i grupy poziomu sieci w kolejności `levels` (bez pustych). Szpitale bez podziału kosztów według rodzaju pomija.
+ */
+export function staffDistribution(rows: FinanceRow[], levels: string[], measure: StaffMeasure, high = 0.8) {
+  const points = rows.flatMap((row) => {
+    const value = measure.get(row.year);
+    return value !== null && Number.isFinite(value) ? [{ row, value }] : [];
+  });
+  const sorted = points.map((p) => p.value).sort((a, b) => a - b);
+  const stats = sorted.length ? { median: sortedQuantile(sorted, 0.5), q1: sortedQuantile(sorted, 0.25), q3: sortedQuantile(sorted, 0.75) } : null;
+  const groups = levels.map((level) => {
+    const inLevel = points.filter((p) => p.row.hospital.level === level);
+    return { level, points: inLevel, median: median(inLevel.map((p) => p.value)) };
+  }).filter((g) => g.points.length);
+  return { points, stats, above: sorted.filter((v) => v >= high).length, groups };
+}

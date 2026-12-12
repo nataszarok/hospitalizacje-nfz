@@ -91,6 +91,18 @@ describe("FinanceReportPage", () => {
     expect(within(chart).getByText("3 szpitale")).toBeInTheDocument();
   });
 
+  it("góry kadry: wiersz wszystkich szpitali i poziomów, przełącznik miary zmienia medianę", async () => {
+    render(<FinanceReportPage />);
+    const set = await screen.findByRole("list", { name: /Udział kadry w kosztach operacyjnych według poziomu sieci/ });
+    // Wszystkie (3 szpitale), I stopnia (2), II stopnia (1); kadra z kontraktami: (45 + 9 + 20) / 100 = 74%.
+    expect(within(set).getAllByRole("listitem").map((li) => li.textContent?.split(/\d/)[0])).toEqual(["Wszystkie szpitale", "I stopnia", "II stopnia"]);
+    const card = set.closest("article")!;
+    expect(card).toHaveTextContent("Mediana: 74%");
+    fireEvent.click(within(card).getByRole("button", { name: "Bez kontraktów" }));
+    expect(within(card).getByRole("button", { name: "Bez kontraktów" })).toHaveAttribute("aria-pressed", "true");
+    expect(card).toHaveTextContent("Mediana: 54%");
+  });
+
   it("czyta stan z adresu przy wejściu", async () => {
     window.history.replaceState(null, "", "/finanse?poziom=1");
     render(<FinanceReportPage />);

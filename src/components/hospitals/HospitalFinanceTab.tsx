@@ -30,6 +30,13 @@ const lower = (text: string) => text.toLocaleLowerCase("pl-PL");
 /** Kolory czterech grup pozycji umowy: ryczałt (granat), za wykonanie z JGP (jasny błękit), bez JGP (kreskowanie), poza leczeniem szpitalnym (najjaśniejszy). */
 const GROUP_FILLS = [CHART_COLORS.dataStrong, CHART_COLORS.dataSoft, CHART_COLORS.dataSoft, CHART_COLORS.dataFaint];
 const GROUP_SWATCH = [styles.swatchStrong, styles.swatchSoft, styles.hatch, styles.faint];
+/** Jak NFZ płaci w grupie pozycji umowy (opis wiersza grupy w tabeli „Za co płaci NFZ?”). */
+const GROUP_HOW = [
+  "stała kwota za oddziały sieci, z dopłatami do wynagrodzeń; więcej pobytów nie daje więcej pieniędzy w tym roku",
+  "za każdy pobyt w zakresach wyjętych z ryczałtu; zaćma, endoprotezy, dzieci i onkologia bez limitu",
+  "za podanie leku, dobę SOR, cykl chemioterapii",
+  "poradnie, badania, dializy, psychiatria, opieka paliatywna i długoterminowa, rehabilitacja, transport",
+];
 /** Rozliczenia grup JGP: ryczałt (ciemny) i za wykonanie (jasny). */
 const PAY_PARTS = [{ key: "lump", label: "w zakresach ryczałtowych", fill: CHART_COLORS.dataStrong, dark: true }, { key: "paid", label: "za wykonanie", fill: CHART_COLORS.dataSoft }] as const;
 /** Kody JGP w rozwinięciu wiersza. */
@@ -39,12 +46,17 @@ const FULL_SHARE = 5;
 /**
  * Zakładka „Umowa NFZ” karty szpitala (`?widok=umowa`, docs/karta-szpitala.html): od ogółu do szczegółu — ile NFZ płaci w latach, za co płaci w roku karty,
  * ile grup JGP idzie przez ryczałt, jak NFZ płaci za oddziały i które sekcje JGP dają najwięcej pieniędzy.
- * Kliknięcie słupka zmienia rok karty.
+ * Każda liczba stoi w jednym miejscu: przychody, wynik i marża są w zakładce „Finanse”; tu tylko udział umów NFZ w przychodach
+ * ze sprzedaży (most między zakładkami, z linkiem). Kliknięcie słupka zmienia rok karty.
  */
-export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: { data: HospitalPageData; finance: HospitalFinance; yearIndex: number; onYear: (year: string) => void }) {
+export function HospitalFinanceTab({ data, finance, yearIndex, onYear, onFinance }: {
+  data: HospitalPageData; finance: HospitalFinance; yearIndex: number; onYear: (year: string) => void;
+  /** Przejście do zakładki „Finanse” (sprawozdanie); bez sprawozdania — brak. */
+  onFinance?: () => void;
+}) {
   return <>
     {finance.lumpIndex ? <LumpIndexSection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} /> : null}
-    <MoneySection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} />
+    <MoneySection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} onFinance={onFinance} />
     <PaySection data={data} finance={finance} yearIndex={yearIndex} />
     <LumpSection data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} />
     <WardPaySection data={data} finance={finance} yearIndex={yearIndex} />
@@ -55,8 +67,11 @@ export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: { data:
 
 type SectionProps = { data: HospitalPageData; finance: HospitalFinance; yearIndex: number };
 
-/** „Ile NFZ płaci szpitalowi?”: plan umów w latach według czterech dróg pieniędzy i przychody ze sprawozdania. */
-function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onYear: (year: string) => void }) {
+/**
+ * „Ile NFZ płaci szpitalowi?”: plan umów w latach według czterech grup i znacznik przychodów ze sprzedaży.
+ * Boksy: umowy roku i ich udział w przychodach ze sprzedaży. Wynik i marża są w zakładce „Finanse” (link w boksie).
+ */
+function MoneySection({ data, finance, yearIndex, onYear, onFinance }: SectionProps & { onYear: (year: string) => void; onFinance?: () => void }) {
   const totals = planTotals(finance);
   const year = data.years[yearIndex];
   const total = totals[yearIndex];
@@ -64,12 +79,10 @@ function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onY
   const last = totals.length - 1 - [...totals].reverse().findIndex((value) => value > 0);
   let jump = -1;
   for (let y = first + 1; y <= last; y++) if (jump < 0 || totals[y] - totals[y - 1] > totals[jump] - totals[jump - 1]) jump = y;
-  // Przychody ze sprzedaży i wynik: ze sprawozdania z KRS (zakładka „Finanse”), gdy jest za ten rok; inaczej z dawnego pliku wyników.
+  // Przychody ze sprzedaży: ze sprawozdania z KRS (zakładka „Finanse”), gdy jest za ten rok; inaczej z dawnego pliku wyników.
   const revenues = statementRevenues(data, finance);
   const revenue = revenues[yearIndex];
-  const statementYear = data.statement?.byYear[year] ?? null;
-  const net = statementYear ? statementYear.all.wynik_netto : finance.net[yearIndex];
-  const margin = statementYear ? statementYear.margin : revenue && net !== null ? net / revenue : null;
+  const inStatement = !!data.statement?.byYear[year];
   const reported = data.years.filter((_, y) => revenues[y] !== null);
   const previous = yearIndex > 0 ? totals[yearIndex - 1] : 0;
   const parts: StackPart[] = FINANCE_GROUPS.map((label, group) => ({
@@ -81,24 +94,22 @@ function MoneySection({ data, finance, yearIndex, onYear }: SectionProps & { onY
       helpLabel="Skąd są kwoty umów" help={[
         ["Umowy z NFZ", "— plan umów z aneksami (API NFZ „Umowy”), w czterech grupach według sposobu zapłaty."],
         "Sieć szpitali (PSZ) działa od października 2017 r., dlatego w 2017 r. ryczałt jest mały.",
-        ["Przychody ze sprzedaży", "— sprawozdanie finansowe szpitala z KRS (te same liczby co w zakładce „Finanse”). Bez dotacji i przychodów finansowych, które są w przychodach ogółem."],
-        ["Wynik netto i marża", "— jak w zakładce „Finanse”: marża to wynik netto podzielony przez przychody ogółem."],
+        ["Znacznik roku", "— przychody ze sprzedaży ze sprawozdania finansowego (te same liczby co w zakładce „Finanse”). Bez dotacji i przychodów finansowych."],
+        ["Umowy z NFZ / sprzedaż", "— plan umów podzielony przez przychody ze sprzedaży. Plan to nie wpływy: rozliczenie roku bywa wyższe albo niższe."],
+        "Wynik, koszty i zobowiązania szpitala: zakładka „Finanse”.",
         "Kliknięcie słupka zmienia rok karty; szczegóły roku są w następnej sekcji.",
       ]} />
     {first >= 0 ? <p className={base.lead}>
       {last > first
-        ? <>Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} z <b>{formatPln(totals[first])}</b> do <b>{formatPln(totals[last])}</b> ({decimal(totals[last] / totals[first])}×).</>
+        ? <>Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b> (z {formatPln(totals[first])} w {data.years[first]} r.).</>
         : <>Umowy z NFZ są tylko za {data.years[first]} r.: <b>{formatPln(totals[first])}</b>.</>}
       {jump > 0 ? <> Największy skok: {data.years[jump]} r. (+{formatPln(totals[jump] - totals[jump - 1])}).</> : null}
-      {revenue ? <> Plan umów z NFZ to <b>{pct((total / revenue) * 100)}</b> przychodów ze sprzedaży w {year} r.</> : null}
     </p> : null}
     <BoxSet label="Kwoty roku" items={[
       { key: "plan", label: `Umowy z NFZ ${year}`, value: <b>{formatPln(total)}</b>, what: previous ? `${signedPct(((total - previous) / previous) * 100)} r/r` : "pierwszy rok w danych" },
-      ...(revenue ? [
-        { key: "revenue", label: `Przychody ze sprzedaży ${year}`, value: <b>{formatPln(revenue)}</b>, what: "sprawozdanie finansowe" },
-        ...(net !== null ? [{ key: "net", label: `Wynik netto ${year}`, value: <b className={net >= 0 ? styles.positive : styles.negative}>{net >= 0 ? "+" : "−"}{formatPln(Math.abs(net))}</b>, what: margin === null ? undefined : `marża ${decimal(margin * 100)}%` }] : []),
-        { key: "share", label: "Umowy z NFZ / sprzedaż", value: <b>{pct((total / revenue) * 100)}</b>, what: "plan umowy, nie wpływy" },
-      ] : [{ key: "report", label: "Sprawozdanie finansowe", value: <b>—</b>, what: `brak za ${year} r.${reported.length ? `; jest za ${reported.join(", ")} r.` : ""}` }]),
+      revenue ? { key: "share", label: "Umowy z NFZ / sprzedaż", value: <b>{pct((total / revenue) * 100)}</b>,
+        what: inStatement && onFinance ? <>z {formatPln(revenue)} sprzedaży · <button type="button" className={styles.tabLink} onClick={onFinance}>wynik w zakładce Finanse →</button></> : `z ${formatPln(revenue)} sprzedaży` }
+        : { key: "report", label: "Umowy z NFZ / sprzedaż", value: <b>—</b>, what: `brak sprawozdania za ${year} r.${reported.length ? `; jest za ${reported.join(", ")} r.` : ""}` },
     ]} />
     <YearStackBars
       years={data.years} parts={parts} selected={yearIndex} onYear={onYear} context={`Umowy z NFZ · ${data.name}`}
@@ -163,7 +174,7 @@ function LumpIndexSection({ data, finance, yearIndex, onYear }: SectionProps & {
         "Spadek w 2021 r.: oddziały dziecięce wyjęte z ryczałtu (NFZ płaci za nie za każdy pobyt).",
       ]} />
     {own !== null && mean !== null && yearIndex > from ? <p className={base.lead}>
-      W {year} r. ryczałt szpitala to <b>{formatPln(index.ownValues[yearIndex])}</b>, czyli <b>{Math.round(own)}</b> ({index.baseYear} = 100): {own >= 100 ? "wzrost" : "spadek"} o {Math.abs(Math.round(own - 100))}%.
+      W {year} r. indeks ryczałtu szpitala to <b>{Math.round(own)}</b> ({index.baseYear} = 100): {own >= 100 ? "wzrost" : "spadek"} o {Math.abs(Math.round(own - 100))}%.
       Średnia {index.levelCount[yearIndex]} {index.levelCount[yearIndex] === 1 ? "szpitala" : "szpitali"} {levelName}: <b>{Math.round(mean)}</b>, czyli ryczałt szpitala wzrósł {paceText(own, mean, levelName)}.
       Cała sieć: {index.allMean[yearIndex] === null ? "—" : Math.round(index.allMean[yearIndex]!)}.
     </p> : <p className={base.lead}>Ryczałt liczymy od {index.baseYear} r., pierwszego pełnego roku sieci szpitali. Wybierz późniejszy rok, żeby zobaczyć zmianę.</p>}
@@ -194,15 +205,8 @@ function PaySection({ data, finance, yearIndex }: SectionProps) {
   const groups = useMemo(() => new Map((finance.years[yearIndex]?.groups ?? []).map(([bucket, chips, count]) => [bucket, { chips, count }])), [finance, yearIndex]);
   const scale = plnScale(finance.plan.map((values) => values[yearIndex]));
   const toggle = (set: Set<number>, value: number) => { const next = new Set(set); if (next.has(value)) next.delete(value); else next.add(value); return next; };
-  const way = (group: FinanceGroup, how: string, source: string, means: string) => <div className={styles.way}>
-    <div className={styles.wayHead}><span className={`${styles.wayNumber} ${GROUP_SWATCH[group]} ${group === 0 ? styles.dark : ""}`} aria-hidden>{group + 1}</span><b>{FINANCE_GROUPS[group]}</b></div>
-    <p className={styles.wayValue}>{formatPln(plan[group])}<small>plan umowy · {pct((plan[group] / total) * 100)}</small></p>
-    <p><b>Jak:</b> {how}</p>
-    <p><b>Dane:</b> {source}</p>
-    <p><b>Co to znaczy:</b> {means}</p>
-  </div>;
-  const notSettled = `rozliczenia grup JGP są od ${settledFrom} r.`;
   const settledCell = (group: FinanceGroup, value: number) => group >= 2 ? <span className={styles.na}>tylko plan</span> : !hasSettled ? <span className={styles.na}>od {settledFrom} r.</span> : value ? <b>{scale.format(value)}</b> : "—";
+  const shares = FINANCE_GROUPS.map((name, group) => ({ name, share: (plan[group] / total) * 100 })).filter((g) => g.share >= 0.5);
   return <section className={tabs.sec} aria-labelledby="s-za-co">
     <SectionHead id="s-za-co" question="Za co płaci NFZ?" context={`Pozycje umowy, ${year}`}
       helpLabel="Jak czytać pozycje umowy" help={[
@@ -213,12 +217,11 @@ function PaySection({ data, finance, yearIndex }: SectionProps) {
         "Pozycję umowy przypisujemy do grupy po kodzie produktu: ryczałt PSZ (03.0000.030.17), dopłaty (kody 999x), zakresy hospitalizacji (03.4xxx), programy lekowe, chemioterapia, SOR, poradnie (02.*), nocna opieka (01.*), rehabilitacja (05.*), transport (17.*).",
         "Rozliczone grupy JGP w zakresie bez osobnej kwoty w planie to wartość sprawozdana w ryczałcie, nie przelew.",
       ]} />
-    <div className={styles.ways}>
-      {way(0, "stała kwota za oddziały sieci, z dopłatami do wynagrodzeń.", hasSettled ? `grupy JGP wykazane w tych oddziałach: ${formatPln(settled[0])} (miara pracy, nie przelew).` : `${notSettled}.`, "więcej pobytów w tym roku nie daje więcej pieniędzy w tym roku.")}
-      {way(1, "za każdy pobyt w zakresach wyjętych z ryczałtu.", hasSettled && plan[1] ? `rozliczono ${formatPln(settled[1])}, czyli ${pct((settled[1] / plan[1]) * 100)} planu.` : `${notSettled}.`, "więcej pacjentów = więcej pieniędzy; zaćma, endoprotezy, dzieci i onkologia bez limitu.")}
-      {way(2, "za podanie leku, dobę SOR, cykl chemioterapii.", "tylko plan: zestawienie NFZ obejmuje wyłącznie grupy JGP.", "kwota zależy od liczby pacjentów w programach i na SOR.")}
-      {way(3, "osobne pozycje umowy za poradnie, badania, dializy, psychiatrię, opiekę paliatywną i długoterminową, rehabilitację, nocną opiekę, transport.", "tylko plan.", "nie dotyczy hospitalizacji rozliczanych grupami JGP.")}
-    </div>
+    <p className={base.lead}>
+      Plan umowy na {year} r. według sposobu zapłaty: {shares.map((g, i) => <Fragment key={g.name}>{i ? ", " : ""}{g.name.charAt(0).toLocaleLowerCase("pl-PL") + g.name.slice(1)} <b>{pct(g.share)}</b></Fragment>)}.
+      {hasSettled && plan[1] ? <> Za wykonanie NFZ rozliczył <b>{formatPln(settled[1])}</b>, czyli {pct((settled[1] / plan[1]) * 100)} planu tej grupy.</> : null}
+      {hasSettled && settled[0] ? <> W ryczałcie szpital wykazał grupy JGP za {formatPln(settled[0])}: to miara pracy, nie przelew.</> : null}
+    </p>
     <div className={`priority-table ${card.tableWrap}`}>
       <table className={`${base.table} sticky-head`}>
         <thead><tr>
@@ -243,7 +246,7 @@ function PaySection({ data, finance, yearIndex }: SectionProps) {
                   <button type="button" className={styles.rowButton} aria-expanded={open} onClick={() => setOpenGroups((set) => toggle(set, group))}>
                     <span className={styles.caret} aria-hidden>{open ? "▾" : "▸"}</span><span className={`${styles.groupSwatch} ${GROUP_SWATCH[group]}`} aria-hidden /><b>{name}</b>
                   </button>
-                  <span className={styles.small}>{rows.length} {plural(rows.length, "pozycja", "pozycje", "pozycji")}</span>
+                  <span className={styles.small}>{GROUP_HOW[group]} · {rows.length} {plural(rows.length, "pozycja", "pozycje", "pozycji")}</span>
                 </td>
                 <td className={base.num}><b>{scale.format(plan[group])}</b></td>
                 <td className={base.num}>{settledCell(group, settled[group])}</td>
@@ -353,7 +356,6 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
   const rows = useMemo(() => wardRows(finance, yearIndex), [finance, yearIndex]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const first = settledYears(finance)[0];
-  const total = rows.reduce((sum, row) => sum + row.lump + row.paid, 0);
   const scale = plnScale(rows.map((row) => row.lump + row.paid));
   const paidShare = (row: { lump: number; paid: number }) => (row.paid / (row.lump + row.paid || 1)) * 100;
   const lumpOnly = rows.filter((row) => paidShare(row) <= FULL_SHARE);
@@ -371,7 +373,7 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
       ]} />
     {!rows.length ? <NoSettlements year={year} from={first === undefined ? null : data.years[first]} /> : <>
       <p className={base.lead}>
-        W {year} r. grupy JGP z oddziałów to <b>{formatPln(total)}</b>. Co najmniej 95% w ryczałcie: <b>{lumpOnly.length}</b> {plural(lumpOnly.length, "oddział", "oddziały", "oddziałów")},
+        W {year} r. {rows.length} {plural(rows.length, "oddział rozlicza", "oddziały rozliczają", "oddziałów rozlicza")} grupy JGP. Co najmniej 95% w ryczałcie: <b>{lumpOnly.length}</b> {plural(lumpOnly.length, "oddział", "oddziały", "oddziałów")},
         co najmniej 95% za wykonanie: <b>{paidOnly.length}</b>, mieszane: <b>{mixed}</b>.
         {example ? <> Przykład: <b>{lower(example.name)}</b> — {payShareText(paidShare(example))}: z {formatPln(example.lump + example.paid)} grup JGP {formatPln(example.paid)} NFZ zapłacił osobno ({codesOf(true)}), a {formatPln(example.lump)} to grupy w ryczałcie ({codesOf(false)}).</> : null}
       </p>

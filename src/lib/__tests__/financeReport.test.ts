@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bucketRows, costGrowth, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, filterHospitals, LIQUIDITY_BUCKETS,
-  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, waterfallSteps, liquidityDotRadius, lossesByLevel, median, previousYear, resultByYear, rowsForYear,
+  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, STAFF_MEASURES, staffDistribution, waterfallSteps, liquidityDotRadius, lossesByLevel, median, previousYear, resultByYear, rowsForYear,
   type FinanceField, type FinanceReportFile,
 } from "@/lib/financeReport";
 
@@ -63,6 +63,18 @@ describe("zestawienia", () => {
     ["2", "B", "Y", 0, "spółka", [], { "2024": row({ ...base, wynik_netto: -1, wynagrodzenia: 30 }), "2025": row({ ...base, wynik_netto: 4 }) }, []],
     ["3", "C", "Z", 1, "SP ZOZ", [], { "2025": row({ ...base, wynagrodzenia: null }) }, []],
   ]));
+
+  it("rozkład kadry: z kontraktami i bez; szpital bez podziału kosztów pominięty; grupy poziomów bez pustych", () => {
+    const rows = rowsForYear(report.hospitals, "2025");
+    // A i B: (40 + 8 + 15) / 100 = 63%; C bez wynagrodzeń — poza rozkładem.
+    const withContracts = staffDistribution(rows, ["I stopnia", "II stopnia"], STAFF_MEASURES[0], 0.6);
+    expect(withContracts.points.map((p) => p.value)).toEqual([0.63, 0.63]);
+    expect(withContracts.stats).toEqual({ median: 0.63, q1: 0.63, q3: 0.63 });
+    expect(withContracts.above).toBe(2);
+    expect(withContracts.groups.map((g) => g.level)).toEqual(["I stopnia"]);
+    // Bez usług obcych: (40 + 8) / 100.
+    expect(staffDistribution(rows, ["I stopnia"], STAFF_MEASURES[1]).points.map((p) => p.value)).toEqual([0.48, 0.48]);
+  });
 
   it("filtruje według poziomu sieci", () => {
     expect(filterHospitals(report.hospitals, "I stopnia").map((h) => h.nip)).toEqual(["1", "2"]);

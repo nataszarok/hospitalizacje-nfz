@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { useEffect, useState } from "react";
 import { BoxSet } from "@/components/BoxSet";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { FinanceBarRows, percent, ratio, signedPercent } from "@/components/finance/FinanceCharts";
+import { FinanceRidge } from "@/components/finance/FinanceRidge";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { Skeleton } from "@/components/portal/Skeleton";
@@ -18,10 +18,10 @@ import type { HospitalPageData } from "@/lib/hospitalPage";
 import {
   COMPARE_METRICS, COST_ITEMS, DEBT_ITEMS, itemChanges, type HospitalStatement, type StatementPart, type StatementYear,
 } from "@/lib/hospitalStatement";
+import { planTotals } from "@/lib/hospitalFinance";
 import { plural } from "@/lib/jgpDescription";
+import { hospitalHref } from "@/lib/portalLinks";
 import { loadFinanceReport } from "@/lib/staticData";
-import type { Box } from "@/lib/tooltipPosition";
-import { useElementWidth } from "@/lib/useElementWidth";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
 import card from "./HospitalCard.module.css";
@@ -44,7 +44,11 @@ const yoy = (now: number | null, prev: number | null) => now !== null && prev ? 
  * porównanie z siecią PSZ i źródło. Rok = rok karty; rok bez sprawozdania pokazuje tylko informację o braku danych
  * i przyciski lat ze sprawozdaniem. Wzór: makieta `docs/karta-szpitala-finanse-rdf.html`.
  */
-export function HospitalStatementTab({ data, statement, yearIndex, onYear }: { data: HospitalPageData; statement: HospitalStatement; yearIndex: number; onYear: (year: string) => void }) {
+export function HospitalStatementTab({ data, statement, yearIndex, onYear, onContract }: {
+  data: HospitalPageData; statement: HospitalStatement; yearIndex: number; onYear: (year: string) => void;
+  /** Przejście do zakładki „Umowa NFZ”; bez umów — brak. */
+  onContract?: () => void;
+}) {
   const year = data.years[yearIndex];
   const now = statement.byYear[year];
   if (!now) return <NoStatement statement={statement} year={year} onYear={onYear} />;
@@ -52,8 +56,10 @@ export function HospitalStatementTab({ data, statement, yearIndex, onYear }: { d
   const prev = prevYear ? statement.byYear[prevYear] : null;
   const shown = statement.years.filter((y) => y <= year).slice(-SHARE_YEARS);
   const props = { statement, year, now, prevYear, prev, shown };
+  // Most do zakładki „Umowa NFZ”: plan umów z NFZ roku (ta sama liczba co w pierwszym boksie tamtej zakładki).
+  const plan = data.finance ? planTotals(data.finance)[yearIndex] : 0;
   return <>
-    <ResultSection {...props} />
+    <ResultSection {...props} plan={plan} onContract={onContract} />
     <CostSection {...props} />
     <DebtSection {...props} />
     <CompareSection nip={data.nip} level={data.pszLevel} year={year} now={now} />
@@ -77,7 +83,7 @@ function NoStatement({ statement, year, onYear }: { statement: HospitalStatement
 type SectionProps = { statement: HospitalStatement; year: string; now: StatementYear; prevYear: string | null; prev: StatementYear | null; shown: string[] };
 
 /** „Czy szpital pokrywa koszty?”: boksy roku i wodospad od wyniku ze sprzedaży do wyniku netto. */
-function ResultSection({ year, now, prevYear, prev }: SectionProps) {
+function ResultSection({ year, now, prevYear, prev, plan, onContract }: SectionProps & { plan: number; onContract?: () => void }) {
   const v = now.all;
   const net = v.wynik_netto;
   const sales = v.wynik_sprzedazy ?? (v.przychody_netto !== null && v.koszty_operacyjne !== null ? v.przychody_netto - v.koszty_operacyjne : null);
@@ -92,6 +98,7 @@ function ResultSection({ year, now, prevYear, prev }: SectionProps) {
     <SectionHead id="s-wynik-rdf" question="Czy szpital pokrywa koszty?" context={`Rachunek zysków i strat, ${year}`}
       helpLabel="Skąd są przychody i koszty" help={[
         ["Przychody ogółem", "— przychody ze sprzedaży (głównie umowy z NFZ), pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i przychody finansowe."],
+        ["Umowy z NFZ (plan)", "— plan umów z aneksami z API NFZ; szczegóły w zakładce „Umowa NFZ”. Plan to nie wpływy, więc nie jest równy przychodom ze sprzedaży."],
         ["Koszty ogółem", "— koszty działalności operacyjnej, pozostałe koszty operacyjne i koszty finansowe."],
         ["Wykres", "— od wyniku ze sprzedaży do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
         "Sprawozdanie dotyczy całego podmiotu (NIP): także poradni, ZOL i innych jednostek.",
@@ -106,7 +113,10 @@ function ResultSection({ year, now, prevYear, prev }: SectionProps) {
     </p> : null}
     <BoxSet label={`Wynik ${year}`} items={[
       { key: "revenue", label: `Przychody ogółem ${year}`, value: <b>{now.revenue === null ? "—" : formatPln(now.revenue)}</b>, what: yoy(now.revenue, prev?.revenue ?? null) ?? "pierwszy rok w danych",
-        sub: v.przychody_netto === null ? undefined : [`w tym ze sprzedaży: ${formatPln(v.przychody_netto)}`] },
+        sub: [
+          ...(v.przychody_netto === null ? [] : [`w tym ze sprzedaży: ${formatPln(v.przychody_netto)}`]),
+          ...(plan > 0 ? [<>umowy z NFZ (plan): {formatPln(plan)}{onContract ? <> · <button type="button" className={fin.tabLink} onClick={onContract}>Umowa NFZ →</button></> : null}</>] : []),
+        ] },
       { key: "costs", label: `Koszty ogółem ${year}`, value: <b>{now.costs === null ? "—" : formatPln(now.costs)}</b>, what: yoy(now.costs, prev?.costs ?? null) ?? "pierwszy rok w danych" },
       { key: "net", label: `${net !== null && net < 0 ? "Strata" : "Zysk"} netto ${year}`, value: <b className={net !== null && net < 0 ? fin.negative : undefined}>{net === null ? "—" : signedPln(net)}</b>,
         what: prev?.all.wynik_netto != null ? `${prevYear}: ${signedPln(prev.all.wynik_netto)}` : undefined },
@@ -250,15 +260,8 @@ const formatMetric = (metric: Metric, value: number | null) => value === null ||
   : metric.kind === "ratio" ? ratio(value) : metric.kind === "days" ? `${Math.round(value).toLocaleString("pl-PL")} dni`
   : percent(value, metric.key === "margin" ? 1 : 0);
 
-/** Kwantyl posortowanej listy (interpolacja liniowa). */
-function quantile(sorted: number[], q: number) {
-  if (!sorted.length) return 0;
-  const i = (sorted.length - 1) * q, lo = Math.floor(i);
-  return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (i - lo);
-}
-
-/** Szpital na wykresie porównania: nazwa, poziom sieci, wartość miary. */
-export interface ComparePoint { nip: string; name: string; level: string; value: number }
+/** Szpital na wykresie porównania: nazwa, poziom sieci, wartość miary, link do karty (gdy jest). */
+export interface ComparePoint { nip: string; name: string; level: string; value: number; href: string | null }
 
 /**
  * Miary „na tle innych”: szpitale sieci (bez tego szpitala), mediana sieci i poziomu, wartość szpitala,
@@ -269,7 +272,7 @@ export function compareRows(hospitals: FinanceReport["hospitals"], nip: string, 
   return COMPARE_METRICS.map((metric) => {
     const points: ComparePoint[] = others.flatMap((h) => {
       const value = metric.get(h.years[year]);
-      return value !== null && Number.isFinite(value) ? [{ nip: h.nip, name: h.name, level: h.level, value }] : [];
+      return value !== null && Number.isFinite(value) ? [{ nip: h.nip, name: h.name, level: h.level, value, href: h.regions[0] ? hospitalHref(h.regions[0], h.nip) : null }] : [];
     });
     const values = points.map((p) => p.value);
     const own = metric.get(now);
@@ -279,100 +282,6 @@ export function compareRows(hospitals: FinanceReport["hospitals"], nip: string, 
     const better = own === null || !values.length ? null : values.filter((v) => metric.higherIsWorse ? v > own : v < own).length / values.length;
     return { metric, points, values, own, median: med, levelMedian, worse, better };
   });
-}
-
-/** Wypukła góra rozkładu: histogram w `BINS` przedziałach, wygładzony jądrem [1, 4, 6, 4, 1]. Wartości poza zakresem idą do skrajnych przedziałów. */
-export function ridgeDensity(values: number[], lo: number, hi: number, bins = 40): number[] {
-  const counts = Array.from({ length: bins }, () => 0);
-  for (const v of values) counts[Math.min(bins - 1, Math.max(0, Math.floor(((v - lo) / (hi - lo || 1)) * bins)))] += 1;
-  const kernel = [1, 4, 6, 4, 1];
-  return counts.map((_, i) => kernel.reduce((a, k, j) => a + k * (counts[i + j - 2] ?? 0), 0) / 16);
-}
-
-/** Okrągłe wartości podziałki w zakresie [lo, hi] (krok 1, 2 albo 5 × 10^n), około `count` kresek. */
-export function niceTicks(lo: number, hi: number, count = 5): number[] {
-  const raw = (hi - lo) / count || 1;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= raw)!;
-  const out: number[] = [];
-  for (let k = Math.ceil(lo / step); k * step <= hi + 1e-12; k += 1) out.push(Number((k * step).toPrecision(12)));
-  return out;
-}
-
-/** Podziałka płynności (skala logarytmiczna). */
-const LOG_TICKS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
-
-/**
- * Góra jednej miary: rozkład szpitali sieci (pole), kreski szpitali pod górą (ciemniejsze — ten sam poziom sieci),
- * mediana (kreska przerywana z podpisem) i ten szpital (kolor sygnału, linia i podpis). Płynność w skali logarytmicznej.
- * Najechanie albo dotknięcie pokazuje najbliższy szpital w dymku.
- */
-function Ridge({ row, level, label }: { row: ReturnType<typeof compareRows>[number]; level: string | null; label: string }) {
-  const { metric, points, own, median: med } = row;
-  const log = metric.kind === "ratio";
-  const { ref, width } = useElementWidth();
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ point: ComparePoint; anchor: Box } | null>(null);
-  const w = width || 600, h = 100, pad = 10, top = 34, base = 74;
-  const t = (v: number) => log ? Math.log2(Math.max(v, 1 / 64)) : v;
-  const sorted = points.map((p) => t(p.value)).sort((a, b) => a - b);
-  const ends = [quantile(sorted, 0.02), quantile(sorted, 0.98), ...(own === null ? [] : [t(own)]), ...(med === null ? [] : [t(med)])];
-  const span = Math.max(...ends) - Math.min(...ends) || 1;
-  const lo = Math.min(...ends) - span * 0.04, hi = Math.max(...ends) + span * 0.04;
-  const x = (v: number) => pad + ((Math.min(hi, Math.max(lo, t(v))) - lo) / (hi - lo)) * (w - 2 * pad);
-  const density = ridgeDensity(sorted, lo, hi);
-  const peak = Math.max(...density, 1e-9);
-  const step = (w - 2 * pad) / density.length;
-  const area = `M${pad},${base} ${density.map((d, i) => `L${(pad + step * (i + 0.5)).toFixed(1)},${(base - (d / peak) * (base - top)).toFixed(1)}`).join(" ")} L${w - pad},${base} Z`;
-  const heightAt = (v: number) => {
-    const i = Math.min(density.length - 1, Math.max(0, Math.floor(((t(v) - lo) / (hi - lo)) * density.length)));
-    return base - (density[i] / peak) * (base - top);
-  };
-  const ticks = log ? LOG_TICKS.filter((v) => t(v) >= lo && t(v) <= hi) : niceTicks(lo, hi, w < 420 ? 3 : 5);
-  const pick = (clientX: number, svg: SVGSVGElement) => {
-    const rect = svg.getBoundingClientRect();
-    const scale = rect.width / w || 1;
-    const target = lo + (((clientX - rect.left) / scale - pad) / (w - 2 * pad)) * (hi - lo);
-    let best: ComparePoint | null = null;
-    for (const p of points) if (!best || Math.abs(t(p.value) - target) < Math.abs(t(best.value) - target)) best = p;
-    if (!best) return;
-    setHover({ point: best, anchor: { left: rect.left + x(best.value) * scale - 3, top: rect.top + base - 12, width: 6, height: 14 } });
-  };
-  const ownX = own === null ? null : x(own), medX = med === null ? null : x(med);
-  // Podpisy nad górą w dwóch liniach (szpital wyżej, mediana niżej), więc się nie nakładają.
-  // Podpis stoi na prawo od kreski, a gdy się tam nie mieści — na lewo (szerokość szacowana z liczby znaków).
-  const ownText = own === null ? "" : `ten szpital ${formatMetric(metric, own)}`;
-  const medText = med === null ? "" : `mediana ${formatMetric(metric, med)}`;
-  const leftOf = (at: number, text: string) => at + 6 + text.length * 6.4 > w;
-  const ownLeft = ownX !== null && leftOf(ownX, ownText);
-  // Mediana tuż na lewo od szpitala: podpis mediany na lewo, żeby nie przecinał linii szpitala (gdy się tam mieści).
-  const medWidth = medText.length * 6.4 + 6;
-  const medianLeft = medX !== null && (leftOf(medX, medText) || (ownX !== null && ownX > medX && ownX - medX < medWidth && medX - medWidth > 0));
-  return <div ref={wrapRef} className={styles.ridgeWrap}>
-    <div ref={ref}>
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className={styles.ridge} role="img" aria-label={label}
-        onMouseMove={(event) => pick(event.clientX, event.currentTarget)} onClick={(event) => pick(event.clientX, event.currentTarget)} onMouseLeave={() => setHover(null)}>
-        <path d={area} className={styles.ridgeArea} />
-        <line x1={pad} x2={w - pad} y1={base} y2={base} className={styles.ridgeBase} />
-        {points.map((p) => <line key={p.nip} x1={x(p.value)} x2={x(p.value)} y1={base + 3} y2={base + 11}
-          className={`${styles.rug} ${level && p.level === level ? styles.rugLevel : ""} ${hover?.point.nip === p.nip ? styles.rugOn : ""}`} />)}
-        {ticks.map((v) => <text key={v} x={x(v)} y={h - 2} className={styles.ridgeTick}>{metric.kind === "percent" ? percent(v) : formatMetric(metric, v)}</text>)}
-        {medX !== null ? <>
-          <line x1={medX} x2={medX} y1={18} y2={base} className={styles.ridgeMedian} />
-          <text x={medX + (medianLeft ? -4 : 4)} y={28} className={styles.ridgeLabel} textAnchor={medianLeft ? "end" : "start"}>{medText}</text>
-        </> : null}
-        {ownX !== null ? <>
-          <line x1={ownX} x2={ownX} y1={2} y2={base + 11} className={styles.ridgeOwn} />
-          <circle cx={ownX} cy={heightAt(own!)} r={5} className={styles.ridgeOwnDot} />
-          <text x={ownX + (ownLeft ? -6 : 6)} y={12} className={styles.ridgeOwnLabel} textAnchor={ownLeft ? "end" : "start"}>{ownText}</text>
-        </> : null}
-      </svg>
-    </div>
-    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar" onClose={() => setHover(null)}>
-      <TooltipHead title={hover.point.name} context={hover.point.level ? `Sieć PSZ: ${hover.point.level}` : undefined} />
-      <TooltipLines lines={[<>{metric.label}: <b>{formatMetric(metric, hover.point.value)}</b></>]} />
-    </ChartTooltip> : null}
-  </div>;
 }
 
 /** „Jak wypada na tle innych szpitali?”: góry rozkładów miar w sieci PSZ (dane raportu `/finanse`, pobiera przeglądarka). */
@@ -390,9 +299,9 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
   return <section className={tabs.sec} aria-labelledby="s-tlo-rdf">
     <SectionHead id="s-tlo-rdf" question="Jak wypada na tle innych szpitali?" context={`Sieć PSZ, ${year}`}
       helpLabel="Jak czytać porównanie" help={[
-        ["Góra", "— ile szpitali sieci PSZ ma daną wartość: im wyżej, tym więcej szpitali."],
-        ["Kreski pod górą", `— pojedyncze szpitale${level ? `; ciemniejsze: ten sam poziom sieci (${level})` : ""}. Najedź albo dotknij, żeby zobaczyć szpital.`],
-        ["Linia przerywana", "— mediana sieci PSZ. Pomarańczowa linia: ten szpital."],
+        ["Góra", "— ile szpitali sieci PSZ ma daną wartość: im wyżej, tym więcej szpitali. Ciemniejszy pas: środkowa połowa szpitali (od 1. do 3. kwartyla)."],
+        ["Kropki pod górą", `— pojedyncze szpitale${level ? `; ciemniejsze: ten sam poziom sieci (${level})` : ""}. Najedź, żeby zobaczyć szpital; kliknij albo dotknij, żeby przejść do jego karty.`],
+        ["Linia kropkowana", "— mediana sieci PSZ. Pomarańczowa linia i większa kropka: ten szpital."],
         "Zakres od 2. do 98. percentyla: szpitale skrajne stoją na końcach. Płynność w skali logarytmicznej.",
         ...COMPARE_METRICS.map((m) => [m.label, `— ${m.sub}.`] as [string, string]),
       ]} />
@@ -410,7 +319,10 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
                 <small>{r.better === null ? "" : `lepiej niż ${percent(r.better)} szpitali`}{level && r.levelMedian !== null ? <span className={styles.phoneHide}> · mediana {level}: {formatMetric(r.metric, r.levelMedian)}</span> : null}</small>
               </span>
             </div>
-            <Ridge row={r} level={level} label={`${r.metric.label}: ten szpital ${formatMetric(r.metric, r.own)}, mediana sieci ${formatMetric(r.metric, r.median)}`} />
+            <FinanceRidge label={`${r.metric.label}: ten szpital ${formatMetric(r.metric, r.own)}, mediana sieci ${formatMetric(r.metric, r.median)}`}
+              valueLabel={r.metric.label} format={(v) => formatMetric(r.metric, v)} tickFormat={r.metric.kind === "percent" ? (v) => percent(v) : undefined}
+              log={r.metric.kind === "ratio"} median={r.median} own={r.own === null ? null : { value: r.own, label: "ten szpital" }}
+              points={r.points.map((p) => ({ key: p.nip, name: p.name, value: p.value, context: p.level ? `Sieć PSZ: ${p.level}` : undefined, strong: !!level && p.level === level, href: p.href }))} />
           </li>)}
         </ol>
       </>}

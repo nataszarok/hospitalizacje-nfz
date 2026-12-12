@@ -77,69 +77,16 @@
   align-self: center;
 }
 
-/* Liczby sekcji (umowy, przychody, wynik) w rzędzie kafli. */
-.positive { color: var(--color-positive) !important; }
+/* Liczba ujemna (strata, ujemny fundusz) w boksach. */
 .negative { color: var(--color-deviation-up) !important; }
 
-/* Cztery drogi pieniędzy: karty z numerem w kolorze grupy. */
-.ways {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-  margin: 0 0 14px;
+/* Przejście do innej zakładki karty z tekstu boksu: wygląda jak link (DESIGN.md 7.0), działa jak przycisk zakładki. */
+.tabLink {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--color-primary-hover); cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px;
 }
-
-.way {
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-background);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-}
-
-.wayHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.wayNumber {
-  display: grid;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--color-data-strong);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-}
-
-.wayNumber.dark { color: #fff; }
-
-.wayValue {
-  margin: 6px 0 0;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.wayValue small {
-  margin-left: 6px;
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-regular);
-}
-
-.way p {
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
-}
-
-.way p b {
-  color: var(--color-text);
-}
+.tabLink:hover, .tabLink:active { color: var(--color-primary-active); }
+.tabLink:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 .swatchStrong { background: var(--color-data-strong); }
 .swatchSoft { background: var(--color-data-soft); }

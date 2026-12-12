@@ -138,3 +138,7 @@
   .waffleLegend b { grid-column: 3; grid-row: 1; font-size: var(--fs-base); }
   .waffleLegend small { grid-column: 4; grid-row: 1; text-align: right; }
 }
+
+/* Karta gór rozkładu: przełącznik miary nad zestawem gór. */
+.ridgeCard { width: 100%; display: grid; gap: 10px; align-content: start; }
+.ridgeCard > [role="group"] { justify-self: start; }
