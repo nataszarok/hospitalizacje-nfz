@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { waterfallSteps } from "@/lib/financeReport";
-import { COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
-import { compareRows } from "@/components/hospitals/HospitalStatementTab";
+import { COMPARE_METRICS, COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
+import { compareRows, COMPARE_PAIRS } from "@/components/hospitals/HospitalStatementTab";
 import { readCardTab } from "@/components/hospitals/HospitalCard";
 import { financeReportFixture, statementFileFixture } from "./fixtures/hospitalStatementFixture";
 
@@ -69,6 +69,10 @@ describe("sprawozdanie szpitala (zakładka Finanse)", () => {
     expect(quick.median).toBeCloseTo(0.64);
     expect(quick.better).toBeCloseTo(2 / 3);
     expect(quick.worse).toBe(false);
+  });
+
+  it("pary miar: każda miara porównania w dokładnie jednej parze", () => {
+    expect(COMPARE_PAIRS.flatMap((p) => p.metrics).sort()).toEqual(COMPARE_METRICS.map((m) => m.key).sort());
   });
 
   it("wodospad wyniku: reszta do sumy pod własną nazwą", () => {

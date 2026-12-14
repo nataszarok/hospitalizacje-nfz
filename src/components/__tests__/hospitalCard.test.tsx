@@ -360,14 +360,16 @@ describe("Karta szpitala", () => {
       for (const question of ["Czy szpital pokrywa koszty?", "Na co szpital wydaje pieniądze?", "Ile szpital jest winien?", "Jak wypada na tle innych szpitali?", "Skąd te liczby?"]) {
         expect(screen.getByRole("heading", { name: new RegExp(question.replace("?", "\\?")) })).toBeInTheDocument();
       }
-      // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie); przyciski miar, jedna góra naraz z opisem szpitala i mediany.
+      // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie); przyciski par miar, dwie góry naraz z opisem szpitala i mediany.
       expect(await screen.findByText(/Na tle 3 szpitali sieci PSZ/)).toBeInTheDocument();
-      const measures = screen.getByRole("group", { name: "Miara" });
-      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Marża", "Kadra", "Zobowiązania", "Płynność bieżąca", "Płynność szybka", "Dostawcy"]);
-      expect(within(measures).getByRole("button", { name: "Marża" })).toHaveAttribute("aria-pressed", "true");
+      const measures = screen.getByRole("group", { name: "Miary" });
+      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Wynik i kadra", "Płynność", "Zadłużenie"]);
+      expect(within(measures).getByRole("button", { name: "Wynik i kadra" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("img", { name: /^Marża netto: ten szpital 2,7%, mediana sieci −2,0%/ })).toBeInTheDocument();
-      fireEvent.click(within(measures).getByRole("button", { name: "Płynność szybka" }));
-      expect(within(measures).getByRole("button", { name: "Płynność szybka" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("img", { name: /^Kadra w kosztach: ten szpital/ })).toBeInTheDocument();
+      fireEvent.click(within(measures).getByRole("button", { name: "Płynność" }));
+      expect(within(measures).getByRole("button", { name: "Płynność" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("img", { name: /^Płynność bieżąca: ten szpital 0,90/ })).toBeInTheDocument();
       expect(screen.getByRole("img", { name: /^Płynność szybka: ten szpital 0,80, mediana sieci 0,64/ })).toBeInTheDocument();
       expect(screen.queryByRole("img", { name: /^Marża netto: ten szpital/ })).not.toBeInTheDocument();
       // Struktura kosztów jako mapa prostokątów, przyrost kosztów jako wodospad.

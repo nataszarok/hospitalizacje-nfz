@@ -30,14 +30,18 @@ export interface FinanceRidgeProps {
   median?: number | null;
   /** Podpisy osi pod paskiem kropek. */
   ticks?: boolean;
-  /** Wysokość: `compact` — niska góra bez podpisu wybranego obiektu; `tall` — duży wykres na całą kartę (szerszy pasek kropek). */
-  size?: "compact" | "full" | "tall";
+  /**
+   * Wysokość: `compact` — niska góra bez podpisu wybranego obiektu; `medium` — wyższa góra, gdy na karcie stoi jedna lub dwie góry;
+   * `tall` — duży wykres na całą kartę (szerszy pasek kropek).
+   */
+  size?: "compact" | "full" | "medium" | "tall";
 }
 
 /** Wymiary w pikselach: wiersz podpisu szpitala, góra, pasek kropek, podpisy osi. */
 const SIZE = {
   full: { top: 38, base: 92, strip: 16, label: 30 },
   compact: { top: 16, base: 60, strip: 14, label: 11 },
+  medium: { top: 38, base: 140, strip: 22, label: 30 },
   tall: { top: 34, base: 230, strip: 52, label: 26 },
 } as const;
 const PAD = 10;
