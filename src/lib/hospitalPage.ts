@@ -1,3 +1,4 @@
+import type { HospitalStatement } from "@/lib/hospitalStatement";
 import type { FinancialRecordSummary } from "@/lib/hospitalHomeStats";
 import { latestNetResult } from "@/lib/hospitalCatalog";
 import type { JgpGroupFile } from "@/lib/jgpPage";
@@ -78,8 +79,10 @@ export interface HospitalPageData {
   resources: HospitalResources | null;
   /** Zakładka „Struktura”: miejsca z łóżkami, poradnie, budynki, sposób zapłaty NFZ; `null` bez danych rejestru. */
   structure: HospitalStructure | null;
-  /** Zakładka „Finanse” (umowy, rozliczenia, sprawozdanie) albo `null` (szpital spoza sieci PSZ albo bez umów). */
+  /** Zakładka „Umowa NFZ” (umowy, rozliczenia) albo `null` (szpital spoza sieci PSZ albo bez umów). */
   finance: HospitalFinance | null;
+  /** Zakładka „Finanse”: sprawozdanie finansowe podmiotu (NIP) z KRS albo `null`. */
+  statement: HospitalStatement | null;
 }
 
 /** Profil RPWDL szpitala (pola czytane przez kartę). */
@@ -165,6 +168,8 @@ export interface HospitalPageInput {
   contracts?: HospitalContractsFile | null;
   /** Struktura szpitali (`build-data/hospitals/structure.json.gz`). */
   structureFile?: HospitalStructureFile | null;
+  /** Sprawozdanie finansowe podmiotu (zakładka „Finanse”) albo `null`. */
+  statement?: HospitalStatement | null;
   /** Ryczałt PSZ jako indeks wobec średnich sieci (zakładka „Finanse”). */
   lumpIndex?: LumpIndex | null;
   /** Data stanu rejestru RPWDL („RRRR-MM-DD”). */
@@ -295,6 +300,7 @@ export function buildHospitalPageData(input: HospitalPageInput, cards?: Hospital
     resources: hospitalResources(profile, input.locations),
     structure: buildHospitalStructure(key, input.structureFile ?? null, contracts, years, profile),
     finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards) : null,
+    statement: input.statement ?? null,
   };
 }
 

@@ -9,6 +9,7 @@ import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/
 import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from "@/lib/hospitalPage";
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
+import type { StatementFile } from "@/lib/hospitalStatement";
 import { readJgpProse } from "@/lib/jgpProse";
 import { decodeJgpShifts, decodeValuationCatalog, decodeValuationChanges, decodeValuations, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationsFile } from "@/lib/valuations";
 import { decodeJgpGroupFile, decodeStaticDataset, decodeTrends, type JgpGroupFileColumns, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
@@ -189,6 +190,16 @@ export async function readHospitalStructureFileFromDisk(file = join(BUILD_DATA_D
     structureCache = { mtime, promise: mtime < 0 ? Promise.resolve(null) : readGzipJson<HospitalStructureFile>(file) };
   }
   return structureCache.promise;
+}
+
+let statementCache: { mtime: number; promise: Promise<StatementFile | null> } | null = null;
+/** Sprawozdania finansowe szpitali z kartą (`scripts/build_hospital_statement.py`) albo `null` bez pliku. */
+export async function readHospitalStatementFileFromDisk(file = join(BUILD_DATA_DIR, "hospitals", "statements.json.gz")): Promise<StatementFile | null> {
+  const mtime = await stat(file).then((info) => info.mtimeMs, () => -1);
+  if (statementCache?.mtime !== mtime) {
+    statementCache = { mtime, promise: mtime < 0 ? Promise.resolve(null) : readGzipJson<StatementFile>(file) };
+  }
+  return statementCache.promise;
 }
 
 /** Pełny profil RPWDL jednego świadczeniodawcy („OW|NIP”, z oddziałami) albo `null`. */

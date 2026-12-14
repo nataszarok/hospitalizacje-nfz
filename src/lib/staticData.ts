@@ -1,4 +1,5 @@
 import type { AdmissionPayload, AdmissionRow, EstimationMethod, MortalityPayload, MortalityRow, ReferencePayload } from "@/lib/types";
+import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
 import { areasMatcher, type AnalysisArea } from "@/lib/area";
 import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap, DurationYearsSection, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
@@ -148,6 +149,14 @@ export function loadCitiesMap(): Promise<CitiesMap> {
   citiesMapPromise ??= fetchGzipJson<CitiesMap>("/data/cities-map.json.gz");
   citiesMapPromise.catch(() => { citiesMapPromise = null; });
   return citiesMapPromise;
+}
+
+let financeReportPromise: Promise<FinanceReport> | null = null;
+/** Raport finansów szpitali (`scripts/build_finance_report.py`): szpitale sieci PSZ ze sprawozdaniami z KRS. */
+export function loadFinanceReport(): Promise<FinanceReport> {
+  financeReportPromise ??= fetchGzipJson<FinanceReportFile>("/data/finance/hospitals.json.gz").then(decodeFinanceReport);
+  financeReportPromise.catch(() => { financeReportPromise = null; });
+  return financeReportPromise;
 }
 
 let facilityYearsIndexPromise: Promise<FacilityYearsIndex> | null = null;

@@ -38,14 +38,31 @@ describe("SiteHeader", () => {
 
   it("ma siedem pozycji w kolejności od podsumowania do szczegółów; Artykuły prowadzą do /artykuly", () => {
     render(<SiteHeader />);
-    const items = [...nav().querySelectorAll(":scope > a")].map((item) => item.textContent?.trim());
+    const items = [...nav().querySelectorAll(":scope > a, :scope > div > button")].map((item) => item.textContent?.trim());
     expect(items).toEqual(["Start", "Przegląd", "Grupy JGP", "Eksplorator JGP", "Szpitale", "Artykuły", "O danych"]);
     expect(screen.getByRole("link", { name: "Artykuły" })).toHaveAttribute("href", "/artykuly");
-    expect(screen.getByRole("link", { name: "Przegląd" })).toHaveAttribute("href", "/hospitalizacje");
+  });
+
+  it("Przegląd rozwija listę raportów: Hospitalizacje i Finanse szpitali; Esc zamyka listę", () => {
+    render(<SiteHeader />);
+    const button = screen.getByRole("button", { name: "Przegląd" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /^Hospitalizacje/ })).toHaveAttribute("href", "/hospitalizacje");
+    expect(screen.getByRole("link", { name: /^Finanse szpitali/ })).toHaveAttribute("href", "/finanse");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it.each([["/hospitalizacje", /^Hospitalizacje/], ["/finanse", /^Finanse szpitali/]])("na %s Przegląd jest aktywny, a raport oznaczony w liście", (pathname, name) => {
+    openPage(pathname);
+    render(<SiteHeader />);
+    expect(screen.getByRole("button", { name: "Przegląd" }).className).toMatch(/linkActive/);
+    expect(screen.getByRole("link", { name, hidden: true })).toHaveAttribute("aria-current", "page");
   });
 
   it.each([
-    ["/hospitalizacje", "", "Przegląd"],
     ["/szpitale", "", "Szpitale"],
     ["/szpitale/6691044410-16", "", "Szpitale"],
     // Porównanie szpitali nie ma pozycji w menu: aktywne są Szpitale.

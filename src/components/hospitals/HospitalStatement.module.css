@@ -1,0 +1,22 @@
+/* Zakładka „Finanse” karty szpitala (sprawozdanie z KRS). Wiersze wykresów: FinanceReport.module.css. */
+.chartPad { padding: 8px 12px 4px; }
+.yearButtons { margin: 4px 12px 12px; }
+
+/* Lista gór „na tle innych” (wykres: finance/FinanceRidge): nazwa miary po lewej, wartość szpitala po prawej. */
+.ridges { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; gap: 14px; }
+.ridges > li { min-width: 0; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 6px; }
+.ridgeHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--fs-base); }
+.ridgeName small, .ridgeValue small { display: block; font-size: var(--fs-xs); color: var(--color-text-tertiary); font-weight: var(--fw-regular); }
+.ridgeValue { text-align: right; font-variant-numeric: tabular-nums; }
+.own { color: var(--color-signal); }
+
+.sources { margin: 0; padding: 8px 12px 4px 30px; display: grid; gap: 6px; font-size: var(--fs-base); color: var(--color-text-secondary); }
+
+/* Telefon (DESIGN.md 7.1b): opis miary i mediana poziomu znikają; opis jest w objaśnieniu „?”. */
+@media (max-width: 560px) {
+  .phoneHide.phoneHide { display: none; }
+}
+
+/* „Czy szpital pokrywa koszty?”: słupki przychodów i kosztów obok wodospadu wyniku; do 900 px jeden pod drugim. */
+.resultPair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px 32px; align-items: start; }
+@media (max-width: 900px) { .resultPair { grid-template-columns: minmax(0, 1fr); } }

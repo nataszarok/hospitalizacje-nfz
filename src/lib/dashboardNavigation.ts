@@ -17,6 +17,7 @@ export const ARTICLES_PATH = "/artykuly";
 // Adresy modułów portalu używane przez stronę główną i nagłówek.
 export const DASHBOARD_HREFS = {
   summary: "/hospitalizacje",
+  finance: "/finanse",
   trend: "/analizy",
   mortality: "/analizy?t=k",
   admissions: "/analizy?t=a",

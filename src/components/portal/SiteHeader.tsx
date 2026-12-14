@@ -13,23 +13,30 @@ import { SearchBox } from "@/components/search/SearchBox";
 import { SITE_NAME } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
 
-const links = [
+type MenuLink = { label: string; href: string; active: string; children?: undefined };
+type MenuGroup = { label: string; active: string; children: readonly { label: string; href: string; note: string }[]; href?: undefined };
+
+const links: readonly (MenuLink | MenuGroup)[] = [
   { label: "Start", href: "/", active: "start" },
-  { label: "Przegląd", href: DASHBOARD_HREFS.summary, active: "summary" },
+  // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji i finansów szpitali).
+  { label: "Przegląd", active: "summary", children: [
+    { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary, note: "Liczby, grupy JGP, zgony, kwoty NFZ" },
+    { label: "Finanse szpitali", href: DASHBOARD_HREFS.finance, note: "Wynik, koszty, zobowiązania, płynność" },
+  ] },
   { label: "Grupy JGP", href: "/jgp", active: "groups" },
   { label: "Eksplorator JGP", href: DASHBOARD_HREFS.trend, active: "analyses" },
   { label: "Szpitale", href: DASHBOARD_HREFS.hospitals, active: "hospitals" },
   // „Porównania” (DASHBOARD_HREFS.comparison, sekcja "compare") na razie ukryte w menu; strona działa pod swoim adresem.
   { label: "Artykuły", href: DASHBOARD_HREFS.articles, active: "articles" },
   { label: "O danych", href: DASHBOARD_HREFS.methodology, active: "about" },
-] as const;
+];
 
 /** Sekcje bez pozycji w menu: na ich stronach aktywna jest pozycja nadrzędna (porównanie szpitali → Szpitale). */
 const HIDDEN_SECTIONS: Record<string, string> = { compare: "hospitals" };
 
 function sectionForPath(pathname: string) {
   if (pathname === "/") return "start";
-  if (pathname.startsWith("/hospitalizacje")) return "summary";
+  if (pathname.startsWith("/hospitalizacje") || pathname.startsWith(DASHBOARD_HREFS.finance)) return "summary";
   if (pathname.startsWith("/jgp")) return "groups";
   if (pathname.startsWith("/analizy")) return "analyses";
   // Strona porównania szpitali (dawny eksplorator szpitali: został sam widok Porównanie).
@@ -60,6 +67,18 @@ export function SiteHeader() {
   const [isOpen, setIsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [currentSection, setCurrentSection] = useState<string>("");
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  // Rozwinięta grupa menu zamyka się po kliknięciu poza menu i klawiszem Esc.
+  useEffect(() => {
+    if (!openGroup) return;
+    const onPointer = (event: PointerEvent) => { if (!navRef.current?.contains(event.target as Node)) setOpenGroup(null); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenGroup(null); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onPointer); document.removeEventListener("keydown", onKey); };
+  }, [openGroup]);
   const headerRef = useRef<HTMLElement>(null);
 
   // Wysokość nagłówka w `--atlas-header-height`: przypięte elementy stron (np. nagłówek tabeli) stają pod nim.
@@ -78,6 +97,7 @@ export function SiteHeader() {
     const syncNavigation = () => {
       setIsOpen(false);
       setSearchOpen(false);
+      setOpenGroup(null);
       setCurrentSection(sectionForPath(pathname));
     };
     syncNavigation();
@@ -105,8 +125,25 @@ export function SiteHeader() {
         <span className={styles.brandSymbol}><BrandMark /></span>
         <span className={styles.brandText}>{SITE_NAME}</span>
       </Link>
-      <nav id="portal-navigation" className={`${styles.nav} ${isOpen ? styles.navOpen : ""}`} aria-label="Nawigacja portalu">
-        {links.map(({ href, label, active }) => <Link
+      <nav ref={navRef} id="portal-navigation" className={`${styles.nav} ${isOpen ? styles.navOpen : ""}`} aria-label="Nawigacja portalu">
+        {links.map(({ href, label, active, children }) => children ? <div key={active} className={styles.group}>
+          <button
+            type="button"
+            className={`${styles.link} ${styles.groupButton} ${current === active ? styles.linkActive : ""}`}
+            aria-expanded={openGroup === active}
+            aria-controls={`menu-${active}`}
+            onClick={() => setOpenGroup((open) => open === active ? null : active)}
+          >{label}<PortalIcon name="chevron" size={16} className={styles.groupChevron} /></button>
+          <div id={`menu-${active}`} className={`${styles.groupMenu} ${openGroup === active ? styles.groupMenuOpen : ""}`}>
+            {children.map((child) => <Link
+              key={child.href}
+              href={child.href}
+              className={`${styles.groupLink} ${pathname.startsWith(child.href) ? styles.groupLinkActive : ""}`}
+              aria-current={pathname.startsWith(child.href) ? "page" : undefined}
+              onClick={() => { setIsOpen(false); setOpenGroup(null); setCurrentSection(active); }}
+            >{child.label}<small>{child.note}</small></Link>)}
+          </div>
+        </div> : <Link
           key={active}
           href={href}
           className={`${styles.link} ${current === active ? styles.linkActive : ""}`}
