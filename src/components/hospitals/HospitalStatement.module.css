@@ -2,9 +2,15 @@
 .chartPad { padding: 8px 12px 4px; }
 .yearButtons { margin: 4px 12px 12px; }
 
-/* Lista gór „na tle innych” (wykres: finance/FinanceRidge): nazwa miary po lewej, wartość szpitala po prawej. */
-.ridges { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; gap: 14px; }
-.ridges > li { min-width: 0; border-bottom: 1px solid var(--color-border-subtle); padding-bottom: 6px; }
+/* Góra „na tle innych” (wykres: finance/FinanceRidge): nazwa miary po lewej, wartość szpitala po prawej. */
+/* Przyciski par miar nad wykresami; dwie góry pary obok siebie, na wąskim ekranie jedna pod drugą. */
+.metricButtons { margin: 0 12px 10px; max-width: calc(100% - 24px); }
+.metricButtons button { white-space: nowrap; }
+.ridgePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; padding: 4px 12px 8px; }
+.ridge { min-width: 0; }
+@media (max-width: 760px) {
+  .ridgePair { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
 .ridgeHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: var(--fs-base); }
 .ridgeName small, .ridgeValue small { display: block; font-size: var(--fs-xs); color: var(--color-text-tertiary); font-weight: var(--fw-regular); }
 .ridgeValue { text-align: right; font-variant-numeric: tabular-nums; }
@@ -15,6 +21,8 @@
 /* Telefon (DESIGN.md 7.1b): opis miary i mediana poziomu znikają; opis jest w objaśnieniu „?”. */
 @media (max-width: 560px) {
   .phoneHide.phoneHide { display: none; }
+  .metricButtons { display: grid; grid-template-columns: repeat(3, 1fr); width: auto; }
+  .metricButtons button { white-space: normal; line-height: 1.2; }
 }
 
 /* „Czy szpital pokrywa koszty?”: słupki przychodów i kosztów obok wodospadu wyniku; do 900 px jeden pod drugim. */

@@ -42,7 +42,7 @@ FIELDS = [
     "amortyzacja", "materialy_energia", "uslugi_obce", "podatki_oplaty", "wynagrodzenia", "ubezpieczenia_swiadczenia",
     "pozostale_koszty_rodzajowe", "wartosc_towarow",
     "aktywa", "aktywa_obrotowe", "fundusz_wlasny", "zobowiazania_dlugoterminowe", "zobowiazania_krotkoterminowe",
-    "zobowiazania_dostawy_uslugi",
+    "zobowiazania_dostawy_uslugi", "zapasy",
 ]
 REPORT_YEAR_SHARE = 0.5
 

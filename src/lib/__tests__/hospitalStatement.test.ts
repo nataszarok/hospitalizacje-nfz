@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { waterfallSteps } from "@/lib/financeReport";
-import { COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
-import { compareRows } from "@/components/hospitals/HospitalStatementTab";
+import { COMPARE_METRICS, COST_ITEMS, DEBT_ITEMS, hospitalStatement, itemChanges, STATEMENT_FIELDS } from "@/lib/hospitalStatement";
+import { compareRows, COMPARE_PAIRS } from "@/components/hospitals/HospitalStatementTab";
 import { readCardTab } from "@/components/hospitals/HospitalCard";
 import { financeReportFixture, statementFileFixture } from "./fixtures/hospitalStatementFixture";
 
@@ -59,6 +59,20 @@ describe("sprawozdanie szpitala (zakładka Finanse)", () => {
     // Marża 2,7% wyższa niż we wszystkich trzech innych szpitalach.
     expect(rows.find((r) => r.metric.key === "margin")!.better).toBe(1);
     expect(rows.find((r) => r.metric.key === "margin")!.points.map((p) => p.name)).toEqual(["Szpital 201", "Szpital 202", "Szpital 203"]);
+  });
+
+  it("płynność szybka: szósta miara, (45 − 5) / 50 = 0,80 wobec 0,40 / 0,96 / 0,64", () => {
+    const rows = compareRows(financeReportFixture.hospitals, "111", "III stopnia", "2025", statement.byYear["2025"]);
+    expect(rows.map((r) => r.metric.key)).toEqual(["margin", "staffShare", "debtToRevenue", "liquidity", "quickLiquidity", "supplierDays"]);
+    const quick = rows.find((r) => r.metric.key === "quickLiquidity")!;
+    expect(quick.own).toBeCloseTo(0.8);
+    expect(quick.median).toBeCloseTo(0.64);
+    expect(quick.better).toBeCloseTo(2 / 3);
+    expect(quick.worse).toBe(false);
+  });
+
+  it("pary miar: każda miara porównania w dokładnie jednej parze", () => {
+    expect(COMPARE_PAIRS.flatMap((p) => p.metrics).sort()).toEqual(COMPARE_METRICS.map((m) => m.key).sort());
   });
 
   it("wodospad wyniku: reszta do sumy pod własną nazwą", () => {

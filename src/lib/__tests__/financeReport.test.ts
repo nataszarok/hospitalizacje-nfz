@@ -29,6 +29,12 @@ describe("deriveFinanceYear", () => {
     expect(y.otherCosts).toBe(12);
   });
 
+  it("płynność szybka: aktywa obrotowe bez zapasów; bez pozycji zapasów — null", () => {
+    const values = (zapasy: number | null) => Object.fromEntries(FINANCE_FIELDS.map((f) => [f, f === "zapasy" ? zapasy : base[f] ?? null])) as Record<FinanceField, number | null>;
+    expect(deriveFinanceYear(values(6)).quickLiquidity).toBeCloseTo(0.4);
+    expect(deriveFinanceYear(values(null)).quickLiquidity).toBeNull();
+  });
+
   it("bez podziału kosztów według rodzaju nie liczy kadry, a przy płynności ≥ 1 luka to zero", () => {
     const y = deriveFinanceYear(Object.fromEntries(FINANCE_FIELDS.map((f) => [f, f === "wynagrodzenia" ? null : f === "aktywa_obrotowe" ? 90 : base[f] ?? null])) as Record<FinanceField, number | null>);
     expect(y.staff).toBeNull();

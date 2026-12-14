@@ -11,7 +11,7 @@ export const FINANCE_FIELDS = [
   "amortyzacja", "materialy_energia", "uslugi_obce", "podatki_oplaty", "wynagrodzenia", "ubezpieczenia_swiadczenia",
   "pozostale_koszty_rodzajowe", "wartosc_towarow",
   "aktywa", "aktywa_obrotowe", "fundusz_wlasny", "zobowiazania_dlugoterminowe", "zobowiazania_krotkoterminowe",
-  "zobowiazania_dostawy_uslugi",
+  "zobowiazania_dostawy_uslugi", "zapasy",
 ] as const;
 export type FinanceField = (typeof FINANCE_FIELDS)[number];
 
@@ -42,6 +42,8 @@ export interface FinanceYear {
   debtToRevenue: number | null;
   /** Płynność bieżąca: aktywa obrotowe / zobowiązania krótkoterminowe. */
   liquidity: number | null;
+  /** Płynność szybka: aktywa obrotowe bez zapasów / zobowiązania krótkoterminowe. */
+  quickLiquidity: number | null;
   /** Luka płynności (zł): o ile zobowiązania krótkoterminowe przewyższają aktywa obrotowe; 0, gdy płynność ≥ 1. */
   liquidityGap: number | null;
   /** Pozostałe koszty operacyjne według rodzaju (bez kadry, usług obcych, materiałów i amortyzacji). */
@@ -89,6 +91,7 @@ export function deriveFinanceYear(values: Record<FinanceField, number | null>, e
     staffShare: staff === null ? null : ratioOrNull(sumOrNull(staff, v.uslugi_obce), costs),
     debtToRevenue: ratioOrNull(debt, revenue),
     liquidity,
+    quickLiquidity: v.aktywa_obrotowe === null || v.zapasy === null ? null : ratioOrNull(v.aktywa_obrotowe - v.zapasy, v.zobowiazania_krotkoterminowe),
     liquidityGap: v.aktywa_obrotowe === null || v.zobowiazania_krotkoterminowe === null ? null
       : Math.max(0, v.zobowiazania_krotkoterminowe - v.aktywa_obrotowe),
     otherCosts: costs === null || staff === null ? null
