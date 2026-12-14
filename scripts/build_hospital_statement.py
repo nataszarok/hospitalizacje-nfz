@@ -30,7 +30,7 @@ FIELDS = [
     "amortyzacja", "materialy_energia", "uslugi_obce", "podatki_oplaty", "wynagrodzenia", "ubezpieczenia_swiadczenia",
     "pozostale_koszty_rodzajowe", "wartosc_towarow",
     "aktywa", "aktywa_obrotowe", "fundusz_wlasny", "zobowiazania_dlugoterminowe", "zobowiazania_krotkoterminowe",
-    "zobowiazania_dostawy_uslugi",
+    "zobowiazania_dostawy_uslugi", "zapasy",
     "srodki_pieniezne", "naleznosci_krotkoterminowe", "rezerwy", "wynik_lat_ubieglych", "rozliczenia_miedzyokresowe",
     "kredyty_pozyczki", "inne_zobowiazania_finansowe", "zobowiazania_publicznoprawne", "zobowiazania_wynagrodzenia",
     "wynik_sprzedazy", "wynik_operacyjny", "odsetki",

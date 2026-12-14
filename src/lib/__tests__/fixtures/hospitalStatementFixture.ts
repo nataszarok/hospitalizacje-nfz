@@ -19,7 +19,7 @@ const y2025 = statementValues({
   koszty_operacyjne: 210_000_000, pozostale_koszty_operacyjne: 2_000_000, koszty_finansowe: 1_000_000, wynik_netto: 6_000_000,
   wynagrodzenia: 70_000_000, ubezpieczenia_swiadczenia: 14_000_000, uslugi_obce: 60_000_000, materialy_energia: 52_000_000, amortyzacja: 11_000_000,
   podatki_oplaty: 2_000_000, pozostale_koszty_rodzajowe: 1_000_000,
-  aktywa: 160_000_000, aktywa_obrotowe: 45_000_000, fundusz_wlasny: -4_000_000, wynik_lat_ubieglych: -30_000_000, zobowiazania_dlugoterminowe: 5_000_000, zobowiazania_krotkoterminowe: 50_000_000,
+  aktywa: 160_000_000, aktywa_obrotowe: 45_000_000, zapasy: 5_000_000, fundusz_wlasny: -4_000_000, wynik_lat_ubieglych: -30_000_000, zobowiazania_dlugoterminowe: 5_000_000, zobowiazania_krotkoterminowe: 50_000_000,
   zobowiazania_dostawy_uslugi: 32_000_000, kredyty_pozyczki: 5_000_000, zobowiazania_publicznoprawne: 9_000_000, zobowiazania_wynagrodzenia: 6_000_000,
   srodki_pieniezne: 4_000_000, rezerwy: 10_000_000, wynik_sprzedazy: -10_000_000,
 });
@@ -36,7 +36,7 @@ const reportYear = (values: Partial<Record<FinanceField, number>>) =>
 const hospital = (nip: string, level: string, margin: number, liquidity: number): FinanceHospital => ({
   nip, name: `Szpital ${nip}`, city: "MIASTO", level, form: "SP ZOZ", regions: [],
   years: { "2025": reportYear({ przychody_netto: 100, pozostale_przychody_operacyjne: 0, przychody_finansowe: 0, wynik_netto: margin * 100, koszty_operacyjne: 100,
-    wynagrodzenia: 50, ubezpieczenia_swiadczenia: 10, uslugi_obce: 20, aktywa_obrotowe: liquidity * 10, zobowiazania_krotkoterminowe: 10, zobowiazania_dlugoterminowe: 0,
+    wynagrodzenia: 50, ubezpieczenia_swiadczenia: 10, uslugi_obce: 20, aktywa_obrotowe: liquidity * 10, zapasy: liquidity * 2, zobowiazania_krotkoterminowe: 10, zobowiazania_dlugoterminowe: 0,
     zobowiazania_dostawy_uslugi: 10 }) },
 });
 

@@ -285,10 +285,14 @@ export function compareRows(hospitals: FinanceReport["hospitals"], nip: string, 
   });
 }
 
-/** „Jak wypada na tle innych szpitali?”: góry rozkładów miar w sieci PSZ (dane raportu `/finanse`, pobiera przeglądarka). */
+/**
+ * „Jak wypada na tle innych szpitali?”: góra rozkładu jednej miary w sieci PSZ (dane raportu `/finanse`, pobiera przeglądarka).
+ * Przyciski nad wykresem wybierają miarę; wykres pokazuje jedną miarę naraz.
+ */
 function CompareSection({ nip, level, year, now }: { nip: string; level: string | null; year: string; now: StatementYear }) {
   const [data, setData] = useState<FinanceReport | null>(null);
   const [failed, setFailed] = useState(false);
+  const [metricKey, setMetricKey] = useState<Metric["key"]>(COMPARE_METRICS[0].key);
   useEffect(() => {
     let cancelled = false;
     loadFinanceReport().then((loaded) => { if (!cancelled) setData(loaded); }).catch(() => { if (!cancelled) setFailed(true); });
@@ -297,13 +301,14 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
   const rows = data ? compareRows(data.hospitals, nip, level, year, now) : [];
   const count = rows[0]?.values.length ?? 0;
   const worse = rows.filter((r) => r.worse === true).length, known = rows.filter((r) => r.worse !== null).length;
+  const r = rows.find((row) => row.metric.key === metricKey) ?? rows[0];
   return <section className={tabs.sec} aria-labelledby="s-tlo-rdf">
     <SectionHead id="s-tlo-rdf" question="Jak wypada na tle innych szpitali?" context={`Sieć PSZ, ${year}`}
       helpLabel="Jak czytać porównanie" help={[
         ["Góra", "— ile szpitali sieci PSZ ma daną wartość: im wyżej, tym więcej szpitali. Ciemniejszy pas: środkowa połowa szpitali (od 1. do 3. kwartyla)."],
         ["Kropki pod górą", `— pojedyncze szpitale${level ? `; ciemniejsze: ten sam poziom sieci (${level})` : ""}. Najedź, żeby zobaczyć szpital; kliknij albo dotknij, żeby przejść do jego karty.`],
         ["Linia kropkowana", "— mediana sieci PSZ. Pomarańczowa linia i większa kropka: ten szpital."],
-        "Zakres od 2. do 98. percentyla: szpitale skrajne stoją na końcach. Płynność w skali logarytmicznej.",
+        "Przyciski nad wykresem wybierają miarę. Zakres od 2. do 98. percentyla: szpitale skrajne stoją na końcach. Płynność w skali logarytmicznej.",
         ...COMPARE_METRICS.map((m) => [m.label, `— ${m.sub}.`] as [string, string]),
       ]} />
     {failed ? <p className={base.note}>Nie udało się pobrać danych innych szpitali. Odśwież stronę.</p>
@@ -311,21 +316,23 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
       : !count ? <p className={base.note}>Brak sprawozdań innych szpitali za {year} r.</p>
       : <>
         <p className={base.lead}>Na tle {count.toLocaleString("pl-PL")} {plural(count, "szpitala", "szpitali", "szpitali")} sieci PSZ: gorzej niż mediana w <b>{worse} z {known}</b> {plural(known, "miary", "miar", "miar")}.</p>
-        <ol className={styles.ridges} aria-label={`Miary szpitala na tle sieci PSZ, ${year}`}>
-          {rows.map((r) => <li key={r.metric.key}>
-            <div className={styles.ridgeHead}>
-              <span className={styles.ridgeName}>{r.metric.label}<small className={styles.phoneHide}>{r.metric.sub}</small></span>
-              <span className={styles.ridgeValue}>
-                <b className={styles.own}>{formatMetric(r.metric, r.own)}</b>
-                <small>{r.better === null ? "" : `lepiej niż ${percent(r.better)} szpitali`}{level && r.levelMedian !== null ? <span className={styles.phoneHide}> · mediana {level}: {formatMetric(r.metric, r.levelMedian)}</span> : null}</small>
-              </span>
-            </div>
-            <FinanceRidge label={`${r.metric.label}: ten szpital ${formatMetric(r.metric, r.own)}, mediana sieci ${formatMetric(r.metric, r.median)}`}
-              valueLabel={r.metric.label} format={(v) => formatMetric(r.metric, v)} tickFormat={r.metric.kind === "percent" ? (v) => percent(v) : undefined}
-              log={r.metric.kind === "ratio"} median={r.median} own={r.own === null ? null : { value: r.own, label: "ten szpital" }}
-              points={r.points.map((p) => ({ key: p.nip, name: p.name, value: p.value, context: p.level ? `Sieć PSZ: ${p.level}` : undefined, strong: !!level && p.level === level, href: p.href }))} />
-          </li>)}
-        </ol>
+        <div className={`${base.segmented} ${styles.metricButtons}`} role="group" aria-label="Miara">
+          {rows.map((row) => <button key={row.metric.key} type="button" aria-pressed={row.metric.key === r.metric.key} onClick={() => setMetricKey(row.metric.key)}
+            title={row.metric.label}>{row.metric.short}</button>)}
+        </div>
+        <div className={styles.ridge}>
+          <div className={styles.ridgeHead}>
+            <span className={styles.ridgeName}>{r.metric.label}<small className={styles.phoneHide}>{r.metric.sub}</small></span>
+            <span className={styles.ridgeValue}>
+              <b className={styles.own}>{formatMetric(r.metric, r.own)}</b>
+              <small>{r.better === null ? "" : `lepiej niż ${percent(r.better)} szpitali`}{level && r.levelMedian !== null ? <span className={styles.phoneHide}> · mediana {level}: {formatMetric(r.metric, r.levelMedian)}</span> : null}</small>
+            </span>
+          </div>
+          <FinanceRidge key={r.metric.key} label={`${r.metric.label}: ten szpital ${formatMetric(r.metric, r.own)}, mediana sieci ${formatMetric(r.metric, r.median)}`}
+            valueLabel={r.metric.label} format={(v) => formatMetric(r.metric, v)} tickFormat={r.metric.kind === "percent" ? (v) => percent(v) : undefined}
+            log={r.metric.kind === "ratio"} median={r.median} own={r.own === null ? null : { value: r.own, label: "ten szpital" }}
+            points={r.points.map((p) => ({ key: p.nip, name: p.name, value: p.value, context: p.level ? `Sieć PSZ: ${p.level}` : undefined, strong: !!level && p.level === level, href: p.href }))} />
+        </div>
       </>}
   </section>;
 }

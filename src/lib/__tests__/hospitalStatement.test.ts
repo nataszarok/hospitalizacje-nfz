@@ -61,6 +61,16 @@ describe("sprawozdanie szpitala (zakładka Finanse)", () => {
     expect(rows.find((r) => r.metric.key === "margin")!.points.map((p) => p.name)).toEqual(["Szpital 201", "Szpital 202", "Szpital 203"]);
   });
 
+  it("płynność szybka: szósta miara, (45 − 5) / 50 = 0,80 wobec 0,40 / 0,96 / 0,64", () => {
+    const rows = compareRows(financeReportFixture.hospitals, "111", "III stopnia", "2025", statement.byYear["2025"]);
+    expect(rows.map((r) => r.metric.key)).toEqual(["margin", "staffShare", "debtToRevenue", "liquidity", "quickLiquidity", "supplierDays"]);
+    const quick = rows.find((r) => r.metric.key === "quickLiquidity")!;
+    expect(quick.own).toBeCloseTo(0.8);
+    expect(quick.median).toBeCloseTo(0.64);
+    expect(quick.better).toBeCloseTo(2 / 3);
+    expect(quick.worse).toBe(false);
+  });
+
   it("wodospad wyniku: reszta do sumy pod własną nazwą", () => {
     const steps = waterfallSteps([{ key: "a", label: "A", delta: -10 }, { key: "b", label: "B", delta: 20 }], 9, "Podatek dochodowy i inne");
     expect(steps.at(-1)).toEqual({ key: "rest", label: "Podatek dochodowy i inne", delta: -1, from: 10, to: 9 });

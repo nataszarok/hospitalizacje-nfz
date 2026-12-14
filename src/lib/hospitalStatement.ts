@@ -105,11 +105,12 @@ export function itemChanges(items: StatementPart[], now: StatementYear, prev: St
 
 /** Miary „na tle innych”: wartość roku, format i opis. `higherIsWorse` mówi, w którą stronę od mediany jest gorzej. */
 export const COMPARE_METRICS = [
-  { key: "margin", label: "Marża netto", sub: "wynik netto / przychody", get: (y: FinanceYear) => y.margin, kind: "percent", higherIsWorse: false },
-  { key: "staffShare", label: "Kadra w kosztach", sub: "wynagrodzenia, składki i usługi obce / koszty operacyjne", get: (y: FinanceYear) => y.staffShare, kind: "percent", higherIsWorse: true },
-  { key: "debtToRevenue", label: "Zobowiązania do przychodów", sub: "ile rocznych przychodów", get: (y: FinanceYear) => y.debtToRevenue, kind: "percent", higherIsWorse: true },
-  { key: "liquidity", label: "Płynność bieżąca", sub: "aktywa obrotowe / zobowiązania krótkoterminowe", get: (y: FinanceYear) => y.liquidity, kind: "ratio", higherIsWorse: false },
-  { key: "supplierDays", label: "Dług wobec dostawców", sub: "w dniach kosztów operacyjnych", get: (y: FinanceYear) => {
+  { key: "margin", label: "Marża netto", short: "Marża", sub: "wynik netto / przychody", get: (y: FinanceYear) => y.margin, kind: "percent", higherIsWorse: false },
+  { key: "staffShare", label: "Kadra w kosztach", short: "Kadra", sub: "wynagrodzenia, składki i usługi obce / koszty operacyjne", get: (y: FinanceYear) => y.staffShare, kind: "percent", higherIsWorse: true },
+  { key: "debtToRevenue", label: "Zobowiązania do przychodów", short: "Zobowiązania", sub: "ile rocznych przychodów", get: (y: FinanceYear) => y.debtToRevenue, kind: "percent", higherIsWorse: true },
+  { key: "liquidity", label: "Płynność bieżąca", short: "Płynność bieżąca", sub: "aktywa obrotowe / zobowiązania krótkoterminowe", get: (y: FinanceYear) => y.liquidity, kind: "ratio", higherIsWorse: false },
+  { key: "quickLiquidity", label: "Płynność szybka", short: "Płynność szybka", sub: "aktywa obrotowe bez zapasów / zobowiązania krótkoterminowe", get: (y: FinanceYear) => y.quickLiquidity, kind: "ratio", higherIsWorse: false },
+  { key: "supplierDays", label: "Dług wobec dostawców", short: "Dostawcy", sub: "w dniach kosztów operacyjnych", get: (y: FinanceYear) => {
     const r = ratioOrNull(y.values.zobowiazania_dostawy_uslugi, y.values.koszty_operacyjne);
     return r === null ? null : r * 365;
   }, kind: "days", higherIsWorse: true },
