@@ -1,0 +1,36 @@
+/** @vitest-environment jsdom */
+
+import "@testing-library/jest-dom/vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { SiteFooter } from "@/components/portal/SiteFooter";
+import { SITE_SOCIAL } from "@/lib/site";
+
+afterEach(cleanup);
+
+describe("SiteFooter", () => {
+  it("ma kolumny Serwis, Projekt i Społeczność; Projekt prowadzi do O danych i kodu źródłowego", () => {
+    render(<SiteFooter />);
+    for (const name of ["Serwis", "Projekt", "Społeczność"]) expect(screen.getByRole("navigation", { name })).toBeInTheDocument();
+    const project = screen.getByRole("navigation", { name: "Projekt" });
+    expect(within(project).getByRole("link", { name: "O danych" })).toHaveAttribute("href", "/o-danych");
+    expect(within(project).getByRole("link", { name: SITE_SOCIAL.github.label })).toHaveAttribute("href", SITE_SOCIAL.github.href);
+  });
+
+  it("linki do X, GitHuba i Suppi otwierają się w nowej karcie bez przekazania okna", () => {
+    render(<SiteFooter />);
+    for (const { label, href } of [SITE_SOCIAL.x, SITE_SOCIAL.github, SITE_SOCIAL.suppi]) {
+      const link = screen.getByRole("link", { name: label });
+      expect(link).toHaveAttribute("href", href);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+
+  it("linki wewnętrzne nie otwierają nowej karty", () => {
+    render(<SiteFooter />);
+    const internal = screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/"));
+    expect(internal.length).toBeGreaterThan(0);
+    for (const link of internal) expect(link).not.toHaveAttribute("target");
+  });
+});

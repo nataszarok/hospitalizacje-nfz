@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LegacyDashboardRedirect } from "@/components/portal/LegacyDashboardRedirect";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
-import { SITE_NAME } from "@/lib/site";
 import { formatAtLeastCount, formatCompactCount, formatYearRange } from "@/lib/formatters";
 import type { DatasetHighlights } from "@/lib/staticData";
 import type { HomeStats } from "@/lib/homeStats";
@@ -277,8 +276,5 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: {
         </div>
       </section>
     </main>
-    <footer className={styles.footer}>
-      <div className={styles.container}><span>© {SITE_NAME}</span><span>Portal o publicznej ochronie zdrowia · Dane NFZ</span><Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></div>
-    </footer>
   </>;
 }

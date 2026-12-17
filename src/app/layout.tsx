@@ -4,6 +4,7 @@ import "@mantine/core/styles.css";
 import "./globals.css";
 import "../styles/portal.css";
 import { DataPrefetch } from "@/components/portal/DataPrefetch";
+import { SiteFooter } from "@/components/portal/SiteFooter";
 import { SiteHeader } from "@/components/portal/SiteHeader";
 import { pageMetadata } from "@/lib/pageMetadata";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <SiteHeader />
             <DataPrefetch />
             {children}
+            <SiteFooter />
           </div>
         </MantineProvider>
       </body>
