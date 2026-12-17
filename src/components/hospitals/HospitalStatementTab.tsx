@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { BoxSet } from "@/components/BoxSet";
-import { ShareBars, ShareLegend } from "@/components/ShareBars";
+import { TooltipSection } from "@/components/ChartTooltip";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
-import { FinanceBarRows, percent, ratio, signedPercent } from "@/components/finance/FinanceCharts";
+import { percent, ratio, signedPercent } from "@/components/finance/FinanceCharts";
 import { FinanceRidge } from "@/components/finance/FinanceRidge";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
-import { FinanceYearBars } from "@/components/finance/FinanceYearBars";
+import { FinanceStackBars } from "@/components/finance/FinanceStackBars";
+import { FinanceYearRows } from "@/components/finance/FinanceYearRows";
+import { FinanceYearLines, YearLines } from "@/components/finance/FinanceYearLines";
+import { InfoTip } from "@/components/InfoTip";
+import { Dialog } from "@/components/portal/Dialog";
 import { Skeleton } from "@/components/portal/Skeleton";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
@@ -24,16 +28,11 @@ import { hospitalHref } from "@/lib/portalLinks";
 import { loadFinanceReport } from "@/lib/staticData";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
-import card from "./HospitalCard.module.css";
 import fin from "./HospitalFinance.module.css";
 import styles from "./HospitalStatement.module.css";
 
-/** Kolory części słupka 100%: od najciemniejszej (największa pozycja) do szarej (reszta). */
-const PART_CLASSES = [card.part0, card.part1, card.part2, card.part3, card.part4, card.partOther];
 /** Kolory prostokątów kosztów (kolejność `COST_ITEMS`): od granatu do najjaśniejszego błękitu. */
 const TREEMAP_COLORS = [CHART_COLORS.dataStrong, CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataMuted, CHART_COLORS.dataFaint];
-/** Najwyżej tyle lat w słupkach struktury (rok zakładki i wcześniejsze). */
-const SHARE_YEARS = 3;
 
 const signedPln = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${formatPln(Math.abs(value))}`;
 const changeWord = (delta: number) => delta > 0 ? "wzrosły" : delta < 0 ? "spadły" : "nie zmieniły się";
@@ -52,12 +51,11 @@ export function HospitalStatementTab({ data, statement, yearIndex, onYear }: {
   if (!now) return <NoStatement statement={statement} year={year} onYear={onYear} />;
   const prevYear = statement.years.filter((y) => y < year).at(-1) ?? null;
   const prev = prevYear ? statement.byYear[prevYear] : null;
-  const shown = statement.years.filter((y) => y <= year).slice(-SHARE_YEARS);
-  const props = { statement, year, now, prevYear, prev, shown };
+  const props = { statement, year, now, prevYear, prev };
   return <>
     <ResultSection {...props} onYear={onYear} />
     <CostSection {...props} />
-    <DebtSection {...props} />
+    <DebtSection {...props} onYear={onYear} />
     <CompareSection nip={data.nip} level={data.pszLevel} year={year} now={now} />
     <SourceSection statement={statement} year={year} />
   </>;
@@ -76,10 +74,13 @@ function NoStatement({ statement, year, onYear }: { statement: HospitalStatement
   </section>;
 }
 
-type SectionProps = { statement: HospitalStatement; year: string; now: StatementYear; prevYear: string | null; prev: StatementYear | null; shown: string[] };
+type SectionProps = { statement: HospitalStatement; year: string; now: StatementYear; prevYear: string | null; prev: StatementYear | null };
 
-/** „Czy szpital pokrywa koszty?”: w jednym rzędzie przychody i koszty w latach (słupki) i wodospad od wyniku ze sprzedaży do wyniku netto. */
-function ResultSection({ statement, year, now, shown, onYear }: SectionProps & { onYear: (year: string) => void }) {
+/**
+ * „Czy szpital pokrywa koszty?”: w jednym rzędzie przychody i koszty ogółem we wszystkich latach sprawozdań (linie, 65%)
+ * i podsumowanie roku karty — wodospad od wyniku ze sprzedaży do wyniku netto (35%).
+ */
+function ResultSection({ statement, year, now, onYear }: SectionProps & { onYear: (year: string) => void }) {
   const v = now.all;
   const net = v.wynik_netto;
   const sales = v.wynik_sprzedazy ?? (v.przychody_netto !== null && v.koszty_operacyjne !== null ? v.przychody_netto - v.koszty_operacyjne : null);
@@ -90,22 +91,17 @@ function ResultSection({ statement, year, now, shown, onYear }: SectionProps & {
     { key: "przychody_finansowe", label: "Przychody finansowe", delta: v.przychody_finansowe ?? 0 },
     { key: "koszty_finansowe", label: "Koszty finansowe (w tym odsetki)", delta: -(v.koszty_finansowe ?? 0) },
   ].filter((p) => p.delta !== 0);
-  // Ostatnie lata sprawozdań; gdy rok karty jest starszy — lata do roku karty.
-  const latest = statement.years.slice(-SHARE_YEARS);
-  const bars = (latest.includes(year) ? latest : shown).map((y) => {
+  // Cała historia sprawozdań: przychody ogółem i koszty ogółem (z pozostałymi operacyjnymi i finansowymi).
+  const lines = statement.years.map((y) => {
     const row = statement.byYear[y];
-    const salesRevenue = row.all.przychody_netto ?? 0, operating = row.all.koszty_operacyjne ?? 0;
-    return {
-      key: y, sales: salesRevenue, otherRevenue: (row.revenue ?? salesRevenue) - salesRevenue,
-      operatingCosts: operating, otherCosts: (row.costs ?? operating) - operating, net: row.all.wynik_netto, margin: row.margin,
-    };
+    return { key: y, revenue: row.revenue, costs: row.costs, net: row.all.wynik_netto, margin: row.margin };
   });
   return <section className={tabs.sec} aria-labelledby="s-wynik-rdf">
     <SectionHead id="s-wynik-rdf" question="Czy szpital pokrywa koszty?" context={`Rachunek zysków i strat, ${year}`}
       helpLabel="Skąd są przychody i koszty" help={[
-        ["Przychody", "— przychody ze sprzedaży (głównie umowy z NFZ; ciemniej) oraz pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i finansowe (jaśniej)."],
-        ["Koszty", "— koszty działalności operacyjnej (ciemniej) oraz pozostałe koszty operacyjne i finansowe (jaśniej)."],
-        ["Nad słupkami", "— wynik netto i marża netto (wynik netto / przychody). Rok karty w pełnych kolorach; kliknij inny rok, żeby go wybrać."],
+        ["Przychody ogółem", "— przychody ze sprzedaży (głównie umowy z NFZ) oraz pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i finansowe."],
+        ["Koszty ogółem", "— koszty działalności operacyjnej oraz pozostałe koszty operacyjne i finansowe."],
+        ["Nad punktami", "— wynik netto i marża netto (wynik netto / przychody). Rok karty ma jaśniejsze tło; kliknij inny rok, żeby go wybrać. Oś kwot nie zaczyna się od zera, żeby była widoczna różnica przychodów i kosztów."],
         ["Skąd wynik netto?", "— od wyniku ze sprzedaży do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
         "Sprawozdanie dotyczy całego podmiotu (NIP): także poradni, ZOL i innych jednostek.",
       ]} />
@@ -120,7 +116,7 @@ function ResultSection({ statement, year, now, shown, onYear }: SectionProps & {
     <div className={styles.resultPair}>
       <div>
         <h3 className={base.chartTitle}>Przychody i koszty</h3>
-        <FinanceYearBars rows={bars} selected={year} onPick={onYear} format={formatPln} label={`Przychody i koszty w latach ${bars.map((b) => b.key).join(", ")}`} />
+        <FinanceYearLines rows={lines} selected={year} onPick={onYear} format={formatPln} label={`Przychody i koszty w latach ${lines[0]?.key}–${lines.at(-1)?.key}`} />
       </div>
       {net !== null && parts.length ? <div>
         <h3 className={base.chartTitle}>Skąd wynik netto?</h3>
@@ -129,43 +125,6 @@ function ResultSection({ statement, year, now, shown, onYear }: SectionProps & {
       </div> : null}
     </div>
   </section>;
-}
-
-/** Słupki 100% pozycji w latach (rok zakładki wyróżniony) z legendą. */
-function YearShares({ items, statement, shown, year, total, label }: { items: StatementPart[]; statement: HospitalStatement; shown: string[]; year: string; total: (y: StatementYear) => number | null; label: string }) {
-  const used = items.filter((item) => shown.some((y) => (item.get(statement.byYear[y]) ?? 0) > 0));
-  const parts = used.map((item, i) => ({ key: item.key, label: item.label, className: PART_CLASSES[Math.min(i, PART_CLASSES.length - 1)] }));
-  return <>
-    <ShareLegend parts={parts} />
-    <ShareBars labels ariaLabel={label} totalUnit="razem" rows={shown.map((y) => {
-      const row = statement.byYear[y];
-      const sum = used.reduce((a, item) => a + Math.max(0, item.get(row) ?? 0), 0);
-      const t = total(row);
-      return {
-        key: y, label: y, on: y === year, total: t === null ? undefined : formatPln(t),
-        parts: used.map((item, i) => {
-          const value = Math.max(0, item.get(row) ?? 0);
-          return { key: item.key, label: item.label, value, className: parts[i].className, dark: i < 2, short: sum ? percent(value / sum) : undefined };
-        }),
-      };
-    })} />
-  </>;
-}
-
-/** Pozycje w roku zakładki i w roku poprzednim (cienki pasek), wspólna skala, zmiana po prawej. */
-function ChangeRows({ items, now, prev, year, prevYear, label }: { items: StatementPart[]; now: StatementYear; prev: StatementYear | null; year: string; prevYear: string | null; label: string }) {
-  const { rows } = itemChanges(items, now, prev);
-  const max = Math.max(1, ...rows.flatMap((r) => [Math.abs(r.now ?? 0), Math.abs(r.prev ?? 0)]));
-  return <FinanceBarRows label={label} rows={rows.map((r) => ({
-    key: r.key, label: r.label, value: (r.now ?? 0) / max, previous: r.prev === null ? null : r.prev / max, color: CHART_COLORS.data,
-    valueText: r.now === null ? "—" : formatPln(r.now),
-    valueSub: r.delta === null ? undefined : signedPln(r.delta),
-    tooltip: { title: r.label, context: `${year} r.`, lines: [
-      <>{year}: <b>{r.now === null ? "—" : formatPln(r.now)}</b></>,
-      ...(prevYear ? [<>{prevYear}: {r.prev === null ? "—" : formatPln(r.prev)}</>] : []),
-      ...(r.delta !== null && r.prev ? [<>Zmiana: <b>{signedPln(r.delta)}</b> ({signedPercent(r.delta / Math.abs(r.prev))})</>] : []),
-    ] },
-  }))} />;
 }
 
 /** Zdanie o zmianie sumy i największej zmianie pozycji. */
@@ -221,39 +180,111 @@ function CostGrowth({ now, prev, year, prevYear, total }: { now: StatementYear; 
   </>;
 }
 
-/** „Ile szpital jest winien?”: boksy bilansu, struktura zobowiązań w latach i zmiana pozycji. */
-function DebtSection({ statement, year, now, prevYear, prev, shown }: SectionProps) {
+
+/** Objaśnienia pojęć bilansu pod „?” przy boksach. */
+const EQUITY_HELP = "Fundusz własny (kapitał własny) to majątek szpitala pomniejszony o to, co szpital jest winien: zobowiązania, rezerwy i rozliczenia. Obejmuje fundusz założycielski i wyniki wszystkich lat. Ujemny fundusz znaczy, że straty z lat ubiegłych zjadły cały majątek: długi są większe niż wszystko, co szpital ma. W SP ZOZ ujemny fundusz, którego szpital nie pokryje sam, musi pokryć podmiot tworzący (np. powiat).";
+const LIQUIDITY_HELP = "Płynność bieżąca to aktywa obrotowe (gotówka, należności, zapasy) podzielone przez zobowiązania krótkoterminowe (do zapłaty w ciągu roku). 1 znaczy, że majątek obrotowy wystarcza dokładnie na długi na najbliższy rok. Poniżej 1 szpitalowi brakuje środków na bieżące płatności: musi czekać z zapłatą, brać kredyt albo dostać pomoc. Wartość 1,2–2 zwykle uznaje się za bezpieczną.";
+
+/** Tytuły zobowiązań roku od największego, z udziałem w zobowiązaniach razem (dymek słupka zobowiązań). */
+function debtParts(row: StatementYear) {
+  return DEBT_ITEMS.map((item) => ({ label: item.label, value: item.get(row) })).filter((p): p is { label: string; value: number } => !!p.value)
+    .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * „Ile szpital jest winien?”: boksy bilansu roku karty, obok siebie zobowiązania razem we wszystkich latach (słupki;
+ * suma, odsetek przychodów i podział na tytuły w dymku) i płynność w latach (aktywa obrotowe wobec zobowiązań
+ * krótkoterminowych, nad punktem płynność bieżąca). Kliknięcie słupka otwiera okno „Komu szpital jest winien?” dla
+ * tego roku: zmiana od roku poprzedniego i tytuły zobowiązań w latach (wiersz = tytuł, słupki lat obok siebie).
+ */
+function DebtSection({ statement, year, now, prev, onYear }: SectionProps & { onYear: (year: string) => void }) {
   const v = now.all;
   const negative = (v.fundusz_wlasny ?? 0) < 0;
   const total = (y: StatementYear) => y.debt;
+  const years = statement.years.filter((y) => statement.byYear[y].debt !== null);
+  const first = years[0] && years[0] < year ? statement.byYear[years[0]] : null;
+  const stack = years.map((y) => {
+    const row = statement.byYear[y];
+    return { key: y, values: [row.debt], total: row.debt, sub: `${percent(row.debtToRevenue)} rocznych przychodów` };
+  });
+  const [openYear, setOpenYear] = useState<string | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const liquidity = statement.years.map((y) => {
+    const row = statement.byYear[y];
+    return { key: y, assets: row.all.aktywa_obrotowe, short: row.all.zobowiazania_krotkoterminowe, liquidity: row.liquidity, equity: row.all.fundusz_wlasny, cash: row.all.srodki_pieniezne };
+  });
+  const tip = (label: string, text: string) => <>{label} <InfoTip ariaLabel={`Czym jest ${label.toLowerCase()}`} label={text} /></>;
   return <section className={tabs.sec} aria-labelledby="s-zobowiazania-rdf">
     <SectionHead id="s-zobowiazania-rdf" question="Ile szpital jest winien?" context={`Bilans na 31 grudnia ${year}`}
       helpLabel="Jak czytać zobowiązania" help={[
         ["Zobowiązania", "— długo- i krótkoterminowe z bilansu, bez rezerw i rozliczeń międzyokresowych."],
         ["Płynność bieżąca", "— aktywa obrotowe podzielone przez zobowiązania krótkoterminowe. Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."],
         ["Fundusz własny", "— majątek minus zobowiązania, rezerwy i rozliczenia. Ujemny: straty z lat ubiegłych są większe niż majątek."],
+        ["Wykresy", "— wszystkie lata ze sprawozdaniem. Rok karty na jasnym tle; kliknij inny rok, żeby go wybrać."],
         "Bilans nie podaje zobowiązań wymagalnych (po terminie płatności).",
       ]} />
     {now.debt !== null ? <p className={base.lead}>
       Zobowiązania: <b>{formatPln(now.debt)}</b>, czyli {percent(now.debtToRevenue)} rocznych przychodów.
+      {first?.debt ? <> Od {years[0]} r. {changeWord(now.debt - first.debt)} o {formatPln(Math.abs(now.debt - first.debt))} ({signedPercent((now.debt - first.debt) / first.debt, 0)}).</> : null}
       {v.kredyty_pozyczki ? <> Kredyty i pożyczki: <b>{formatPln(v.kredyty_pozyczki)}</b>.</> : " Szpital nie ma kredytów ani pożyczek."}
       {negative ? <> Fundusz własny jest ujemny: <b>{signedPln(v.fundusz_wlasny!)}</b>.</> : null}
     </p> : null}
     <BoxSet label={`Bilans ${year}`} items={[
       { key: "debt", label: `Zobowiązania ${year}`, value: <b>{now.debt === null ? "—" : formatPln(now.debt)}</b>, what: yoy(now.debt, prev?.debt ?? null) ?? "pierwszy rok w danych" },
       { key: "short", label: "w tym krótkoterminowe", value: <b>{v.zobowiazania_krotkoterminowe === null ? "—" : formatPln(v.zobowiazania_krotkoterminowe)}</b>, what: "do zapłaty w ciągu roku" },
-      { key: "equity", label: "Fundusz własny", value: <b className={negative ? fin.negative : undefined}>{v.fundusz_wlasny === null ? "—" : signedPln(v.fundusz_wlasny)}</b>,
+      { key: "equity", label: tip("Fundusz własny", EQUITY_HELP), value: <b className={negative ? fin.negative : undefined}>{v.fundusz_wlasny === null ? "—" : signedPln(v.fundusz_wlasny)}</b>,
         what: v.wynik_lat_ubieglych !== null && v.wynik_lat_ubieglych < 0 ? `straty z lat ubiegłych: ${formatPln(-v.wynik_lat_ubieglych)}` : negative ? "ujemny" : undefined },
-      { key: "liquidity", label: "Płynność bieżąca", value: <b className={now.liquidity !== null && now.liquidity < 1 ? fin.negative : undefined}>{ratio(now.liquidity)}</b>,
+      { key: "liquidity", label: tip("Płynność bieżąca", LIQUIDITY_HELP), value: <b className={now.liquidity !== null && now.liquidity < 1 ? fin.negative : undefined}>{ratio(now.liquidity)}</b>,
         what: v.srodki_pieniezne === null ? undefined : `gotówka: ${formatPln(v.srodki_pieniezne)}` },
     ]} />
-    {now.debt ? <YearShares items={DEBT_ITEMS} statement={statement} shown={shown.filter((y) => statement.byYear[y].debt)} year={year} total={total} label="Struktura zobowiązań w latach" /> : null}
-    {prev && now.debt ? <>
-      <h3 className={base.chartTitle}>Jak zmieniły się zobowiązania od {prevYear} r.?</h3>
-      <ChangeLead what="zobowiązania" items={DEBT_ITEMS} now={now} prev={prev} prevYear={prevYear} total={total} />
-      <ChangeRows items={DEBT_ITEMS} now={now} prev={prev} year={year} prevYear={prevYear} label={`Zobowiązania według tytułu, ${prevYear} i ${year}`} />
-    </> : null}
+    {years.length ? <div className={styles.debtPair}>
+      <div>
+        <h3 className={base.chartTitle}>Zobowiązania razem w latach</h3>
+        <FinanceStackBars rows={stack} parts={[{ key: "debt", label: "Zobowiązania razem", color: CHART_COLORS.data }]}
+          selected={year} onPick={onYear} format={formatPln} label={`Zobowiązania razem w latach ${years[0]}–${years.at(-1)}`}
+          extra={(r) => {
+            const row = statement.byYear[r.key], parts = debtParts(row);
+            return parts.length ? <TooltipSection title="Komu szpital jest winien" rows={parts.map((p) => ({
+              label: p.label, value: <>{formatPln(p.value)} <small>({percent(row.debt ? p.value / row.debt : null)})</small></>,
+            }))} /> : null;
+          }}
+          hint="Kliknij słupek, żeby zobaczyć zobowiązania według tytułu w latach."
+          onOpen={(key, element) => { opener.current = element; setOpenYear(key); }}
+          openLabel={(r) => `Komu szpital jest winien w ${r.key} r.?`} />
+      </div>
+      <div>
+        <h3 className={base.chartTitle}>Płynność w latach</h3>
+        <YearLines rows={liquidity} selected={year} onPick={onYear} format={formatPln} label={`Płynność bieżąca w latach ${liquidity[0]?.key}–${liquidity.at(-1)?.key}`}
+          series={[
+            { key: "assets", label: "Aktywa obrotowe", color: CHART_COLORS.data, get: (r) => r.assets },
+            { key: "short", label: "Zobowiązania krótkoterminowe", color: CHART_COLORS.dataNeutralStrong, get: (r) => r.short },
+          ]}
+          note={(r) => ({ value: ratio(r.liquidity), sub: "płynność", bad: r.liquidity !== null && r.liquidity < 1 })}
+          context={(r) => r.liquidity === null ? undefined : `płynność bieżąca ${ratio(r.liquidity)}`}
+          extra={(r) => [
+            ...(r.cash !== null ? [<>w tym gotówka: <b>{formatPln(r.cash)}</b></>] : []),
+            ...(r.equity !== null ? [<>Fundusz własny: <b className={r.equity < 0 ? fin.negative : undefined}>{signedPln(r.equity)}</b></>] : []),
+          ]} />
+      </div>
+    </div> : null}
+    {openYear ? <DebtDialog statement={statement} years={years} year={openYear} total={total} opener={opener} onClose={() => setOpenYear(null)} /> : null}
   </section>;
+}
+
+/** Okno „Komu szpital jest winien?” dla roku klikniętego słupka: zmiana od roku poprzedniego i tytuły zobowiązań w latach. */
+function DebtDialog({ statement, years, year, total, opener, onClose }: {
+  statement: HospitalStatement; years: string[]; year: string; total: (y: StatementYear) => number | null;
+  opener: RefObject<HTMLElement | null>; onClose: () => void;
+}) {
+  const now = statement.byYear[year];
+  const prevYear = years[years.indexOf(year) - 1] ?? null;
+  const prev = prevYear ? statement.byYear[prevYear] : null;
+  return <Dialog title={`Komu szpital jest winien? Bilans na 31 grudnia ${year}`} onClose={onClose} returnFocus={opener}>
+    <p className={base.lead}>Zobowiązania razem: <b>{now.debt === null ? "—" : formatPln(now.debt)}</b>, czyli {percent(now.debtToRevenue)} rocznych przychodów.</p>
+    {prev ? <ChangeLead what="zobowiązania" items={DEBT_ITEMS} now={now} prev={prev} prevYear={prevYear} total={total} /> : null}
+    <FinanceYearRows items={DEBT_ITEMS.map((item) => ({ key: item.key, label: item.label, values: years.map((y) => item.get(statement.byYear[y])) }))}
+      years={years} selected={year} format={formatPln} label={`Zobowiązania według tytułu w latach ${years[0]}–${years.at(-1)}`} />
+  </Dialog>;
 }
 
 type Metric = (typeof COMPARE_METRICS)[number];
@@ -316,7 +347,7 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
         ["Góra", "— ile szpitali sieci PSZ ma daną wartość: im wyżej, tym więcej szpitali. Ciemniejszy pas: środkowa połowa szpitali (od 1. do 3. kwartyla)."],
         ["Kropki pod górą", `— pojedyncze szpitale${level ? `; ciemniejsze: ten sam poziom sieci (${level})` : ""}. Najedź, żeby zobaczyć szpital; kliknij albo dotknij, żeby przejść do jego karty.`],
         ["Linia kropkowana", "— mediana sieci PSZ. Pomarańczowa linia i większa kropka: ten szpital."],
-        "Przyciski nad wykresami wybierają parę miar. Zakres od 2. do 98. percentyla: szpitale skrajne stoją na końcach. Płynność w skali logarytmicznej.",
+        "Przyciski nad wykresami wybierają parę miar. Oś obejmuje wszystkie szpitale, od najmniejszej do największej wartości. Płynność w skali logarytmicznej.",
         ...COMPARE_METRICS.map((m) => [m.label, `— ${m.sub}.`] as [string, string]),
       ]} />
     {failed ? <p className={base.note}>Nie udało się pobrać danych innych szpitali. Odśwież stronę.</p>
