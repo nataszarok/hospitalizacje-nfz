@@ -23,3 +23,13 @@
 .ownDot { fill: var(--color-signal); stroke: var(--color-background); stroke-width: 2; }
 .pill rect { fill: var(--color-signal); }
 .pill text { font-size: var(--fs-xs); font-weight: var(--fw-semibold); fill: var(--color-background); text-anchor: middle; font-variant-numeric: tabular-nums; }
+
+/* Płynne przejście po zmianie danych (`animate`): kształt góry, pas, kropki, mediana i podziałka. */
+.shift { transform-box: view-box; }
+.animate .area, .animate .outline, .animate clipPath path { transition: d 0.6s ease; }
+.animate .band { transition: x 0.6s ease, width 0.6s ease; }
+.animate .dot { transition: cx 0.6s ease, fill 0.6s ease; }
+.animate .shift { transition: transform 0.6s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .animate .area, .animate .outline, .animate clipPath path, .animate .band, .animate .dot, .animate .shift { transition: none; }
+}

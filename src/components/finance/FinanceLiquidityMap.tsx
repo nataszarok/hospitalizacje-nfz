@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
-import { bucketOf, LIQUIDITY_BUCKETS, liquidityDotRadius, type FinanceRow } from "@/lib/financeReport";
+import { bucketOf, LIQUIDITY_BUCKETS, LIQUIDITY_DOT_RADIUS, liquidityDotRadius, type FinanceRow, type LiquidityRange } from "@/lib/financeReport";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { catalogFacilityDots } from "@/lib/hospitalCatalog";
 import type { RegionsMap } from "@/lib/jgpCard";
@@ -59,8 +59,10 @@ interface MapRow { key: string; city: string; latest: number; row: FinanceRow }
  * Oba znaki mówią o płynności bieżącej: **im niższa, tym większa kropka** (`liquidityDotRadius`, skala log)
  * i **tym ciemniejszy kolor** (`SEVERITY_COLORS`). Szpital z płynnością 2 i więcej ma najmniejszą, najjaśniejszą kropkę.
  * Kliknięcie kropki otwiera kartę szpitala.
+ * `range`: zakres skali promienia (domyślnie stały); mapa z suwakiem lat podaje zakres ze wszystkich lat (`liquidityRange`).
+ * Zmiana roku przesuwa i zmienia kropki płynnie (przejście CSS `r`, `cx`, `cy`; klucz kropki = NIP).
  */
-export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: string }) {
+export function FinanceLiquidityMap({ rows, year, range = LIQUIDITY_DOT_RADIUS }: { rows: FinanceRow[]; year: string; range?: LiquidityRange }) {
   const router = useRouter();
   const [maps, setMaps] = useState<{ regions: RegionsMap; cities: CitiesMap } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -76,8 +78,8 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
     if (!maps) return { dots: [], missing: 0 };
     const mapRows: MapRow[] = rows.filter((r) => r.year.liquidity !== null && r.year.liquidity > 0)
       .map((row) => ({ key: row.hospital.nip, city: row.hospital.city, latest: 1 / row.year.liquidity!, row }));
-    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(1 / value));
-  }, [maps, rows]);
+    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(1 / value, range));
+  }, [maps, rows, range]);
   // Duże kropki pod spodem, małe na wierzchu (żadna nie znika pod większą).
   const ordered = useMemo(() => [...dots].sort((a, b) => b.r - a.r), [dots]);
   const [hover, setHover] = useState<{ row: FinanceRow; anchor: Box } | null>(null);
@@ -130,7 +132,7 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
         {/* Jedna legenda na oba znaki: kolor i wielkość kropki dla przykładowej płynności z każdego przedziału. */}
         <FinanceLegend items={LIQUIDITY_LEGEND.map(({ label, value }) => {
           const level = bucketOf(LIQUIDITY_BUCKETS, value)?.level ?? 4;
-          return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value) * 1.2) };
+          return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value, range) * 1.2) };
         })} />
       </div>
       {missing ? <p className={catalog.mapNote}>{missing} szpitali bez punktu: siedziba spoza słownika miast.</p> : null}

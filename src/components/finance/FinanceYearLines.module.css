@@ -1,0 +1,31 @@
+/* Przychody i koszty w latach (FinanceYearLines): dwie linie z punktami, wynik netto nad każdym rokiem. */
+.wrap { position: relative; display: grid; gap: 10px; min-width: 0; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; flex: none; width: 12px; height: 3px; border-radius: var(--radius-badge); }
+
+.plot { position: relative; }
+.svg { position: absolute; inset: 0; display: block; overflow: visible; }
+.grid { stroke: var(--color-chart-grid); stroke-width: 1; }
+.tick { font-size: var(--fs-xs); fill: var(--color-text-tertiary); text-anchor: end; font-variant-numeric: tabular-nums; }
+.band { fill: var(--color-background-muted); rx: 6px; }
+
+/* Kolumny lat nad wykresem: obszar dymku, wynik netto u góry, podpis roku u dołu. */
+.years { position: absolute; top: 0; bottom: 0; display: flex; }
+.year { position: relative; flex: 1 1 0; min-width: 0; cursor: default; outline-offset: -2px; }
+.year:focus-visible { outline: 2px solid var(--color-primary); }
+.result { text-align: center; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.result b { display: block; font-size: var(--fs-md); color: var(--color-text); }
+.result small { font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+.loss.loss { color: var(--color-deviation-up); }
+.yearLabel { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0 auto; width: max-content; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+/* Podpis innego roku wybiera ten rok: jest przyciskiem, ale nie wygląda jak link (bez podkreślenia i zieleni linku). */
+button.yearLabel { cursor: pointer; border-radius: var(--radius-badge); }
+button.yearLabel:hover { color: var(--color-text); background: var(--color-background-muted); }
+button.yearLabel:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.on .yearLabel { font-weight: var(--fw-semibold); color: var(--color-text); }
+
+/* Telefon (DESIGN.md 7.1b): krótszy dopisek wyniku. */
+@media (max-width: 560px) {
+  .result b { font-size: var(--fs-sm); }
+}

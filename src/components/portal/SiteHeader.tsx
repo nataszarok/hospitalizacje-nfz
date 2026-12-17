@@ -16,12 +16,19 @@ import styles from "./SiteHeader.module.css";
 type MenuLink = { label: string; href: string; active: string; children?: undefined };
 type MenuGroup = { label: string; active: string; children: readonly { label: string; href: string; note: string }[]; href?: undefined };
 
+/** Bieżąca pozycja listy: najdłuższy adres, którym zaczyna się ścieżka (`/finanse/w-latach` to nie `/finanse`). */
+export function groupPage(children: readonly { href: string }[], pathname: string): string | null {
+  const matches = children.filter(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  return matches.sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
+}
+
 const links: readonly (MenuLink | MenuGroup)[] = [
   { label: "Start", href: "/", active: "start" },
   // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji i finansów szpitali).
   { label: "Przegląd", active: "summary", children: [
     { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary, note: "Liczby, grupy JGP, zgony, kwoty NFZ" },
     { label: "Finanse szpitali", href: DASHBOARD_HREFS.finance, note: "Wynik, koszty, zobowiązania, płynność" },
+    { label: "Finanse szpitali w latach", href: DASHBOARD_HREFS.financeHistory, note: "Te same szpitale rok po roku" },
   ] },
   { label: "Grupy JGP", href: "/jgp", active: "groups" },
   { label: "Eksplorator JGP", href: DASHBOARD_HREFS.trend, active: "analyses" },
@@ -138,8 +145,8 @@ export function SiteHeader() {
             {children.map((child) => <Link
               key={child.href}
               href={child.href}
-              className={`${styles.groupLink} ${pathname.startsWith(child.href) ? styles.groupLinkActive : ""}`}
-              aria-current={pathname.startsWith(child.href) ? "page" : undefined}
+              className={`${styles.groupLink} ${child.href === groupPage(children, pathname) ? styles.groupLinkActive : ""}`}
+              aria-current={child.href === groupPage(children, pathname) ? "page" : undefined}
               onClick={() => { setIsOpen(false); setOpenGroup(null); setCurrentSection(active); }}
             >{child.label}<small>{child.note}</small></Link>)}
           </div>

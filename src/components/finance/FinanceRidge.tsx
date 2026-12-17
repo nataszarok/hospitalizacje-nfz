@@ -35,13 +35,18 @@ export interface FinanceRidgeProps {
    * `tall` — duży wykres na całą kartę (szerszy pasek kropek).
    */
   size?: "compact" | "full" | "medium" | "tall";
+  /**
+   * Płynne przejście po zmianie danych (np. przełącznik miary): kształt góry, pas środkowej połowy, kropki, mediana
+   * i podziałka przesuwają się do nowych miejsc (przejścia CSS; bez nich przy `prefers-reduced-motion`).
+   */
+  animate?: boolean;
 }
 
 /** Wymiary w pikselach: wiersz podpisu szpitala, góra, pasek kropek, podpisy osi. */
 const SIZE = {
   full: { top: 38, base: 92, strip: 16, label: 30 },
   compact: { top: 16, base: 60, strip: 14, label: 11 },
-  medium: { top: 38, base: 140, strip: 22, label: 30 },
+  medium: { top: 38, base: 175, strip: 33, label: 30 },
   tall: { top: 34, base: 230, strip: 52, label: 26 },
 } as const;
 const PAD = 10;
@@ -54,9 +59,9 @@ const CHAR = 6.3;
  * mediana (linia kropkowana z podpisem, DESIGN.md 6.2), pod górą pasek kropek — każda kropka to jeden obiekt.
  * Wybrany obiekt w kolorze sygnału (jedno wyróżnienie): linia, kropka na zboczu, większa kropka z białą obwódką w pasku i podpis.
  * Najechanie pokazuje najbliższy obiekt w dymku; kliknięcie albo dotknięcie przypina dymek z linkiem do karty (gdy jest `href`).
- * Zakres osi: od 2. do 98. percentyla (skrajne obiekty stoją na końcach osi), chyba że podano wspólny `domain`.
+ * Zakres osi: od najmniejszej do największej wartości (`ridgeDomain`), chyba że podano wspólny `domain`.
  */
-export function FinanceRidge({ points, label, valueLabel, format, tickFormat = format, log = false, domain, own = null, median, ticks = true, size: variant = "full" }: FinanceRidgeProps) {
+export function FinanceRidge({ points, label, valueLabel, format, tickFormat = format, log = false, domain, own = null, median, ticks = true, size: variant = "full", animate = false }: FinanceRidgeProps) {
   const { ref, width } = useElementWidth();
   const wrapRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
@@ -86,7 +91,7 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
     return yOf(density[i] * (1 - f) + density[j] * f);
   };
   const q1 = sorted.length > 3 ? xt(quantile(sorted, 0.25)) : null, q3 = sorted.length > 3 ? xt(quantile(sorted, 0.75)) : null;
-  const tickValues = log ? LOG_TICKS.filter((v) => t(v) >= lo && t(v) <= hi) : niceTicks(lo, hi, w < 420 ? 3 : 5);
+  const tickValues = log ? LOG_TICKS.filter((v) => t(v) >= lo && t(v) <= hi) : niceTicks(lo, hi, w < 420 ? 4 : 7);
   const dotY = (p: RidgePoint) => stripTop + DOT + jitter(p.key) * (size.strip - 2 * DOT);
 
   const pick = (clientX: number, clientY: number, svg: SVGSVGElement, pinned: boolean) => {
@@ -117,7 +122,7 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
   const medianLeft = medX !== null && (medX + medW > w - PAD || (ownX !== null && ownX > medX && ownX - medX < medW && medX - medW > PAD));
   const ownDot = own ? { x: ownX!, y: stripTop + size.strip / 2 } : null;
 
-  return <div ref={wrapRef} className={styles.wrap}>
+  return <div ref={wrapRef} className={`${styles.wrap} ${animate ? styles.animate : ""}`}>
     <div ref={ref}>
       <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} className={styles.svg} role="img" aria-label={label}
         onPointerMove={(e) => { if (e.pointerType === "mouse" && !hover?.pinned) pick(e.clientX, e.clientY, e.currentTarget, false); }}
@@ -128,16 +133,16 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
         {q1 !== null && q3 !== null ? <rect x={q1} width={Math.max(1, q3 - q1)} y={size.top - 6} height={size.base - size.top + 6} className={styles.band} clipPath={`url(#${clipId})`} /> : null}
         <path d={area} className={styles.outline} />
         <line x1={PAD} x2={w - PAD} y1={size.base} y2={size.base} className={styles.base} />
-        {ticks ? tickValues.map((v) => <g key={v}>
-          <line x1={log ? x(v) : xt(v)} x2={log ? x(v) : xt(v)} y1={stripBottom + 1} y2={stripBottom + 4} className={styles.tickMark} />
-          <text x={log ? x(v) : xt(v)} y={h - 2} className={styles.tick}>{tickFormat(v)}</text>
+        {ticks ? tickValues.map((v) => <g key={v} className={styles.shift} style={{ transform: `translateX(${log ? x(v) : xt(v)}px)` }}>
+          <line x1={0} x2={0} y1={stripBottom + 1} y2={stripBottom + 4} className={styles.tickMark} />
+          <text x={0} y={h - 2} className={styles.tick}>{tickFormat(v)}</text>
         </g>) : null}
         {points.map((p) => <circle key={p.key} cx={x(p.value)} cy={dotY(p)} r={DOT}
           className={`${styles.dot} ${p.strong ? styles.dotStrong : ""} ${hover?.point.key === p.key ? styles.dotOn : ""}`} />)}
-        {medX !== null ? <>
-          <line x1={medX} x2={medX} y1={size.label + 3 - (compact ? 9 : 10)} y2={size.base} className={styles.median} />
-          <text x={medX + (medianLeft ? -5 : 5)} y={size.label} className={styles.medianLabel} textAnchor={medianLeft ? "end" : "start"}>{medText}</text>
-        </> : null}
+        {medX !== null ? <g className={styles.shift} style={{ transform: `translateX(${medX}px)` }}>
+          <line x1={0} x2={0} y1={size.label + 3 - (compact ? 9 : 10)} y2={size.base} className={styles.median} />
+          <text x={medianLeft ? -5 : 5} y={size.label} className={styles.medianLabel} textAnchor={medianLeft ? "end" : "start"}>{medText}</text>
+        </g> : null}
         {ownX !== null && ownDot ? <>
           <line x1={ownX} x2={ownX} y1={compact ? size.top - 4 : 20} y2={stripBottom} className={styles.own} />
           <circle cx={ownX} cy={heightAt(own!.value)} r={4.5} className={styles.ownDot} />

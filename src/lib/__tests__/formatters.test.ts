@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAtLeastCount, formatCityName, formatSigned, formatCompactCount, formatJgpName, formatPln, formatYearRange, plnScale, shortenName } from "@/lib/formatters";
+import { formatAtLeastCount, formatCityName, formatSigned, formatCompactCount, formatJgpName, formatPln, formatYearRange, plnAxis, plnScale, shortenName } from "@/lib/formatters";
 
 describe("formatCityName", () => {
   it("formats city names for display without changing stored values", () => {
@@ -105,6 +105,21 @@ describe("formatPln", () => {
   it("używa polskiego minusa", () => {
     expect(formatPln(-2_345_000_000)).toBe("−2,3 mld zł");
     expect(formatPln(-38_200_000)).toBe("−38,2 mln zł");
+  });
+});
+
+describe("plnAxis — podziałka osi kwot", () => {
+  it("jednostka z największej wartości, same liczby, miejsca dziesiętne z kroku", () => {
+    const axis = plnAxis([0, 20_000_000, 40_000_000, 60_000_000]);
+    expect(axis.unit).toBe("mln zł");
+    expect([0, 20_000_000, 60_000_000].map(axis.format)).toEqual(["0", "20", "60"]);
+    const half = plnAxis([0, 500_000_000, 1_000_000_000, 1_500_000_000]);
+    expect(half.unit).toBe("mld zł");
+    expect(half.format(500_000_000)).toBe("0,5");
+    expect(half.format(0)).toBe("0");
+    expect(half.format(1_000_000_000)).toBe("1,0");
+    expect(plnAxis([0, 200_000, 400_000]).format(400_000)).toBe("400");
+    expect(plnAxis([-10_000_000, 0, 10_000_000]).format(-10_000_000)).toBe("−10");
   });
 });
 

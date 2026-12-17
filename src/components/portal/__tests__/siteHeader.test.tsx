@@ -43,23 +43,26 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Artykuły" })).toHaveAttribute("href", "/artykuly");
   });
 
-  it("Przegląd rozwija listę raportów: Hospitalizacje i Finanse szpitali; Esc zamyka listę", () => {
+  it("Przegląd rozwija listę raportów: Hospitalizacje, Finanse szpitali i Finanse w latach; Esc zamyka listę", () => {
     render(<SiteHeader />);
     const button = screen.getByRole("button", { name: "Przegląd" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: /^Hospitalizacje/ })).toHaveAttribute("href", "/hospitalizacje");
-    expect(screen.getByRole("link", { name: /^Finanse szpitali/ })).toHaveAttribute("href", "/finanse");
+    expect(screen.getByRole("link", { name: /^Finanse szpitaliWynik/ })).toHaveAttribute("href", "/finanse");
+    expect(screen.getByRole("link", { name: /^Finanse szpitali w latach/ })).toHaveAttribute("href", "/finanse/w-latach");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it.each([["/hospitalizacje", /^Hospitalizacje/], ["/finanse", /^Finanse szpitali/]])("na %s Przegląd jest aktywny, a raport oznaczony w liście", (pathname, name) => {
+  it.each([["/hospitalizacje", /^Hospitalizacje/], ["/finanse", /^Finanse szpitaliWynik/], ["/finanse/w-latach", /^Finanse szpitali w latach/]])("na %s Przegląd jest aktywny, a raport oznaczony w liście", (pathname, name) => {
     openPage(pathname);
     render(<SiteHeader />);
     expect(screen.getByRole("button", { name: "Przegląd" }).className).toMatch(/linkActive/);
     expect(screen.getByRole("link", { name, hidden: true })).toHaveAttribute("aria-current", "page");
+    // Jedna pozycja oznaczona: `/finanse/w-latach` nie oznacza też `/finanse`.
+    expect(screen.getAllByRole("link", { hidden: true }).filter((a) => a.getAttribute("aria-current") === "page")).toHaveLength(1);
   });
 
   it.each([
