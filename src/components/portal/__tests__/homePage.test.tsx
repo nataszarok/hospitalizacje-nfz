@@ -194,11 +194,10 @@ describe("Strona główna", () => {
     }
   });
 
-  it("nie linkuje do zewnętrznych stron; stopka prowadzi do metodologii", () => {
+  it("nie linkuje do zewnętrznych stron (stopka portalu jest w układzie, nie w stronie głównej)", () => {
     renderHome();
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "");
     expect(hrefs.filter((href) => href.startsWith("http"))).toEqual([]);
     expect(hrefs.filter((href) => href.startsWith("/porownaj"))).toEqual([]);
-    expect(screen.getByRole("link", { name: "Metodologia" })).toHaveAttribute("href", "/o-danych");
   });
 });

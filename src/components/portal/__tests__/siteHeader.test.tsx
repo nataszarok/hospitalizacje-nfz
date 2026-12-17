@@ -36,11 +36,19 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("ma siedem pozycji w kolejności od podsumowania do szczegółów; Artykuły prowadzą do /artykuly", () => {
+  it("ma osiem pozycji w kolejności od podsumowania do szczegółów, na końcu Wesprzyj; Artykuły prowadzą do /artykuly", () => {
     render(<SiteHeader />);
     const items = [...nav().querySelectorAll(":scope > a, :scope > div > button")].map((item) => item.textContent?.trim());
-    expect(items).toEqual(["Start", "Przegląd", "Grupy JGP", "Eksplorator JGP", "Szpitale", "Artykuły", "O danych"]);
+    expect(items).toEqual(["Start", "Przegląd", "Grupy JGP", "Eksplorator JGP", "Szpitale", "Artykuły", "O danych", "Wesprzyj"]);
     expect(screen.getByRole("link", { name: "Artykuły" })).toHaveAttribute("href", "/artykuly");
+  });
+
+  it("Wesprzyj prowadzi do profilu projektu na Suppi i nie przechwytuje kliknięcia", () => {
+    render(<SiteHeader />);
+    const link = screen.getByRole("link", { name: "Wesprzyj" });
+    expect(link).toHaveAttribute("href", "https://suppi.pl/funduszdanych");
+    expect(link).not.toHaveAttribute("aria-current");
+    expect(click(link).defaultPrevented).toBe(false);
   });
 
   it("Przegląd rozwija listę raportów: Hospitalizacje i Finanse szpitali; Esc zamyka listę", () => {

@@ -10,7 +10,7 @@ import {
 } from "@/lib/dashboardNavigation";
 import { PortalIcon } from "@/components/portal/PortalIcon";
 import { SearchBox } from "@/components/search/SearchBox";
-import { SITE_NAME } from "@/lib/site";
+import { SITE_NAME, SITE_SOCIAL } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
 
 type MenuLink = { label: string; href: string; active: string; children?: undefined };
@@ -29,7 +29,11 @@ const links: readonly (MenuLink | MenuGroup)[] = [
   // „Porównania” (DASHBOARD_HREFS.comparison, sekcja "compare") na razie ukryte w menu; strona działa pod swoim adresem.
   { label: "Artykuły", href: DASHBOARD_HREFS.articles, active: "articles" },
   { label: "O danych", href: DASHBOARD_HREFS.methodology, active: "about" },
+  // Wesprzyj: profil projektu na Suppi (strona zewnętrzna, jak w menu zarobkilekarzy.pl).
+  { label: "Wesprzyj", href: SITE_SOCIAL.suppi.href, active: "support" },
 ];
+
+const isExternalHref = (href: string) => /^https?:\/\//.test(href);
 
 /** Sekcje bez pozycji w menu: na ich stronach aktywna jest pozycja nadrzędna (porównanie szpitali → Szpitale). */
 const HIDDEN_SECTIONS: Record<string, string> = { compare: "hospitals" };
@@ -143,7 +147,7 @@ export function SiteHeader() {
               onClick={() => { setIsOpen(false); setOpenGroup(null); setCurrentSection(active); }}
             >{child.label}<small>{child.note}</small></Link>)}
           </div>
-        </div> : <Link
+        </div> : isExternalHref(href) ? <a key={active} href={href} className={styles.link}>{label}</a> : <Link
           key={active}
           href={href}
           className={`${styles.link} ${current === active ? styles.linkActive : ""}`}

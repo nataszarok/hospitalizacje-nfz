@@ -32,7 +32,7 @@
 @media(max-width: 1220px) { .searchInline { display: none; } .searchButton { display: inline-flex; } .end { gap: 10px; } }
 .menuButton { display: none; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-control); }
 @media(max-width: 1220px) { .inner { gap: 12px; } .nav { gap: 0; } .link { padding: 7px 9px; } .end { min-width: 0; } }
-/* Siedem pozycji menu: od 1060 px menu chowa się pod przyciskiem. */
+/* Osiem pozycji menu: od 1060 px menu chowa się pod przyciskiem. */
 @media(max-width: 1060px) {
  .inner { min-height: 66px; }
  .brand { min-width: 0; }
