@@ -3,8 +3,10 @@
 Jak to działa:
 1. Playwright (Chromium bez okna) otwiera zbudowaną stronę (`dist/`, serwer lokalny).
 2. CDP `Page.startScreencast` zapisuje klatki JPEG z czasem (klatka tylko po zmianie obrazu).
-3. Skrypt scenariusza rusza myszą, przewija i klika; zapisuje na osi czasu powiększenia i napisy.
-4. `compose()` składa film: plansze tytułowe, kadrowanie (powiększenie z wygładzeniem), napisy → ffmpeg (H.264).
+3. Skrypt scenariusza rusza myszą, przewija i klika; zapisuje na osi czasu powiększenia i kwestie lektora.
+   Lektor (`Narrator`, model Wilga) mówi zdania nagrane przed nagraniem obrazu; scena trwa co najmniej tyle co kwestia.
+4. `compose()` składa film: plansze tytułowe, obraz strony w ramce z pasem napisów pod spodem, kadrowanie
+   (powiększenie z wygładzeniem), głos → ffmpeg (H.264 + AAC + ścieżka napisów); obok zapisuje plik `.srt`.
 
 Kursor rysuje nakładka w stronie (`CURSOR_JS`), bo screencast nie pokazuje systemowego kursora.
 Powiększenie liczymy przy składaniu, nie w stronie: układ strony się nie zmienia, a obraz ma zapas rozdzielczości (DSF).
@@ -17,14 +19,20 @@ import base64
 import math
 import subprocess
 import time
+import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
 # Okno przeglądarki w px CSS i gęstość pikseli. Klatki mają VIEW × DSF, więc powiększenie do ok. 1,5× nie traci ostrości.
 VIEW_W, VIEW_H, DSF = 1600, 900, 1.5
 OUT_W, OUT_H, FPS = 1920, 1080, 30
+# Scena: obraz strony w ramce na jasnym tle, pod nim pas na napisy.
+STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 128, 20, 1664, 936
+STAGE_BG = "#EDF4F1"  # --color-background-muted
+AUDIO_RATE = 24000
 
 
 def ffmpeg_exe() -> str:
@@ -128,10 +136,64 @@ class Zoom:
 
 @dataclass
 class Caption:
+    """Napis pod obrazem: jedno zdanie lektora (czas ścienny nagrania albo sekundy planszy)."""
     t0: float
     t1: float
-    title: str
-    text: str = ""
+    text: str
+
+
+@dataclass
+class Line:
+    """Kwestia lektora: dźwięk i zdania z czasem względem początku kwestii."""
+    audio: np.ndarray
+    sentences: list[tuple[float, float, str]]
+
+    @property
+    def duration(self) -> float:
+        return len(self.audio) / AUDIO_RATE
+
+
+class Narrator:
+    """Lektor: model Wilga (lion-ai/wilga, CC BY-NC 4.0), polski, na CPU. `pip install wilga`."""
+
+    def __init__(self, voice: str = "marta", speed: float = 1.0, gap: float = 0.32) -> None:
+        import wilga  # type: ignore
+
+        self.tts = wilga.load("pl")
+        self.voice, self.speed, self.gap = voice, speed, gap
+
+    def line(self, *sentences: str | tuple[str, str]) -> Line:
+        """Zdania jako tekst albo para (napis, wymowa), np. ("funduszdanych.pl", "fundusz danych kropka pe el")."""
+        parts, chunks, t = [], [], 0.0
+        silence = np.zeros(int(self.gap * AUDIO_RATE), dtype=np.float32)
+        for i, sentence in enumerate(sentences):
+            shown, spoken = (sentence, sentence) if isinstance(sentence, str) else sentence
+            audio = np.asarray(self.tts.speak(spoken, voice=self.voice, speed=self.speed), dtype=np.float32).reshape(-1)
+            audio = _trim_silence(audio)
+            parts.append((t, t + len(audio) / AUDIO_RATE, shown))
+            chunks.append(audio)
+            t += len(audio) / AUDIO_RATE
+            if i < len(sentences) - 1:
+                chunks.append(silence)
+                t += self.gap
+        return Line(np.concatenate(chunks), parts)
+
+
+def _trim_silence(audio: np.ndarray, threshold: float = 0.01) -> np.ndarray:
+    loud = np.flatnonzero(np.abs(audio) > threshold)
+    if not len(loud):
+        return audio
+    pad = int(0.04 * AUDIO_RATE)
+    return audio[max(0, loud[0] - pad): loud[-1] + pad]
+
+
+def line_captions(line: Line, start: float) -> list[Caption]:
+    """Napisy kwestii: zdanie widać od swojego początku do początku następnego (ostatnie: do końca + 0,5 s)."""
+    out = []
+    for i, (a, b, text) in enumerate(line.sentences):
+        end = line.sentences[i + 1][0] if i + 1 < len(line.sentences) else b + 0.5
+        out.append(Caption(start + a, start + end, text))
+    return out
 
 
 @dataclass
@@ -141,10 +203,11 @@ class Recorder:
     frames: list[tuple[float, Path]] = field(default_factory=list)
     zooms: list[Zoom] = field(default_factory=list)
     captions: list[Caption] = field(default_factory=list)
+    speech: list[tuple[float, Line]] = field(default_factory=list)
     mx: float = VIEW_W * 0.55
     my: float = VIEW_H * 0.62
     _cdp: object = None
-    _caption: Caption | None = None
+    _speech_end: float = 0.0
     t_start: float = 0.0
     t_end: float = 0.0
 
@@ -174,24 +237,39 @@ class Recorder:
         self.t_start = time.time()
 
     async def stop(self) -> None:
-        self.end_caption()
+        await self.hold(0.6)
         self.t_end = time.time()
         await self._cdp.send("Page.stopScreencast")
 
     async def wait(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
 
-    # --- napisy i powiększenia ------------------------------------------------------
-    def caption(self, title: str, text: str = "") -> None:
-        """Pokaż napis na dole (do następnego napisu albo `end_caption`)."""
-        self.end_caption()
-        self._caption = Caption(time.time(), 0.0, title, text)
+    # --- lektor i powiększenia ------------------------------------------------------
+    def say(self, line: Line) -> float:
+        """Lektor zaczyna kwestię teraz (po poprzedniej). Zwraca czas kwestii; `hold()` czeka na jej koniec."""
+        now = max(time.time(), self._speech_end + 0.15)
+        self.speech.append((now, line))
+        self.captions.extend(line_captions(line, now))
+        self._speech_end = now + line.duration
+        return line.duration
 
-    def end_caption(self) -> None:
-        if self._caption:
-            self._caption.t1 = time.time()
-            self.captions.append(self._caption)
-            self._caption = None
+    async def at(self, sentence: int) -> None:
+        """Poczekaj na początek zdania `sentence` bieżącej kwestii (ruch obrazu w rytm lektora)."""
+        start, line = self.speech[-1]
+        delay = start + line.sentences[sentence][0] - time.time()
+        if delay > 0:
+            await asyncio.sleep(delay)
+
+    def sentence_len(self, sentence: int) -> float:
+        _, line = self.speech[-1]
+        a, b, _ = line.sentences[sentence]
+        return b - a
+
+    async def hold(self, pad: float = 0.3) -> None:
+        """Poczekaj, aż lektor skończy bieżącą kwestię."""
+        delay = self._speech_end + pad - time.time()
+        if delay > 0:
+            await asyncio.sleep(delay)
 
     async def zoom_box(self, box: dict | tuple, pad: float = 40, dur: float = 1.0, max_scale: float = 1.8, wait: bool = True) -> None:
         """Powiększ kadr do prostokąta (px CSS okna) z marginesem; proporcje 16:9."""
@@ -306,23 +384,82 @@ def _rect_at(zooms: list[Zoom], t: float) -> tuple[float, float, float, float]:
     return rect
 
 
-def compose(rec: Recorder, out: Path, intro: Image.Image | None, outro: Image.Image | None, captions: dict[int, Image.Image],
-            intro_s: float = 4.0, outro_s: float = 5.0, fade_s: float = 0.6) -> None:
-    """Złóż film: plansza → nagranie (kadr, napisy) → plansza; wynik H.264 MP4."""
+def _srt_time(t: float) -> str:
+    ms = int(round(t * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def compose(rec: Recorder, out: Path, intro: Image.Image, outro: Image.Image, caption_imgs: dict[str, Image.Image],
+            intro_line: Line | None = None, outro_line: Line | None = None, fade_s: float = 0.6) -> None:
+    """Złóż film: plansza → nagranie w ramce → plansza, napisy pod obrazem, głos lektora; obok plik `.srt`.
+
+    `caption_imgs`: napis → przezroczysty obraz na całą klatkę (rysuje go przeglądarka krojem strony).
+    """
     out.parent.mkdir(parents=True, exist_ok=True)
+    lead = 0.7  # lektor zaczyna planszę chwilę po jej pojawieniu się
+    intro_s = max(3.5, lead + (intro_line.duration if intro_line else 0) + 1.0)
+    outro_s = max(5.0, lead + (outro_line.duration if outro_line else 0) + 1.6)
+    rec_len = rec.t_end - rec.t_start
+    total_s = intro_s + rec_len + outro_s
+
+    # Napisy na wspólnej osi filmu (sekundy od początku).
+    captions: list[Caption] = []
+    if intro_line:
+        captions += line_captions(intro_line, lead)
+    captions += [Caption(c.t0 - rec.t_start + intro_s, c.t1 - rec.t_start + intro_s, c.text) for c in rec.captions]
+    if outro_line:
+        captions += line_captions(outro_line, intro_s + rec_len + lead)
+    captions.sort(key=lambda c: c.t0)
+    for a, b in zip(captions, captions[1:]):
+        a.t1 = min(a.t1, b.t0)
+    srt = out.with_suffix(".srt")
+    srt.write_text("\n".join(f"{i}\n{_srt_time(c.t0)} --> {_srt_time(c.t1)}\n{c.text}\n" for i, c in enumerate(captions, 1)), encoding="utf-8")
+
+    # Głos: kwestie w miejscach z osi czasu, mono 24 kHz.
+    audio = np.zeros(int(total_s * AUDIO_RATE) + AUDIO_RATE, dtype=np.float32)
+
+    def place(line: Line, at: float) -> None:
+        i = int(at * AUDIO_RATE)
+        audio[i:i + len(line.audio)] += line.audio[: max(0, len(audio) - i)]
+
+    if intro_line:
+        place(intro_line, lead)
+    for t, line in rec.speech:
+        place(line, t - rec.t_start + intro_s)
+    if outro_line:
+        place(outro_line, intro_s + rec_len + lead)
+    peak = float(np.max(np.abs(audio))) or 1.0
+    wav = out.with_name(out.stem + "-glos.wav")
+    with wave.open(str(wav), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(AUDIO_RATE)
+        f.writeframes((np.clip(audio / peak * 0.89, -1, 1) * 32767).astype("<i2").tobytes())
+
     proc = subprocess.Popen([
         ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-",
-        "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out),
+        "-i", str(wav), "-i", str(srt), "-map", "0:v", "-map", "1:a", "-map", "2:s",
+        "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
+        # Głośność jak w serwisach wideo: −16 LUFS.
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "160k", "-c:s", "mov_text", "-metadata:s:s:0", "language=pol", "-metadata:s:a:0", "language=pol",
+        "-shortest", "-movflags", "+faststart", str(out),
     ], stdin=subprocess.PIPE)
+
     frames = sorted(rec.frames, key=lambda f: f[0])
-    rec_len = rec.t_end - rec.t_start
-    scale = (VIEW_W * DSF) / VIEW_W
     cache: dict[int, Image.Image] = {}
+
+    # Tło sceny: jasne pole, cień i zaokrąglone rogi obrazu strony.
+    stage = Image.new("RGB", (OUT_W, OUT_H), STAGE_BG)
+    shadow = Image.new("L", (OUT_W, OUT_H), 0)
+    ImageDraw.Draw(shadow).rounded_rectangle((STAGE_X, STAGE_Y + 6, STAGE_X + STAGE_W, STAGE_Y + STAGE_H + 6), 16, fill=70)
+    stage.paste(Image.new("RGB", (OUT_W, OUT_H), "#1C3534"), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
+    mask = Image.new("L", (STAGE_W, STAGE_H), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, STAGE_W - 1, STAGE_H - 1), 14, fill=255)
+    blank = Image.new("RGB", (OUT_W, OUT_H), "white")
 
     def frame_at(t: float) -> Image.Image:
         # Ostatnia klatka przed czasem t (screencast wysyła klatki tylko po zmianie obrazu).
-        lo, hi = 0, len(frames) - 1
-        idx = 0
+        lo, hi, idx = 0, len(frames) - 1, 0
         while lo <= hi:
             mid = (lo + hi) // 2
             if frames[mid][0] <= t:
@@ -334,57 +471,50 @@ def compose(rec: Recorder, out: Path, intro: Image.Image | None, outro: Image.Im
             cache[idx] = Image.open(frames[idx][1]).convert("RGB")
         return cache[idx]
 
-    def recording(t_rel: float) -> Image.Image:
-        t = rec.t_start + t_rel
-        src = frame_at(t)
-        x, y, w, h = _rect_at(rec.zooms, t)
-        k = src.width / VIEW_W
-        img = src.resize((OUT_W, OUT_H), Image.Resampling.BICUBIC, box=(x * k, y * k, (x + w) * k, (y + h) * k))
-        for i, cap in enumerate(rec.captions):
-            if cap.t0 <= t <= cap.t1 and i in captions:
-                alpha = min(1.0, (t - cap.t0) / 0.35, (cap.t1 - t) / 0.35)
-                layer = captions[i]
+    def with_captions(img: Image.Image, t: float) -> Image.Image:
+        for c in captions:
+            if c.t0 <= t < c.t1:
+                alpha = min(1.0, (t - c.t0) / 0.15, (c.t1 - t) / 0.15)
+                layer = caption_imgs[c.text]
                 if alpha < 1:
                     layer = layer.copy()
                     layer.putalpha(layer.getchannel("A").point(lambda a: int(a * alpha)))
                 img.paste(layer, (0, 0), layer)
         return img
 
-    def write(img: Image.Image) -> None:
-        proc.stdin.write(img.tobytes())
-
-    blank = Image.new("RGB", (OUT_W, OUT_H), "white")
+    def recording(t_rel: float) -> Image.Image:
+        t = rec.t_start + t_rel
+        src = frame_at(t)
+        x, y, w, h = _rect_at(rec.zooms, t)
+        k = src.width / VIEW_W
+        page = src.resize((STAGE_W, STAGE_H), Image.Resampling.BICUBIC, box=(x * k, y * k, (x + w) * k, (y + h) * k))
+        img = stage.copy()
+        img.paste(page, (STAGE_X, STAGE_Y), mask)
+        return img
 
     def dip(a: Image.Image, b: Image.Image, p: float) -> Image.Image:
         """Przejście przez biel: bez podwójnego obrazu dwóch ekranów z tekstem."""
         return Image.blend(a, blank, min(1.0, p * 2)) if p < 0.5 else Image.blend(blank, b, min(1.0, p * 2 - 1))
 
-    def card(img: Image.Image, seconds: float, fade_into: Image.Image | None, fade_from: Image.Image | None) -> None:
-        n = int(seconds * FPS)
-        nf = int(fade_s * FPS)
-        for i in range(n):
-            frame = img
-            if fade_from is not None and i < nf:
-                frame = dip(fade_from, img, 0.5 + (i + 1) / nf / 2)
-            if fade_into is not None and i >= n - nf:
-                frame = dip(img, fade_into, (i - (n - nf) + 1) / nf / 2)
-            write(frame)
-
-    first, last = recording(0.0), recording(rec_len)
-    if intro is not None:
-        card(intro.convert("RGB"), intro_s, first, None)
-    total, half = int(rec_len * FPS), max(1, int(fade_s * FPS / 2))
-    for i in range(total):
-        frame = recording(i / FPS)
-        # Druga połowa przejścia przez biel: wejście nagrania po planszy i wyjście przed planszą końcową.
-        if intro is not None and i < half:
-            frame = Image.blend(blank, frame, (i + 1) / half)
-        if outro is not None and i >= total - half:
-            frame = Image.blend(frame, blank, (i - (total - half) + 1) / half)
-        write(frame)
-    if outro is not None:
-        card(outro.convert("RGB"), outro_s, None, last)
+    nf = int(fade_s * FPS)
+    n_intro, n_rec, n_outro = int(intro_s * FPS), int(rec_len * FPS), int(outro_s * FPS)
+    intro_rgb, outro_rgb = intro.convert("RGB"), outro.convert("RGB")
+    for i in range(n_intro):
+        img = intro_rgb if i < n_intro - nf else dip(intro_rgb, blank, (i - (n_intro - nf) + 1) / nf / 2)
+        proc.stdin.write(with_captions(img.copy(), i / FPS).tobytes())
+    half = max(1, nf // 2)
+    for i in range(n_rec):
+        img = recording(i / FPS)
+        if i < half:
+            img = Image.blend(blank, img, (i + 1) / half)
+        if i >= n_rec - half:
+            img = Image.blend(img, blank, (i - (n_rec - half) + 1) / half)
+        proc.stdin.write(with_captions(img, intro_s + i / FPS).tobytes())
+    for i in range(n_outro):
+        img = outro_rgb if i >= nf else dip(blank, outro_rgb, 0.5 + (i + 1) / nf / 2)
+        proc.stdin.write(with_captions(img.copy(), intro_s + rec_len + i / FPS).tobytes())
     proc.stdin.close()
     proc.wait()
+    wav.unlink(missing_ok=True)
     if proc.returncode:
         raise SystemExit(f"ffmpeg zakończył się kodem {proc.returncode}")
