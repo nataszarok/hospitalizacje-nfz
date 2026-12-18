@@ -3,14 +3,15 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { FinanceReportPage } from "@/components/finance/FinanceReportPage";
-import { sortFinanceRows } from "@/components/finance/FinanceTable";
-import { liquidityAxis } from "@/components/finance/FinanceScatter";
+import { FINANCE_TOC, FinanceReportPage } from "@/components/finance/FinanceReportPage";
+import { latestReportRows, sortFinanceRows } from "@/components/finance/FinanceTable";
+import { FinanceBarRows, FinanceYearBars } from "@/components/finance/FinanceCharts";
+import { liquidityAxis, liquidityTickLabel } from "@/components/finance/FinanceScatter";
 import { dumbbellDomain } from "@/components/finance/FinanceDumbbell";
 import { FinanceWaffle, waffleColumns } from "@/components/finance/FinanceWaffle";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { SEVERITY_COLORS } from "@/lib/chartPalette";
-import { decodeFinanceReport, FINANCE_FIELDS, LIQUIDITY_BUCKETS, liquidityDotRadius, rowsForYear, waterfallSteps, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
+import { decodeFinanceReport, FINANCE_FIELDS, LIQUIDITY_BUCKETS, rowsForYear, waterfallSteps, type FinanceField, type FinanceReportFile } from "@/lib/financeReport";
 import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap } from "@/lib/regions";
 
@@ -48,10 +49,9 @@ beforeEach(() => window.history.replaceState(null, "", "/finanse"));
 afterEach(cleanup);
 
 describe("FinanceReportPage", () => {
-  it("pokazuje najnowszy rok: KPI, odsetek strat i tabelę od największej straty", async () => {
+  it("tabela od największej straty; szpital bez karty bez linku; szacunek wynagrodzeń", async () => {
     render(<FinanceReportPage />);
     const table = await screen.findByRole("table");
-    expect(screen.getByText("Szpitale ze stratą", { selector: "dt" })).toBeInTheDocument();
     const names = within(table).getAllByRole("row").slice(2).map((tr) => tr.querySelector("td")?.textContent ?? "");
     expect(names.map((n) => n.split(/Warszawa|Katowice/)[0])).toEqual(["Szpital Alfa", "Szpital Gamma", "Szpital Beta"]);
     // Szpital bez karty: nazwa bez linku.
@@ -61,14 +61,12 @@ describe("FinanceReportPage", () => {
     expect(within(table).getByTitle("Wynagrodzenia i ubezpieczenia: szacunek")).toHaveTextContent("*");
   });
 
-  it("jedyny filtr to poziom sieci: zapisuje się w adresie i zawęża tabelę; bez wyboru roku i formy", async () => {
+  it("bez filtrów: dawny parametr poziomu sieci w adresie nie zawęża raportu", async () => {
+    window.history.replaceState(null, "", "/finanse?poziom=1");
     render(<FinanceReportPage />);
-    await screen.findByRole("table");
-    expect(screen.queryByLabelText("Rok")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Forma")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Sieć szpitali (PSZ)"), { target: { value: "1" } });
-    expect(window.location.search).toBe("?poziom=1");
-    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(3);
+    const table = await screen.findByRole("table");
+    expect(screen.queryByLabelText("Sieć szpitali (PSZ)")).not.toBeInTheDocument();
+    expect(within(table).getAllByRole("row").slice(2)).toHaveLength(3);
   });
 
   it("spis treści prowadzi do każdej karty raportu i do tabeli", async () => {
@@ -93,23 +91,67 @@ describe("FinanceReportPage", () => {
 
   it("góra kadry: jedna dla wszystkich szpitali, przełącznik miary zmienia medianę", async () => {
     render(<FinanceReportPage />);
-    // Jedna góra (3 szpitale), bez gór poziomów; kadra z kontraktami: (45 + 9 + 20) / 100 = 74%.
-    const set = await screen.findByRole("img", { name: /Udział kadry w kosztach operacyjnych: 3 szpitale/ });
-    expect(screen.queryByRole("list", { name: /Udział kadry/ })).toBeNull();
+    // Jedna góra (3 szpitale), bez gór poziomów; kadra i usługi obce: (45 + 9 + 20) / 100 = 74%.
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych: 3 szpitale/ });
+    expect(screen.queryByRole("list", { name: /Udział:/ })).toBeNull();
     expect(set.querySelectorAll("circle").length).toBeGreaterThanOrEqual(3);
     const card = set.closest("article")!;
     expect(card).toHaveTextContent("Mediana: 74%");
-    fireEvent.click(within(card).getByRole("button", { name: "Bez kontraktów" }));
-    expect(within(card).getByRole("button", { name: "Bez kontraktów" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(card).getByRole("button", { name: "Same wynagrodzenia" }));
+    expect(within(card).getByRole("button", { name: "Same wynagrodzenia" })).toHaveAttribute("aria-pressed", "true");
+    expect(card).toHaveTextContent("Mediana: 54%");
+    // Podstawa: od przychodów (Alfa ma przychody 100 mln, tyle co koszty) — zmienia opis i podpis wykresu.
+    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
+    expect(within(card).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card).getByRole("img", { name: /Udział: wynagrodzenia i składki w przychodach: 3 szpitale/ })).toBeInTheDocument();
     expect(card).toHaveTextContent("Mediana: 54%");
   });
 
-  it("czyta stan z adresu przy wejściu", async () => {
-    window.history.replaceState(null, "", "/finanse?poziom=1");
+  it("góra kadry: oś zmienia się z przełącznikami (zakres z wybranej miary i podstawy), z płynnym przejściem", async () => {
+    render(<FinanceReportPage />);
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const card = set.closest("article")!;
+    expect(set.closest("div[class*=wrap]")!.className).toMatch(/animate/);
+    const ticks = () => [...within(card).getByRole("img", { name: /Udział:/ }).querySelectorAll("text")].map((t) => t.textContent).filter((t) => /^\d+%$/.test(t ?? ""));
+    const before = ticks();
+    expect(before.length).toBeGreaterThan(1);
+    fireEvent.click(within(card).getByRole("button", { name: "Same wynagrodzenia" }));
+    expect(ticks()).not.toEqual(before);
+    fireEvent.click(within(card).getByRole("button", { name: "Z usługami obcymi" }));
+    expect(ticks()).toEqual(before);
+  });
+
+  it("wykres kadra a płynność: przełącznik podstawy zmienia podpis osi", async () => {
+    render(<FinanceReportPage />);
+    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const card = chart.closest("article")!;
+    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
+    expect(within(card).getByRole("group", { name: /udział: kadra i usługi obce w przychodach/ })).toBeInTheDocument();
+    expect(card).toHaveTextContent("(do 74% przychodów)");
+  });
+
+  it("wykres kadra a płynność: szare pola i linie skrajnych ćwiartek szpitali z podpisami", async () => {
+    render(<FinanceReportPage />);
+    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział:/ });
+    // 3 szpitale po 74% kadry w kosztach: granice obu ćwiartek na 74%.
+    expect(chart).toHaveTextContent("najniższe 25%udział do 74%");
+    expect(chart).toHaveTextContent("najwyższe 25%udział od 74%");
+    expect(chart.querySelectorAll("rect[class*=scatterBand]")).toHaveLength(2);
+    const card = document.getElementById("finanse-kadra-karta")!;
+    expect(card).toHaveTextContent("W 25% szpitali z najwyższym udziałem kadry i usług obcych płynność poniżej 1 ma");
+    // Instrukcja czytania: pod wykresem (po nim w karcie), nie w kolumnie tekstu.
+    const note = within(card).getByText(/^Punkt to jeden szpital/);
+    expect(note.tagName).toBe("P");
+    expect(note.previousElementSibling).toContainElement(chart);
+    expect(note).toHaveTextContent("Szare pole po lewej to 25% szpitali z najniższym udziałem");
+  });
+
+  it("czyta sortowanie tabeli z adresu przy wejściu", async () => {
+    window.history.replaceState(null, "", "/finanse?sort=nazwa");
     render(<FinanceReportPage />);
     const table = await screen.findByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(3);
-    expect(screen.getByLabelText("Sieć szpitali (PSZ)")).toHaveValue("1");
+    const names = within(table).getAllByRole("row").slice(2).map((tr) => tr.querySelector("td a, td span")?.textContent ?? "");
+    expect(names).toEqual(["Szpital Alfa", "Szpital Beta", "Szpital Gamma"]);
   });
 
   it("mapa płynności: im niższa płynność, tym ciemniejsza i większa kropka", async () => {
@@ -122,7 +164,6 @@ describe("FinanceReportPage", () => {
     expect(beta).toHaveAttribute("fill", SEVERITY_COLORS[3]);
     expect(Number(alfa.getAttribute("r"))).toBeGreaterThan(Number(gamma.getAttribute("r")));
     expect(Number(gamma.getAttribute("r"))).toBeGreaterThan(Number(beta.getAttribute("r")));
-    expect(Number(beta.getAttribute("r"))).toBe(liquidityDotRadius(1.5));
     // Lista najniższej płynności: tylko szpitale z płynnością poniżej 1, od najniższej.
     const side = screen.getByRole("complementary", { name: "Najniższa płynność" });
     expect(within(side).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringMatching(/^Szpital Alfa/), expect.stringMatching(/^Szpital Gamma/)]);
@@ -139,17 +180,18 @@ describe("sortFinanceRows", () => {
 });
 
 describe("liquidityAxis", () => {
-  it("podziałka zawsze 0,125–8; zakres z marginesem obejmuje punkty poza podziałką", () => {
-    const axis = liquidityAxis([0.08, 1.2, 11.2]);
-    expect(axis.ticks).toEqual([0.125, 0.25, 0.5, 1, 2, 4, 8]);
-    expect(axis.min).toBeLessThan(0.08);
-    expect(axis.min).toBeGreaterThan(0.0625);
+  it("podziałka zawsze 0,1–8, podpisy z 2 miejscami po przecinku; zakres z marginesem obejmuje punkty poza podziałką", () => {
+    const axis = liquidityAxis([0.06, 1.2, 11.2]);
+    expect(axis.ticks).toEqual([0.1, 0.25, 0.5, 1, 2, 4, 8]);
+    expect(axis.ticks.map(liquidityTickLabel)).toEqual(["0,10", "0,25", "0,50", "1,00", "2,00", "4,00", "8,00"]);
+    expect(axis.min).toBeLessThan(0.06);
+    expect(axis.min).toBeGreaterThan(0.04);
     expect(axis.max).toBeGreaterThan(11.2);
     expect(axis.max).toBeLessThan(16);
   });
   it("bez punktów poza podziałką: zakres to podziałka z małym marginesem", () => {
     const axis = liquidityAxis([0.3, 2]);
-    expect(axis.min).toBeCloseTo(0.125 / 2 ** 0.15);
+    expect(axis.min).toBeCloseTo(0.1 / 2 ** 0.15);
     expect(axis.max).toBeCloseTo(8 * 2 ** 0.15);
   });
 });
@@ -191,5 +233,167 @@ describe("FinanceWaterfall", () => {
     const steps = waterfallSteps([{ key: "a", label: "Wynagrodzenia", delta: 6 }, { key: "b", label: "Leki", delta: -1 }], 5);
     render(<FinanceWaterfall label="Przyrost" steps={steps} total={5} details={{}} format={(v) => `${v} zł`} totalLabel="Razem" />);
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Wynagrodzenia+6 zł", "Leki-1 zł", "Razem+5 zł"]);
+  });
+});
+
+describe("FinanceReportPage: historia (/finanse)", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/finanse"));
+
+  it("bez filtrów; straty: kropki pierwszego i ostatniego roku, każdy rok liczy szpitale ze sprawozdaniem za ten rok", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    const rows = within(screen.getByRole("list", { name: "Odsetek szpitali ze stratą według poziomu sieci" })).getAllByRole("listitem");
+    // 2024: Alfa (zysk) i Gamma (strata) = 50%; 2025: Alfa i Gamma ze stratą, Beta z zyskiem = 67%.
+    expect(rows[0]).toHaveTextContent("Wszystkie szpitale");
+    expect(rows[0]).toHaveTextContent("67%");
+    expect(rows[0]).toHaveTextContent("2024: 50%");
+  });
+
+  it("link z kotwicą (#finanse-tempo-karta): po wczytaniu danych strona przewija się do karty", async () => {
+    window.history.replaceState(null, "", "/finanse#finanse-tempo-karta");
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.id); };
+    try {
+      render(<FinanceReportPage />);
+      await screen.findByRole("table");
+      await waitFor(() => expect(scrolled).toContain("finanse-tempo-karta"));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("tabela: każdy szpital raz, najnowsze sprawozdanie i kolumna Rok; bez przełącznika nad tabelą", async () => {
+    render(<FinanceReportPage />);
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Rok" })).toBeInTheDocument();
+    expect(within(table).getAllByRole("row").slice(2)).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /W latach/ })).not.toBeInTheDocument();
+    for (const item of FINANCE_TOC) expect(document.getElementById(item.id), item.id).not.toBeNull();
+  });
+
+  it("zobowiązania: kliknięcie paska otwiera okno z tabelą wszystkich szpitali przedziału", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    // Alfa: zobowiązania 80 mln przy przychodach 100 mln (80%).
+    fireEvent.click(screen.getByRole("button", { name: "Zobowiązania 60–100% przychodów: lista szpitali" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getAllByRole("row").slice(1).map((tr) => tr.querySelector("td")?.textContent?.split("Warszawa")[0])).toEqual(["Szpital Alfa"]);
+    // Przedział bez szpitali nie jest przyciskiem.
+    expect(screen.queryByRole("button", { name: "Zobowiązania ponad roczne przychody: lista szpitali" })).not.toBeInTheDocument();
+  });
+});
+
+describe("FinanceReportPage: okna, legenda mapy i kolejność", () => {
+  beforeEach(() => window.history.replaceState(null, "", "/finanse"));
+
+  it("lata ze stratą: kliknięcie wiersza otwiera okno z wynikiem każdego roku", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    // Panel: Alfa (strata 2025) i Gamma (strata 2024 i 2025).
+    fireEvent.click(screen.getByRole("button", { name: "2 lata ze stratą: lista szpitali" }));
+    const dialog = screen.getByRole("dialog", { name: /Strata w 2 z 2 lat/ });
+    expect(within(dialog).getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["Szpital", "2024", "2025", "Razem"]);
+    expect(within(dialog).getAllByRole("row").slice(1)).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "bez straty: lista szpitali" })).not.toBeInTheDocument();
+  });
+
+  it("legenda mapy: wybór grupy wyszarza pozostałe kropki, drugie kliknięcie wraca do wszystkich", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const map = document.getElementById("finanse-mapa-karta")!;
+    await waitFor(() => expect(map.querySelectorAll("circle").length).toBeGreaterThan(0));
+    // Kotwica samej mapy (link ze strony głównej) leży w karcie mapy i obejmuje mapę.
+    expect(map).toContainElement(document.getElementById("finanse-mapa-wykres"));
+    expect(document.getElementById("finanse-mapa-wykres")!.querySelector("circle")).not.toBeNull();
+    const fills = () => [...map.querySelectorAll("circle")].map((c) => c.getAttribute("fill"));
+    const all = fills();
+    const pick = within(map).getByRole("button", { name: /poniżej 0,5/ });
+    fireEvent.click(pick);
+    expect(pick).toHaveAttribute("aria-pressed", "true");
+    // Alfa (0,25) w kolorze, Beta i Gamma szare.
+    expect(new Set(fills()).size).toBe(2);
+    fireEvent.click(pick);
+    expect(pick).toHaveAttribute("aria-pressed", "false");
+    expect(fills()).toEqual(all);
+  });
+
+  it("straty: bez suwaka lat; kropki pierwszego i ostatniego roku", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const card = document.getElementById("finanse-straty-karta")!;
+    expect(within(card).queryByRole("slider")).not.toBeInTheDocument();
+    expect(within(card).getByText("Wynik · 2024–2025")).toBeInTheDocument();
+  });
+
+  it("historia: rozdziały w kolejności wynik → koszty → zobowiązania, spis treści w kolejności kart", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.id).filter(Boolean)).toEqual(["wynik-title", "koszty-title", "zobowiazania-title"]);
+    const ids = FINANCE_TOC.map((t) => t.id);
+    const onPage = [...document.querySelectorAll("[id]")].map((el) => el.id).filter((id) => ids.includes(id as (typeof ids)[number]));
+    expect(onPage).toEqual(ids);
+  });
+
+  it("płynność: objaśnienie przed pierwszą kartą płynności, skala z przedziałami wykresów", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const box = screen.getByRole("complementary", { name: "Czym jest płynność bieżąca?" });
+    expect(box.nextElementSibling?.id).toBe("finanse-plynnosc-lata-karta");
+    expect(box).toHaveTextContent("aktywa obrotowe ÷ zobowiązania krótkoterminowe");
+    expect(within(within(box).getByRole("list", { name: "Jak czytać wartości płynności" })).getAllByRole("listitem")).toHaveLength(5);
+    // Zwinięte na start; przycisk rozwija resztę objaśnienia.
+    const toggle = within(box).getByRole("button", { name: "Rozwiń" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(within(box).getByRole("button", { name: "Zwiń" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("tempo kosztów i przychodów: słupki rok do roku i różnica temp pod rokiem", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const card = document.getElementById("finanse-tempo-karta")!;
+    const chart = within(card).getByRole("img", { name: /Zmiana przychodów z leczenia i kosztów operacyjnych/ });
+    expect(chart.getAttribute("aria-label")).toMatch(/2025 wobec 2024: przychody z leczenia [+−]?[\d,]+%, koszty operacyjne/);
+    expect(chart).toHaveTextContent(/(koszty|przychody) szybciej/);
+  });
+
+  it("wstępy rozdziałów: wniosek z liczb, nie opis kart", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const lead = (id: string) => document.getElementById(id)!.nextElementSibling!.textContent;
+    // 2025: Alfa i Gamma ze stratą z trzech szpitali (67%); Gamma ze stratą w 2024 i 2025.
+    expect(lead("wynik-title")).toMatch(/^Ponad połowa szpitali kończy rok ze stratą\. W 2025 r\. stratę netto ma 67% szpitali/);
+    expect(lead("wynik-title")).toMatch(/1 szpital ma stratę w każdym roku 2024–2025\.$/);
+    expect(lead("koszty-title")).toMatch(/^Od 2024 r\. koszty operacyjne wzrosły o/);
+    expect(lead("zobowiazania-title")).toMatch(/^Strata zmniejsza kapitał własny/);
+  });
+});
+
+describe("wspólne części raportów finansów", () => {
+  it("najnowsze sprawozdanie każdego szpitala (rok w wierszu)", () => {
+    const report = decodeFinanceReport(file);
+    expect(latestReportRows(report.hospitals, report.years).map((r) => [r.hospital.name, r.reportYear])).toEqual([["Szpital Alfa", "2025"], ["Szpital Beta", "2025"], ["Szpital Gamma", "2025"]]);
+    const only2024 = report.hospitals.map((h) => ({ ...h, years: { "2024": h.years["2024"] } })).filter((h) => h.years["2024"]);
+    expect(latestReportRows(only2024, report.years).every((r) => r.reportYear === "2024")).toBe(true);
+  });
+
+  it("słupki lat: dopisek z kilku części idzie w osobnych liniach pod rokiem", () => {
+    const { container } = render(<FinanceYearBars items={[{ year: "2024", value: 5, note: ["mediana 0,98", "z 527 szpitali"] }, { year: "2025", value: 4, note: "jedna linia" }]}
+      selected="2025" format={String} label="test" />);
+    const texts = [...container.querySelectorAll("text")];
+    const y = (t: string) => Number(texts.find((el) => el.textContent === t)!.getAttribute("y"));
+    expect(y("z 527 szpitali")).toBeGreaterThan(y("mediana 0,98"));
+    expect(y("jedna linia")).toBe(y("mediana 0,98"));
+  });
+
+  it("wiersze z oknem: przycisk tylko w wierszach `openable`", () => {
+    const onOpen = vi.fn();
+    const row = (key: string, n: number) => ({ key, label: key, value: n / 2, color: "#000", valueText: String(n), tooltip: { title: key, lines: [] } });
+    render(<FinanceBarRows label="test" rows={[row("a", 2), row("b", 0)]} onOpen={onOpen} openable={(r) => r.valueText !== "0"} openLabel={(r) => `${r.key}: lista`} />);
+    fireEvent.click(screen.getByRole("button", { name: "a: lista" }));
+    expect(onOpen).toHaveBeenCalledWith("a", expect.any(HTMLElement));
+    expect(screen.queryByRole("button", { name: "b: lista" })).not.toBeInTheDocument();
   });
 });

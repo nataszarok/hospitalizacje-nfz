@@ -42,11 +42,13 @@ export function ridgeSigma(sorted: number[], lo: number, hi: number, bins = 48, 
 }
 
 /**
- * Zakres osi: od 2. do 98. percentyla wartości, poszerzony tak, żeby objął wartości `keep` (ten szpital, mediana),
- * z marginesem 4% rozpiętości po obu stronach. Skrajne szpitale stoją na końcach osi.
+ * Zakres osi: od najmniejszej do największej wartości (bez przycinania do percentyli: każdy obiekt stoi przy swojej
+ * wartości, nie na końcu osi), poszerzony tak, żeby objął wartości `keep` (ten szpital, mediana), z marginesem 4%
+ * rozpiętości po obu stronach.
  */
 export function ridgeDomain(sorted: number[], keep: (number | null)[] = []): [number, number] {
-  const ends = [quantile(sorted, 0.02), quantile(sorted, 0.98), ...keep.filter((v): v is number => v !== null && Number.isFinite(v))];
+  const ends = [...(sorted.length ? [sorted[0], sorted.at(-1)!] : []), ...keep.filter((v): v is number => v !== null && Number.isFinite(v))];
+  if (!ends.length) return [0, 1];
   const min = Math.min(...ends), max = Math.max(...ends);
   const span = max - min || Math.abs(max) || 1;
   return [min - span * 0.04, max + span * 0.04];
@@ -62,8 +64,11 @@ export function niceTicks(lo: number, hi: number, count = 5): number[] {
   return out;
 }
 
-/** Podziałka skali logarytmicznej (np. płynność): potęgi dwójki. */
-export const LOG_TICKS = [0.125, 0.25, 0.5, 1, 2, 4, 8];
+/**
+ * Podziałka skali logarytmicznej (np. płynność): od 0,1, dalej potęgi dwójki do 8. 0,1 zamiast 0,125: podpis płynności
+ * ma 2 miejsca po przecinku i „0,13” byłoby niedokładne.
+ */
+export const LOG_TICKS = [0.1, 0.25, 0.5, 1, 2, 4, 8];
 
 /** Stałe przesunięcie kropki w pasku pod górą (0–1) z klucza obiektu: ta sama kropka stoi w tym samym miejscu po każdym rysowaniu. */
 export function jitter(key: string): number {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
-import { bucketOf, LIQUIDITY_BUCKETS, liquidityDotRadius, type FinanceRow } from "@/lib/financeReport";
+import { bucketOf, LIQUIDITY_BUCKETS, LIQUIDITY_DOT_RADIUS, liquidityDotRadius, type FinanceRow, type LiquidityRange } from "@/lib/financeReport";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { catalogFacilityDots } from "@/lib/hospitalCatalog";
 import type { RegionsMap } from "@/lib/jgpCard";
@@ -58,12 +58,17 @@ interface MapRow { key: string; city: string; latest: number; row: FinanceRow }
  * placówki jednego miasta upakowane wokół jego punktu (`catalogFacilityDots`).
  * Oba znaki mówią o płynności bieżącej: **im niższa, tym większa kropka** (`liquidityDotRadius`, skala log)
  * i **tym ciemniejszy kolor** (`SEVERITY_COLORS`). Szpital z płynnością 2 i więcej ma najmniejszą, najjaśniejszą kropkę.
- * Kliknięcie kropki otwiera kartę szpitala.
+ * Kliknięcie kropki otwiera kartę szpitala. Kliknięcie pozycji legendy pokazuje tylko tę grupę płynności (reszta szara),
+ * drugie kliknięcie tej samej pozycji wraca do wszystkich.
+ * `range`: zakres skali promienia (domyślnie stały); mapa z suwakiem lat podaje zakres ze wszystkich lat (`liquidityRange`).
+ * Zmiana roku przesuwa i zmienia kropki płynnie (przejście CSS `r`, `cx`, `cy`; klucz kropki = NIP).
  */
-export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: string }) {
+export function FinanceLiquidityMap({ rows, year, range = LIQUIDITY_DOT_RADIUS }: { rows: FinanceRow[]; year: string; range?: LiquidityRange }) {
   const router = useRouter();
   const [maps, setMaps] = useState<{ regions: RegionsMap; cities: CitiesMap } | null>(null);
   const [failed, setFailed] = useState(false);
+  // Grupa płynności wybrana w legendzie (etykieta przedziału): pozostałe kropki szare, pod spodem.
+  const [pick, setPick] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     Promise.all([loadRegionsMap(), loadCitiesMap()])
@@ -76,10 +81,13 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
     if (!maps) return { dots: [], missing: 0 };
     const mapRows: MapRow[] = rows.filter((r) => r.year.liquidity !== null && r.year.liquidity > 0)
       .map((row) => ({ key: row.hospital.nip, city: row.hospital.city, latest: 1 / row.year.liquidity!, row }));
-    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(1 / value));
-  }, [maps, rows]);
+    return catalogFacilityDots(mapRows, maps.cities.cities, (value) => liquidityDotRadius(1 / value, range));
+  }, [maps, rows, range]);
   // Duże kropki pod spodem, małe na wierzchu (żadna nie znika pod większą).
-  const ordered = useMemo(() => [...dots].sort((a, b) => b.r - a.r), [dots]);
+  const ordered = useMemo(() => {
+    const picked = (dot: (typeof dots)[number]) => pick !== null && bucketOf(LIQUIDITY_BUCKETS, dot.row.row.year.liquidity)?.label === pick ? 1 : 0;
+    return [...dots].sort((a, b) => picked(a) - picked(b) || b.r - a.r);
+  }, [dots, pick]);
   const [hover, setHover] = useState<{ row: FinanceRow; anchor: Box } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, height] = maps?.regions.viewBox ?? [1000, 946];
@@ -95,17 +103,19 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
           {maps.regions.regions.map(([code, name, path]) => <path key={code} d={path} className={styles.mapRegion}><title>{name}</title></path>)}
           {ordered.map((dot) => {
             const { row } = dot.row;
-            const level = bucketOf(LIQUIDITY_BUCKETS, row.year.liquidity)?.level ?? 4;
+            const bucket = bucketOf(LIQUIDITY_BUCKETS, row.year.liquidity);
+            const level = bucket?.level ?? 4;
             const light = level >= 3;
+            const off = pick !== null && bucket?.label !== pick;
             return <circle
               key={dot.row.key}
               cx={dot.x}
               cy={dot.y}
               r={dot.r}
-              fill={SEVERITY_COLORS[level]}
-              stroke={light ? CHART_COLORS.dataMid : CHART_COLORS.background}
+              fill={off ? CHART_COLORS.dataNeutralFaint : SEVERITY_COLORS[level]}
+              stroke={off ? CHART_COLORS.background : light ? CHART_COLORS.dataMid : CHART_COLORS.background}
               strokeWidth={light ? 1 : 1.2}
-              className={styles.mapDot}
+              className={`${styles.mapDot} ${off ? styles.mapDotOff : ""}`}
               role="button"
               tabIndex={0}
               aria-label={`${row.hospital.name}, ${formatCityName(row.hospital.city)}: płynność ${ratio(row.year.liquidity)}`}
@@ -128,9 +138,9 @@ export function FinanceLiquidityMap({ rows, year }: { rows: FinanceRow[]; year: 
           ]} />
         </ChartTooltip> : null}
         {/* Jedna legenda na oba znaki: kolor i wielkość kropki dla przykładowej płynności z każdego przedziału. */}
-        <FinanceLegend items={LIQUIDITY_LEGEND.map(({ label, value }) => {
+        <FinanceLegend selected={pick} onSelect={setPick} items={LIQUIDITY_LEGEND.map(({ label, value }) => {
           const level = bucketOf(LIQUIDITY_BUCKETS, value)?.level ?? 4;
-          return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value) * 1.2) };
+          return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value, range) * 1.2) };
         })} />
       </div>
       {missing ? <p className={catalog.mapNote}>{missing} szpitali bez punktu: siedziba spoza słownika miast.</p> : null}

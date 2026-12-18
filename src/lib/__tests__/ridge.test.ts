@@ -18,9 +18,12 @@ describe("góry rozkładu (ridge)", () => {
     expect(d[9]).toBeCloseTo(d[11]);
   });
 
-  it("zakres osi: od 2. do 98. percentyla, poszerzony o ten szpital i medianę, z marginesem 4%", () => {
+  it("zakres osi: od najmniejszej do największej wartości (bez przycinania), poszerzony o ten szpital i medianę, z marginesem 4%", () => {
     const sorted = Array.from({ length: 101 }, (_, i) => i);
-    expect(ridgeDomain(sorted)).toEqual([2 - 96 * 0.04, 98 + 96 * 0.04]);
+    expect(ridgeDomain(sorted)).toEqual([0 - 100 * 0.04, 100 + 100 * 0.04]);
+    // Szpital skrajny nie jest przycinany do końca osi.
+    expect(ridgeDomain([...sorted, 300])[1]).toBeGreaterThan(300);
+    expect(ridgeDomain([])).toEqual([0, 1]);
     const [lo] = ridgeDomain(sorted, [-50, null]);
     expect(lo).toBeLessThan(-50);
   });

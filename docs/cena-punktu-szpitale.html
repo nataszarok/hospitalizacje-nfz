@@ -1,0 +1,358 @@
+<title>Skąd 1,96 zł za punkt</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Układ: jedna kolumna artykułu (~68 znaków), tabele i wykres szersze, w przewijanych kontenerach. Kolory z brandbooka FunduszDanych. */
+:root {
+  --bg: #FFFFFF;
+  --bg-soft: #F3F8F7;
+  --fg: #253B3A;
+  --fg-2: #536C68;
+  --fg-3: #6C827E;
+  --line: #D9E6E3;
+  --line-strong: #B9CEC9;
+  --accent: #087F75;
+  --accent-ink: #076B63;
+  --accent-soft: #E9F6F2;
+  --navy: #1B3D78;
+  --navy-soft: #E4EAF4;
+  --signal: #C65D2E;
+  --signal-soft: #FBEDE6;
+  --font-display: "Inter Tight", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101A19; --bg-soft: #172423; --fg: #E3EEEC; --fg-2: #A9BDB9; --fg-3: #8BA19D;
+    --line: #2A3B39; --line-strong: #3B5250; --accent: #4CC2B4; --accent-ink: #6FD3C6; --accent-soft: #15332F;
+    --navy: #9DB4DB; --navy-soft: #1C2A40; --signal: #E68A5E; --signal-soft: #3A2419; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101A19; --bg-soft: #172423; --fg: #E3EEEC; --fg-2: #A9BDB9; --fg-3: #8BA19D;
+  --line: #2A3B39; --line-strong: #3B5250; --accent: #4CC2B4; --accent-ink: #6FD3C6; --accent-soft: #15332F;
+  --navy: #9DB4DB; --navy-soft: #1C2A40; --signal: #E68A5E; --signal-soft: #3A2419; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 17px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+main { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 0; }
+header.lead { padding-block: 48px 28px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.eyebrow { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); margin: 0 0 14px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 5.2vw, 44px); line-height: 1.12; letter-spacing: -.02em; margin: 0 0 18px; text-wrap: balance; }
+h1 .num { color: var(--accent); font-variant-numeric: tabular-nums; }
+.standfirst { font-size: 19px; color: var(--fg-2); margin: 0; max-width: 40rem; }
+h2 { font-family: var(--font-display); font-weight: 650; font-size: 25px; line-height: 1.25; letter-spacing: -.01em; margin: 44px 0 10px; text-wrap: balance; }
+h3 { font-family: var(--font-display); font-weight: 600; font-size: 19px; margin: 28px 0 6px; }
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 16px; padding-left: 1.3em; }
+li { margin-bottom: 6px; }
+a { color: var(--accent-ink); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+strong { font-weight: 600; }
+.mono, code { font-family: var(--font-mono); font-size: .88em; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Wzór zapłaty */
+.formula { margin: 18px 0 22px; padding: 18px 20px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 6px; font-family: var(--font-mono); font-size: 15px; line-height: 1.9; overflow-x: auto; }
+.formula .k { color: var(--accent-ink); font-weight: 500; }
+.formula .note { font-family: var(--font-body); font-size: 13.5px; color: var(--fg-3); display: block; margin-top: 6px; line-height: 1.5; }
+
+/* Słowniczek */
+dl.terms { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr; gap: 10px 20px; margin: 16px 0 8px; }
+dl.terms dt { font-weight: 600; }
+dl.terms dd { margin: 0; color: var(--fg-2); min-width: 0; }
+@media (max-width: 560px) { dl.terms { grid-template-columns: 1fr; gap: 2px; } dl.terms dd { margin-bottom: 10px; } }
+
+/* Kroki procesu */
+ol.steps { list-style: none; padding: 0; margin: 18px 0; counter-reset: s; display: flex; flex-direction: column; gap: 0; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 2.4rem 1fr; gap: 0 12px; padding: 12px 0; border-top: 1px solid var(--line); margin: 0; }
+ol.steps li:last-child { border-bottom: 1px solid var(--line); }
+ol.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 13px; color: var(--accent-ink); background: var(--accent-soft); width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center; }
+ol.steps .who { font-weight: 600; }
+ol.steps .when { font-family: var(--font-mono); font-size: 12.5px; color: var(--fg-3); margin-left: 6px; }
+ol.steps p { margin: 2px 0 0; color: var(--fg-2); }
+ol.steps > li > div { min-width: 0; }
+
+/* Tabele */
+.table-wrap { overflow-x: auto; margin: 16px 0 8px; border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.45; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-family: var(--font-mono); font-weight: 500; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); background: var(--bg-soft); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.hi { color: var(--accent-ink); font-weight: 600; }
+.caption { font-size: 13.5px; color: var(--fg-3); margin: 6px 0 18px; }
+
+/* Wykres */
+figure.chart { margin: 20px 0 8px; }
+.chart-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; padding: 12px 8px 4px; background: var(--bg); }
+.chart-box svg { display: block; width: 100%; min-width: 560px; height: auto; }
+.chart-box svg text { font-family: var(--font-body); fill: var(--fg-3); font-size: 12px; }
+.chart-box svg .lbl { fill: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-box svg .lbl-acc { fill: var(--accent-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart-box svg .grid { stroke: var(--line); stroke-width: 1; }
+.chart-box svg .axis { stroke: var(--line-strong); stroke-width: 1; }
+.chart-box svg .step { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
+.chart-box svg .step-dash { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 5; }
+.chart-box svg .dot { fill: var(--navy); stroke: var(--bg); stroke-width: 2; }
+.chart-box svg .band { fill: var(--navy-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13.5px; color: var(--fg-2); margin: 10px 4px 0; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.sw-line { width: 22px; height: 3px; background: var(--accent); display: inline-block; border-radius: 2px; }
+.sw-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--navy); display: inline-block; }
+figcaption { font-size: 13.5px; color: var(--fg-3); margin-top: 8px; }
+
+/* Ramki */
+.callout { margin: 18px 0; padding: 14px 18px; border-left: 3px solid var(--signal); background: var(--signal-soft); border-radius: 0 6px 6px 0; }
+.callout p:last-child { margin-bottom: 0; }
+.callout .t { font-weight: 600; display: block; margin-bottom: 4px; }
+.keyfact { margin: 18px 0; padding: 14px 18px; background: var(--accent-soft); border-radius: 6px; }
+.keyfact p:last-child { margin-bottom: 0; }
+
+/* Oś czasu historii */
+.timeline { margin: 18px 0; display: flex; flex-direction: column; }
+.tl-item { display: grid; grid-template-columns: 5.2rem 1fr; gap: 0 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.tl-item:last-child { border-bottom: 1px solid var(--line); }
+.tl-year { font-family: var(--font-mono); font-size: 14px; color: var(--accent-ink); font-weight: 500; padding-top: 2px; }
+.tl-body { min-width: 0; }
+.tl-body h3 { margin: 0 0 4px; font-size: 17px; }
+.tl-body p { margin: 0 0 6px; color: var(--fg-2); }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: var(--navy-soft); color: var(--navy); margin-right: 6px; white-space: nowrap; }
+@media (max-width: 480px) { .tl-item { grid-template-columns: 1fr; } .tl-year { padding: 0 0 2px; } }
+
+.sources { font-size: 14.5px; }
+.sources li { margin-bottom: 8px; color: var(--fg-2); }
+footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--fg-3); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<main>
+<header class="lead">
+  <p class="eyebrow">Finansowanie szpitali · NFZ · AOTMiT</p>
+  <h1>Skąd szpital wie, że punkt kosztuje <span class="num">1,96&nbsp;zł</span></h1>
+  <p class="standfirst">Od lipca 2025 r. NFZ płaci szpitalom z sieci 1,96 zł za punkt w ryczałcie PSZ. W styczniu było to 1,84 zł. Ten tekst wyjaśnia, kto ustala tę liczbę, na jakiej podstawie, jak trafia do umów i jak zmieniała się od 2017 r.</p>
+</header>
+
+<h2>Najkrócej</h2>
+<p>Co roku 1 lipca rosną ustawowe płace minimalne w podmiotach leczniczych. Szpital musi je wypłacić, ale nie może sam podnieść cen. Dlatego Minister Zdrowia zleca Agencji Oceny Technologii Medycznych i Taryfikacji (AOTMiT) rekomendację, o ile podnieść finansowanie. AOTMiT wylicza podwyżkę ceny punktu i liczby punktów w umowach. Minister wybiera wariant, Prezes NFZ zmienia zarządzenia, a oddziały NFZ podpisują aneksy.</p>
+<div class="keyfact">
+  <p><strong>W 2025 r.</strong> rekomendacja nr 72/2025 podniosła cenę jednostki w leczeniu szpitalnym o 0,12 zł: z 1,84 zł do 1,96 zł. Sprawozdanie NFZ za 2025 r. potwierdza tę zmianę dla ryczałtu PSZ.</p>
+</div>
+
+<h2>Kilka pojęć na start</h2>
+<dl class="terms">
+  <dt>Wartość punktowa grupy JGP</dt>
+  <dd>Ile punktów jest warta hospitalizacja w danej grupie, np. 10 000 pkt. Wynika z taryfy AOTMiT i katalogu w zarządzeniu Prezesa NFZ. Jest taka sama dla każdego szpitala.</dd>
+  <dt>Cena jednostki rozliczeniowej</dt>
+  <dd>Ile złotych NFZ płaci za jeden punkt. To ona rośnie co lipiec. W ryczałcie PSZ NFZ nazywa ją ceną jednostki sprawozdawczej.</dd>
+  <dt>Ryczałt PSZ</dt>
+  <dd>Stała kwota dla szpitala z sieci (podstawowego szpitalnego zabezpieczenia). NFZ liczy ją z punktów wykonanych w okresie bazowym, pomnożonych przez cenę jednostki.</dd>
+  <dt>Wolumen</dt>
+  <dd>Liczba punktów zapisana w planie umowy. Rekomendacja może ją zwiększyć niezależnie od ceny.</dd>
+  <dt>Współczynnik korygujący</dt>
+  <dd>Mnożnik ceny dla wybranych szpitali albo grup JGP, np. 1,07 dla szpitali I stopnia PSZ. Ustala go Prezes NFZ w zarządzeniu.</dd>
+</dl>
+
+<div class="formula">
+  <span class="k">zapłata za hospitalizację</span> = punkty grupy JGP × cena jednostki × współczynnik<br>
+  <span class="k">ryczałt PSZ</span> = liczba jednostek z okresu bazowego × cena jednostki
+  <span class="note">Wzór ryczałtu w uproszczeniu. Pełny sposób liczenia jest w rozporządzeniu MZ o ryczałcie PSZ i w zarządzeniu Prezesa NFZ o PSZ.</span>
+</div>
+
+<h2>Dlaczego to w ogóle się dzieje</h2>
+<p><strong>Ustawa podwyżkowa.</strong> Ustawa z 8 czerwca 2017 r. o sposobie ustalania najniższego wynagrodzenia zasadniczego niektórych pracowników zatrudnionych w podmiotach leczniczych ustala minimalną pensję każdej grupy zawodowej. Minimum to współczynnik pracy z załącznika ustawy razy przeciętne wynagrodzenie w gospodarce z poprzedniego roku. Przykład: lekarz specjalista ma współczynnik 1,45.</p>
+<p><strong>Nowelizacja z 26 maja 2022 r.</strong> podniosła współczynniki i ustaliła, że minimum rośnie co roku 1 lipca, razem z przeciętnym wynagrodzeniem. Nowelizacja była odpowiedzią na protesty pracowników ochrony zdrowia z 2021 r. Od tej pory szpitale co roku mają nowy, wyższy koszt płac, którego same nie mogą przerzucić na pacjentów.</p>
+<p><strong>Mechanizm finansowania.</strong> Ustawa o świadczeniach opieki zdrowotnej (art. 31n pkt 2c i art. 31ha) pozwala Ministrowi Zdrowia zlecić AOTMiT rekomendację „w sprawie zmiany sposobu lub poziomu finansowania świadczeń”. Rekomendacje z lat 2023–2026 powołują się też na art. 5 nowelizacji z 2022 r. Każda z nich zaczyna się podobnie: od „nadzwyczajnego wzrostu kosztów udzielania świadczeń”, w szczególności płac minimalnych.</p>
+<p><strong>Zasada AOTMiT.</strong> Agencja nie chce, żeby NFZ płacił podwyżki osobno, poza świadczeniami. W rekomendacji 72/2025 pisze, że koszty wynagrodzeń mają być w wartości świadczenia, czyli w liczbie jednostek i cenie jednostki. Inaczej płace oderwałyby się od pracy szpitala. Dlatego podwyżka płac podnosi cenę punktu.</p>
+
+<h2>Proces krok po kroku</h2>
+<p>Ten sam cykl powtarza się co roku od 2022 r. Daty pochodzą z rekomendacji 72/2025 i 84/2026.</p>
+<ol class="steps">
+  <li><div><span class="who">Minister Zdrowia zleca rekomendację</span><span class="when">luty–marzec</span><p>W 2026 r. zlecenie nosi datę 23 marca. Podstawą jest wzrost płac minimalnych od 1 lipca.</p></div></li>
+  <li><div><span class="who">AOTMiT zbiera dane od szpitali</span><span class="when">luty–kwiecień</span><p>Płace i strukturę zatrudnienia według grup zawodowych, we wszystkich formach zatrudnienia. Do tego dane NFZ o wykonaniu umów i ryczałtu PSZ za I kwartał.</p></div></li>
+  <li><div><span class="who">AOTMiT liczy skutki</span><span class="when">kwiecień–maj</span><p>Udział kosztów osobowych w każdej grupie zakresów, inflację, ceny energii, obszary do pilnej interwencji. Szczegóły są w raporcie analitycznym, np. WT.543.4.2025.</p></div></li>
+  <li><div><span class="who">Prezes AOTMiT wydaje rekomendację w 2–3 wariantach</span><span class="when">maj–czerwiec</span><p>Wariant najtańszy pokrywa zwykle tylko płace z ustawy. Droższe dodają inflację, inne formy zatrudnienia i dodatkowy wolumen.</p></div></li>
+  <li><div><span class="who">Minister wybiera wariant i zatwierdza rekomendację</span><span class="when">czerwiec</span><p>Prezes AOTMiT ogłasza zatwierdzoną rekomendację obwieszczeniem w BIP.</p></div></li>
+  <li><div><span class="who">Prezes NFZ zmienia zarządzenia i plan finansowy</span><span class="when">lipiec</span><p>W 2025 r. było to 11 zarządzeń, w tym 57/2025/DSOZ (leczenie szpitalne) i 58/2025/DSOZ (PSZ).</p></div></li>
+  <li><div><span class="who">Dyrektorzy oddziałów NFZ podpisują aneksy</span><span class="when">lipiec–sierpień</span><p>W 2025 r. około 35 tys. aneksów. Nowe stawki działają od 1 lipca, a szpitale dostają wyrównanie.</p></div></li>
+</ol>
+
+<h2>Co dokładnie się zmienia</h2>
+<p>Rekomendacja ma kilka pokręteł. Każde działa inaczej.</p>
+<ol>
+  <li><strong>Cena jednostki.</strong> Rośnie o kwotę w groszach, osobno dla każdej grupy zakresów. Ta część pokrywa płace z ustawy.</li>
+  <li><strong>Liczba jednostek (wolumen).</strong> Rośnie o procent. Od 2023 r. AOTMiT przenosi na wolumen podwyżkę z „pozostałych czynników”, np. inflacji. W ryczałcie PSZ wzrost liczy się za pół roku, więc w skali roku jest dwa razy mniejszy.</li>
+  <li><strong>Współczynniki korygujące.</strong> Podnoszą cenę dla wybranych szpitali albo grup JGP. W 2025 r. szpitale I stopnia PSZ dostały 1,07, a II stopnia 1,06 (po +3 pkt proc.).</li>
+  <li><strong>Taryfy wybranych grup.</strong> Gdy AOTMiT skończy analizę kosztów danego obszaru, nowa taryfa zmienia wartość punktową grup. W 2025 r. dotyczyło to m.in. neurologii, ginekologii i rehabilitacji stacjonarnej.</li>
+</ol>
+
+<h3>Ryczałt kontra świadczenia poza ryczałtem</h3>
+<p><strong>Ryczałt PSZ.</strong> NFZ przelicza całą kwotę ryczałtu. Liczba jednostek z okresu bazowego się nie zmienia, rośnie jej cena i ewentualnie wolumen. Szpital dostaje więcej, nawet jeśli wykona tyle samo.</p>
+<p><strong>Poza ryczałtem</strong> (porody, zaćma, onkologia, zawały, świadczenia wysokospecjalistyczne). Wyższa cena działa na każde wykonane świadczenie. Szpital zyskuje tyle, ile wykona. Część tych zakresów NFZ płaci bez limitu, więc liczy się głównie cena.</p>
+
+<h3>Ile w 2025 r. dla każdej grupy</h3>
+<p>Wzrosty w leczeniu szpitalnym według rekomendacji 72/2025 (tabele 1 i 2). Grupy z dużym udziałem drogich wyrobów, np. zaćma, dostały mniej groszy, bo płace są tam mniejszą częścią kosztu.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Grupa zakresów</th><th class="n">Cena</th><th class="n">Wolumen</th></tr></thead>
+  <tbody>
+    <tr><td>06 – SZP (w tym ryczałt PSZ)</td><td class="n hi">+0,12 zł</td><td class="n">+1,02%</td></tr>
+    <tr><td>52 – poza ryczałtem – porody</td><td class="n hi">+0,12 zł</td><td class="n">+1,02%</td></tr>
+    <tr><td>52 – poza ryczałtem – neonatologia</td><td class="n hi">+0,12 zł</td><td class="n">+1,02%</td></tr>
+    <tr><td>52 – poza ryczałtem – onkologia</td><td class="n hi">+0,12 zł</td><td class="n">+1,08%</td></tr>
+    <tr><td>57 – wydzielone z ryczałtu</td><td class="n hi">+0,12 zł</td><td class="n">+1,02%</td></tr>
+    <tr><td>58 – SZP – pozostałe</td><td class="n hi">+0,12 zł</td><td class="n">+1,06%</td></tr>
+    <tr><td>52 – poza ryczałtem – KON (kompleksowa opieka onkologiczna)</td><td class="n">+0,10 zł</td><td class="n">+1,03%</td></tr>
+    <tr><td>52 – poza ryczałtem – KOS-zawał</td><td class="n">+0,10 zł</td><td class="n">+1,03%</td></tr>
+    <tr><td>52 – poza ryczałtem – przeszczepienia</td><td class="n">+0,10 zł</td><td class="n">+1,13%</td></tr>
+    <tr><td>52 – poza ryczałtem – zawały</td><td class="n">+0,09 zł</td><td class="n">+1,22%</td></tr>
+    <tr><td>52 – poza ryczałtem – pęcherzowe oddzielanie naskórka</td><td class="n">+0,09 zł</td><td class="n">+1,19%</td></tr>
+    <tr><td>52 – poza ryczałtem – zaćma</td><td class="n">+0,08 zł</td><td class="n">+1,32%</td></tr>
+    <tr><td>52 – poza ryczałtem – wysokospecjalistyczne</td><td class="n">+0,08 zł</td><td class="n">+1,20%</td></tr>
+    <tr><td>60 – wydzielone z ryczałtu – kosztowne wyroby</td><td class="n">—</td><td class="n">+4,17%</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="caption">Wolumen dla ryczałtu PSZ: 1,02% na II półrocze, czyli 0,51% w skali roku. Tabela 1 dotyczy wariantu II. Minister wybrał wariant III, który dodaje punkty w zakresach z załącznika nr 2 rekomendacji.</p>
+
+<h2>Jak to wyglądało od 2017 r.</h2>
+<figure class="chart">
+  <div class="chart-box">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="ch-t ch-d">
+      <title id="ch-t">Cena jednostki w leczeniu szpitalnym 2018–2026</title>
+      <desc id="ch-d">Do połowy 2022 r. 1 zł za punkt plus współczynniki szpitala. Od lipca 2022 r. 1,59 zł, od lipca 2023 r. 1,72 zł, od lipca 2024 r. 1,84 zł, od lipca 2025 r. 1,96 zł, od lipca 2026 r. około 2,04 zł.</desc>
+      <rect class="band" x="115" y="20" width="292.5" height="240" opacity=".55"/>
+      <text x="261" y="232" text-anchor="middle">1 zł + współczynniki szpitala</text>
+      <line class="grid" x1="50" x2="700" y1="48.8" y2="48.8"/>
+      <line class="grid" x1="50" x2="700" y1="96.8" y2="96.8"/>
+      <line class="grid" x1="50" x2="700" y1="144.8" y2="144.8"/>
+      <line class="grid" x1="50" x2="700" y1="192.8" y2="192.8"/>
+      <line class="grid" x1="50" x2="700" y1="240.8" y2="240.8"/>
+      <text x="42" y="52.8" text-anchor="end">2,00</text>
+      <text x="42" y="100.8" text-anchor="end">1,75</text>
+      <text x="42" y="148.8" text-anchor="end">1,50</text>
+      <text x="42" y="196.8" text-anchor="end">1,25</text>
+      <text x="42" y="244.8" text-anchor="end">1,00</text>
+      <line class="axis" x1="50" x2="700" y1="260" y2="260"/>
+      <text x="82.5" y="280" text-anchor="middle">2017</text>
+      <text x="147.5" y="280" text-anchor="middle">2018</text>
+      <text x="212.5" y="280" text-anchor="middle">2019</text>
+      <text x="277.5" y="280" text-anchor="middle">2020</text>
+      <text x="342.5" y="280" text-anchor="middle">2021</text>
+      <text x="407.5" y="280" text-anchor="middle">2022</text>
+      <text x="472.5" y="280" text-anchor="middle">2023</text>
+      <text x="537.5" y="280" text-anchor="middle">2024</text>
+      <text x="602.5" y="280" text-anchor="middle">2025</text>
+      <text x="667.5" y="280" text-anchor="middle">2026</text>
+      <text x="82.5" y="120" text-anchor="middle">52 zł/pkt</text>
+      <text x="82.5" y="136" text-anchor="middle">stara skala</text>
+      <path class="step" d="M115,240.8 H407.5 V127.5 H472.5 V102.6 H537.5 V79.5 H602.5 V56.5 H667.5"/>
+      <path class="step-dash" d="M667.5,56.5 V41.1 H700"/>
+      <circle class="dot" cx="147.5" cy="240.8" r="5"/>
+      <circle class="dot" cx="212.5" cy="240.8" r="5"/>
+      <circle class="dot" cx="277.5" cy="240.8" r="5"/>
+      <circle class="dot" cx="342.5" cy="240.8" r="5"/>
+      <circle class="dot" cx="407.5" cy="190.9" r="5"/>
+      <circle class="dot" cx="472.5" cy="121.8" r="5"/>
+      <circle class="dot" cx="537.5" cy="102.6" r="5"/>
+      <circle class="dot" cx="602.5" cy="71.8" r="5"/>
+      <text class="lbl" x="420" y="121">1,59</text>
+      <text class="lbl" x="485" y="96">1,72</text>
+      <text class="lbl" x="550" y="73">1,84</text>
+      <text class="lbl-acc" x="606" y="49">1,96</text>
+      <text class="lbl" x="672" y="34">2,04?</text>
+    </svg>
+  </div>
+  <div class="legend">
+    <span><i class="sw-line"></i>Cena jednostki dla grupy 06 – SZP według rekomendacji AOTMiT (od 1 lipca)</span>
+    <span><i class="sw-dot"></i>Mediana ceny w planach umów NFZ w danym roku (średnia roczna, ważona wartością)</span>
+  </div>
+  <figcaption>Linia przerywana: 1,96 zł + 0,08 zł z rekomendacji 84/2026. Nie sprawdzono tej ceny w umowach. Kropki: obliczenie FunduszDanych z API NFZ „Umowy”, pozycje planu z hospitalizacjami w leczeniu szpitalnym. Plan ma jedną cenę na cały rok, więc w latach podwyżki kropka leży między starą i nową ceną.</figcaption>
+</figure>
+
+<div class="timeline">
+  <div class="tl-item"><div class="tl-year">do 2017</div><div class="tl-body">
+    <h3>Punkt wart około 52 zł</h3>
+    <p>JGP działa od 2008 r. Na początku punkt kosztował 48–52 zł, a cenę ustalał oddział NFZ w umowie. W planach umów z 2017 r. większość pozycji hospitalizacji ma jeszcze cenę 52 zł.</p>
+    <p>W 2017 r. powstają dwie rzeczy: ustawa o płacach minimalnych (czerwiec) i sieć szpitali PSZ z ryczałtem (od października).</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">2018–VI 2022</div><div class="tl-body">
+    <h3>1 zł za punkt i dopłaty obok ceny</h3>
+    <p>Wartości punktowe JGP są przeliczone na skalę, w której punkt kosztuje 1 zł. Podwyżki dla części personelu, zwłaszcza pielęgniarek, NFZ płacił osobno. W umowach to pozycje „Koszty świadczeń wynikające z rozporządzenia zmieniającego OWU”: w leczeniu szpitalnym od 1,5 mld zł w 2017 r. do 3,9 mld zł w 2020 r. Do tego współczynniki korygujące dla wybranych szpitali.</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">VII 2022</div><div class="tl-body">
+    <h3>Skok do 1,59 zł</h3>
+    <p><span class="chip">rek. 65/2022</span><span class="chip">wariant 2</span><span class="chip">18,5 mld zł</span></p>
+    <p>Pierwsza rekomendacja po nowelizacji ustawy. AOTMiT włączyła współczynniki korygujące do ceny i podniosła ceny co najmniej do szóstego decyla rozkładu cen w kraju, żeby zmniejszyć różnice między szpitalami. Potem dodała podwyżkę na płace i inflację. Wynik dla leczenia szpitalnego: jedna cena 1,59 zł (zaćma i zawały 1,34 zł, onkologia i porody 1,44 zł). Wariant 2 obejmował też wzrost płac na umowach innych niż umowa o pracę.</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">VII 2023</div><div class="tl-body">
+    <h3>1,72 zł i więcej punktów w ryczałcie</h3>
+    <p><span class="chip">rek. 54/2023</span><span class="chip">warianty 2–3: 14,4–15,05 mld zł</span></p>
+    <p>Pojawia się model z dwoma pokrętłami: cena rośnie o skutek ustawy, a pozostałe czynniki (inne formy zatrudnienia, inflacja) zwiększają wolumen. Ryczałt PSZ dostał +11%: 4,70% dla wszystkich i średnio 6,30% dla szpitali, które przekroczyły ryczałt. Wariant 3 dodał współczynniki 1,2–1,3 dla wybranych JGP ważnych dla szpitali I i II stopnia.</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">VII 2024</div><div class="tl-body">
+    <h3>1,84 zł</h3>
+    <p><span class="chip">rek. 48/2024</span><span class="chip">wariant 3</span><span class="chip">15,2 mld zł</span></p>
+    <p>Ryczałt PSZ: +2,17% na półrocze (1,09% w skali roku). Szpitale, które w I kwartale przekroczyły ryczałt, dostały dodatkowo 60% przekroczenia. Wariant 2 i 3 wprowadziły współczynniki 1,15–1,5 dla grup neurologicznych, w których taryfa nie pokrywała kosztów.</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">VII 2025</div><div class="tl-body">
+    <h3>1,96 zł</h3>
+    <p><span class="chip">rek. 72/2025</span><span class="chip">wariant 3</span><span class="chip">16,9 mld zł</span></p>
+    <p>+0,12 zł do ceny, +1,02% wolumenu w ryczałcie na półrocze. Współczynniki I i II stopnia PSZ +3 pkt proc. (1,07 i 1,06). AOTMiT nazywa je rozwiązaniem przejściowym, do czasu reform efektywności szpitali. Nowe taryfy dla neurologii, ginekologii i rehabilitacji.</p>
+  </div></div>
+  <div class="tl-item"><div class="tl-year">VII 2026</div><div class="tl-body">
+    <h3>+0,08 zł i koniec dopłat za kontrakty</h3>
+    <p><span class="chip">rek. 84/2026</span><span class="chip">wariant 1</span><span class="chip">9,25 mld zł</span></p>
+    <p>Minister po raz pierwszy wybrał tańszy wariant. Cena dla grupy 06 – SZP rośnie o 0,08 zł, wolumen ryczałtu o 0,98% na półrocze. AOTMiT wprost nie rekomenduje uwzględniania płac z umów innych niż umowa o pracę i wskazuje na politykę preferowania etatów.</p>
+  </div></div>
+</div>
+
+<h2>Umowa o pracę czy kontrakt</h2>
+<p>Ustawa o płacach minimalnych dotyczy tylko pracowników na umowie o pracę. Rekomendacje traktowały resztę personelu różnie.</p>
+<ul>
+  <li><strong>2022:</strong> wariant 2 wprost obejmował wzrost wynagrodzeń na umowach innych niż umowa o pracę.</li>
+  <li><strong>2023–2025:</strong> AOTMiT analizowała płace w obu formach. Droższe warianty dodawały „pozostałe formy zatrudnienia”, głównie przez wolumen. Dokładny sposób liczenia jest w raportach analitycznych.</li>
+  <li><strong>2026:</strong> AOTMiT nie rekomenduje finansowania podwyżek z umów innych niż umowa o pracę.</li>
+</ul>
+<p>Podwyżka przychodzi przez cenę punktu, która jest średnia dla wszystkich szpitali. Szpital z dużym udziałem etatów może więc nie pokryć podwyżek. Szpital oparty na kontraktach może dostać więcej, niż musi wypłacić. AOTMiT pisze o tym w rekomendacji 72/2025, a Prezes AOTMiT mówił o tym na posiedzeniu KWRiST w lipcu 2026 r.</p>
+
+<div class="callout">
+  <span class="t">Czego ten tekst nie rozstrzyga</span>
+  <p>Dokładny wzór, który daje np. 0,12 zł, jest w raportach analitycznych AOTMiT (np. WT.543.4.2025). Tych raportów nie czytaliśmy. Nie potwierdziliśmy też wariantu wybranego w 2023 r., ceny po lipcu 2026 r. w umowach ani tego, do której części ryczałtu NFZ stosuje współczynniki I i II stopnia (§ 7 zarządzenia 130/2024/DSOZ).</p>
+</div>
+
+<h2>Gdzie to sprawdzić samodzielnie</h2>
+<p>W każdej rekomendacji szukaj tych części:</p>
+<ol>
+  <li><strong>Tabela 1</strong>: wzrost ceny jednostki w złotych i wzrost wolumenu dla każdej grupy zakresów.</li>
+  <li><strong>Tabela 2 albo 3</strong>: ceny i wzrosty dla wybranych grup, które zastępują tabelę 1, w tym dla 06 – SZP.</li>
+  <li><strong>Załącznik 1</strong>: każdy kod zakresu z umowy NFZ przypisany do grupy, np. <span class="mono">03.0000.010.17 RYCZAŁT PSZ – SZPITAL I STOPNIA → 06 – SZP</span>.</li>
+  <li><strong>Załącznik 2</strong>: zakresy z dodatkowym wolumenem w wariancie 3.</li>
+</ol>
+
+<h2>Źródła</h2>
+<ul class="sources">
+  <li>AOTMiT, <a href="https://bip.aotm.gov.pl/assets/files/zlecenia_mz/2022/059/REK/2022%2007%2013%20BP%20Obwieszczenie%20Rekomendacja_nr_65_2022%20egz%20do%20podpisu%20RTM.pdf">rekomendacja nr 65/2022</a> z 13 lipca 2022 r.</li>
+  <li>AOTMiT, <a href="https://bip.aotm.gov.pl/assets/files/zlecenia_mz/2023/052/REK/2023%2006%2005%20Obwieszczenie_rek_54_2023%20publikacja%20BIP.pdf">rekomendacja nr 54/2023</a> z 31 maja 2023 r.</li>
+  <li>AOTMiT, <a href="https://bip.aotm.gov.pl/assets/files/zlecenia_mz/2024/100/REK/2024%2006%2013%20Obwieszczenie%20Rekomendacja%2048_2024%20finanse-sig.pdf">rekomendacja nr 48/2024</a> z 24 maja 2024 r.</li>
+  <li>AOTMiT, <a href="https://bip.aotm.gov.pl/assets/files/zlecenia_mz/2025/091/REK/2025%2006%2025%20Obwieszczenie%20Rekomendacja%2072%202025.pdf">rekomendacja nr 72/2025</a> z 24 czerwca 2025 r.</li>
+  <li>AOTMiT, <a href="https://bip.aotm.gov.pl/assets/files/zlecenia_mz/2026/116/REK/2025%2007%2002%20Obwieszczenie%20Rekomendacja%2084%202026-sig.pdf">rekomendacja nr 84/2026</a> z 9 czerwca 2026 r.</li>
+  <li>NFZ, <a href="https://www.nfz.gov.pl/gfx/nfz/userfiles/_public/zarzadzenia_prezesa/uchwaly_rady_nfz/2026/zalacznik_do_uchwaly_nr_21_-sprawozdanie_z_dzialalnosci_za_2025_rok.pdf">sprawozdanie z działalności za 2025 r.</a> (str. 18–19 i 34)</li>
+  <li>NFZ, <a href="https://www.nfz.gov.pl/aktualnosci/aktualnosci-centrali/rekomendacja-aotmit-i-35-tys-aneksow-do-podpisu-przez-nfz-jak-wchodza-w-zycie-podwyzki-i-nowe-stawki-w-ochronie-zdrowia,8804.html">Rekomendacja AOTMiT i 35 tys. aneksów do podpisu</a> (2025)</li>
+  <li>NFZ, <a href="https://www.nfz.gov.pl/zarzadzenia-prezesa/zarzadzenia-prezesa-nfz/zarzadzenie-nr572025dsoz,7870.html">zarządzenie nr 57/2025/DSOZ</a></li>
+  <li><a href="https://eli.gov.pl/api/acts/DU/2022/2139/text.html">Ustawa o sposobie ustalania najniższego wynagrodzenia zasadniczego…</a>, tekst jednolity Dz.U. 2022 poz. 2139; <a href="https://eli.gov.pl/eli/DU/2022/1352/ogl/pol/pdf">nowelizacja z 26 maja 2022 r.</a> (Dz.U. 2022 poz. 1352)</li>
+  <li>Warto Wiedzieć, <a href="https://wartowiedziec.pl/polityka-spoleczna/81297-o-rekomendacji-aotmit-w-sprawie-zmian-finansowania-opieki-zdrowotnej-podsumowanie-posiedzenia-zespolu-ds-ochrony-zdrowia-i-polityki-spolecznej-kwrist">podsumowanie posiedzenia zespołu KWRiST</a> (lipiec 2026)</li>
+  <li>TVN24, <a href="https://tvn24.pl/zdrowie/ile-wyniosa-lipcowe-podwyzki-dla-medykow-resort-zapowiada-wariant-minimum-st9072405">Ile medycy zarobią od lipca? Resort zapowiada „wariant minimum”</a> (maj 2026)</li>
+  <li>NFZ, API „Umowy” (umowy-api.nfz.gov.pl): plany umów w leczeniu szpitalnym 2017–2025, obliczenie FunduszDanych.</li>
+</ul>
+
+<footer>FunduszDanych · materiał roboczy, stan na listopad 2026 r. Liczby z rekomendacji przepisane z obwieszczeń Prezesa AOTMiT. Mediany cen policzone z planów umów NFZ.</footer>
+</main>

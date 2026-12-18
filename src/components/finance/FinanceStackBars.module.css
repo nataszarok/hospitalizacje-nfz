@@ -1,0 +1,10 @@
+/* Słupki skumulowane w latach (FinanceStackBars); układ, siatka, lata i podpisy wspólne z FinanceYearLines. */
+.swatch.swatch { width: 10px; height: 10px; border-radius: var(--radius-badge); }
+
+/* Wąski kontener: suma mniejszą czcionką w jednej linii. */
+.compact.compact b { font-size: var(--fs-xs); white-space: nowrap; }
+
+/* Słupek jako przycisk (`onOpen`): przezroczysty obszar od szczytu słupka do osi; najechanie podkreśla rok. */
+.open { position: absolute; left: 10%; right: 10%; padding: 0; border: 0; border-radius: var(--radius-badge); background: transparent; cursor: pointer; }
+.open:hover { background: color-mix(in srgb, var(--color-data-strong) 8%, transparent); }
+.open:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }

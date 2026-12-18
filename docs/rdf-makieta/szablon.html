@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TYTUL}}</title>
+<meta name="claude:search" content="Makieta sekcji finansów na karcie szpitala portalu o ochronie zdrowia, oparta na rocznych sprawozdaniach finansowych z repozytorium KRS. Wybierasz szpital i rok, widzisz przychody, koszty, strukturę kosztów, zobowiązania i porównanie z innymi szpitalami. Pod kartą tabela zestawienia dla {{N_PODMIOTOW}} podmiotów, pokrycie danych i to, co dodają sprawozdania z działalności. Wygląda jak karta danych w jasnym, klinicznym stylu z błękitnymi wykresami.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Makieta sekcji „Sprawozdanie finansowe” w zakładce Finanse karty /szpitale/<NIP>-<OW>.
+   Dane: e-sprawozdania z RDF KRS (rdf_build/rdf_import.py → rdf_build/build_rdf_finance.py → build_rdf_mock.py). Plik generowany: nie edytuj ręcznie,
+   zmieniaj docs/rdf-makieta/szablon.html.
+   Tokeny jak w DESIGN.md / globals.css. */
+:root { color-scheme: light;
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-active: #055850; --color-primary-soft: #E9F6F2; --color-primary-outline: #B9DDD4;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7; --color-background-muted: #EDF4F1;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data-strong: #1B3D78; --color-data: #2856A3; --color-data-mid: #6F8FC9; --color-data-soft: #9DB4DB; --color-data-muted: #B5C7E6; --color-data-faint: #E4EAF4;
+  --color-data-neutral-strong: #8FA6A1; --color-data-neutral: #A9BCB7; --color-data-neutral-faint: #CFDCD8;
+  --color-signal: #C65D2E; --color-signal-soft: #FBEEE7; --color-deviation-up: #B4441B; --color-positive: #1D6B3A;
+  --color-estimate-bg: #FFF4E0; --color-estimate-fg: #8A5300;
+  --radius-badge: 4px; --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 2px 8px rgba(22,58,52,.055); --shadow-float: 0 12px 32px rgba(22,58,52,.14), 0 2px 6px rgba(22,58,52,.06);
+  --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px; --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 28px;
+  --fs-section: clamp(26px, 3vw, 32px); --fs-title: clamp(28px, 3.6vw, 36px);
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: var(--fs-base); line-height: 1.55; }
+.container { width: min(calc(100% - 80px), 1240px); margin-inline: auto; padding: 40px 0 96px; display: grid; gap: 48px; }
+@media (max-width: 1100px) { .container { width: calc(100% - 52px); } }
+@media (max-width: 550px) { .container { width: calc(100% - 32px); } }
+h1, h2, h3 { margin: 0; line-height: 1.08; text-wrap: balance; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-title); letter-spacing: -0.04em; color: var(--color-heading); }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-section); letter-spacing: -0.035em; }
+h3 { font-family: var(--font-display); font-weight: 400; font-size: 24px; letter-spacing: -0.03em; }
+p { margin: 0; }
+a { color: var(--color-primary-hover); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { color: var(--color-primary-active); }
+code { font-family: var(--mono); font-size: .86em; background: var(--color-background-soft); border: 1px solid var(--color-border); border-radius: var(--radius-badge); padding: 0 4px; }
+.eyebrow { font-size: var(--fs-sm); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-primary-hover); }
+.lead { font-size: var(--fs-lg); color: var(--color-text-secondary); max-width: 720px; line-height: 1.6; }
+.note { font-size: var(--fs-md); color: var(--color-text-tertiary); }
+.mockbadge { justify-self: start; font-size: var(--fs-sm); font-weight: 600; color: var(--color-estimate-fg); background: var(--color-estimate-bg); border-radius: var(--radius-pill); padding: 3px 12px; }
+header.page { display: grid; gap: 12px; }
+
+/* Pasek wyboru (tylko makieta: w aplikacji szpital wynika z adresu karty) */
+.picker { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; padding: 16px 20px; background: var(--color-background-soft); border-radius: var(--radius-card); }
+.picker label { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--color-text-tertiary); }
+.picker select { font: inherit; font-size: var(--fs-base); letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--color-text); width: min(420px, 100%); padding: 8px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-background); }
+.seg { display: inline-flex; background: var(--color-background-muted); border-radius: var(--radius-control); padding: 3px; }
+.seg button { font: inherit; font-size: var(--fs-base); border: 0; background: none; padding: 6px 14px; border-radius: 7px; cursor: pointer; color: var(--color-text-secondary); }
+.seg button[aria-pressed="true"] { background: var(--color-background); color: var(--color-text); font-weight: 600; box-shadow: var(--shadow-soft); }
+select:focus-visible, button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Karta szpitala: zakładki */
+.card { border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); overflow: hidden; }
+.card-head { padding: 24px 28px 0; display: grid; gap: 8px; }
+.card-head .meta { font-size: var(--fs-md); color: var(--color-text-tertiary); }
+.tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--color-border); padding: 0 28px; margin-top: 16px; }
+.tabs span { padding: 10px 0; font-size: var(--fs-base); color: var(--color-text-secondary); }
+.tabs span.on { color: var(--color-primary); font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-primary); }
+.card-body { padding: 8px 28px 28px; display: grid; }
+.sec { padding: 28px 0; border-top: 1px solid var(--color-border-subtle); display: grid; gap: 16px; }
+.sec:first-child { border-top: 0; }
+.sec-head { display: grid; gap: 6px; }
+.sec-head .ctx { font-size: var(--fs-md); color: var(--color-text-tertiary); }
+.sec-head .ans { font-size: var(--fs-lg); color: var(--color-text-secondary); max-width: 760px; }
+.sec-head .ans b { color: var(--color-text); }
+.ghost { font-size: var(--fs-sm); color: var(--color-text-tertiary); border-left: 2px solid var(--color-border-strong); padding-left: 10px; }
+
+/* Zestaw boksów (7.1a) */
+.boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.bx { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 12px 14px; display: grid; gap: 2px; align-content: start; }
+.bx .k { font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+.bx .v { font-size: var(--fs-2xl); font-weight: 700; color: var(--color-data-strong); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.sec-head .ans .note { display: block; margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--color-estimate-bg); color: var(--color-estimate-fg); font-size: var(--fs-base); }
+.sec-head .ans .note b { color: inherit; }
+.bx .v.neg { color: var(--color-signal); }
+.bx .d { font-size: var(--fs-md); color: var(--color-text-secondary); }
+.up { color: var(--color-positive); } .down { color: var(--color-deviation-up); }
+
+/* Wykresy SVG */
+.chart { width: 100%; max-width: 760px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--font-body); font-size: 12px; fill: var(--color-text-tertiary); }
+.chart text.lbl { fill: var(--color-text); font-size: 12.5px; }
+.chart text.val { fill: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.src { font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+
+/* Tabele (7.1) */
+/* Zmiana rok do roku: wiersz = pozycja, słupki = lata (wspólna skala), po prawej różnica */
+.chg { display: grid; gap: 12px; max-width: 760px; }
+.chg h4 { margin: 0; font-size: var(--fs-lg); font-weight: 600; color: var(--color-heading); }
+.chg .ans2 { margin: -4px 0 0; color: var(--color-text-secondary); }
+.chg-head, .chg-row { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) 118px; gap: 4px 14px; align-items: center; }
+.chg-head { font-size: var(--fs-sm); color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border); padding-bottom: 6px; }
+.chg-head .yrs { display: flex; gap: 14px; }
+.chg-head .yrs i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chg-row { padding: 6px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.chg-row.sum { border-top: 1px solid var(--color-border-strong); border-bottom: 0; font-weight: 700; }
+.chg-lbl { font-size: var(--fs-base); color: var(--color-text); }
+.chg-bars { display: grid; gap: 3px; }
+.chg-bar { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--color-text-secondary); white-space: nowrap; }
+.chg-bar i { display: block; flex: none; height: 11px; border-radius: 2px; }
+.chg-bar.cur { color: var(--color-text); font-weight: 600; }
+.chg-d { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--color-text); }
+.chg-d span { display: block; font-weight: 400; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+@container (max-width: 560px) {
+  .chg-head, .chg-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .chg-head > span:first-child { display: none; }
+  .chg-bars { grid-column: 1 / -1; grid-row: 2; }
+}
+table.t { border-collapse: collapse; width: 100%; font-size: var(--fs-base); }
+table.t th { text-align: left; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border); padding: 8px 10px; vertical-align: bottom; }
+.container > *, .card-body > *, .sec > *, .doc > *, .picker > * { min-width: 0; }
+.sec, .doc { container-type: inline-size; }
+@container (max-width: 640px) { table.t .p3 { display: none; } .strip { grid-template-columns: minmax(0, 1fr) 80px; } .strip svg { grid-column: 1 / -1; grid-row: 2; } }
+@container (max-width: 440px) { table.t .p2 { display: none; } }
+table.t td { border-bottom: 1px solid var(--color-border-subtle); padding: 8px 10px; vertical-align: top; }
+table.t .num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.t td .sub { display: block; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+table.t tr.sum td { font-weight: 700; border-top: 1px solid var(--color-border-strong); }
+table.t tr.ind td:first-child { padding-left: 26px; color: var(--color-text-secondary); }
+table.t tr.sel td { background: var(--color-signal-soft); }
+table.t tbody tr.click { cursor: pointer; }
+table.t tbody tr.click:hover td { background: var(--color-primary-soft); }
+table.t th.sort { cursor: pointer; }
+table.t th.sort:hover { color: var(--color-text); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+.pill { display: inline-block; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; border-radius: var(--radius-badge); padding: 1px 7px; white-space: nowrap; }
+.pill.warn { color: var(--color-estimate-fg); background: var(--color-estimate-bg); }
+.pill.ok { color: var(--color-primary-hover); background: var(--color-primary-soft); }
+.pill.data { color: var(--color-data); background: var(--color-data-faint); }
+
+/* Na tle innych: paski punktowe */
+.strips { display: grid; gap: 18px; max-width: 760px; }
+.strip { display: grid; grid-template-columns: 220px minmax(0, 1fr) 90px; gap: 14px; align-items: center; }
+.strip .name { font-size: var(--fs-base); }
+.strip .name small { display: block; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+.strip .me { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-signal); }
+
+/* Dokumentacja pod makietą */
+.doc { display: grid; gap: 18px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.box { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 18px 20px; display: grid; gap: 10px; align-content: start; }
+.box p, .box li { font-size: var(--fs-base); color: var(--color-text-secondary); }
+.box ul, .box ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); box-shadow: var(--shadow-float); padding: 8px 10px; font-size: var(--fs-md); z-index: 10; max-width: 280px; }
+.tip b { display: block; }
+</style>
+
+<div class="container">
+  <header class="page">
+    <span class="eyebrow">Makieta · zakładka „Finanse” karty szpitala</span>
+    <h1>Sprawozdanie finansowe szpitala: co da się pokazać z danych KRS</h1>
+    <p class="lead">{{ZAKRES}} Dane pochodzą z e-sprawozdań w Repozytorium Dokumentów Finansowych KRS.
+      Jedno sprawozdanie daje dwa lata: rok sprawozdania i rok poprzedni.</p>
+    <span class="mockbadge">Makieta: nie jest częścią aplikacji</span>
+  </header>
+
+  <div class="picker">
+    <label>Szpital (w aplikacji: z adresu karty)
+      <select id="pick"></select></label>
+    <label>Rok
+      <span class="seg" id="years" role="group" aria-label="Rok"></span></label>
+  </div>
+
+  <article class="card" aria-label="Karta szpitala">
+    <div class="card-head">
+      <span class="eyebrow" id="h-level"></span>
+      <h2 id="h-name"></h2>
+      <span class="meta" id="h-meta"></span>
+    </div>
+    <nav class="tabs" aria-label="Zakładki karty (makieta)"><span>Działalność</span><span>Struktura</span><span class="on">Finanse</span></nav>
+    <div class="card-body">
+      <p class="ghost" style="margin-top:20px">Wyżej zostają obecne sekcje zakładki: „Jak rósł ryczałt?”, „Ile NFZ płaci szpitalowi?”, „Za co płaci NFZ?”…
+        Poniżej nowe sekcje ze sprawozdania finansowego.</p>
+      <section class="sec" aria-labelledby="s1">
+        <div class="sec-head"><span class="eyebrow">Sprawozdanie finansowe</span>
+          <h3 id="s1">Czy szpital pokrywa koszty?</h3><span class="ctx" id="s1-ctx"></span>
+          <p class="ans" id="s1-ans"></p></div>
+        <div class="boxes" id="s1-boxes"></div>
+        <div class="chart" id="s1-chart"></div>
+        <ul class="legend" id="s1-legend"></ul>
+      </section>
+      <section class="sec" aria-labelledby="s2">
+        <div class="sec-head"><h3 id="s2">Na co szpital wydaje pieniądze?</h3><span class="ctx" id="s2-ctx"></span>
+          <p class="ans" id="s2-ans"></p></div>
+        <div class="chart" id="s2-chart"></div>
+        <ul class="legend" id="s2-legend"></ul>
+        <div class="chg" id="s2-chg"></div>
+        <table class="t" id="s2-table"></table>
+        <p class="src">Lekarze na kontraktach to w sprawozdaniu „usługi obce”, nie „wynagrodzenia”. Pełny koszt pracy = wynagrodzenia + składki + część usług obcych.</p>
+      </section>
+      <section class="sec" aria-labelledby="s3">
+        <div class="sec-head"><h3 id="s3">Ile szpital jest winien?</h3><span class="ctx" id="s3-ctx"></span>
+          <p class="ans" id="s3-ans"></p></div>
+        <div class="boxes" id="s3-boxes"></div>
+        <div class="chart" id="s3-chart"></div>
+        <ul class="legend" id="s3-legend"></ul>
+        <div class="chg" id="s3-chg"></div>
+        <table class="t" id="s3-table"></table>
+      </section>
+      <section class="sec" aria-labelledby="s4">
+        <div class="sec-head"><h3 id="s4">Jak wypada na tle innych szpitali?</h3><span class="ctx" id="s4-ctx"></span>
+          <p class="ans">Kropki: wszystkie podmioty w makiecie. Pomarańczowa kropka: ten szpital. Linia kropkowana: mediana.</p></div>
+        <div class="strips" id="s4-strips"></div>
+      </section>
+      <section class="sec" aria-labelledby="s5">
+        <div class="sec-head"><h3 id="s5">Skąd te liczby?</h3>
+          <p class="ans" id="s5-ans"></p></div>
+        <table class="t" id="s5-table"></table>
+      </section>
+    </div>
+  </article>
+
+  <section class="doc" aria-labelledby="all">
+    <span class="eyebrow">Zestawienie dla wszystkich</span>
+    <h2 id="all">Wszystkie podmioty w makiecie</h2>
+    <p class="lead">Te same pola dla każdego szpitala, więc można je sumować, liczyć mediany i sortować.
+      Kliknij wiersz, żeby otworzyć kartę szpitala wyżej. Kliknij nagłówek, żeby posortować.</p>
+    <div class="boxes" id="all-boxes"></div>
+    <table class="t" id="all-table"></table>
+    <h3 style="margin-top:12px">Według poziomu sieci szpitali</h3>
+    <table class="t" id="lvl-table"></table>
+  </section>
+
+  <section class="doc" aria-labelledby="cov">
+    <span class="eyebrow">Pokrycie danych</span>
+    <h2 id="cov">Które pola ma każde sprawozdanie?</h2>
+    <table class="t" id="cov-table"></table>
+  </section>
+
+  <section class="doc" aria-labelledby="dz">
+    <span class="eyebrow">Sprawozdania z działalności</span>
+    <h2 id="dz">Co dodaje sprawozdanie zarządu z działalności?</h2>
+    <p class="lead">{{DZ_WSTEP}}
+      Ma dane, których nie ma w XML sprawozdania finansowego: udział NFZ w przychodach, etaty z kontraktami, nadwykonania i zmiany w oddziałach.</p>
+    <table class="t">
+      <thead><tr><th>Spółka</th><th class="num">Udział NFZ w przychodach</th><th>Zatrudnienie</th><th class="p2">Nadwykonania</th><th class="p3">Zdarzenia</th></tr></thead>
+      <tbody>
+{{DZ_WIERSZE}}
+      </tbody>
+    </table>
+    <p class="lead">Wnioski:</p>
+    <ul class="lead">
+      <li>Nadwykonania to najczęstszy temat. NFZ płaci za nie częściowo (27–50%) i z opóźnieniem. Kwoty niezapłacone są tylko w tych PDF-ach.</li>
+      <li>Kontrakty lekarzy i pielęgniarek są w XML w „usługach obcych”. Etaty i podział na formy zatrudnienia są tylko w PDF.</li>
+      <li>Zamknięte albo zawieszone oddziały położnicze: Rawicz, Drezdenko. Gliwice opisują spadek liczby porodów.</li>
+      <li>Wyniku pojedynczego szpitala w sieci (Scanmed: 34 zakłady) nie ma. Jest tylko podział przychodów według rodzaju działalności.</li>
+      <li>SP ZOZ nie składają sprawozdania z działalności. Odczyt wymaga człowieka albo modelu językowego z kontrolą sum.</li>
+    </ul>
+  </section>
+
+  <section class="doc" aria-labelledby="plan">
+    <span class="eyebrow">Wnioski</span>
+    <h2 id="plan">Co działa, czego brakuje, co dalej</h2>
+    <div class="two">
+      <div class="box"><h3 style="font-size:18px">Działa</h3><ul>
+{{DZIALA}}
+      </ul></div>
+      <div class="box"><h3 style="font-size:18px">Ograniczenia</h3><ul>
+{{OGRANICZENIA}}
+        <li>Sprawozdanie dotyczy podmiotu (NIP), nie pojedynczego szpitala. Przychody obejmują też poradnie, ZOL i inne jednostki.</li>
+        <li>Zobowiązania wymagalne (przeterminowane) nie są w bilansie. Są w raporcie z art. 53a ustawy o działalności leczniczej (BIP), tylko dla SP ZOZ.</li>
+        <li>Pełny trend wymaga sprawozdań za 2021 i 2023 (co drugi rok wystarczy, bo każde ma też rok poprzedni).</li>
+      </ul></div>
+      <div class="box"><h3 style="font-size:18px">Do aplikacji</h3><ol>
+        <li><code>build_rdf_finance.py</code> zapisuje <code>build-data/hospitals/rdf_finance.json.gz</code>: krotki rok × pole, jak inne pliki kart.</li>
+        <li>Klucz: NIP. Karta <code>/szpitale/&lt;NIP&gt;-&lt;OW&gt;</code> czyta podmiot po NIP.</li>
+        <li>Sekcje wyżej zastępują obecne pole „Przychody” z pliku v64 w „Ile NFZ płaci szpitalowi?”.</li>
+        <li>Mediany „na tle innych” liczy build: dla całej sieci PSZ i dla poziomu szpitala.</li>
+        <li><code>verify-static.mjs</code> sprawdza bilans (aktywa = pasywa) i sumy RZiS.</li>
+      </ol></div>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const DATA = {{DANE}};
+const H = DATA.h;
+const C = { data: "#2856A3", strong: "#1B3D78", mid: "#6F8FC9", soft: "#9DB4DB", muted: "#B5C7E6", faint: "#E4EAF4",
+  nStrong: "#8FA6A1", n: "#A9BCB7", nFaint: "#CFDCD8", signal: "#C65D2E", grid: "#E6EFEC", base: "#B9CEC9", ref: "#536C68" };
+const LEVELS = ["I stopnia", "II stopnia", "III stopnia", "onkologiczny / pulmonologiczny", "pediatryczny", "ogólnopolski", "poza PSZ"];
+
+// ---- formatowanie (DESIGN.md 3, 3.1) ----
+const nf = (d) => new Intl.NumberFormat("pl-PL", { minimumFractionDigits: d, maximumFractionDigits: d });
+const minus = (s) => s.replace("-", "−");
+function formatPln(v) {
+  if (v == null || isNaN(v)) return "—";
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  if (a >= 1e9) return s + nf(1).format(a / 1e9) + " mld zł";
+  if (a >= 1e8) return s + nf(0).format(a / 1e6) + " mln zł";
+  if (a >= 1e6) return s + nf(1).format(a / 1e6) + " mln zł";
+  return s + nf(0).format(a / 1e3) + " tys. zł";
+}
+const mln = (v) => v == null ? "—" : minus(nf(Math.abs(v) >= 100e6 ? 0 : 1).format(v / 1e6));
+const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : minus(nf(d).format(v * 100)) + "%";
+const ratio = (v) => v == null || !isFinite(v) ? "—" : minus(nf(2).format(v));
+const sum = (...xs) => xs.some((x) => x != null) ? xs.reduce((a, x) => a + (x || 0), 0) : null;
+const div = (a, b) => a == null || b == null || b === 0 ? null : a / b;
+const median = (xs) => { const s = xs.filter((x) => x != null && isFinite(x)).sort((a, b) => a - b); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---- pola pochodne ----
+function derive(r) {
+  if (!r) return null;
+  const przychody = sum(r.przychody_netto, r.pozostale_przychody_operacyjne, r.przychody_finansowe);
+  const koszty = sum(r.koszty_operacyjne, r.pozostale_koszty_operacyjne, r.koszty_finansowe);
+  const osobowe = r.wynagrodzenia == null ? null : sum(r.wynagrodzenia, r.ubezpieczenia_swiadczenia);
+  const zobowiazania = sum(r.zobowiazania_dlugoterminowe, r.zobowiazania_krotkoterminowe);
+  return { ...r, przychody, koszty, osobowe, zobowiazania,
+    marza: div(r.wynik_netto, przychody),
+    udzOsobowe: div(osobowe, r.koszty_operacyjne),
+    udzOsoboweUslugi: r.wynagrodzenia == null ? null : div(sum(osobowe, r.uslugi_obce), r.koszty_operacyjne),
+    zadluzenieAktywow: div(sum(zobowiazania, r.rezerwy), r.aktywa),
+    zobPrzychody: div(zobowiazania, przychody),
+    plynnosc: div(r.aktywa_obrotowe, r.zobowiazania_krotkoterminowe),
+    dniDostawcy: div(r.zobowiazania_dostawy_uslugi, r.koszty_operacyjne) == null ? null : div(r.zobowiazania_dostawy_uslugi, r.koszty_operacyjne) * 365,
+    kredytyPrzychody: div(r.kredyty_pozyczki, przychody) };
+}
+H.forEach((h) => { h.d = {}; for (const y in h.lata) h.d[y] = derive(Object.fromEntries(DATA.k.map((k, i) => [k, h.lata[y][i]]))); });
+const YEARS = [...new Set(H.flatMap((h) => Object.keys(h.lata)))].sort();
+
+// ---- stan ----
+let state = { nip: H.find((h) => h.krs === "0000059726")?.nip || H[0].nip, year: YEARS.at(-1) };
+const LOCAL = location.protocol === "file:";
+const cur = () => H.find((h) => h.nip === state.nip);
+
+// ---- dymek ----
+const tip = document.getElementById("tip");
+document.addEventListener("mousemove", (e) => {
+  const t = e.target.closest?.("[data-tip]");
+  if (!t) { tip.hidden = true; return; }
+  tip.innerHTML = t.getAttribute("data-tip"); tip.hidden = false;
+  const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + "px"; tip.style.top = (e.clientY + 14) + "px";
+});
+
+// ---- wykres: słupki lat (przychody / koszty) + wynik ----
+function chartRevenue(h) {
+  const ys = YEARS.filter((y) => h.d[y]);
+  const W = 760, Hh = 260, L = 54, B = 30, T = 34, R = 12;
+  const maxV = Math.max(...ys.flatMap((y) => [h.d[y].przychody, h.d[y].koszty])) * 1.1;
+  const step = niceStep(maxV / 4); const top = Math.ceil(maxV / step) * step;
+  const y = (v) => T + (Hh - T - B) * (1 - v / top);
+  const gw = (W - L - R) / ys.length, bw = Math.min(56, gw / 4);
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Przychody i koszty w latach">`;
+  for (let v = 0; v <= top + 1; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? C.base : C.grid}" stroke-width="${v === 0 ? 1.5 : 1}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${mln(v)}</text>`;
+  s += `<text x="${L - 8}" y="12" text-anchor="end">mln zł</text>`;
+  ys.forEach((yr, i) => {
+    const d = h.d[yr], cx = L + gw * i + gw / 2, sel = yr === state.year;
+    const bars = [["Przychody", d.przychody, sel ? C.data : C.soft], ["Koszty", d.koszty, sel ? C.nStrong : C.nFaint]];
+    bars.forEach(([name, v, col], j) => {
+      const x = cx - bw - 4 + j * (bw + 8);
+      s += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" fill="${col}" rx="2" data-tip="<b>${name} ${yr}</b>${formatPln(v)}"/>`;
+      s += `<text class="val" x="${x + bw / 2}" y="${y(v) - 6}" text-anchor="middle">${mln(v)}</text>`;
+    });
+    const net = d.wynik_netto;
+    s += `<text class="lbl" x="${cx}" y="${Hh - 10}" text-anchor="middle" font-weight="${sel ? 700 : 400}">${yr} · wynik <tspan fill="${net < 0 ? C.signal : C.strong}" font-weight="700">${minus(formatPln(net))}</tspan></text>`;
+  });
+  return s + "</svg>";
+}
+function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+
+// ---- pasek 100% (struktura) ----
+// Zmiana rok do roku. rows: [{n, k?, get(d)}]; years: lata rosnąco (ostatni = wybrany). Wspólna skala dla wszystkich słupków.
+const YEAR_COLORS = [C.faint, C.soft, C.data];
+const signed = (v) => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + formatPln(Math.abs(v)).replace(/^0 tys\. zł$/, "0 zł");
+function changeBlock(h, years, rows, sumRow) {
+  const vals = (r) => years.map((yy) => (h.d[yy] ? r.get(h.d[yy]) : null));
+  rows = rows.filter((r) => vals(r).some((v) => v)); // pozycja równa 0 we wszystkich latach nic nie mówi
+  const all = [...rows, ...(sumRow ? [sumRow] : [])];
+  const max = Math.max(1, ...rows.flatMap((r) => vals(r).map((v) => Math.abs(v || 0))));
+  const cols = YEAR_COLORS.slice(-years.length);
+  const row = (r, cls) => {
+    const v = vals(r), a = v.at(-1), b = v.at(-2), diff = a != null && b != null ? a - b : null;
+    const bars = r === sumRow ? "" : v.map((x, i) => `<div class="chg-bar${i === v.length - 1 ? " cur" : ""}"><i style="width:${x == null ? 0 : Math.max(1, 78 * Math.abs(x) / max)}%;background:${cols[i]}"></i>${x == null ? "brak" : mln(x)}</div>`).join("");
+    return `<div class="chg-row ${cls}"><span class="chg-lbl">${esc(r.n)}</span><div class="chg-bars">${bars}</div>`
+      + `<div class="chg-d">${signed(diff)}<span>${b ? (diff >= 0 ? "+" : "−") + nf(1).format(Math.abs(diff / b) * 100) + "%" : ""}</span></div></div>`;
+  };
+  return `<div class="chg-head"><span>Pozycja</span><span class="yrs">${years.map((yy, i) => `<span><i style="background:${cols[i]}"></i>${yy} (mln zł)</span>`).join("")}</span><span style="text-align:right">Zmiana ${years.at(-2)}→${years.at(-1)}</span></div>`
+    + rows.map((r) => row(r, "")).join("") + (sumRow ? row(sumRow, "sum") : "");
+}
+// Pozycja, która zmieniła się najbardziej (wartość bezwzględna różnicy).
+function biggestChange(rows, d, prev) {
+  return rows.map((r) => ({ r, diff: r.get(d) != null && r.get(prev) != null ? r.get(d) - r.get(prev) : null })).filter((x) => x.diff != null)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+}
+
+function stackBar(parts, total, label) {
+  const W = 760, Hh = 44; let x = 0, s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(label)}">`;
+  parts.filter((p) => p.v > 0).forEach((p) => {
+    const w = W * p.v / total;
+    s += `<rect x="${x}" y="4" width="${Math.max(0, w - 2)}" height="${Hh - 8}" fill="${p.c}" rx="3" data-tip="<b>${esc(p.n)}</b>${formatPln(p.v)} · ${pct(p.v / total)}"/>`;
+    if (w > 46) s += `<text x="${x + 8}" y="${Hh / 2 + 4}" fill="${p.dark ? "#fff" : "#253B3A"}" style="fill:${p.dark ? "#fff" : "#253B3A"};font-weight:600">${pct(p.v / total, 0)}</text>`;
+    x += w;
+  });
+  return s + "</svg>";
+}
+const legend = (parts) => parts.map((p) => `<li><i style="background:${p.c}"></i>${esc(p.n)}</li>`).join("");
+
+// ---- pasek punktowy (na tle innych) ----
+function strip(key, fmt, h, lo, hi) {
+  const W = 520, Hh = 34;
+  const vals = H.map((o) => ({ o, v: o.d[state.year]?.[key] })).filter((p) => p.v != null && isFinite(p.v));
+  if (!vals.length) return "";
+  let mn = Math.min(...vals.map((p) => p.v)), mx = Math.max(...vals.map((p) => p.v));
+  if (lo != null) mn = Math.min(mn, lo); if (hi != null) mx = Math.max(mx, hi);
+  const pad = (mx - mn) * 0.05 || 1, x = (v) => 8 + (W - 16) * (v - mn + pad) / (mx - mn + 2 * pad);
+  const med = median(vals.map((p) => p.v));
+  let s = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Rozkład">`;
+  s += `<line x1="8" x2="${W - 8}" y1="${Hh / 2}" y2="${Hh / 2}" stroke="${C.grid}"/>`;
+  if (mn < 0 && mx > 0) s += `<line x1="${x(0)}" x2="${x(0)}" y1="4" y2="${Hh - 4}" stroke="${C.base}" stroke-width="1.5"/>`;
+  s += `<line x1="${x(med)}" x2="${x(med)}" y1="2" y2="${Hh - 2}" stroke="${C.ref}" stroke-dasharray="1.5 2.5"/>`;
+  vals.filter((p) => p.o !== h).forEach((p) => s += `<circle cx="${x(p.v)}" cy="${Hh / 2}" r="5" fill="${C.data}" fill-opacity=".55" data-tip="<b>${esc(p.o.nazwa)}</b>${fmt(p.v)}"/>`);
+  const me = vals.find((p) => p.o === h);
+  if (me) s += `<circle cx="${x(me.v)}" cy="${Hh / 2}" r="8" fill="${C.signal}" stroke="#fff" stroke-width="2" data-tip="<b>${esc(h.nazwa)}</b>${fmt(me.v)}"/>`;
+  s += "</svg>";
+  return { svg: s, med, me: me?.v };
+}
+
+// ---- render karty ----
+function renderCard() {
+  // Szpital bez danych za wybrany rok: pokaż jego najnowszy rok.
+  if (!cur().d[state.year]) state.year = Object.keys(cur().d).sort().at(-1);
+  const h = cur(), y = state.year, d = h.d[y], prev = h.d[String(+y - 1)];
+  document.getElementById("pick").value = h.nip;
+  document.getElementById("years").innerHTML = YEARS.map((yr) => `<button type="button" aria-pressed="${yr === y}" data-y="${yr}" ${h.d[yr] ? "" : "disabled"}>${yr}</button>`).join("");
+  document.getElementById("h-level").textContent = h.poziom === "poza PSZ" ? "Poza siecią PSZ" : `Sieć PSZ: ${h.poziom}`;
+  document.getElementById("h-name").textContent = h.nazwa;
+  document.getElementById("h-meta").textContent = `${h.miasto} · NIP ${h.nip} · KRS ${h.krs} · ${h.forma}`;
+  if (!d) return;
+  const chg = (a, b, good = 1) => { if (a == null || b == null || !b) return ""; const r = (a - b) / Math.abs(b); const cls = r * good >= 0 ? "up" : "down"; return `<span class="${cls}">${r >= 0 ? "+" : "−"}${nf(1).format(Math.abs(r) * 100)}% r/r</span>`; };
+
+  // S1
+  document.getElementById("s1-ctx").textContent = `Rachunek zysków i strat, ${y} · cały podmiot (NIP)`;
+  const loss = d.wynik_netto < 0;
+  document.getElementById("s1-ans").innerHTML = loss
+    ? `Nie. Koszty przekroczyły przychody. Strata netto to <b>${formatPln(-d.wynik_netto)}</b>, czyli <b>${pct(-d.marza)}</b> przychodów.`
+    : `Tak. Zysk netto to <b>${formatPln(d.wynik_netto)}</b>, czyli <b>${pct(d.marza)}</b> przychodów.`;
+  document.getElementById("s1-boxes").innerHTML = [
+    ["Przychody ogółem", formatPln(d.przychody), chg(d.przychody, prev?.przychody), ""],
+    ["w tym ze sprzedaży", formatPln(d.przychody_netto), `${pct(div(d.przychody_netto, d.przychody), 0)} przychodów`, ""],
+    ["Koszty ogółem", formatPln(d.koszty), chg(d.koszty, prev?.koszty, -1), ""],
+    [loss ? "Strata netto" : "Zysk netto", formatPln(d.wynik_netto), prev ? `${y - 1}: ${formatPln(prev.wynik_netto)}` : "", loss ? "neg" : ""],
+  ].map(([k, v, dd, cls]) => `<div class="bx"><span class="k">${k}</span><span class="v ${cls}">${v}</span><span class="d">${dd}</span></div>`).join("");
+  document.getElementById("s1-chart").innerHTML = chartRevenue(h);
+  document.getElementById("s1-legend").innerHTML = legend([{ n: "Przychody: sprzedaż + pozostałe operacyjne + finansowe", c: C.data }, { n: "Koszty: operacyjne + pozostałe + finansowe", c: C.nStrong }]);
+
+  // Lata do porównania: do 3 ostatnich, kończąc na wybranym.
+  const yrs = YEARS.filter((yy) => yy <= y && h.d[yy]).slice(-3), py = yrs.at(-2);
+  const noPrev = `<p class="ans2">Brak danych za rok ${+y - 1}: zmianę pokażemy po pobraniu starszego sprawozdania.</p>`;
+  const trendWord = (diff) => (diff > 0 ? "wzrosły" : diff < 0 ? "spadły" : "nie zmieniły się");
+  // S2
+  document.getElementById("s2-ctx").textContent = `Koszty działalności operacyjnej według rodzaju, ${y}`;
+  const s2 = document.getElementById("s2-chart"), s2t = document.getElementById("s2-table"), s2l = document.getElementById("s2-legend");
+  if (d.wynagrodzenia == null) {
+    document.getElementById("s2-ans").innerHTML = `Brak podziału. Szpital ma rachunek zysków i strat w wariancie kalkulacyjnym: koszty według funkcji, bez wynagrodzeń.
+      Koszty operacyjne razem: <b>${formatPln(d.koszty_operacyjne)}</b>. Nota do sprawozdania nie podaje wynagrodzeń osobno albo nie jest jeszcze zatwierdzona.`;
+    s2.innerHTML = ""; s2t.innerHTML = ""; s2l.innerHTML = "";
+    const totRow = { n: "Koszty działalności operacyjnej", get: (o) => o.koszty_operacyjne };
+    document.getElementById("s2-chg").innerHTML = prev ? `<h4>Jak zmieniły się koszty od ${py}?</h4>` + changeBlock(h, yrs, [totRow]) : noPrev;
+  } else {
+    const parts = [
+      { k: "wynagrodzenia", n: "Wynagrodzenia (umowy o pracę i zlecenia)", c: C.strong, dark: 1 },
+      { k: "ubezpieczenia_swiadczenia", n: "Składki i świadczenia dla pracowników", c: C.data, dark: 1 },
+      { k: "uslugi_obce", n: "Usługi obce (w tym kontrakty lekarzy)", c: C.mid, dark: 1 },
+      { k: "materialy_energia", n: "Materiały i energia (leki, sprzęt jednorazowy)", c: C.soft },
+      { k: "amortyzacja", n: "Amortyzacja", c: C.nStrong },
+      { k: "podatki_oplaty", n: "Podatki i opłaty", c: C.n },
+      { k: "pozostale_koszty_rodzajowe", n: "Pozostałe koszty", c: C.nFaint },
+      { k: "wartosc_towarow", n: "Towary i materiały sprzedane", c: C.faint },
+    ].map((p) => ({ ...p, v: d[p.k] || 0 })).filter((p) => p.v > 0);
+    const tot = d.koszty_operacyjne;
+    document.getElementById("s2-ans").innerHTML = `Na pracę idzie co najmniej <b>${pct(d.udzOsobowe, 0)}</b> kosztów (wynagrodzenia i składki).
+      Razem z usługami obcymi (w tym kontrakty lekarzy) to <b>${pct(d.udzOsoboweUslugi, 0)}</b>.`;
+    s2.innerHTML = stackBar(parts, tot, "Struktura kosztów");
+    const costRows = parts.map((p) => ({ n: p.n, get: (o) => o[p.k] }));
+    const costSum = { n: "Koszty razem", get: (o) => o.koszty_operacyjne };
+    if (prev) {
+      const dT = d.koszty_operacyjne - prev.koszty_operacyjne, big = biggestChange(costRows, d, prev);
+      document.getElementById("s2-chg").innerHTML = `<h4>Jak zmieniły się koszty od ${py}?</h4>`
+        + `<p class="ans2">Koszty ${trendWord(dT)} o <b>${formatPln(Math.abs(dT))}</b> (${pct(dT / prev.koszty_operacyjne, 1).replace(/^(?=\d)/, "+")}).`
+        + (big ? ` Najbardziej zmieniła się pozycja „${esc(big.r.n)}”: <b>${signed(big.diff)}</b>.` : "") + `</p>`
+        + changeBlock(h, yrs, costRows, costSum);
+    } else document.getElementById("s2-chg").innerHTML = noPrev;
+    s2l.innerHTML = legend(parts);
+    const medShare = (k) => median(H.map((o) => o.d[y] && o.d[y].wynagrodzenia != null ? div(o.d[y][k], o.d[y].koszty_operacyjne) : null));
+    s2t.innerHTML = `<thead><tr><th>Rodzaj kosztu</th><th class="num">Kwota (mln zł)</th><th class="num">Udział</th><th class="num p2">Mediana</th></tr></thead><tbody>`
+      + parts.map((p) => `<tr><td><span class="sw" style="background:${p.c}"></span>${esc(p.n)}</td><td class="num">${mln(p.v)}</td><td class="num">${pct(p.v / tot)}</td><td class="num p2">${pct(medShare(p.k))}</td></tr>`).join("")
+      + `<tr class="sum"><td>Koszty działalności operacyjnej</td><td class="num">${mln(tot)}</td><td class="num">100%</td><td class="p2"></td></tr></tbody>`;
+  }
+
+  // S3
+  document.getElementById("s3-ctx").textContent = `Bilans na 31 grudnia ${y}`;
+  const negEq = d.fundusz_wlasny < 0;
+  document.getElementById("s3-ans").innerHTML = `Zobowiązania to <b>${formatPln(d.zobowiazania)}</b>, czyli <b>${pct(d.zobPrzychody, 0)}</b> rocznych przychodów.`
+    + (d.kredyty_pozyczki ? ` Kredyty i pożyczki: <b>${formatPln(d.kredyty_pozyczki)}</b>.` : " Szpital nie ma kredytów ani pożyczek.")
+    + (negEq ? ` Fundusz własny jest ujemny (<b>${formatPln(d.fundusz_wlasny)}</b>): suma strat z lat ubiegłych jest większa niż majątek.` : "");
+  document.getElementById("s3-boxes").innerHTML = [
+    ["Zobowiązania", formatPln(d.zobowiazania), chg(d.zobowiazania, prev?.zobowiazania, -1), ""],
+    ["Fundusz własny", formatPln(d.fundusz_wlasny), negEq ? "ujemny" : "", negEq ? "neg" : ""],
+    ["Środki pieniężne", formatPln(d.srodki_pieniezne), `należności: ${formatPln(d.naleznosci_krotkoterminowe)}`, ""],
+    ["Zadłużenie aktywów", pct(d.zadluzenieAktywow, 0), "zobowiązania i rezerwy / aktywa", d.zadluzenieAktywow > 1 ? "neg" : ""],
+    ["Płynność bieżąca", ratio(d.plynnosc), "aktywa obrotowe / zobowiązania krótkoterminowe", ""],
+  ].map(([k, v, dd, cls]) => `<div class="bx"><span class="k">${k}</span><span class="v ${cls}">${v}</span><span class="d">${dd}</span></div>`).join("");
+  const other = (d.zobowiazania || 0) - (d.kredyty_pozyczki || 0) - (d.inne_zobowiazania_finansowe || 0) - (d.zobowiazania_dostawy_uslugi || 0) - (d.zobowiazania_publicznoprawne || 0) - (d.zobowiazania_wynagrodzenia || 0);
+  const debt = [
+    { n: "Kredyty i pożyczki", v: d.kredyty_pozyczki || 0, c: C.strong, dark: 1 },
+    { n: "Leasing i inne finansowe", v: d.inne_zobowiazania_finansowe || 0, c: C.data, dark: 1 },
+    { n: "Dostawcy (leki, usługi)", v: d.zobowiazania_dostawy_uslugi || 0, c: C.mid, dark: 1 },
+    { n: "ZUS, podatki (publicznoprawne)", v: d.zobowiazania_publicznoprawne || 0, c: C.soft },
+    { n: "Wynagrodzenia", v: d.zobowiazania_wynagrodzenia || 0, c: C.muted },
+    { n: "Pozostałe", v: Math.max(0, other), c: C.nFaint },
+  ].filter((p) => p.v > 0);
+  document.getElementById("s3-chart").innerHTML = stackBar(debt, d.zobowiazania, "Struktura zobowiązań");
+  document.getElementById("s3-legend").innerHTML = legend(debt);
+  const debtRows = [
+    { n: "Kredyty i pożyczki", get: (o) => o.kredyty_pozyczki || 0 },
+    { n: "Dostawcy (leki, usługi)", get: (o) => o.zobowiazania_dostawy_uslugi || 0 },
+    { n: "ZUS, podatki (publicznoprawne)", get: (o) => o.zobowiazania_publicznoprawne || 0 },
+    { n: "Wynagrodzenia", get: (o) => o.zobowiazania_wynagrodzenia || 0 },
+    { n: "Pozostałe", get: (o) => Math.max(0, (o.zobowiazania || 0) - (o.kredyty_pozyczki || 0) - (o.inne_zobowiazania_finansowe || 0) - (o.zobowiazania_dostawy_uslugi || 0) - (o.zobowiazania_publicznoprawne || 0) - (o.zobowiazania_wynagrodzenia || 0)) },
+  ];
+  if (prev) {
+    const dZ = d.zobowiazania - prev.zobowiazania, big = biggestChange(debtRows, d, prev);
+    document.getElementById("s3-chg").innerHTML = `<h4>Jak zmieniły się zobowiązania od ${py}?</h4>`
+      + `<p class="ans2">Zobowiązania ${trendWord(dZ)} o <b>${formatPln(Math.abs(dZ))}</b> (${pct(dZ / prev.zobowiazania, 1).replace(/^(?=\d)/, "+")}).`
+      + (big ? ` Najbardziej zmieniła się pozycja „${esc(big.r.n)}”: <b>${signed(big.diff)}</b>.` : "") + `</p>`
+      + changeBlock(h, yrs, debtRows, { n: "Zobowiązania razem", get: (o) => o.zobowiazania });
+  } else document.getElementById("s3-chg").innerHTML = noPrev;
+  document.getElementById("s3-table").innerHTML = `<thead><tr><th>Pozycja bilansu</th><th class="num">${y} (mln zł)</th><th class="num p2">${+y - 1} (mln zł)</th><th class="num p3">Zmiana r/r</th></tr></thead><tbody>`
+    + [["Zobowiązania razem", "zobowiazania", 0], ["długoterminowe", "zobowiazania_dlugoterminowe", 1], ["krótkoterminowe", "zobowiazania_krotkoterminowe", 1],
+       ["w tym wobec dostawców", "zobowiazania_dostawy_uslugi", 1], ["w tym publicznoprawne (ZUS, podatki)", "zobowiazania_publicznoprawne", 1], ["Rezerwy", "rezerwy", 0],
+       ["Rozliczenia międzyokresowe (głównie dotacje)", "rozliczenia_miedzyokresowe", 0], ["Aktywa razem", "aktywa", 0], ["Fundusz własny", "fundusz_wlasny", 0], ["w tym wynik z lat ubiegłych", "wynik_lat_ubieglych", 1]]
+      .map(([n, k, ind]) => `<tr class="${ind ? "ind" : ""}"><td>${n}</td><td class="num">${mln(d[k])}</td><td class="num p2">${prev ? mln(prev[k]) : "—"}</td><td class="num p3">${prev ? chg(d[k], prev[k], k === "fundusz_wlasny" || k === "aktywa" ? 1 : -1) || "—" : "—"}</td></tr>`).join("") + "</tbody>";
+
+  // S4
+  document.getElementById("s4-ctx").textContent = `${y} · ${H.filter((o) => o.d[y]).length} podmiotów w makiecie (w aplikacji: cała sieć PSZ i ten sam poziom)`;
+  const metrics = [
+    ["marza", "Marża netto", "wynik netto / przychody", (v) => pct(v)],
+    ["udzOsobowe", "Koszty osobowe", "udział w kosztach operacyjnych", (v) => pct(v, 0)],
+    ["udzOsoboweUslugi", "Osobowe + usługi obce", "udział w kosztach operacyjnych", (v) => pct(v, 0)],
+    ["zobPrzychody", "Zobowiązania do przychodów", "ile rocznych przychodów", (v) => pct(v, 0)],
+    ["zadluzenieAktywow", "Zadłużenie aktywów", "zobowiązania i rezerwy / aktywa", (v) => pct(v, 0)],
+    ["plynnosc", "Płynność bieżąca", "aktywa obrotowe / zobowiązania krótkoterm.", ratio],
+    ["dniDostawcy", "Dni zobowiązań wobec dostawców", "zobowiązania / koszty × 365", (v) => nf(0).format(v) + " dni"],
+  ];
+  document.getElementById("s4-strips").innerHTML = metrics.map(([k, n, sub, fmt]) => {
+    const r = strip(k, fmt, h); if (!r) return "";
+    return `<div class="strip"><span class="name">${n}<small>${sub} · mediana ${fmt(r.med)}</small></span>${r.svg}<span class="me">${r.me == null ? "brak" : fmt(r.me)}</span></div>`;
+  }).join("");
+
+  // S5
+  const xml = h.pliki.filter((p) => p.r === "sprawozdanie_xml"), pdf = h.pliki.filter((p) => p.r === "zalacznik"), sig = h.pliki.filter((p) => p.r === "xades");
+  document.getElementById("s5-ans").innerHTML = `Roczne sprawozdanie finansowe za ${Object.keys(h.d).sort().at(-1)} z Repozytorium Dokumentów Finansowych KRS, sporządzone ${h.sporzadzono}.
+    Liczby za ${+Object.keys(h.d).sort().at(-1) - 1} to dane porównawcze z tego samego sprawozdania. Rachunek zysków i strat: wariant ${h.rzis === "porownawczy" ? "porównawczy" : h.rzis}.`
+    + (h.uwaga ? `<span class="note"><b>Uwaga do danych:</b> ${esc(h.uwaga)}</span>` : "");
+  document.getElementById("s5-table").innerHTML = `<thead><tr><th>Plik (zapisany lokalnie w data/rdf/)</th><th>Rodzaj</th></tr></thead><tbody>`
+    + [...xml.map((p) => [p, "sprawozdanie (XML)"]), ...sig.map((p) => [p, "podpis XAdES"]), ...pdf.map((p) => [p, "załącznik PDF (noty, informacja dodatkowa)"])]
+      .map(([p, k]) => `<tr><td>${LOCAL ? `<a href="../${encodeURI(p.p)}">${esc(p.p.split("/").pop())}</a>` : esc(p.p.split("/").pop())}<span class="sub">${esc(p.p.split("/").slice(0, -1).join("/"))}</span></td><td>${k}</td></tr>`).join("") + "</tbody>";
+}
+
+// ---- zestawienie dla wszystkich ----
+let sortKey = "przychody", sortDir = -1;
+function renderAll() {
+  const y = state.year;
+  const rows = H.filter((h) => h.d[y]);
+  const tot = (k) => rows.reduce((a, h) => a + (h.d[y][k] || 0), 0);
+  const losses = rows.filter((h) => h.d[y].wynik_netto < 0).length;
+  document.getElementById("all-boxes").innerHTML = [
+    ["Przychody razem", formatPln(tot("przychody")), `${rows.length} szpitali, ${y}`],
+    ["Wynik netto razem", formatPln(tot("wynik_netto")), `stratę ma ${losses} z ${rows.length}`],
+    ["Zobowiązania razem", formatPln(tot("zobowiazania")), `kredyty: ${formatPln(tot("kredyty_pozyczki"))}`],
+    ["Ujemny fundusz własny", `${rows.filter((h) => h.d[y].fundusz_wlasny < 0).length} z ${rows.length}`, "suma strat > majątek"],
+    ["Mediana kosztów osobowych", pct(median(rows.map((h) => h.d[y].udzOsobowe)), 0), "kosztów operacyjnych (bez kontraktów)"],
+  ].map(([k, v, d]) => `<div class="bx"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span></div>`).join("");
+  const cols = [["nazwa", "Szpital", 0, ""], ["przychody", "Przychody (mln zł)", 1, "p2"], ["wynik_netto", "Wynik netto (mln zł)", 1, ""], ["marza", "Marża", 1, ""], ["udzOsobowe", "Koszty osobowe", 1, "p3"], ["zobPrzychody", "Zobowiązania / przychody", 1, "p2"], ["plynnosc", "Płynność", 1, "p3"]];
+  const val = (h, k) => k === "nazwa" ? h.nazwa : h.d[y][k];
+  rows.sort((a, b) => { const va = val(a, sortKey), vb = val(b, sortKey); if (va == null) return 1; if (vb == null) return -1; return (typeof va === "string" ? va.localeCompare(vb, "pl") : va - vb) * sortDir; });
+  const fmt = { przychody: mln, wynik_netto: mln, marza: (v) => pct(v), udzOsobowe: (v) => pct(v, 0), zobPrzychody: (v) => pct(v, 0), plynnosc: ratio };
+  document.getElementById("all-table").innerHTML = `<thead><tr>${cols.map(([k, n, num, pr]) => `<th class="sort ${num ? "num" : ""} ${pr}" data-k="${k}">${n}${k === sortKey ? (sortDir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>`
+    + rows.map((h) => `<tr class="click ${h.nip === state.nip ? "sel" : ""}" data-nip="${h.nip}">${cols.map(([k, , , pr]) => k === "nazwa"
+      ? `<td>${esc(h.nazwa)}<span class="sub">${esc(h.miasto)} · ${esc(h.poziom)} · ${esc(h.forma)}${h.rzis === "kalkulacyjny" ? ' · <span class="pill warn">RZiS kalkulacyjny</span>' : ""}</span></td>`
+      : `<td class="num ${pr}" ${k === "wynik_netto" && h.d[y][k] < 0 ? 'style="color:var(--color-signal)"' : ""}>${fmt[k](h.d[y][k])}</td>`).join("")}</tr>`).join("") + "</tbody>";
+  const lv = LEVELS.map((l) => { const g = rows.filter((h) => h.poziom === l); return { l, g }; }).filter((x) => x.g.length);
+  document.getElementById("lvl-table").innerHTML = `<thead><tr><th>Poziom PSZ</th><th class="num p3">Szpitale</th><th class="num p2">Przychody (mln zł)</th><th class="num">Wynik netto (mln zł)</th><th class="num">Mediana marży</th><th class="num p3">Mediana zobowiązań / przychody</th></tr></thead><tbody>`
+    + lv.map(({ l, g }) => `<tr><td>${l}</td><td class="num p3">${g.length}</td><td class="num p2">${mln(g.reduce((a, h) => a + h.d[y].przychody, 0))}</td><td class="num">${mln(g.reduce((a, h) => a + h.d[y].wynik_netto, 0))}</td><td class="num">${pct(median(g.map((h) => h.d[y].marza)))}</td><td class="num p3">${pct(median(g.map((h) => h.d[y].zobPrzychody)), 0)}</td></tr>`).join("")
+    + `</tbody>`;
+  const covFields = [
+    ["Przychody netto, koszty, wynik netto", (r) => r.przychody_netto != null && r.wynik_netto != null, "RZiS (oba warianty)"],
+    ["Wynagrodzenia i składki", (r) => r.wynagrodzenia != null, "RZiS porównawczy; przy kalkulacyjnym nota"],
+    ["Usługi obce, materiały, amortyzacja", (r) => r.uslugi_obce != null, "RZiS porównawczy; przy kalkulacyjnym nota"],
+    ["Odsetki", (r) => r.odsetki != null, "RZiS, koszty finansowe"],
+    ["Aktywa, fundusz własny", (r) => r.aktywa != null && r.fundusz_wlasny != null, "Bilans"],
+    ["Zobowiązania długo- i krótkoterminowe", (r) => r.zobowiazania_krotkoterminowe != null, "Bilans"],
+    ["Kredyty i pożyczki", (r) => r.kredyty_pozyczki != null, "Bilans (pozycja może nie wystąpić = 0)"],
+    ["Zobowiązania wobec dostawców", (r) => r.zobowiazania_dostawy_uslugi != null, "Bilans"],
+    ["Zobowiązania publicznoprawne (ZUS, podatki)", (r) => r.zobowiazania_publicznoprawne != null, "Bilans"],
+    ["Środki pieniężne, należności", (r) => r.srodki_pieniezne != null, "Bilans"],
+    ["Zobowiązania wymagalne (przeterminowane)", () => false, "Brak w sprawozdaniu. Źródło: raport z art. 53a (BIP)"],
+    ["Zatrudnienie (etaty)", () => false, "Tylko w notach PDF, bez wspólnego wzoru"],
+  ];
+  document.getElementById("cov-table").innerHTML = `<thead><tr><th>Pole</th><th class="num">Szpitale (${y})</th><th>Skąd</th></tr></thead><tbody>`
+    + covFields.map(([n, f, s]) => { const c = rows.filter((h) => f(h.d[y])).length; return `<tr><td>${n}</td><td class="num"><span class="pill ${c === rows.length ? "ok" : c ? "warn" : "data"}">${c} / ${rows.length}</span></td><td>${s}</td></tr>`; }).join("") + "</tbody>";
+}
+
+// ---- zdarzenia ----
+const pick = document.getElementById("pick");
+pick.innerHTML = [...H].sort((a, b) => a.nazwa.localeCompare(b.nazwa, "pl")).map((h) => `<option value="${h.nip}">${esc(h.nazwa)} (${esc(h.miasto)})</option>`).join("");
+pick.addEventListener("change", () => { state.nip = pick.value; render(); });
+document.getElementById("years").addEventListener("click", (e) => { const b = e.target.closest("button[data-y]"); if (b) { state.year = b.dataset.y; render(); } });
+document.getElementById("all-table").addEventListener("click", (e) => {
+  const th = e.target.closest("th[data-k]"); if (th) { const k = th.dataset.k; sortDir = k === sortKey ? -sortDir : (k === "nazwa" ? 1 : -1); sortKey = k; renderAll(); return; }
+  const tr = e.target.closest("tr[data-nip]"); if (tr) { state.nip = tr.dataset.nip; render(); document.querySelector(".card").scrollIntoView({ behavior: "smooth" }); }
+});
+function render() { renderCard(); renderAll(); }
+render();
+</script>

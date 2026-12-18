@@ -61,7 +61,7 @@ describe("Strona główna", () => {
     expect(within(hero).getByRole("combobox", { name: "Szukaj grupy JGP albo szpitala" })).toBeInTheDocument();
     expect(within(hero).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#odkrywaj"]);
     expect(screen.getByRole("img", { name: /sala operacyjna/ })).toBeInTheDocument();
-    expect(document.getElementById("odkrywaj")).toContainElement(screen.getByRole("heading", { name: "Trzy ścieżki przez dane." }));
+    expect(document.getElementById("odkrywaj")).toContainElement(screen.getByRole("heading", { name: "Cztery ścieżki przez dane." }));
   });
 
   it("pokazuje w pasku faktów liczby z danych, a nie same etykiety", () => {
@@ -73,15 +73,19 @@ describe("Strona główna", () => {
     expect(facts).toHaveTextContent("693Grup JGP");
   });
 
-  it("prowadzi trzema ścieżkami do katalogu JGP, szpitali i eksploratora, z odnośnikami na skróty", () => {
+  it("prowadzi czterema ścieżkami do katalogu JGP, szpitali, eksploratora i finansów, z odnośnikami na skróty", () => {
     renderHome();
-    const paths = screen.getByRole("region", { name: "Trzy ścieżki przez dane." });
+    const paths = screen.getByRole("region", { name: "Cztery ścieżki przez dane." });
     const items = within(paths).getAllByRole("listitem").filter((item) => item.querySelector("h3"));
     expect(items.map((item) => item.querySelector("h3")?.textContent)).toEqual([
       "Co, gdzie i za ile leczą szpitale",
       "Jak wygląda konkretny szpital",
       "Własny zakres: grupy, obszar, okres",
+      "Ile szpitale tracą i ile są winne",
     ]);
+    expect(within(paths).getByRole("link", { name: /Finanse szpitali/ })).toHaveAttribute("href", "/finanse");
+    expect(within(paths).getByRole("link", { name: "Koszty a przychody" })).toHaveAttribute("href", "/finanse#finanse-tempo-karta");
+    expect(within(paths).getByRole("link", { name: "Mapa płynności" })).toHaveAttribute("href", "/finanse#finanse-mapa-wykres");
     expect(within(paths).getByRole("link", { name: /Katalog grup JGP/ })).toHaveAttribute("href", "/jgp");
     expect(within(paths).getByRole("link", { name: /Katalog szpitali/ })).toHaveAttribute("href", "/szpitale");
     expect(within(paths).queryByRole("link", { name: "Eksplorator szpitali" })).not.toBeInTheDocument();
@@ -89,6 +93,29 @@ describe("Strona główna", () => {
     expect(within(paths).getByRole("link", { name: "Porównanie z podobnymi" })).toHaveAttribute("href", "/szpitale/eksplorator?hv=c");
     expect(within(paths).getByRole("link", { name: "Największe zmiany" })).toHaveAttribute("href", "/jgp?sort=zmiana");
     expect(within(paths).getByRole("link", { name: "Gdzie" })).toHaveAttribute("href", "/analizy?t=g");
+  });
+
+  it("finanse: sekcja z dwiema kartami po sekcji szpitali; bez danych finansów sekcji nie ma", () => {
+    const finance = {
+      years: [{ year: "2024", net: 490_000_000, debt: 30_000_000_000, count: 545, lossShare: 0.5 }, { year: "2025", net: -1_900_000_000, debt: 36_900_000_000, count: 520, lossShare: 0.55 }],
+    };
+    render(<HomePage highlights={highlights} stats={stats} hospitals={hospitals} finance={finance} />);
+    const section = screen.getByRole("region", { name: "Ile tracą szpitale." });
+    expect(document.getElementById("szpitale")!.nextElementSibling).toBe(section);
+    const cards = within(section).getAllByRole("article");
+    expect(cards.map((card) => card.querySelector("h3")?.textContent)).toEqual(["Ile szpitali kończy rok ze stratą?", "Czy zadłużenie szpitali rośnie?"]);
+    expect(cards[0]).toHaveTextContent("55% szpitali* ma stratę netto w 2025 r.");
+    expect(cards[1]).toHaveTextContent("Zobowiązania szpitali* razem: 36,9 mld zł na koniec 2025 r. Na koniec 2024 r.: 30,0 mld zł.");
+    expect(cards[1]).toHaveTextContent("520 sprawozdań");
+    // Bez stopki źródła i bez liczby „tych samych” szpitali; przypis pod kartami wyjaśnia różną liczbę placówek w latach.
+    expect(section).not.toHaveTextContent("Sprawozdania finansowe z KRS");
+    expect(section).not.toHaveTextContent("Te same");
+    expect(section).toHaveTextContent("* Każdy rok liczy szpitale, które opublikowały sprawozdanie");
+    expect(within(cards[1]).getByRole("link", { name: /Finanse szpitali/ })).toHaveAttribute("href", "/finanse#finanse-zadluzenie-karta");
+    expect(within(cards[0]).getByRole("link", { name: /Finanse szpitali/ })).toHaveAttribute("href", "/finanse#finanse-straty-karta");
+    cleanup();
+    renderHome();
+    expect(screen.queryByRole("region", { name: "Ile tracą szpitale." })).not.toBeInTheDocument();
   });
 
   it("pokazuje w „Liczbach” dwa wykresy: hospitalizacje w latach i najczęstsze grupy", () => {

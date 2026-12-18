@@ -29,7 +29,7 @@ export interface FinanceReportFile {
 /** Rok szpitala: pola sprawozdania i wartości pochodne. `null` = brak pozycji albo brak mianownika. */
 export interface FinanceYear {
   values: Record<FinanceField, number | null>;
-  /** Przychody: netto ze sprzedaży, pozostałe operacyjne i finansowe. */
+  /** Przychody: z leczenia (w sprawozdaniu: przychody netto ze sprzedaży; głównie umowy z NFZ), pozostałe operacyjne i finansowe. */
   revenue: number | null;
   /** Wynagrodzenia i ubezpieczenia z innymi świadczeniami (B.V + B.VI). */
   staff: number | null;
@@ -37,7 +37,7 @@ export interface FinanceYear {
   debt: number | null;
   /** Wynik netto / przychody. */
   margin: number | null;
-  /** Kadra w kosztach operacyjnych: wynagrodzenia, ubezpieczenia i usługi obce (kontrakty) / koszty operacyjne. */
+  /** Kadra i usługi obce w kosztach operacyjnych: wynagrodzenia, ubezpieczenia i usługi obce / koszty operacyjne. */
   staffShare: number | null;
   debtToRevenue: number | null;
   /** Płynność bieżąca: aktywa obrotowe / zobowiązania krótkoterminowe. */
@@ -114,11 +114,6 @@ export function decodeFinanceReport(file: FinanceReportFile): FinanceReport {
   return { levels: file.levels, years: file.years, latest: file.latest, hospitals };
 }
 
-/** Szpitale jednego poziomu sieci PSZ (pusty poziom = wszystkie). */
-export function filterHospitals(hospitals: FinanceHospital[], level: string): FinanceHospital[] {
-  return hospitals.filter((h) => !level || h.level === level);
-}
-
 export const total = <T,>(list: T[], value: (item: T) => number | null) => list.reduce((a, item) => a + (value(item) ?? 0), 0);
 
 export function median(values: (number | null)[]): number | null {
@@ -137,30 +132,6 @@ export function previousYear(years: string[], year: string): string | null {
 export interface FinanceRow { hospital: FinanceHospital; year: FinanceYear }
 export const rowsForYear = (hospitals: FinanceHospital[], year: string): FinanceRow[] =>
   hospitals.flatMap((hospital) => hospital.years[year] ? [{ hospital, year: hospital.years[year] }] : []);
-
-/** Odsetek szpitali ze stratą netto w grupach poziomu PSZ; rok poprzedni tylko dla szpitali z oboma latami. */
-export function lossesByLevel(hospitals: FinanceHospital[], levels: string[], year: string, prev: string | null) {
-  return levels.flatMap((level) => {
-    const group = hospitals.filter((h) => h.level === level && h.years[year]);
-    if (!group.length) return [];
-    const losses = group.filter((h) => (h.years[year].values.wynik_netto ?? 0) < 0).length;
-    const both = prev ? group.filter((h) => h.years[prev]) : [];
-    const prevLosses = both.filter((h) => (h.years[prev!].values.wynik_netto ?? 0) < 0).length;
-    return [{ level, count: group.length, losses, share: losses / group.length, prevShare: both.length ? prevLosses / both.length : null, prevCount: both.length }];
-  });
-}
-
-/**
- * Wynik netto razem w latach raportu dla szpitali ze sprawozdaniem za rok `cohort` (rok raportu): wcześniejsze lata
- * sumują tylko te szpitale, więc słupki dotyczą tej samej grupy (szpital bez sprawozdania za dany rok w nim nie wchodzi).
- */
-export function resultByYear(hospitals: FinanceHospital[], years: string[], cohort: string) {
-  const group = hospitals.filter((h) => h.years[cohort]);
-  return years.filter((year) => year <= cohort).map((year) => {
-    const rows = rowsForYear(group, year);
-    return { year, count: rows.length, total: total(rows, (r) => r.year.values.wynik_netto) };
-  });
-}
 
 /** Części struktury kosztów (kolejność = kolejność w słupku). */
 export const COST_PARTS = [
@@ -211,6 +182,21 @@ export function costGrowth(hospitals: FinanceHospital[], year: string, prev: str
   return { count: group.length, parts, costNow, costBefore, costDelta: costNow - costBefore, revenueChange: ratioOrNull(revenue(year) - revenue(prev), revenue(prev)) };
 }
 
+/**
+ * Tempo kosztów i przychodów rok do roku: dla każdej pary kolejnych lat zmiana kosztów operacyjnych i przychodów ze
+ * sprzedaży (te same szpitale w obu latach, jak `costGrowth`) i różnica temp `gap` (przychody − koszty; ujemna = koszty
+ * rosną szybciej). Pokazuje dynamikę, której nie widać w zmianie od pierwszego do ostatniego roku.
+ */
+export function costRevenuePace(hospitals: FinanceHospital[], years: string[]) {
+  return years.slice(1).flatMap((year, i) => {
+    const g = costGrowth(hospitals, year, years[i]);
+    const cost = ratioOrNull(g.costDelta, g.costBefore);
+    if (!g.count || cost === null || g.revenueChange === null) return [];
+    return [{ from: years[i], year, count: g.count, cost, revenue: g.revenueChange, gap: g.revenueChange - cost }];
+  });
+}
+export type CostRevenuePace = ReturnType<typeof costRevenuePace>[number];
+
 /** Krok wykresu wodospadowego: przyrost pozycji od skumulowanej sumy `from` do `to`. */
 export interface WaterfallStep { key: string; label: string; delta: number; from: number; to: number }
 
@@ -250,15 +236,6 @@ export const DEBT_BUCKETS: FinanceBucket[] = [
   { from: 0.2, to: 0.4, label: "20–40%", level: 3 },
   { from: -Infinity, to: 0.2, label: "do 20%", level: 4 },
 ];
-/** Marża netto: stopień 0 = najgorzej. */
-export const MARGIN_BUCKETS: FinanceBucket[] = [
-  { from: -Infinity, to: -0.1, label: "strata ponad 10%", level: 0 },
-  { from: -0.1, to: -0.05, label: "strata 5–10%", level: 1 },
-  { from: -0.05, to: 0, label: "strata do 5%", level: 2 },
-  { from: 0, to: 0.05, label: "zysk do 5%", level: 3 },
-  { from: 0.05, to: Infinity, label: "zysk ponad 5%", level: 4 },
-];
-
 export const bucketOf = (buckets: FinanceBucket[], value: number | null) =>
   value === null || !Number.isFinite(value) ? null : buckets.find((b) => value >= b.from && value < b.to) ?? null;
 
@@ -283,8 +260,11 @@ export function bucketRows(rows: FinanceRow[], buckets: FinanceBucket[], value: 
  */
 // `min` 4: najmniejsza kropka (płynność 2 i więcej — wszystkie tej samej wielkości) nadal widoczna i łatwa do wskazania.
 export const LIQUIDITY_DOT_RADIUS = { min: 4, max: 16, best: 2, worst: 0.125, power: 2.5 } as const;
-export function liquidityDotRadius(liquidity: number | null): number {
-  const { min, max, best, worst, power } = LIQUIDITY_DOT_RADIUS;
+/** Zakres skali promienia: `best` — płynność najmniejszej kropki, `worst` — największej. */
+export interface LiquidityRange { best: number; worst: number }
+export function liquidityDotRadius(liquidity: number | null, range: LiquidityRange = LIQUIDITY_DOT_RADIUS): number {
+  const { min, max, power } = LIQUIDITY_DOT_RADIUS;
+  const { best, worst } = range;
   if (liquidity === null || !Number.isFinite(liquidity)) return min;
   const clamped = Math.min(best, Math.max(worst, liquidity));
   const t = Math.log2(best / clamped) / Math.log2(best / worst);
@@ -292,32 +272,80 @@ export function liquidityDotRadius(liquidity: number | null): number {
 }
 
 /**
- * Płynność a udział kadry w kosztach: trzy grupy szpitali według udziału kadry (po tyle samo szpitali),
- * w każdej mediana płynności i odsetek szpitali z płynnością poniżej 1.
+ * Zakres skali promienia z danych: najwyższa (`best`) i najniższa (`worst`) płynność bieżąca szpitali we wszystkich latach.
+ * Mapa z suwakiem lat ma wtedy jedną skalę: ta sama płynność to ta sama kropka w każdym roku. Bez danych — stała skala.
  */
-export function liquidityByStaffShare(rows: FinanceRow[]) {
-  const points = rows.filter((r) => r.year.staffShare !== null && r.year.liquidity !== null && r.year.liquidity > 0)
-    .sort((a, b) => a.year.staffShare! - b.year.staffShare!);
+export function liquidityRange(hospitals: FinanceHospital[]): LiquidityRange {
+  const values = hospitals.flatMap((h) => Object.values(h.years).map((y) => y.liquidity))
+    .filter((v): v is number => v !== null && Number.isFinite(v) && v > 0);
+  if (values.length < 2) return LIQUIDITY_DOT_RADIUS;
+  const best = Math.max(...values), worst = Math.min(...values);
+  return best > worst ? { best, worst } : LIQUIDITY_DOT_RADIUS;
+}
+
+/** Udział kadry w roku szpitala (np. `staffShare`); `null` = brak podziału kosztów albo mianownika. */
+export type StaffShareGetter = (year: FinanceYear) => number | null;
+
+/**
+ * Płynność a udział kadry: szpitale ułożone od najniższego udziału kadry i podzielone na ćwiartki. Grupy: najtańsza
+ * ćwiartka (0–25%), środkowa połowa (25–75%) i najdroższa ćwiartka (75–100%); w każdej mediana płynności i odsetek
+ * szpitali z płynnością poniżej 1. Skrajne ćwiartki porównują szpitale wyraźnie różne, środek je rozdziela.
+ * `share`: miara udziału (domyślnie w kosztach).
+ */
+export function liquidityByStaffShare(rows: FinanceRow[], share: StaffShareGetter = (y) => y.staffShare) {
+  const points = rows.flatMap((row) => {
+    const value = share(row.year);
+    return value !== null && Number.isFinite(value) && row.year.liquidity !== null && row.year.liquidity > 0 ? [{ row, value }] : [];
+  }).sort((a, b) => a.value - b.value);
   const n = points.length;
   if (n < 3) return { count: n, groups: [] };
-  const cuts = [0, Math.round(n / 3), Math.round((2 * n) / 3), n];
+  const cuts = [0, Math.max(1, Math.round(n / 4)), Math.min(n - 1, Math.round((3 * n) / 4)), n];
   const groups = [0, 1, 2].map((i) => {
     const group = points.slice(cuts[i], cuts[i + 1]);
     return {
-      from: group[0].year.staffShare!, to: group.at(-1)!.year.staffShare!, count: group.length,
-      liquidity: median(group.map((r) => r.year.liquidity)),
-      below1: group.filter((r) => r.year.liquidity! < 1).length / group.length,
+      from: group[0].value, to: group.at(-1)!.value, count: group.length,
+      liquidity: median(group.map((p) => p.row.year.liquidity)),
+      below1: group.filter((p) => p.row.year.liquidity! < 1).length / group.length,
     };
   });
   return { count: n, groups };
 }
 
-/** Miary kosztów kadry w rozkładzie szpitali: z usługami obcymi (kontrakty) albo same wynagrodzenia i składki. */
+/**
+ * Co zawierają usługi obce (RZiS B.III). Sprawozdanie podaje je jedną kwotą, więc miara „kadra i usługi obce” obejmuje też
+ * usługi, które kadrą nie są. Wspólny tekst objaśnień „?” raportu, tabeli i karty szpitala.
+ */
+export const OUTSIDE_SERVICES_NOTE = "Usługi obce: kontrakty lekarzy i pielęgniarek, usługi zamiast własnego personelu (sprzątanie, kuchnia, pranie, ochrona, transport), badania zlecone innym podmiotom, a także remonty, serwis aparatury, IT i najem. Sprawozdanie podaje je jedną kwotą, bez podziału.";
+
+/**
+ * Miara kosztów pracy: kadra i usługi obce albo same wynagrodzenia i składki. `noun`: podpis miary w tekście
+ * („udział kadry i usług obcych”), `amount`: kwota w zł.
+ */
 export const STAFF_MEASURES = [
-  { key: "kadra", label: "Z kontraktami", long: "wynagrodzenia, składki i usługi obce (w tym kontrakty)", get: (y: FinanceYear) => y.staffShare },
-  { key: "etaty", label: "Bez kontraktów", long: "wynagrodzenia i składki (bez usług obcych)", get: (y: FinanceYear) => ratioOrNull(y.staff, y.values.koszty_operacyjne) },
+  { key: "kadra", label: "Z usługami obcymi", noun: "kadra i usługi obce", genitive: "kadry i usług obcych",
+    long: "wynagrodzenia, składki i usługi obce (w tym kontrakty)",
+    amount: (y: FinanceYear) => y.staff === null ? null : y.staff + (y.values.uslugi_obce ?? 0) },
+  { key: "etaty", label: "Same wynagrodzenia", noun: "wynagrodzenia i składki", genitive: "wynagrodzeń i składek",
+    long: "wynagrodzenia i składki (bez usług obcych)", amount: (y: FinanceYear) => y.staff },
 ] as const;
 export type StaffMeasure = (typeof STAFF_MEASURES)[number];
+
+/**
+ * Podstawa udziału kadry: koszty działalności operacyjnej albo przychody (z leczenia, pozostałe operacyjne i finansowe,
+ * jak `revenue`). Od przychodów udział pokazuje, jaką część wpływów szpitala pochłania kadra; ponad 100% = kadra kosztuje
+ * więcej, niż szpital ma przychodów.
+ */
+export const STAFF_BASES = [
+  { key: "koszty", label: "Od kosztów", of: "kosztów operacyjnych", in: "w kosztach operacyjnych", short: "w kosztach",
+    get: (y: FinanceYear) => y.values.koszty_operacyjne },
+  { key: "przychody", label: "Od przychodów", of: "przychodów", in: "w przychodach", short: "w przychodach",
+    get: (y: FinanceYear) => y.revenue },
+] as const;
+export type StaffBase = (typeof STAFF_BASES)[number];
+
+/** Udział kadry według miary i podstawy. Miara „z kontraktami” od kosztów = `staffShare`. */
+export const staffShareOf = (measure: StaffMeasure, base: StaffBase): StaffShareGetter =>
+  (y) => ratioOrNull(measure.amount(y), base.get(y));
 
 const sortedQuantile = (sorted: number[], q: number) => {
   const i = (sorted.length - 1) * q, lo = Math.floor(i);
@@ -325,12 +353,12 @@ const sortedQuantile = (sorted: number[], q: number) => {
 };
 
 /**
- * Rozkład udziału kadry w kosztach operacyjnych: wszystkie szpitale (mediana, kwartyle, ile powyżej `high`)
+ * Rozkład udziału kadry (`share`, np. `staffShareOf(miara, podstawa)`): wszystkie szpitale (mediana, kwartyle, ile powyżej `high`)
  * i grupy poziomu sieci w kolejności `levels` (bez pustych). Szpitale bez podziału kosztów według rodzaju pomija.
  */
-export function staffDistribution(rows: FinanceRow[], levels: string[], measure: StaffMeasure, high = 0.8) {
+export function staffDistribution(rows: FinanceRow[], levels: string[], share: StaffShareGetter, high = 0.8) {
   const points = rows.flatMap((row) => {
-    const value = measure.get(row.year);
+    const value = share(row.year);
     return value !== null && Number.isFinite(value) ? [{ row, value }] : [];
   });
   const sorted = points.map((p) => p.value).sort((a, b) => a - b);

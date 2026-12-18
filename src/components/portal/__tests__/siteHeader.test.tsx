@@ -58,16 +58,19 @@ describe("SiteHeader", () => {
     fireEvent.click(button);
     expect(button).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: /^Hospitalizacje/ })).toHaveAttribute("href", "/hospitalizacje");
-    expect(screen.getByRole("link", { name: /^Finanse szpitali/ })).toHaveAttribute("href", "/finanse");
+    expect(screen.getByRole("link", { name: /^Finanse szpitaliWynik/ })).toHaveAttribute("href", "/finanse");
+    expect(screen.queryByRole("link", { name: /^Finanse szpitali w latach/ })).not.toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
 
-  it.each([["/hospitalizacje", /^Hospitalizacje/], ["/finanse", /^Finanse szpitali/]])("na %s Przegląd jest aktywny, a raport oznaczony w liście", (pathname, name) => {
+  it.each([["/hospitalizacje", /^Hospitalizacje/], ["/finanse", /^Finanse szpitaliWynik/]])("na %s Przegląd jest aktywny, a raport oznaczony w liście", (pathname, name) => {
     openPage(pathname);
     render(<SiteHeader />);
     expect(screen.getByRole("button", { name: "Przegląd" }).className).toMatch(/linkActive/);
     expect(screen.getByRole("link", { name, hidden: true })).toHaveAttribute("aria-current", "page");
+    // Jedna pozycja oznaczona.
+    expect(screen.getAllByRole("link", { hidden: true }).filter((a) => a.getAttribute("aria-current") === "page")).toHaveLength(1);
   });
 
   it.each([

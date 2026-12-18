@@ -13,6 +13,8 @@ import { PortalIcon } from "@/components/portal/PortalIcon";
 import { SearchBox } from "@/components/search/SearchBox";
 import styles from "./HomePage.module.css";
 import { CHART_COLORS } from "@/lib/chartPalette";
+import { FinanceHomeCards } from "@/components/finance/FinanceHomeCards";
+import type { FinanceHomeStats } from "@/lib/financeHomeStats";
 
 // Dział bez href jest pokazywany jako „Planowane”.
 type Topic = {
@@ -72,14 +74,29 @@ const paths: readonly Path[] = [
       { label: "Gdzie", href: DASHBOARD_HREFS.regions },
     ],
   },
+  {
+    kicker: "Pytam o pieniądze",
+    title: "Ile szpitale tracą i ile są winne",
+    description: "Raport z rocznych sprawozdań szpitali sieci PSZ: strata, koszty, zobowiązania i płynność w kolejnych latach.",
+    href: DASHBOARD_HREFS.finance,
+    cta: "Finanse szpitali",
+    links: [
+      { label: "Szpitale ze stratą", href: `${DASHBOARD_HREFS.finance}#finanse-straty-karta` },
+      { label: "Koszty a przychody", href: `${DASHBOARD_HREFS.finance}#finanse-tempo-karta` },
+      { label: "Mapa płynności", href: `${DASHBOARD_HREFS.finance}#finanse-mapa-wykres` },
+    ],
+  },
 ];
 
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const signedPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value))}%`;
 
-/** `hospitalMap`: mapa szpitali w sekcji szpitali; bez mapy (`null`, brak pliku mapy) karta pokazuje histogram łóżek. */
-export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: { highlights: DatasetHighlights; stats: HomeStats; hospitals: HospitalHomeStats; hospitalMap?: HospitalMapStats | null }) {
+/**
+ * `hospitalMap`: mapa szpitali w sekcji szpitali; bez mapy (`null`, brak pliku mapy) karta pokazuje histogram łóżek.
+ * `finance`: dwie karty finansów szpitali po sekcji szpitali (liczone podczas budowania); bez danych sekcji nie ma.
+ */
+export function HomePage({ highlights, stats, hospitals, hospitalMap = null, finance = null }: { highlights: DatasetHighlights; stats: HomeStats; hospitals: HospitalHomeStats; hospitalMap?: HospitalMapStats | null; finance?: FinanceHomeStats | null }) {
   const latest = stats.years.at(-1);
   const previous = stats.years.length > 1 ? stats.years[stats.years.length - 2] : null;
   const { comparison } = hospitals;
@@ -89,6 +106,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: {
   const exampleCompareHref = exampleKey ? hospitalComparisonHref(...exampleKey) : DASHBOARD_HREFS.comparison;
   const yearChange = latest && previous?.hospitalizations ? ((latest.hospitalizations - previous.hospitalizations) / previous.hospitalizations) * 100 : null;
   const range = formatYearRange(highlights.yearFrom, highlights.yearTo);
+  const financeRange = finance ? `${finance.years[0].year}–${finance.years.at(-1)!.year}` : "";
   const hospitalsIntro = <>
     <span className={styles.sectionEyebrow}>SZPITALE PUBLICZNE</span>
     <h2 id="hospitals-title">Jak wyglądają szpitale.</h2>
@@ -123,7 +141,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: {
       <section id="odkrywaj" className={`${styles.container} ${styles.paths}`} aria-labelledby="paths-title">
         <div className={styles.sectionIntro}>
           <span className={styles.sectionEyebrow}>OD CZEGO ZACZĄĆ</span>
-          <h2 id="paths-title">Trzy ścieżki przez dane.</h2>
+          <h2 id="paths-title">Cztery ścieżki przez dane.</h2>
           <p>Wybierz pytanie, które pasuje do Ciebie. Każda ścieżka prowadzi od przeglądu do szczegółowych danych.</p>
         </div>
         <ol className={styles.pathList}>
@@ -211,6 +229,18 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null }: {
           </div>
         </>}
       </section>
+
+      {finance ? <section id="finanse" className={`${styles.container} ${styles.data}`} aria-labelledby="finance-title">
+        <div className={styles.sectionIntro}>
+          <span className={styles.sectionEyebrow}>FINANSE SZPITALI · {financeRange}</span>
+          <h2 id="finance-title">Ile tracą szpitale.</h2>
+          <p>Wynik, koszty, zobowiązania i płynność szpitali sieci PSZ w kolejnych latach.</p>
+        </div>
+        <div className={styles.dataGrid}>
+          <FinanceHomeCards finance={finance} />
+        </div>
+        <p className={styles.financeNote}>* Każdy rok liczy szpitale, które opublikowały sprawozdanie finansowe za ten rok. Nie wszystkie udostępniły je za każdy rok, dlatego liczba placówek w latach się różni. Spółka, która prowadzi kilka szpitali, składa jedno sprawozdanie i jest liczona raz.</p>
+      </section> : null}
 
       {example ? <section id="porownanie" className={`${styles.container} ${styles.compare}`} aria-labelledby="compare-title">
         <div className={styles.compareText}>

@@ -363,10 +363,10 @@ describe("Karta szpitala", () => {
       // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie); przyciski par miar, dwie góry naraz z opisem szpitala i mediany.
       expect(await screen.findByText(/Na tle 3 szpitali sieci PSZ/)).toBeInTheDocument();
       const measures = screen.getByRole("group", { name: "Miary" });
-      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Wynik i kadra", "Płynność", "Zadłużenie"]);
-      expect(within(measures).getByRole("button", { name: "Wynik i kadra" })).toHaveAttribute("aria-pressed", "true");
+      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Wynik, kadra i usługi obce", "Płynność", "Zadłużenie"]);
+      expect(within(measures).getByRole("button", { name: "Wynik, kadra i usługi obce" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("img", { name: /^Marża netto: ten szpital 2,7%, mediana sieci −2,0%/ })).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: /^Kadra w kosztach: ten szpital/ })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Kadra i usługi obce: ten szpital/ })).toBeInTheDocument();
       fireEvent.click(within(measures).getByRole("button", { name: "Płynność" }));
       expect(within(measures).getByRole("button", { name: "Płynność" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("img", { name: /^Płynność bieżąca: ten szpital 0,90/ })).toBeInTheDocument();
@@ -383,10 +383,10 @@ describe("Karta szpitala", () => {
       const result = screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ }).closest("section")!;
       expect(result).toHaveTextContent("Tak. Zysk netto: 6,0 mln zł");
       expect(result).toHaveTextContent("Na samej sprzedaży szpital traci 10,0 mln zł.");
-      // Słupki zamiast boksów: przychody i koszty w latach, wynik netto nad parą; rok karty bez przycisku, inny rok go wybiera.
-      const bars = within(result).getByRole("list", { name: /^Przychody i koszty w latach/ });
-      expect(within(bars).getByLabelText("Przychody: 220 mln zł")).toBeInTheDocument();
-      expect(within(result).queryByText(/Przychody ogółem/)).not.toBeInTheDocument();
+      // Linie przychodów i kosztów ogółem we wszystkich latach, wynik netto nad każdym rokiem.
+      const lines = within(result).getByRole("list", { name: /^Przychody i koszty w latach/ });
+      expect(within(lines).getByLabelText(/^2025: przychody 220 mln zł, koszty/)).toBeInTheDocument();
+      expect(within(lines).getAllByRole("listitem").length).toBeGreaterThanOrEqual(2);
       // Bez przejść między zakładkami Finanse i Umowa NFZ.
       expect(screen.queryByRole("button", { name: /Umowa NFZ →|w zakładce Finanse/ })).not.toBeInTheDocument();
       expect(within(result).getByRole("list", { name: /Od wyniku ze sprzedaży do wyniku netto/ })).toHaveTextContent("Wynik netto 2025+6,0 mln zł");
@@ -395,6 +395,25 @@ describe("Karta szpitala", () => {
       const debt = screen.getByRole("heading", { name: /Ile szpital jest winien/ }).closest("section")!;
       expect(debt).toHaveTextContent("Fundusz własny jest ujemny: −4,0 mln zł.");
       expect(within(debt).getByText("Płynność bieżąca").nextSibling).toHaveTextContent("0,90");
+      // Wszystkie lata: zobowiązania razem (słupki bez części), płynność (aktywa obrotowe wobec zobowiązań krótkoterminowych).
+      const totals = within(debt).getByRole("list", { name: /^Zobowiązania razem w latach/ });
+      expect(within(totals).getAllByRole("listitem")).toHaveLength(within(debt).getAllByRole("listitem", { name: /^\d{4}: aktywa/ }).length);
+      // Dymek słupka: odsetek przychodów i podział na tytuły.
+      fireEvent.mouseEnter(within(totals).getAllByRole("listitem").at(-1)!);
+      expect(screen.getByRole("tooltip")).toHaveTextContent("Komu szpital jest winien");
+      expect(screen.getByRole("tooltip")).toHaveTextContent("rocznych przychodów");
+      // Tytuły zobowiązań nie stoją pod wykresem: kliknięcie słupka otwiera okno z tytułami w latach (słupki lat obok siebie).
+      expect(within(debt).queryByRole("list", { name: /^Zobowiązania według tytułu w latach/ })).not.toBeInTheDocument();
+      fireEvent.click(within(debt).getByRole("button", { name: "Komu szpital jest winien w 2025 r.?" }));
+      const dialog = screen.getByRole("dialog", { name: /Komu szpital jest winien\? Bilans na 31 grudnia 2025/ });
+      const titles = within(dialog).getByRole("list", { name: /^Zobowiązania według tytułu w latach/ });
+      expect(within(titles).getAllByRole("listitem")[0].getAttribute("aria-label")).toMatch(/^[^:]+: \d{4} /);
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(within(debt).getByRole("list", { name: /^Płynność bieżąca w latach/ })).toHaveTextContent("0,90płynność");
+      // Objaśnienia pojęć pod „?” przy boksach.
+      expect(within(debt).getByRole("button", { name: "Czym jest fundusz własny" })).toBeInTheDocument();
+      expect(within(debt).getByRole("button", { name: "Czym jest płynność bieżąca" })).toBeInTheDocument();
       unmount();
       window.history.replaceState(null, "", "/szpitale/111?widok=finanse&rok=2023");
       render(<HospitalPage data={{ ...withStatement, years: ["2023", ...withStatement.years.slice(1)] }} />);

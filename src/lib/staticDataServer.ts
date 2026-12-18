@@ -10,6 +10,7 @@ import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from 
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import type { StatementFile } from "@/lib/hospitalStatement";
+import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
 import { readJgpProse } from "@/lib/jgpProse";
 import { decodeJgpShifts, decodeValuationCatalog, decodeValuationChanges, decodeValuations, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationsFile } from "@/lib/valuations";
 import { decodeJgpGroupFile, decodeStaticDataset, decodeTrends, type JgpGroupFileColumns, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
@@ -233,6 +234,11 @@ export async function readHospitalContractsFromDisk(key: string, file = join(BUI
 export async function readAllHospitalContractsFromDisk(file = join(BUILD_DATA_DIR, "hospitals", "contracts.json.gz")): Promise<Record<string, HospitalContractsFile>> {
   await readHospitalContractsFromDisk("", file);
   return (await contractsPromise) ?? {};
+}
+
+/** Raport finansów szpitali (`scripts/build_finance_report.py`), jak `loadFinanceReport` w przeglądarce. */
+export async function readFinanceReportFromDisk(file = join(DATA_DIR, "finance", "hospitals.json.gz")): Promise<FinanceReport> {
+  return readGzipJson<FinanceReport, FinanceReportFile>(file, decodeFinanceReport);
 }
 
 /** NIP-y szpitali z sieci PSZ (`scripts/build_psz.py`). */
