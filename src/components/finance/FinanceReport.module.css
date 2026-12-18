@@ -4,13 +4,12 @@
 .side { position: sticky; top: calc(var(--atlas-header-height, 75px) + 16px); align-self: start; display: grid; gap: 24px; }
 /* Spis w kolumnie, która sama jest przyklejona: bez własnego przyklejenia. */
 .toc { position: static; }
-.sideFilter { display: grid; gap: 4px; }
-.sideFilter select { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); font: inherit; font-size: var(--fs-base); color: var(--color-text); }
-.sideFilter select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .content { min-width: 0; display: grid; gap: 16px; align-content: start; }
 .section { display: grid; gap: 16px; }
 .section + .section { padding-top: 32px; }
 .section > h2 { margin-bottom: 0; }
+/* Wstęp rozdziału raportu: jedno zdanie pod tytułem, co pokazują karty rozdziału. */
+.sectionLead { margin: -6px 0 4px; max-width: 680px; font-size: var(--fs-lg); line-height: 1.6; color: var(--color-text-secondary); }
 .tableSection { scroll-margin-top: 92px; }
 .mapBlock { display: grid; gap: 8px; }
 /* Lista najniższej płynności w kolumnie tekstu karty mapy. */
@@ -22,7 +21,6 @@
 @media (max-width: 1100px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; }
   .side { position: static; gap: 8px; }
-  .sideFilter { max-width: 320px; }
 }
 .negative { color: #b42318; }
 .muted { color: var(--color-text-tertiary); font-size: var(--fs-sm); }
@@ -32,6 +30,10 @@
 .row { display: grid; grid-template-columns: minmax(110px, 30%) minmax(0, 1fr) 96px; gap: 4px 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--color-border); font-size: var(--fs-base); outline: none; cursor: default; }
 .row:hover, .row:focus-visible { background: var(--color-background-muted); }
 .rowLabel { min-width: 0; line-height: 1.25; }
+/* Wiersz z oknem szczegółów: przezroczysty przycisk na całym wierszu (`FinanceBarRows` z `onOpen`). */
+.rowOpenable { position: relative; cursor: pointer; }
+.rowOpen { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.rowOpen:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .rowLabel small, .rowValue small { display: block; color: var(--color-text-tertiary); font-size: var(--fs-xs); }
 .rowBar { position: relative; height: 18px; }
 .rowBar i { position: absolute; left: 0; border-radius: var(--radius-badge); }
@@ -55,6 +57,12 @@
 .legend + .legend { margin-top: 6px; }
 .legend i { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: var(--radius-badge); }
 .legendRing { box-shadow: inset 0 0 0 1px var(--color-data-mid); }
+/* Legenda z wyborem grupy (`FinanceLegend onSelect`): pozycja to przycisk; niewybrane przygaszone. */
+.legendButton { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; margin: -2px -6px; border: 0; border-radius: var(--radius-badge); background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.legendButton:hover { background: var(--color-background-muted); }
+.legendButton:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.legendButton[aria-pressed="true"] { color: var(--color-text); font-weight: var(--fw-semibold); }
+.legendDim { opacity: .45; }
 
 /* Wykresy SVG. */
 .chart { display: block; width: 100%; height: auto; overflow: visible; }
@@ -70,6 +78,9 @@
 .reference { stroke: var(--color-text-secondary); stroke-width: 1.2; stroke-dasharray: 5 4; }
 /* Obwódka w kolorze tła: podpis czytelny nad punktami. */
 .referenceLabel { fill: var(--color-text-secondary); font-size: var(--fs-xs); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.referenceLabelStrong { fill: var(--color-text); font-weight: var(--fw-semibold); }
+/* Tło skrajnej grupy na wykresie punktowym (np. najtańsza i najdroższa ćwiartka): obszar, nie tylko linia. */
+.scatterBand { fill: var(--color-data-neutral-faint); opacity: 0.4; }
 .scatterWrap { position: relative; }
 .point { cursor: pointer; outline: none; transition: cx 0.6s ease, cy 0.6s ease; }
 .point:hover, .point:focus-visible { stroke: var(--color-text); stroke-width: 2; }
@@ -78,6 +89,7 @@
 .mapRegion { fill: var(--color-background-muted); stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
 .mapDot { cursor: pointer; outline: none; transition: r 0.6s ease, cx 0.6s ease, cy 0.6s ease, fill 0.6s ease; }
 .mapDot:hover, .mapDot:focus-visible { stroke: var(--color-text); stroke-width: 2; }
+.mapDotOff { opacity: .7; }
 /* Suwak lat: punkty i kropki przechodzą płynnie między latami, chyba że użytkownik wyłączył animacje. */
 @media (prefers-reduced-motion: reduce) { .point, .mapDot { transition: none; } }
 
@@ -157,3 +169,47 @@
 .ridgeCard > [role="group"] { justify-self: start; }
 /* Kilka przełączników nad wykresem w jednej linii (na wąskim ekranie łamią się). */
 .controlRow { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Suwak lat i przełączniki w jednym rzędzie (`PlayerRow`): suwak zajmuje resztę miejsca, ale nie mniej niż 190 px. */
+.playerRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.playerSlot { flex: 1 1 190px; min-width: 0; }
+.playerRow > .controlRow { flex: 0 1 auto; }
+
+/* Tabela w oknie listy szpitali (`HospitalListDialog`): pudełko z przewijaniem prawie na całe okno. */
+.dialogTable { max-height: min(62vh, 640px); margin-top: 8px; }
+/* Tabela katalogu przykleja nagłówek pod nagłówkiem strony; w pudełku okna — u góry pudełka. */
+.dialogTable table thead { top: 0; }
+
+/* Objaśnienie pojęcia przed kartami (np. płynność bieżąca): tekst do 720 px, skala z kolorami wykresów. */
+.explainer { border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-background-soft); padding: 20px 24px; scroll-margin-top: 92px; }
+.explainer h3 { margin: 0; font-size: var(--fs-xl); letter-spacing: -.02em; line-height: 1.25; }
+.explainerHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.explainerToggle { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface); font: inherit; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--color-primary-hover); cursor: pointer; }
+.explainerToggle:hover { background: var(--color-background-muted); }
+.explainerToggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.explainerChevron { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.explainerOpen .explainerChevron { transform: translateY(2px) rotate(-135deg); }
+.explainer:not(.explainerOpen) .explainerMore { display: none; }
+.explainer:not(.explainerOpen) .explainerIntro .formula { margin-bottom: 0; }
+.explainer p, .explainerTerms { max-width: 720px; margin: 0 0 10px; font-size: var(--fs-base); line-height: 1.6; }
+.formula { font-weight: var(--fw-semibold); color: var(--color-heading); }
+.explainerTerms { padding-left: 18px; }
+.explainerScale { list-style: none; padding: 0; margin: 4px 0 12px; display: grid; gap: 6px; max-width: 720px; font-size: var(--fs-base); line-height: 1.5; }
+.explainerScale li { display: grid; grid-template-columns: 14px 100px 1fr; gap: 10px; align-items: baseline; }
+.explainerSwatch { width: 14px; height: 14px; border-radius: var(--radius-badge); align-self: center; }
+.explainer .explainerNote { color: var(--color-text-secondary); margin-bottom: 0; }
+@media (max-width: 550px) {
+  .explainer { padding: 12px 16px; }
+  .explainer h3 { font-size: var(--fs-lg); }
+  .explainer:not(.explainerOpen) .explainerIntro { display: none; }
+  .explainer:not(.explainerOpen) .explainerHead { margin-bottom: 0; }
+  .explainerScale li { grid-template-columns: 14px 1fr; }
+  .explainerScale li > span:last-child { grid-column: 2; }
+}
+
+/* Tempo kosztów i przychodów: przychody jaśniej, koszty w kolorze danych. */
+.paceRevenue { fill: var(--color-data-soft); }
+.paceCost { fill: var(--color-data); }
+.tick.negative { fill: #b42318; }
+
+/* Cel linku wewnątrz karty (np. sama mapa): pod przyklejonym nagłówkiem strony, jak karty. */
+.anchorTarget { scroll-margin-top: 92px; }

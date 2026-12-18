@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { growthBetween, historyByYear, liquidityMoves, lossSharesByLevel, lossYearGroups, panelHospitals, yearsBetween } from "@/lib/financeHistory";
+import { changeBetween, historyByYear, lossShares, lossSharesByLevel, lossYearGroups, panelHospitals } from "@/lib/financeHistory";
 import { decodeFinanceReport, FINANCE_FIELDS, type FinanceField } from "@/lib/financeReport";
 
 type Values = Partial<Record<FinanceField, number>>;
@@ -22,7 +22,6 @@ describe("financeHistory", () => {
   const panel = panelHospitals(report.hospitals, YEARS);
   it("panel: tylko szpitale ze sprawozdaniem za każdy rok", () => {
     expect(panel.map((h) => h.name)).toEqual(["A", "B"]);
-    expect(yearsBetween(["2021", "2022", "2023", "2025"], "2022", "2023")).toEqual(["2022", "2023"]);
   });
   it("zestawienie lat liczy te same szpitale", () => {
     const h = historyByYear(panel, YEARS);
@@ -31,27 +30,25 @@ describe("financeHistory", () => {
     expect(h[2].debt).toBe(80);
   });
   it("odsetek szpitali ze stratą według poziomu sieci w latach (poziomy bez szpitali pominięte)", () => {
-    expect(lossSharesByLevel(panel, YEARS, ["I", "II"])).toEqual([{ level: "I", count: 2, losses: [1, 1, 1], shares: [0.5, 0.5, 0.5] }]);
+    expect(lossSharesByLevel(panel, YEARS, ["I", "II"])).toEqual([{ level: "I", count: 2, counts: [2, 2, 2], losses: [1, 1, 1], shares: [0.5, 0.5, 0.5] }]);
+  });
+  it("wszystkie szpitale: rok liczy szpitale ze sprawozdaniem za ten rok (C bez 2023)", () => {
+    const h = historyByYear(report.hospitals, YEARS);
+    expect(h.map((y) => [y.year, y.count, y.losses])).toEqual([["2022", 3, 2], ["2023", 2, 1], ["2024", 3, 2]]);
+    const all = lossShares(report.hospitals, YEARS, "Wszystkie");
+    expect(all.counts).toEqual([3, 2, 3]);
+    expect(all.shares[1]).toBeCloseTo(0.5);
+    expect(all.shares[0]).toBeCloseTo(2 / 3);
+  });
+  it("zmiana między dwoma latami liczy szpitale ze sprawozdaniem za oba lata", () => {
+    const c = changeBetween(report.hospitals, "2022", "2023", (y) => y.values.wynik_netto);
+    expect([c.count, c.before, c.now]).toEqual([2, -2, -8]);
+    expect(changeBetween(report.hospitals, "2022", "2024", (y) => y.values.wynik_netto).count).toBe(3);
   });
   it("liczba lat ze stratą: od najgorszej grupy, w grupie od największej straty", () => {
     const g = lossYearGroups(panel, YEARS);
     expect(g.map((x) => [x.lossYears, x.records.map((r) => r.hospital.name)])).toEqual([[3, ["A"]], [2, []], [1, []], [0, ["B"]]]);
     expect(g[0].records[0].net).toBe(-35);
-  });
-  it("wzrost pozycji między pierwszym a ostatnim rokiem", () => {
-    const { count, parts } = growthBetween(panel, "2022", "2024");
-    expect(count).toBe(2);
-    const by = Object.fromEntries(parts.map((p) => [p.key, p.change]));
-    expect(by.przychody_netto).toBeCloseTo(0.15);
-    expect(by.koszty_operacyjne).toBeCloseTo(0.2);
-    expect(by.staff).toBeCloseTo(0.2);
-    expect(by.debt).toBeCloseTo(0);
-  });
-  it("płynność: spadek poniżej 1 i powrót", () => {
-    const m = liquidityMoves(panel, "2022", "2024");
-    expect(m.fell.map((h) => h.name)).toEqual(["A"]);
-    expect(m.recovered.map((h) => h.name)).toEqual(["B"]);
-    expect(m.stayed).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  bucketRows, costGrowth, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, filterHospitals, LIQUIDITY_BUCKETS,
-  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf, waterfallSteps, liquidityDotRadius, lossesByLevel, median, previousYear, resultByYear, rowsForYear,
+  bucketRows, costGrowth, costRevenuePace, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, LIQUIDITY_BUCKETS,
+  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf, waterfallSteps, liquidityDotRadius, median, previousYear, rowsForYear,
   type FinanceField, type FinanceReportFile,
 } from "@/lib/financeReport";
 
@@ -102,28 +102,6 @@ describe("zestawienia", () => {
     expect(liquidityByStaffShare(rows).groups.map((g) => g.liquidity)).toEqual([0.4, 1.2, 2]);
   });
 
-  it("filtruje według poziomu sieci", () => {
-    expect(filterHospitals(report.hospitals, "I stopnia").map((h) => h.nip)).toEqual(["1", "2"]);
-    expect(filterHospitals(report.hospitals, "")).toHaveLength(3);
-  });
-
-  it("odsetek ze stratą w poziomach; rok poprzedni tylko dla szpitali z oboma latami", () => {
-    const rows = lossesByLevel(report.hospitals, report.levels, "2025", "2024");
-    expect(rows[0]).toMatchObject({ level: "I stopnia", count: 2, losses: 1, share: 0.5, prevShare: 0.5 });
-    expect(rows[1]).toMatchObject({ level: "II stopnia", count: 1, prevShare: null });
-  });
-
-  it("wynik razem: tylko szpitale ze sprawozdaniem za rok raportu, w każdym roku osobno", () => {
-    expect(resultByYear(report.hospitals, ["2024", "2025"], "2025")).toEqual([{ year: "2024", count: 2, total: 0 }, { year: "2025", count: 3, total: -6 }]);
-    // Grupa roku 2024: szpitale 1 i 2; lata po roku grupy pomijamy.
-    expect(resultByYear(report.hospitals.filter((h) => h.nip !== "3"), ["2024", "2025"], "2024")).toEqual([{ year: "2024", count: 2, total: 0 }]);
-  });
-
-  it("wynik razem pomija szpitale bez roku raportu także we wcześniejszych latach", () => {
-    const onlyOld = decodeFinanceReport(file([["9", "Stary", "X", 0, "SP ZOZ", [], { "2024": row({ ...base, wynik_netto: 50 }) }, []]]));
-    expect(resultByYear([...report.hospitals, ...onlyOld.hospitals], ["2024", "2025"], "2025")[0]).toEqual({ year: "2024", count: 2, total: 0 });
-  });
-
   it("struktura kosztów tylko ze szpitali z podziałem kosztów", () => {
     const s = costStructure(rowsForYear(report.hospitals, "2025"));
     expect(s.count).toBe(2);
@@ -135,6 +113,14 @@ describe("zestawienia", () => {
     expect(g.count).toBe(2);
     expect(g.parts[0]).toMatchObject({ key: "wynagrodzenia", delta: 10 });
     expect(g.costDelta).toBe(0);
+  });
+
+  it("tempo kosztów i przychodów: para lat = te same szpitale co costGrowth, różnica przychody − koszty", () => {
+    const pace = costRevenuePace(report.hospitals, ["2024", "2025"]);
+    const g = costGrowth(report.hospitals, "2025", "2024");
+    expect(pace).toHaveLength(1);
+    expect(pace[0]).toMatchObject({ from: "2024", year: "2025", count: g.count, cost: 0, revenue: g.revenueChange });
+    expect(pace[0].gap).toBeCloseTo(g.revenueChange! - 0);
   });
 
   it("przedziały płynności od najgorszego", () => {
@@ -170,12 +156,18 @@ describe("pomocnicze", () => {
     expect(liquidityDotRadius(1) - min).toBeLessThan((max - min) / 10);
   });
 
-  it("płynność w trzech grupach udziału kadry", () => {
+  it("płynność: najtańsza ćwiartka, środkowa połowa i najdroższa ćwiartka udziału kadry", () => {
     const make = (share: number, liquidity: number) => ({ hospital: {} as never, year: { staffShare: share, liquidity } as never });
-    const { groups, count } = liquidityByStaffShare([make(0.9, 0.4), make(0.5, 2), make(0.7, 1.2), make(0.6, 1.5), make(0.8, 0.8), make(0.85, 0.6)]);
-    expect(count).toBe(6);
-    expect(groups.map((g) => g.liquidity)).toEqual([1.75, 1, 0.5]);
+    const shares = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.9];
+    const liquidity = [2, 1.8, 1.5, 1.2, 1, 0.9, 0.6, 0.4];
+    const { groups, count } = liquidityByStaffShare(shares.map((v, i) => make(v, liquidity[i])));
+    expect(count).toBe(8);
+    expect(groups.map((g) => g.count)).toEqual([2, 4, 2]);
+    expect(groups.map((g) => [g.from, g.to])).toEqual([[0.5, 0.55], [0.6, 0.75], [0.8, 0.9]]);
+    expect(groups.map((g) => g.liquidity)).toEqual([1.9, 1.1, 0.5]);
     expect(groups[2].below1).toBe(1);
+    // Trzy szpitale: każda grupa ma co najmniej jeden.
+    expect(liquidityByStaffShare([make(0.5, 1), make(0.6, 1), make(0.7, 1)]).groups.map((g) => g.count)).toEqual([1, 1, 1]);
   });
 });
 

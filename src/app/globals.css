@@ -117,6 +117,9 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
   /* Nagłówek kolumny łamie się tylko na spacjach („Hosp.”, nie „Ho / sp.”): kolumna jest co najmniej tak szeroka jak najdłuższe słowo. */
   .priority-table thead th { overflow-wrap:normal; }
 }
+/* Dopisek w drugiej linii nazwy tylko wtedy, gdy jego kolumna priorytetu 2 jest ukryta (np. rok sprawozdania na telefonie). */
+.priority-table .col-p2-fallback { display:none; }
+@container (max-width: 639px) { .priority-table .col-p2-fallback { display:inline; } }
 /* Niższa niż ekran: strona w trakcie ładowania nie przewija się, więc po załadowaniu przeglądarka nie przesuwa jej w dół (scroll anchoring). */
 .center-state { min-height:60vh; display:grid; place-items:center; color:var(--color-text-tertiary); }
 .center-state.error { color:#B42318; }

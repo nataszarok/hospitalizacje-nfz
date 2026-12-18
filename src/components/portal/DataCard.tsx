@@ -15,6 +15,11 @@ export interface DataCardProps {
   children: ReactNode;
   /** Opis pod wykresem: jak czytać wykres i co stoi za liczbami. */
   description?: ReactNode;
+  /**
+   * Instrukcja czytania wykresu (co znaczy punkt, pole, linia): kursywą pod wykresem, na całej szerokości karty.
+   * W układzie `aside` oddziela instrukcję od treści w kolumnie po lewej (wniosek i opis zostają przy tytule).
+   */
+  note?: ReactNode;
   href?: string;
   cta?: string;
   /** Źródło w stopce; `null` — bez źródła (np. raport ze wspólnym źródłem na dole strony). Bez źródła, plakietki i linku karta nie ma stopki. */
@@ -40,7 +45,7 @@ export interface DataCardProps {
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack", fitText = false }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, children, description, note, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack", fitText = false }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const heading = <Heading id={id} className={styles.title}>{title}{help?.length ? <> <InfoTip ariaLabel={`Jak czytać: ${title}`} label={<HelpLines lines={help} />} /></> : null}</Heading>;
   const footer = estimate || source || (href && cta) ? <footer className={`${styles.footer} ${layout === "aside" ? styles.asideFooter : ""}`}>
@@ -56,6 +61,7 @@ export function DataCard({ id, kicker, title, lead, children, description, href,
       {description ? <div className={styles.description}>{description}</div> : null}
     </div>
     <div className={`${styles.chart} ${styles.asideChart}`}>{children}</div>
+    {note ? <p className={`${styles.note} ${styles.asideNote}`}>{note}</p> : null}
     {footer}
   </article>;
   return <article className={`${styles.card} ${wide ? styles.wide : ""} ${chartAlign === "start" ? styles.alignStart : ""}`} aria-labelledby={id}>
@@ -63,6 +69,7 @@ export function DataCard({ id, kicker, title, lead, children, description, href,
     {heading}
     {lead ? <p className={styles.lead}>{lead}</p> : null}
     <div className={`${styles.chart} ${chartAlign === "start" ? styles.chartStart : ""}`}>{children}</div>
+    {note ? <p className={styles.note}>{note}</p> : null}
     {description ? <div className={styles.description}>{description}</div> : null}
     {footer}
   </article>;

@@ -15,6 +15,8 @@ import styles from "./FinanceReport.module.css";
 
 /** Podziałka osi płynności: wspólna z „górami” płynności (`LOG_TICKS`); punkty poza nią są w zakresie osi, wartość pokazuje dymek. */
 export const LIQUIDITY_TICKS = LOG_TICKS;
+/** Przybliżona szerokość znaku podpisu `--fs-xs` (11 px) w pikselach: sprawdza, czy podpis granicy mieści się do krawędzi. */
+const LABEL_CHAR_WIDTH = 6.2;
 /** Margines zakresu osi poza skrajnym punktem albo skrajną podziałką, w jednostkach log2 (ok. 1/6 podwojenia). */
 const AXIS_PAD = 0.15;
 
@@ -33,19 +35,21 @@ export function liquidityAxis(values: number[]): { min: number; max: number; tic
 export const liquidityTickLabel = (v: number) => v.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
- * Wykres punktowy: udział kadry w kosztach operacyjnych (oś X) i płynność bieżąca (oś Y, logarytmiczna). Jeden kolor danych:
+ * Wykres punktowy: udział kadry i usług obcych w kosztach operacyjnych (oś X) i płynność bieżąca (oś Y, logarytmiczna). Jeden kolor danych:
  * płynność pokazuje już oś, drugi znak (skala kolorów) nic by nie dodał. Linia odniesienia na 1: aktywa obrotowe równe
  * zobowiązaniom krótkoterminowym.
  * Oś pionowa obejmuje wszystkie punkty (`liquidityAxis`). `axisRows` (wykres z suwakiem lat): osie liczone z tych wierszy
  * (wszystkie lata), więc nie skaczą przy zmianie roku; punkty przesuwają się płynnie (przejście CSS, klucz = NIP).
  * `share`: udział kadry na osi X (domyślnie w kosztach operacyjnych), `shareLabel`: jego krótki podpis („kadra w przychodach”).
  * Oś X sięga ponad 100%, gdy kadra kosztuje więcej niż podstawa (możliwe przy udziale w przychodach).
- * `cuts`: granice grup z wniosku karty jako pionowe linie przerywane (ten sam styl co linia odniesienia na 1).
+ * `cuts`: granice grup z wniosku karty jako pionowe linie przerywane (ten sam styl co linia odniesienia na 1). Podpis
+ * (jedna albo kilka linii) stoi u góry po stronie grupy; `shade` przyciemnia tło grupy od linii do krawędzi wykresu,
+ * żeby skrajne grupy było widać jako obszary, a nie tylko linie.
  */
-export function FinanceScatter({ rows, year, axisRows = rows, share = (y) => y.staffShare, shareLabel = "kadra w kosztach operacyjnych", cuts = [] }: {
+export function FinanceScatter({ rows, year, axisRows = rows, share = (y) => y.staffShare, shareLabel = "kadra i usługi obce w kosztach operacyjnych", cuts = [] }: {
   rows: FinanceRow[]; year: string; axisRows?: FinanceRow[]; share?: StaffShareGetter; shareLabel?: string;
-  /** Pionowe linie przerywane na granicach grup (np. trzecie części szpitali): wartość i podpis po lewej albo prawej stronie linii. */
-  cuts?: { value: number; label: string; side: "left" | "right" }[];
+  /** Pionowe linie przerywane na granicach grup (np. skrajne ćwiartki szpitali): wartość, podpis po lewej albo prawej stronie linii. */
+  cuts?: { value: number; label: string | string[]; side: "left" | "right"; shade?: boolean }[];
 }) {
   const router = useRouter();
   const shareOf = (r: FinanceRow) => share(r.year);
@@ -66,27 +70,43 @@ export function FinanceScatter({ rows, year, axisRows = rows, share = (y) => y.s
   const y = (v: number) => top + ((log(axis.max) - log(v)) / (log(axis.max) - log(axis.min))) * (height - top - bottom);
   // Podziałka „okrągła” (co 10%, 20%, 50%…) i najwyżej ok. 8 podpisów (4 na wąskim ekranie), także przy dalekim punkcie skrajnym.
   const xTicks = niceTicks(x0, x1, narrow ? 4 : 8);
+  const visibleCuts = cuts.filter((c) => c.value >= x0 && c.value <= x1);
   const open = (row: FinanceRow) => {
     const href = row.hospital.regions[0] ? hospitalHref(row.hospital.regions[0], row.hospital.nip) : null;
     if (href) router.push(href);
   };
   return <div ref={(node) => { wrapRef.current = node; sizeRef(node); }} className={styles.scatterWrap} onMouseLeave={() => setHover(null)}>
-    <svg className={styles.chart} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Wykres: płynność bieżąca a udział kadry (${shareLabel}), ${year} r.`}>
+    <svg className={styles.chart} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Wykres: płynność bieżąca a udział: ${shareLabel}, ${year} r.`}>
+      {visibleCuts.filter((c) => c.shade).map((c) => {
+        const from = c.side === "left" ? left : x(c.value), to = c.side === "left" ? x(c.value) : width - right;
+        return <rect key={`band-${c.side}`} x={from} y={top} width={Math.max(0, to - from)} height={height - top - bottom} className={styles.scatterBand} />;
+      })}
       {axis.ticks.map((v) => <g key={v}>
         <line x1={left} x2={width - right} y1={y(v)} y2={y(v)} className={styles.grid} />
         <text x={left - 8} y={y(v) + 4} className={styles.axisLabelEnd}>{liquidityTickLabel(v)}</text>
       </g>)}
       {xTicks.map((v) => <g key={v}>
         <line x1={x(v)} x2={x(v)} y1={top} y2={height - bottom} className={styles.grid} />
-        <text x={x(v)} y={height - bottom + 18} className={styles.tick}>{percent(v)}</text>
+        {/* Skrajny podpis nie wychodzi poza wykres: środek co najmniej pół podpisu od krawędzi. */}
+        <text x={Math.min(x(v), width - (percent(v).length * LABEL_CHAR_WIDTH) / 2)} y={height - bottom + 18} className={styles.tick}>{percent(v)}</text>
       </g>)}
       <line x1={left} x2={width - right} y1={y(1)} y2={y(1)} className={styles.reference} />
-      {cuts.filter((c) => c.value >= x0 && c.value <= x1).map((c) => <g key={c.label}>
-        <line x1={x(c.value)} x2={x(c.value)} y1={top} y2={height - bottom} className={styles.reference} />
-        <text x={x(c.value) + (c.side === "right" ? 5 : -5)} y={top + 10} textAnchor={c.side === "right" ? "start" : "end"} className={styles.referenceLabel}>{c.label}</text>
-      </g>)}
-      <text x={left - 8} y={top - 9} className={styles.axisLabelEnd}>płynność</text>
-      <text x={(left + width - right) / 2} y={height - 6} className={styles.tick}>{narrow ? shareLabel : `${shareLabel} (wynagrodzenia, ubezpieczenia, usługi obce)`}</text>
+      {visibleCuts.map((c) => {
+        // Podpis po stronie grupy; gdy nie mieści się do krawędzi wykresu (wąski ekran), dosuwa się do krawędzi od środka.
+        const lines = [c.label].flat(), textWidth = Math.max(...lines.map((l) => l.length)) * LABEL_CHAR_WIDTH;
+        const at = x(c.value) + (c.side === "right" ? 6 : -6);
+        const fits = c.side === "right" ? at + textWidth <= width - right : at - textWidth >= left;
+        const anchor = fits ? (c.side === "right" ? "start" : "end") : (c.side === "right" ? "end" : "start");
+        const lx = fits ? at : c.side === "right" ? width - right - 2 : left + 2;
+        return <g key={`cut-${c.side}-${c.value}`}>
+          <line x1={x(c.value)} x2={x(c.value)} y1={top} y2={height - bottom} className={styles.reference} />
+          <text y={top + 11} textAnchor={anchor} className={styles.referenceLabel}>
+            {lines.map((line, i) => <tspan key={line} x={lx} dy={i ? 14 : 0} className={i ? undefined : styles.referenceLabelStrong}>{line}</tspan>)}
+          </text>
+        </g>;
+      })}
+      <text x={0} y={top - 9} className={styles.axisLabelEnd} style={{ textAnchor: "start" }}>płynność</text>
+      <text x={(left + width - right) / 2} y={height - 6} className={styles.tick}>{shareLabel}</text>
       {points.map((row) => {
         const v = row.year.liquidity!;
         return <circle

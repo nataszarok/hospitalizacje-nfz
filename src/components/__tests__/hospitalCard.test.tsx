@@ -363,10 +363,10 @@ describe("Karta szpitala", () => {
       // Porównanie: trzy inne szpitale (bez tego szpitala w raporcie); przyciski par miar, dwie góry naraz z opisem szpitala i mediany.
       expect(await screen.findByText(/Na tle 3 szpitali sieci PSZ/)).toBeInTheDocument();
       const measures = screen.getByRole("group", { name: "Miary" });
-      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Wynik i kadra", "Płynność", "Zadłużenie"]);
-      expect(within(measures).getByRole("button", { name: "Wynik i kadra" })).toHaveAttribute("aria-pressed", "true");
+      expect(within(measures).getAllByRole("button").map((b) => b.textContent)).toEqual(["Wynik, kadra i usługi obce", "Płynność", "Zadłużenie"]);
+      expect(within(measures).getByRole("button", { name: "Wynik, kadra i usługi obce" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("img", { name: /^Marża netto: ten szpital 2,7%, mediana sieci −2,0%/ })).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: /^Kadra w kosztach: ten szpital/ })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Kadra i usługi obce: ten szpital/ })).toBeInTheDocument();
       fireEvent.click(within(measures).getByRole("button", { name: "Płynność" }));
       expect(within(measures).getByRole("button", { name: "Płynność" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByRole("img", { name: /^Płynność bieżąca: ten szpital 0,90/ })).toBeInTheDocument();

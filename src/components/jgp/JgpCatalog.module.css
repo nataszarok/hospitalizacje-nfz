@@ -167,6 +167,8 @@
 .table .titleRow th {
   padding: 12px 12px 4px;
   border-bottom: 0;
+  /* Tytuł tabeli łamie się w wąskim kontenerze: nie rozpycha tabeli poza ekran (DESIGN.md 7.1). */
+  white-space: normal;
 }
 
 .tableTitle {

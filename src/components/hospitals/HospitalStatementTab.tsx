@@ -68,8 +68,9 @@ function NoStatement({ statement, year, onYear }: { statement: HospitalStatement
     <p className={base.lead}>
       Nie mamy sprawozdania finansowego szpitala za {year} r. Sprawozdania z KRS są za {statement.years.length > 1 ? "lata" : "rok"} <b>{statement.years.join(", ")}</b>.
     </p>
-    <div className={`${base.segmented} ${styles.yearButtons}`} role="group" aria-label="Lata ze sprawozdaniem">
-      {statement.years.map((y) => <button key={y} type="button" aria-pressed={false} onClick={() => onYear(y)}>Pokaż {y}</button>)}
+    <div className={`${base.segmented} ${styles.yearButtons}`} role="group" aria-label="Pokaż rok ze sprawozdaniem">
+      {/* Sam rok na przycisku: cztery lata mieszczą się w jednym rzędzie na telefonie (DESIGN.md 7.1b). */}
+      {statement.years.map((y) => <button key={y} type="button" aria-pressed={false} aria-label={`Pokaż ${y}`} onClick={() => onYear(y)}>{y}</button>)}
     </div>
   </section>;
 }
@@ -318,7 +319,7 @@ export function compareRows(hospitals: FinanceReport["hospitals"], nip: string, 
 
 /** Pary miar „na tle innych”: przycisk z nazwą pary pokazuje obie góry naraz. */
 export const COMPARE_PAIRS: { key: string; label: string; metrics: [Metric["key"], Metric["key"]] }[] = [
-  { key: "wynik", label: "Wynik i kadra", metrics: ["margin", "staffShare"] },
+  { key: "wynik", label: "Wynik, kadra i usługi obce", metrics: ["margin", "staffShare"] },
   { key: "plynnosc", label: "Płynność", metrics: ["liquidity", "quickLiquidity"] },
   { key: "zadluzenie", label: "Zadłużenie", metrics: ["debtToRevenue", "supplierDays"] },
 ];
