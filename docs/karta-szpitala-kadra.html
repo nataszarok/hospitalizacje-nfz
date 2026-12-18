@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makieta: zakładka „Kadra” na karcie szpitala — 1 WSzK Lublin</title>
+<style>
+  :root {
+    --color-primary:#087F75; --color-primary-hover:#076B63; --color-primary-soft:#E9F6F2; --color-primary-outline:#B9DDD4;
+    --color-background:#FFFFFF; --color-background-soft:#F3F8F7; --color-background-muted:#EDF4F1;
+    --color-text:#253B3A; --color-heading:#1C3534; --color-text-secondary:#536C68; --color-text-tertiary:#6C827E;
+    --color-border:#D9E6E3; --color-border-strong:#B9CEC9; --color-border-subtle:#E6EFEC;
+    --color-data-strong:#1B3D78; --color-data:#2856A3; --color-data-soft:#9DB4DB; --color-data-faint:#E4EAF4;
+    --color-estimate-bg:#FFF4E0; --color-estimate-fg:#8A5300;
+    --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-base:14px; --fs-lg:16px; --fs-xl:18px; --fs-2xl:22px; --fs-3xl:28px;
+    --radius-badge:4px; --radius-control:9px; --radius-card:12px; --radius-pill:999px;
+    --shadow-soft:0 2px 8px rgba(22,58,52,.055);
+    --page-max:1240px; --gutter:40px;
+    --font-display:"Inter Tight", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body:Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (max-width:1100px){ :root{ --gutter:26px; } }
+  @media (max-width:550px){ :root{ --gutter:16px; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:var(--fs-base)/1.5 var(--font-body); color:var(--color-text); background:var(--color-background); }
+  .container { width:min(calc(100% - 2*var(--gutter)), var(--page-max)); margin-inline:auto; }
+  a { color:var(--color-primary-hover); text-underline-offset:2px; }
+
+  /* Pasek makiety (nie jest częścią UI) */
+  .mockbar { background:#1C3534; color:#fff; font-size:var(--fs-md); padding:8px 0; }
+  .mockbar b { font-weight:600; }
+
+  /* Nagłówek portalu (uproszczony) */
+  .site { border-bottom:1px solid var(--color-border); }
+  .site .container { display:flex; align-items:center; gap:10px; height:56px; }
+  .logo { width:26px; height:26px; border-radius:6px; background:var(--color-primary); display:grid; place-items:center; }
+  .brand { font:400 var(--fs-xl) var(--font-display); letter-spacing:-.045em; }
+
+  /* Nagłówek karty szpitala — jak HospitalCard */
+  .cardHead { display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:28px; padding:20px 0 18px; }
+  .crumbs { font-size:var(--fs-md); color:var(--color-text-tertiary); }
+  .eyebrow { margin-top:6px; font-size:var(--fs-sm); font-weight:700; letter-spacing:.11em; text-transform:uppercase; color:var(--color-primary-hover); }
+  h1 { font:400 clamp(24px,3vw,32px)/1.06 var(--font-display); letter-spacing:-.04em; color:var(--color-heading); margin:6px 0 10px; }
+  .meta { font-size:var(--fs-md); color:var(--color-text-secondary); }
+  .meta span + span::before { content:" · "; color:var(--color-text-tertiary); }
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-content:start; }
+  .kpi { border:1px solid var(--color-border); border-radius:var(--radius-card); padding:10px 14px; box-shadow:var(--shadow-soft); }
+  .kpi dt { font-size:var(--fs-sm); color:var(--color-text-tertiary); }
+  .kpi dd { margin:0; font-size:var(--fs-2xl); font-weight:700; color:var(--color-data-strong); font-variant-numeric:tabular-nums; }
+  .kpi small { display:block; font-size:var(--fs-sm); color:var(--color-text-tertiary); }
+
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--color-border); position:sticky; top:0; background:var(--color-background); z-index:5; }
+  .tabs button { border:0; background:none; font:500 var(--fs-base) var(--font-body); color:var(--color-text-secondary); padding:12px 12px 10px; border-bottom:2px solid transparent; cursor:pointer; }
+  .tabs button[aria-selected="true"] { color:var(--color-primary); border-bottom-color:var(--color-primary); }
+  .tabs button[aria-disabled="true"] { color:var(--color-text-tertiary); cursor:default; }
+  .tabs .soon { font-size:var(--fs-xs); margin-left:4px; }
+  .tabs .new { font-size:var(--fs-xs); font-weight:700; text-transform:uppercase; letter-spacing:.06em; background:var(--color-signal-soft, #FBEEE7); color:#B4441B; border-radius:var(--radius-badge); padding:1px 5px; margin-left:6px; }
+  .stamp { margin-left:auto; align-self:center; font-size:var(--fs-md); color:var(--color-text-tertiary); }
+
+  /* Sekcje zakładki */
+  section.block { border:1px solid var(--color-border); border-radius:var(--radius-card); padding:18px 20px 16px; margin:20px 0; box-shadow:var(--shadow-soft); container-type:inline-size; }
+  h2 { font:400 var(--fs-xl)/1.2 var(--font-display); letter-spacing:-.02em; margin:0 0 12px; color:var(--color-heading); }
+  h2 .sub { color:var(--color-text-tertiary); font-size:var(--fs-base); font-family:var(--font-body); }
+  .q { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; border:1px solid var(--color-border-strong); font-size:var(--fs-xs); color:var(--color-text-tertiary); margin-left:6px; cursor:help; vertical-align:2px; }
+
+  .stack { display:flex; height:14px; border-radius:var(--radius-badge); overflow:hidden; background:var(--color-data-faint); }
+  .stack i { display:block; height:100%; }
+  .s-head { background:var(--color-data-strong); }
+  .s-spec { background:var(--color-data); }
+  .s-res  { background:var(--color-data-soft); }
+  .swatch { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:0; }
+
+  .boxes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .box { border:1px solid var(--color-border); border-radius:var(--radius-control); padding:10px 12px; }
+  .box.total { background:var(--color-background-soft); }
+  .box .lbl { font-size:var(--fs-md); font-weight:600; }
+  .box .num { font-size:var(--fs-2xl); font-weight:700; color:var(--color-data-strong); font-variant-numeric:tabular-nums; }
+  .box .num small { font-size:var(--fs-md); font-weight:400; color:var(--color-text-secondary); }
+  .box .note { font-size:var(--fs-sm); color:var(--color-text-tertiary); }
+  @container (max-width:790px) {
+    .boxes { grid-template-columns:1fr; gap:0; border:1px solid var(--color-border); border-radius:var(--radius-card); }
+    .box { border:0; border-radius:0; display:grid; grid-template-columns:1fr auto; align-items:baseline; }
+    .box + .box { border-top:1px solid var(--color-border-subtle); }
+    .box .num { font-size:var(--fs-xl); grid-row:1; grid-column:2; }
+    .box .note { grid-column:1 / -1; }
+  }
+  .aside { margin-top:10px; font-size:var(--fs-md); color:var(--color-text-secondary); }
+  .badge { display:inline-block; font-size:var(--fs-xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase; border-radius:var(--radius-badge); padding:1px 6px; background:var(--color-background-muted); color:var(--color-text-secondary); }
+
+  /* Tabela */
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th { position:sticky; top:44px; background:var(--color-background); font-size:var(--fs-sm); font-weight:600; color:var(--color-text-tertiary); text-align:right; padding:8px 8px; border-bottom:1px solid var(--color-border-strong); white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  td { padding:8px 8px; border-bottom:1px solid var(--color-border-subtle); text-align:right; vertical-align:top; }
+  td:first-child { min-width:200px; }
+  td .n2 { display:block; font-size:var(--fs-sm); color:var(--color-text-tertiary); }
+  tr.group td { background:var(--color-background-soft); font-weight:600; font-size:var(--fs-md); }
+  tr.sum td { font-weight:700; border-top:1px solid var(--color-border-strong); }
+  .bar { display:flex; height:8px; border-radius:2px; overflow:hidden; margin-top:5px; margin-left:auto; }
+  .zero { color:var(--color-text-tertiary); }
+  @container (max-width:899px) { .col-p3 { display:none; } }
+  @container (max-width:639px) { .col-p2 { display:none; } td:first-child { min-width:0; } td, th { padding:7px 4px; } }
+
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:800px){ .two { grid-template-columns:1fr; } .cardHead { grid-template-columns:1fr; } }
+  .flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; border:1px solid var(--color-border); border-radius:var(--radius-card); overflow:clip; }
+  .flow div { padding:10px 12px; }
+  .flow div + div { border-left:1px solid var(--color-border-subtle); }
+  .flow b { display:block; font-size:var(--fs-2xl); color:var(--color-data-strong); font-variant-numeric:tabular-nums; }
+  .flow span { font-size:var(--fs-md); color:var(--color-text-secondary); }
+  .source { font-size:var(--fs-sm); color:var(--color-text-tertiary); margin-top:12px; }
+
+  /* Notatka projektowa pod makietą */
+  .devnote { margin:36px 0 60px; padding:20px 22px; background:var(--color-background-soft); border-radius:var(--radius-card); font-size:var(--fs-base); }
+  .devnote h3 { font:400 var(--fs-xl) var(--font-display); margin:0 0 8px; }
+  .devnote h4 { margin:16px 0 6px; font-size:var(--fs-base); }
+  .devnote code, .devnote pre { font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .devnote pre { background:#fff; border:1px solid var(--color-border); border-radius:var(--radius-control); padding:10px 12px; overflow:auto; }
+  .devnote li { margin:3px 0; }
+</style>
+</head>
+<body>
+
+<div class="mockbar"><div class="container"><b>Makieta</b> · nowa zakładka „Kadra” na karcie <code>/szpitale/7122410820-03?widok=kadra</code> · dane: strona 1wszk.pl, 27.11.2026</div></div>
+
+<header class="site"><div class="container">
+  <span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M6 12h3l1.5-2 2 4 1.5-2H18"/></svg></span>
+  <span class="brand">funduszdanych.pl</span>
+</div></header>
+
+<main class="container">
+  <div class="cardHead">
+    <div>
+      <div class="crumbs">Szpitale › Lublin</div>
+      <div class="eyebrow">Szpital · sieć szpitali (PSZ): pediatryczny</div>
+      <h1>1 Wojskowy Szpital Kliniczny z Polikliniką SPZOZ w Lublinie</h1>
+      <div class="meta"><span>Lublin · woj. lubelskie</span><span>NIP 7122410820</span><span>Dane: 2017–2025</span></div>
+      <div class="meta" style="margin-top:8px"><a href="#">Porównanie z podobnymi szpitalami →</a></div>
+    </div>
+    <dl class="kpis">
+      <div class="kpi"><dt>Hospitalizacje 2025</dt><dd>11 432</dd><small>+6,5% r/r</small></div>
+      <div class="kpi"><dt>Śmiertelność 2025</dt><dd>0,75%</dd><small>−0,29 pp r/r · sieć PSZ 2,51%</small></div>
+      <div class="kpi"><dt>Łóżka szpitalne (stan 2026)</dt><dd>187</dd><small>16 oddziałów</small></div>
+      <div class="kpi"><dt>Lekarze (stan XI 2026)</dt><dd>167</dd><small>w tym 40 rezydentów</small></div>
+    </dl>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="false">Działalność</button>
+    <button role="tab" aria-selected="false">Struktura</button>
+    <button role="tab" aria-selected="true">Kadra<span class="new">nowa</span></button>
+    <button role="tab" aria-selected="false">Finanse</button>
+    <button role="tab" aria-disabled="true">Porównanie<span class="soon">wkrótce</span></button>
+    <span class="stamp">Stan: 27.11.2026</span>
+  </nav>
+
+  <!-- 1. Ilu lekarzy? -->
+  <section class="block">
+    <h2>Ilu lekarzy pracuje w szpitalu?<span class="q" title="Liczymy osoby wymienione z nazwiska na stronie szpitala. Każda osoba raz, także gdy pracuje na oddziale i w poradni. Łącznie = kierownicy + specjaliści + rezydenci. Stażyści osobno. To nie są etaty.">?</span></h2>
+    <div class="stack" role="img" aria-label="167 lekarzy: 18 kierowników, 109 specjalistów, 40 rezydentów">
+      <i class="s-head" style="width:10.8%"></i><i class="s-spec" style="width:65.3%"></i><i class="s-res" style="width:23.9%"></i>
+    </div>
+    <div class="boxes">
+      <div class="box total"><div class="lbl">Lekarze łącznie</div><div class="num">167</div><div class="note">150 na oddziałach i w zakładach · 17 tylko w poradniach</div></div>
+      <div class="box"><div class="lbl"><span class="swatch s-head"></span>Kierownicy</div><div class="num">18 <small>· 11%</small></div><div class="note">ordynatorzy i kierownicy jednostek</div></div>
+      <div class="box"><div class="lbl"><span class="swatch s-spec"></span>Specjaliści</div><div class="num">109 <small>· 65%</small></div><div class="note">w tym 17 tylko w poradniach</div></div>
+      <div class="box"><div class="lbl"><span class="swatch s-res"></span>Rezydenci</div><div class="num">40 <small>· 24%</small></div><div class="note">w 7 jednostkach</div></div>
+    </div>
+    <p class="aside">Stażyści (osobno, poza sumą): <b>brak na stronie szpitala</b> <span class="badge">brak danych</span> · Lekarze dentyści (osobno): 3</p>
+  </section>
+
+  <!-- 2. Tabela oddziałów -->
+  <section class="block">
+    <h2>Lekarze w oddziałach<span class="q" title="Razem = kierownik + specjaliści + rezydenci. Łóżka z rejestru RPWDL (stan 2026), jak w zakładce Struktura.">?</span></h2>
+    <table>
+      <thead><tr>
+        <th>Jednostka</th>
+        <th class="col-p2">Kierownik</th>
+        <th class="col-p2">Specjaliści</th>
+        <th>Rezydenci</th>
+        <th>Razem</th>
+        <th class="col-p3">Stażyści</th>
+        <th class="col-p3">Łóżka</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="source">Źródło: strona internetowa szpitala (1wszk.pl, podstrony oddziałów i zakładów), stan 27.11.2026; łóżka: RPWDL, stan 2026.
+      Kierownik = osoba wskazana na stronie jako ordynator, kierownik albo koordynator. „W trakcie specjalizacji” liczymy jako rezydentów.</p>
+  </section>
+
+  <!-- 3. Poradnie -->
+  <div class="two">
+    <section class="block">
+      <h2>Kto przyjmuje w poradniach?<span class="q" title="Lekarze z list poradni Polikliniki. Większość pracuje też na oddziale — liczymy ich raz.">?</span></h2>
+      <div class="flow">
+        <div><b>64</b><span>lekarzy na listach poradni</span></div>
+        <div><b>50</b><span>pracuje też na oddziale (78%)</span></div>
+        <div><b>14</b><span>tylko w poradni</span></div>
+      </div>
+      <p class="aside">Centrum Rehabilitacji: 3 lekarzy, tylko tam. Poradnia stomatologiczna: 3 lekarzy dentystów (poza sumą lekarzy).</p>
+    </section>
+    <section class="block">
+      <h2>Rezydenci według jednostek</h2>
+      <table>
+        <thead><tr><th>Jednostka</th><th>Rezydenci</th><th>Udział w zespole</th></tr></thead>
+        <tbody>
+          <tr><td>Kardiologia</td><td>13</td><td>48%</td></tr>
+          <tr><td>Choroby wewnętrzne</td><td>9</td><td>53%</td></tr>
+          <tr><td>Diagnostyka obrazowa</td><td>9</td><td>53%</td></tr>
+          <tr><td>Chirurgia ogólna<span class="n2">„w trakcie specjalizacji”</span></td><td>3</td><td>43%</td></tr>
+          <tr><td>Anestezjologia i intensywna terapia</td><td>3</td><td>15%</td></tr>
+          <tr><td>Chirurgia urazowo-ortopedyczna</td><td>2</td><td>22%</td></tr>
+          <tr><td>Neurologia z oddziałem udarowym</td><td>1</td><td>11%</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Notatka projektowa -->
+  <div class="devnote">
+    <h3>Notatka projektowa (nie jest częścią UI)</h3>
+    <ol>
+      <li><b>Miejsce w karcie.</b> Zakładka „Kadra” między „Struktura” a „Finanse”, adres <code>?widok=kadra</code>. Szpital bez danych o kadrze nie ma zakładki (jak „Finanse”).</li>
+      <li><b>Boks w nagłówku.</b> Czwarty boks „Lekarze” zastępuje „Grupy JGP” tylko w makiecie. Decyzja: zostawić „Grupy JGP” albo dodać boks.</li>
+      <li><b>Liczba osób, nie etatów.</b> Strona szpitala nie podaje formy zatrudnienia. Tekst karty mówi „lekarze wymienieni na stronie”.</li>
+      <li><b>Łóżka.</b> Dopasowanie jednostek ze strony do oddziałów RPWDL robimy ręcznie w pliku mapowania (np. Kardiologia = kardiologiczny 20 + INK 7).
+        „Lekarze na 10 łóżek” dla anestezjologii jest wysokie, bo anestezjolodzy pracują też na bloku operacyjnym.</li>
+    </ol>
+
+    <h4>Proponowany zapis danych</h4>
+    <p>Plik źródłowy, ręczny albo z jednorazowego skryptu, jeden na szpital: <code>data/kadra/7122410820-03.csv</code>. Przechowujemy liczby, bez nazwisk.</p>
+<pre>JEDNOSTKA;ODDZIALY_RPWDL;KIEROWNICY;SPECJALISCI;REZYDENCI;STAZYSCI;ZRODLO_URL;DATA
+Kardiologia;kardiologiczny|intensywnego nadzoru kardiologicznego;1;13;13;;https://1wszk.pl/oddzial-kardiologii-z-pracownia-hemodynamiki/;2026-11-27
+Choroby wewnętrzne;chorób wewnętrznych;1;7;9;;https://1wszk.pl/klinika-chorob-wewnetrznych-i-kardiologii/;2026-11-27
+...
+Poradnie (tylko);;0;17;0;;https://1wszk.pl/przychodnia-specjalistyczna/;2026-11-27</pre>
+    <p>Pusty <code>STAZYSCI</code> = brak danych (inaczej niż 0). Skrypt <code>scripts/build_hospital_staff.py</code> zapisuje
+      <code>build-data/hospitals/staff.json.gz</code> (krotki, jak <code>structure.json.gz</code>). Kartę buduje <code>src/lib/hospitalStaff.ts</code>,
+      zakładkę rysuje <code>HospitalStaffTab</code>. Unikalność osób (lekarz na oddziale i w poradni) liczymy przy zbieraniu, w pliku jest już wynik.</p>
+  </div>
+</main>
+
+<script>
+  // Dane makiety: kierownik, specjaliści, rezydenci, stażyści (null = brak danych), łóżka (null = jednostka bez łóżek)
+  const groups = [
+    ["Oddziały szpitalne", [
+      ["Kardiologia", "Klinika · kardiologiczny + intensywny nadzór kardiologiczny", 1, 13, 13, null, 27],
+      ["Ginekologia", "klinika i oddział · 2 kierowników", 2, 5, 0, null, 10],
+      ["Chirurgia ogólna, endokrynologiczna i bariatria", "", 1, 3, 3, null, 15],
+      ["Chirurgia onkologiczna", "", 1, 4, 0, null, 10],
+      ["Chirurgia urazowo-ortopedyczna", "", 1, 6, 2, null, 11],
+      ["Urologia ogólna i onkologiczna", "", 1, 4, 0, null, 10],
+      ["Neurochirurgia", "", 1, 4, 0, null, 17],
+      ["Gastroenterologia", "", 1, 7, 0, null, 18],
+      ["Neurologia z oddziałem udarowym", "neurologiczny + udarowy", 1, 7, 1, null, 22],
+      ["Choroby wewnętrzne", "", 1, 7, 9, null, 23],
+      ["Okulistyka", "", 1, 7, 0, null, 7],
+      ["Otorynolaryngologia", "działalność zawieszona do 31.12.2026", 1, 0, 0, null, 6],
+      ["Anestezjologia i intensywna terapia", "także blok operacyjny", 1, 16, 3, null, 6],
+      ["Rehabilitacja", "3 pododdziały · koordynator", 1, 1, 0, null, 22],
+    ]],
+    ["Zakłady i pracownie", [
+      ["Izba Przyjęć", "", 1, 0, 0, null, null],
+      ["Zakład Diagnostyki Obrazowej", "", 1, 7, 9, null, null],
+      ["Pracownia Histopatologii", "", 1, 1, 0, null, null],
+    ]],
+    ["Tylko poza oddziałami", [
+      ["Poradnie Polikliniki", "lekarze bez pracy na oddziale", 0, 14, 0, null, null],
+      ["Centrum Rehabilitacji", "", 0, 3, 0, null, null],
+    ]],
+  ];
+  const fmt = (v) => v === null ? '<span class="zero">—</span>' : v.toLocaleString("pl-PL");
+  const maxTotal = 27;
+  const tbody = document.getElementById("rows");
+  let H = 0, S = 0, R = 0;
+  for (const [title, rows] of groups) {
+    tbody.insertAdjacentHTML("beforeend", `<tr class="group"><td colspan="7">${title}</td></tr>`);
+    for (const [name, note, h, s, r, st, beds] of rows) {
+      const total = h + s + r; H += h; S += s; R += r;
+      const per10 = beds ? (total / beds * 10).toLocaleString("pl-PL", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) : null;
+      const w = (x) => (x / maxTotal * 100).toFixed(1) + "%";
+      tbody.insertAdjacentHTML("beforeend", `<tr>
+        <td>${name}${note ? `<span class="n2">${note}</span>` : ""}</td>
+        <td class="col-p2">${h || '<span class="zero">0</span>'}</td>
+        <td class="col-p2">${s}</td>
+        <td>${r || '<span class="zero">0</span>'}</td>
+        <td><b>${total}</b><span class="n2">${h} + ${s} + ${r}</span><div class="bar" style="width:${w(total)}" aria-hidden="true"><i class="s-head" style="flex:${h}"></i><i class="s-spec" style="flex:${s}"></i><i class="s-res" style="flex:${r}"></i></div></td>
+        <td class="col-p3">${fmt(st)}</td>
+        <td class="col-p3">${fmt(beds)}${per10 ? `<span class="n2">${per10} lek. / 10 łóżek</span>` : ""}</td>
+      </tr>`);
+    }
+  }
+  // Dr P. Olcha: kierownik oddziału ginekologii i lekarz kliniki — w danych już liczony raz (wiersz „Ginekologia”).
+  tbody.insertAdjacentHTML("beforeend", `<tr class="sum"><td>Razem (unikalne osoby)<span class="n2">${H} kierowników · stażyści: brak danych</span></td>
+    <td class="col-p2">${H}</td><td class="col-p2">${S}</td><td>${R}</td><td>${H + S + R}<span class="n2">${H} + ${S} + ${R}</span></td><td class="col-p3"><span class="zero">—</span></td><td class="col-p3">209</td></tr>`);
+</script>
+</body>
+</html>

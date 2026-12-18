@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jak NFZ płaci szpitalom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&display=swap">
+<style>
+/* Strona tekstowa w tokenach DESIGN.md: kolumna 880 px (wzór /o-danych), sekcje oddzielone linią, karta tylko dla osobnego obiektu (przykład, sposób zapłaty). */
+:root {
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-soft: #E9F6F2; --color-primary-outline: #B9DDD4;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7; --color-background-muted: #EDF4F1;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data-strong: #1B3D78; --color-data: #2856A3; --color-data-soft: #9DB4DB; --color-data-muted: #B5C7E6; --color-data-faint: #E4EAF4;
+  --color-signal: #C65D2E; --color-signal-soft: #FBEEE7; --color-positive: #1D6B3A;
+  --color-estimate-bg: #FFF4E0; --color-estimate-fg: #8A5300;
+  --radius-badge: 4px; --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 2px 8px rgba(22,58,52,.055);
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px; --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 22px; --fs-3xl: 28px;
+  --fs-section: clamp(26px, 3vw, 32px); --fs-title: clamp(30px, 4.4vw, 44px);
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: var(--fs-lg); line-height: 1.65; }
+.page { width: min(calc(100% - 32px), 880px); margin: 0 auto; padding: 48px 0 96px; }
+.hero { padding: 40px 0 32px; border-bottom: 1px solid var(--color-border); }
+.eyebrow { font-size: var(--fs-sm); font-weight: var(--fw-bold); letter-spacing: .11em; text-transform: uppercase; color: var(--color-primary-hover); }
+h1 { margin: 10px 0 14px; font-family: var(--font-display); font-weight: var(--fw-regular); font-size: var(--fs-title); line-height: 1.05; letter-spacing: -.04em; color: var(--color-heading); }
+h2 { margin: 0 0 14px; font-family: var(--font-display); font-weight: var(--fw-regular); font-size: var(--fs-section); line-height: 1.08; letter-spacing: -.035em; }
+h3 { margin: 0 0 6px; font-size: var(--fs-xl); font-weight: var(--fw-semibold); line-height: 1.3; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.lead { font-size: 18px; color: var(--color-text-secondary); max-width: 64ch; }
+.meta { font-size: var(--fs-md); color: var(--color-text-tertiary); }
+section { padding: 44px 0 8px; border-top: 1px solid var(--color-border); }
+.hero + section { border-top: 0; }
+.num { display: inline-block; width: 30px; height: 30px; margin-right: 10px; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary); font-family: var(--font-body); font-size: var(--fs-base); font-weight: var(--fw-bold); text-align: center; line-height: 30px; vertical-align: 6px; }
+a { color: var(--color-primary-hover); text-underline-offset: 3px; }
+b, strong { font-weight: var(--fw-semibold); }
+.note { font-size: var(--fs-md); color: var(--color-text-tertiary); }
+.toc { margin: 22px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 32px; font-size: var(--fs-base); }
+.toc li { padding: 5px 0; border-bottom: 1px solid var(--color-border-subtle); break-inside: avoid; }
+.toc a { text-decoration: none; }
+/* W skrócie: lista oddzielona liniami, nie karty */
+.short { margin: 0; padding: 0; list-style: none; }
+.short li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.short li::before { content: "→"; color: var(--color-primary); font-weight: var(--fw-bold); }
+/* Trzy sposoby zapłaty */
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 18px 0 8px; }
+.way { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 18px; box-shadow: var(--shadow-soft); display: grid; gap: 8px; align-content: start; }
+.way .sw { width: 36px; height: 10px; border-radius: var(--radius-badge); }
+.way h3 { font-size: var(--fs-lg); margin: 0; }
+.way p { font-size: var(--fs-base); color: var(--color-text-secondary); margin: 0; }
+.way .like { font-size: var(--fs-md); color: var(--color-text); background: var(--color-background-soft); border-radius: var(--radius-control); padding: 8px 10px; }
+.sw-r { background: var(--color-data-strong); }
+.sw-o { background: var(--color-data-soft); }
+.sw-f { background: var(--color-data-soft); box-shadow: inset 0 0 0 2px var(--color-positive); }
+/* Pary cel / ryzyko */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.list { margin: 0; padding: 0; list-style: none; }
+.list li { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); font-size: var(--fs-base); }
+.list li b { display: block; font-size: var(--fs-lg); }
+.label { font-size: var(--fs-sm); font-weight: var(--fw-bold); letter-spacing: .1em; text-transform: uppercase; color: var(--color-text-tertiary); margin: 6px 0 4px; }
+/* Tabele: liczby do prawej, bez przewijania w poziomie (DESIGN.md 7.1) */
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-base); margin: 10px 0 12px; }
+th { text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--color-text-tertiary); padding: 8px 10px; border-bottom: 1px solid var(--color-border-strong); }
+td { padding: 10px; border-bottom: 1px solid var(--color-border-subtle); vertical-align: top; }
+td:first-child { font-weight: var(--fw-semibold); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.badge { display: inline-block; font-size: var(--fs-sm); font-weight: var(--fw-semibold); padding: 1px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
+.b-r { color: #fff; background: var(--color-data-strong); }
+.b-o { color: var(--color-data-strong); background: var(--color-data-soft); }
+.b-f { color: var(--color-positive); border: 1px solid var(--color-positive); }
+.b-c { color: var(--color-text-secondary); border: 1px solid var(--color-border-strong); }
+/* Ścieżka decyzji */
+.flow { margin: 16px 0; padding: 0; list-style: none; counter-reset: q; }
+.flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 14px; align-items: center; padding: 14px 0 14px 46px; border-bottom: 1px solid var(--color-border-subtle); }
+.flow li::before { counter-increment: q; content: counter(q); position: absolute; left: 0; top: 14px; width: 30px; height: 30px; border-radius: 50%; background: var(--color-primary-soft); color: var(--color-primary); font-size: var(--fs-base); font-weight: var(--fw-bold); text-align: center; line-height: 30px; }
+.flow .q { font-weight: var(--fw-semibold); }
+.flow .q small { display: block; font-weight: var(--fw-regular); font-size: var(--fs-base); color: var(--color-text-secondary); }
+.flow .a { font-size: var(--fs-md); color: var(--color-text-secondary); }
+.flow li.last { grid-template-columns: minmax(0, 1fr); }
+/* Przykłady pacjentów: karta = osobny obiekt */
+.cases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.case { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 16px 18px; display: grid; gap: 6px; align-content: start; }
+.case .who { font-size: var(--fs-sm); color: var(--color-text-tertiary); }
+.case h3 { font-size: var(--fs-lg); margin: 0; }
+.case p { font-size: var(--fs-base); color: var(--color-text-secondary); margin: 0; }
+.case .path { font-size: var(--fs-md); color: var(--color-text); }
+.case .why { font-size: var(--fs-md); background: var(--color-background-soft); border-radius: var(--radius-control); padding: 8px 10px; color: var(--color-text); }
+.case.wide { grid-column: 1 / -1; border-color: var(--color-data-soft); }
+/* Wykres: jeden pasek 100% */
+.bar { display: flex; height: 44px; border-radius: var(--radius-control); overflow: hidden; gap: 2px; margin: 14px 0 6px; }
+.bar span { display: grid; place-items: center; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: #fff; white-space: nowrap; overflow: hidden; }
+.bar span.light { color: var(--color-data-strong); }
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; margin: 8px 0 12px; padding: 0; list-style: none; font-size: var(--fs-base); }
+.legend li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.legend i { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+.legend b { font-variant-numeric: tabular-nums; }
+.hatch { background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 3px, #fff 3px 7px); border: 1px solid var(--color-data-soft); }
+.faint { background: var(--color-data-faint); border: 1px solid var(--color-data-soft); }
+/* Oś czasu */
+.timeline { margin: 14px 0; padding: 0; list-style: none; }
+.timeline li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--color-border-subtle); }
+.timeline .y { font-family: var(--font-display); font-size: var(--fs-xl); color: var(--color-data-strong); }
+.timeline p { margin: 0; font-size: var(--fs-base); }
+/* Słowniczek */
+dl.gloss { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0; margin: 12px 0; font-size: var(--fs-base); }
+dl.gloss dt, dl.gloss dd { padding: 10px 0; border-bottom: 1px solid var(--color-border-subtle); margin: 0; }
+dl.gloss dt { font-weight: var(--fw-semibold); padding-right: 16px; }
+dl.gloss dd { color: var(--color-text-secondary); }
+.callout { border-left: 3px solid var(--color-data-soft); background: var(--color-background-soft); padding: 12px 16px; border-radius: 0 var(--radius-control) var(--radius-control) 0; font-size: var(--fs-base); margin: 14px 0; }
+.callout.warn { border-left-color: var(--color-estimate-fg); background: var(--color-estimate-bg); }
+.sources { font-size: var(--fs-md); color: var(--color-text-secondary); padding-left: 18px; }
+.sources li { padding: 3px 0; }
+@media (max-width: 800px) {
+  .ways, .cases, .two { grid-template-columns: minmax(0, 1fr); }
+  .toc { columns: 1; }
+  .flow li { grid-template-columns: minmax(0, 1fr); }
+  .legend { grid-template-columns: minmax(0, 1fr); }
+  .timeline li, dl.gloss { grid-template-columns: minmax(0, 1fr); }
+  .timeline li { gap: 2px; }
+  dl.gloss dt { border-bottom: 0; padding-bottom: 0; }
+  .bar span { font-size: var(--fs-xs); }
+}
+</style>
+<body>
+<main class="page">
+
+<header class="hero">
+  <div class="eyebrow">Jak to działa · finansowanie szpitali</div>
+  <h1>Jak NFZ płaci szpitalom?</h1>
+  <p class="lead">Szpital dostaje pieniądze z NFZ na kilka sposobów naraz. Część to stała kwota za gotowość, część to zapłata za każdego leczonego pacjenta. Wyjaśniamy, skąd ten podział i co z niego wynika — na prostych przykładach.</p>
+  <p class="meta">Stan wiedzy: listopad 2026. Liczby z przykładu: umowy NFZ i rozliczenia grup JGP Szpitala Wojewódzkiego w Koszalinie, 2025.</p>
+  <ul class="toc">
+    <li><a href="#skrot">W skrócie</a></li>
+    <li><a href="#sposoby">Trzy sposoby zapłaty</a></li>
+    <li><a href="#siec">Czym jest sieć szpitali</a></li>
+    <li><a href="#ryczalt">Po co ryczałt</a></li>
+    <li><a href="#poza">Dlaczego część leczenia jest poza ryczałtem</a></li>
+    <li><a href="#limit">Co znaczy „bez limitu”</a></li>
+    <li><a href="#sciezka">Jak NFZ zapłaci za ten pobyt?</a></li>
+    <li><a href="#przyklady">Pięciu pacjentów</a></li>
+    <li><a href="#koszalin">Przykład z danych: jeden szpital</a></li>
+    <li><a href="#czytanie">Jak czytać kwoty na portalu</a></li>
+    <li><a href="#os">Oś czasu</a></li>
+    <li><a href="#slowniczek">Słowniczek i źródła</a></li>
+  </ul>
+</header>
+
+<section id="skrot">
+  <h2>W skrócie</h2>
+  <ul class="short">
+    <li><span>Większość dużych szpitali publicznych jest w <b>sieci szpitali</b> (PSZ). Za leczenie w podstawowych oddziałach dostają <b>ryczałt</b>: stałą kwotę na okres rozliczeniowy.</span></li>
+    <li><span>Ryczałt płaci za <b>gotowość</b>: izba przyjęć i oddziały działają całą dobę, niezależnie od tego, ilu pacjentów przyjdzie.</span></li>
+    <li><span>Ryczałt nie zachęca do leczenia większej liczby pacjentów. Dlatego państwo <b>wyjęło z ryczałtu</b> leczenie, w którym chce skrócić kolejki albo chronić wybranych pacjentów: zaćmę, endoprotezy, onkologię, leczenie dzieci.</span></li>
+    <li><span>Za część tego leczenia NFZ płaci <b>bez limitu</b>: za każdego pacjenta, także ponad kwotę zapisaną w umowie.</span></li>
+    <li><span>Drogie leki, SOR i chemioterapia mają <b>osobne pozycje</b> umowy. Płatność zależy od liczby podań, dób i cykli.</span></li>
+  </ul>
+</section>
+
+<section id="sposoby">
+  <h2><span class="num">1</span>Trzy sposoby zapłaty</h2>
+  <p>Najprościej porównać szpital do dwóch znanych usług: straży pożarnej i taksówki.</p>
+  <div class="ways">
+    <div class="way">
+      <i class="sw sw-r"></i>
+      <h3>Ryczałt</h3>
+      <p>Stała kwota na okres rozliczeniowy. Szpital dostaje ją, nawet jeśli w danym miesiącu przyjdzie mniej pacjentów.</p>
+      <p class="like"><b>Jak straż pożarna:</b> płacimy za to, że jest gotowa, a nie za każdy pożar.</p>
+    </div>
+    <div class="way">
+      <i class="sw sw-o"></i>
+      <h3>Za wykonanie</h3>
+      <p>NFZ płaci za każdego leczonego pacjenta według cennika, do kwoty zapisanej w umowie.</p>
+      <p class="like"><b>Jak taksówka z limitem:</b> płacimy za każdy kurs, ale firma ma budżet na rok.</p>
+    </div>
+    <div class="way">
+      <i class="sw sw-f"></i>
+      <h3>Bez limitu</h3>
+      <p>NFZ płaci za każdego pacjenta, także gdy szpital przekroczy kwotę z umowy.</p>
+      <p class="like"><b>Jak taksówka bez budżetu:</b> płacimy za każdy kurs, bo zależy nam, żeby nikt nie czekał.</p>
+    </div>
+  </div>
+  <p>Ten sam szpital korzysta ze wszystkich trzech sposobów jednocześnie. Pani na internie z zapaleniem płuc jest „w ryczałcie”. Pan na okulistyce po operacji zaćmy jest „za wykonanie, bez limitu”. Oba pobyty odbywają się w tym samym budynku i tego samego dnia.</p>
+</section>
+
+<section id="siec">
+  <h2><span class="num">2</span>Czym jest sieć szpitali (PSZ)?</h2>
+  <p>Sieć szpitali, oficjalnie <b>system podstawowego szpitalnego zabezpieczenia świadczeń opieki zdrowotnej (PSZ)</b>, działa od 1 października 2017 r. To lista szpitali, które NFZ finansuje bez konkursu ofert, na kilka lat z góry.</p>
+  <p>Wykaz ogłasza dyrektor oddziału wojewódzkiego NFZ. Szpital trafia do jednego z poziomów:</p>
+  <table>
+    <thead><tr><th>Poziom</th><th>Co to w praktyce znaczy</th></tr></thead>
+    <tbody>
+      <tr><td>I stopnia</td><td>Szpital powiatowy: interna, chirurgia, często położnictwo i pediatria.</td></tr>
+      <tr><td>II stopnia</td><td>Więcej specjalności, zwykle szpital w większym mieście.</td></tr>
+      <tr><td>III stopnia</td><td>Szpital wojewódzki z wieloma specjalnościami, np. neurochirurgią i kardiologią inwazyjną.</td></tr>
+      <tr><td>Onkologiczny lub pulmonologiczny</td><td>Szpital specjalistyczny: nowotwory albo choroby płuc.</td></tr>
+      <tr><td>Pediatryczny</td><td>Szpital dla dzieci.</td></tr>
+      <tr><td>Ogólnopolski</td><td>Instytuty i kliniki o zasięgu całego kraju.</td></tr>
+    </tbody>
+  </table>
+  <p>Do sieci wchodzą konkretne <b>profile</b> szpitala, czyli rodzaje oddziałów (np. choroby wewnętrzne, chirurgia ogólna). Oddział spoza profili sieci finansuje osobna umowa z konkursu ofert. Szpital spoza sieci ma tylko takie umowy: każda ma kwotę i limit.</p>
+  <p class="note">W wykazie z sierpnia 2026 r. jest 557 podmiotów (NIP), według pliku <code>public/data/psz.json.gz</code>. Kryteria kwalifikacji (np. izba przyjęć albo SOR, okres działania oddziałów) opisuje ustawa o świadczeniach opieki zdrowotnej; szczegóły zmieniały się w kolejnych latach.</p>
+</section>
+
+<section id="ryczalt">
+  <h2><span class="num">3</span>Po co ryczałt?</h2>
+  <p>Przed siecią szpital dostawał pieniądze za każdy pobyt, w kwocie umowy z konkursu. Ryczałt miał to uprościć i ustabilizować. Ma zalety i wady.</p>
+  <div class="two">
+    <div>
+      <div class="label">Po co jest</div>
+      <ul class="list">
+        <li><b>Gotowość</b>Szpital utrzymuje izbę przyjęć, dyżury i łóżka także w spokojne dni. Ryczałt za to płaci.</li>
+        <li><b>Przewidywalność</b>Dyrekcja wie z góry, ile pieniędzy przyjdzie. Łatwiej planować pensje i zakupy.</li>
+        <li><b>Mniej rozliczania</b>Jedna kwota zamiast wielu osobnych limitów na każdy oddział.</li>
+        <li><b>Leczenie zamiast „produkcji”</b>Szpital nie zarabia na zbędnym przedłużaniu pobytów ani na dzieleniu leczenia na kilka przyjęć.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="label">Jakie ma wady</div>
+      <ul class="list">
+        <li><b>Brak zachęty do leczenia więcej</b>Każdy dodatkowy pacjent to koszt, a nie dodatkowy przychód w tym roku. Kolejki mogą rosnąć.</li>
+        <li><b>Zapłata z opóźnieniem</b>Jeśli szpital wykaże więcej świadczeń, ryczałt rośnie dopiero w kolejnych okresach.</li>
+        <li><b>Utrwalanie stanu</b>Ryczałt liczy się z tego, co szpital robił wcześniej. Trudno szybko rozwinąć nową dziedzinę.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout"><b>Ważne przy czytaniu danych.</b> Szpital w sieci dalej wykazuje NFZ każdy pobyt w grupach JGP (Jednorodne Grupy Pacjentów, cennik NFZ). W oddziałach ryczałtowych ta kwota to <b>miara pracy</b>. Nie jest dodatkowym przelewem. Od niej zależy ryczałt w kolejnych okresach.</div>
+</section>
+
+<section id="poza">
+  <h2><span class="num">4</span>Dlaczego część leczenia jest poza ryczałtem?</h2>
+  <p>Wady ryczałtu najbardziej widać tam, gdzie pacjenci długo czekają albo leczenie jest bardzo drogie. Dlatego państwo stopniowo wyjmowało takie leczenie z ryczałtu i płaci za nie osobno. Powody są cztery.</p>
+  <table>
+    <thead><tr><th>Powód</th><th>Przykłady</th><th>Jak płaci NFZ</th></tr></thead>
+    <tbody>
+      <tr><td>Skrócić kolejki</td><td>Operacja zaćmy, endoproteza biodra i kolana</td><td><span class="badge b-f">bez limitu</span></td></tr>
+      <tr><td>Chronić wybranych pacjentów</td><td>Dzieci do 18 lat; oddziały pediatryczne; nowotwory z kartą DiLO (szybka ścieżka onkologiczna)</td><td><span class="badge b-f">bez limitu</span></td></tr>
+      <tr><td>Leczenie wysokospecjalistyczne</td><td>Zawał leczony koronarografią (grupy E10, E11, E12G, E15), porody i noworodki w ośrodkach III poziomu</td><td><span class="badge b-o">za wykonanie</span> <span class="badge b-c">w kwocie umowy</span></td></tr>
+      <tr><td>Koszt zależy od leku albo doby, nie od pobytu</td><td>Programy lekowe, chemioterapia, SOR</td><td><span class="badge b-o">osobna pozycja umowy</span></td></tr>
+    </tbody>
+  </table>
+  <p>Stąd biorą się oddziały „częściowo w ryczałcie”. Na przykład ginekologia w szpitalu III stopnia: zwykła operacja ginekologiczna jest w ryczałcie. Ta sama operacja u pacjentki z nowotworem jest w pakiecie onkologicznym, więc NFZ płaci za nią osobno. Poród w ośrodku III poziomu też jest płatny osobno.</p>
+  <p class="note">Lista „za wykonanie” w tabeli pochodzi z umowy szpitala w Koszalinie (API NFZ „Umowy”, pozycje z dopiskiem „finansowane odrębnie w PSZ”). Inny szpital może mieć inną listę: zależy od poziomu i profili.</p>
+</section>
+
+<section id="limit">
+  <h2><span class="num">5</span>Co znaczy „bez limitu”?</h2>
+  <p>Każda umowa z NFZ ma kwotę. Zwykle szpital, który zrobi więcej, nie ma pewności, że NFZ za nadwyżkę zapłaci. „Bez limitu” oznacza, że NFZ płaci za każdego pacjenta, także ponad kwotę z umowy.</p>
+  <table>
+    <thead><tr><th>Świadczenie</th><th>Bez limitu od</th><th>Skąd pieniądze na nadwyżkę</th></tr></thead>
+    <tbody>
+      <tr><td>Onkologia z kartą DiLO</td><td>2015 r. (pakiet onkologiczny)</td><td>NFZ</td></tr>
+      <tr><td>Operacja zaćmy</td><td>1 kwietnia 2019 r.</td><td>NFZ</td></tr>
+      <tr><td>Tomografia i rezonans</td><td>1 kwietnia 2019 r.</td><td>NFZ</td></tr>
+      <tr><td>Endoprotezoplastyka biodra i kolana</td><td>2019 r.</td><td>NFZ</td></tr>
+      <tr><td>Leczenie dzieci do 18 lat</td><td>2021 r.</td><td>Fundusz Medyczny zwraca NFZ koszt nadwyżki</td></tr>
+    </tbody>
+  </table>
+  <div class="callout warn"><b>„Bez limitu” nie znaczy „od razu”.</b> NFZ płaci za nadwyżkę po rozliczeniu, często z opóźnieniem. W marcu 2026 r. śląski oddział NFZ informował, że nadwykonania za 2025 r. nie są jeszcze w pełni rozliczone, poza świadczeniami dla dzieci i onkologią z kartą DiLO.</div>
+  <p class="note">Daty według komunikatów MZ i NFZ (źródła na dole strony). Aktualną listę świadczeń bez limitu określają zarządzenia Prezesa NFZ; warto ją sprawdzić przed cytowaniem.</p>
+</section>
+
+<section id="sciezka">
+  <h2><span class="num">6</span>Jak NFZ zapłaci za ten pobyt?</h2>
+  <p>Dla szpitala w sieci można to sprawdzić czterema pytaniami. Pierwsza odpowiedź „tak” rozstrzyga sprawę.</p>
+  <ol class="flow">
+    <li><span class="q">Czy pacjent ma mniej niż 18 lat?<small>Każdy oddział: pediatria, laryngologia, okulistyka, chirurgia.</small></span><span class="a">Tak → <span class="badge b-f">za wykonanie, bez limitu</span></span></li>
+    <li><span class="q">Czy pacjent ma nowotwór i kartę DiLO?<small>Albo leczenie onkologiczne poza pakietem.</small></span><span class="a">Tak → <span class="badge b-o">za wykonanie</span>, z kartą DiLO <span class="badge b-f">bez limitu</span></span></li>
+    <li><span class="q">Czy to świadczenie wyjęte z ryczałtu w umowie szpitala?<small>Np. zaćma, endoproteza, zawał z koronarografią, poród III poziomu.</small></span><span class="a">Tak → <span class="badge b-o">za wykonanie</span> (zaćma i endoprotezy <span class="badge b-f">bez limitu</span>)</span></li>
+    <li><span class="q">Czy oddział należy do profili sieci?<small>Np. interna, chirurgia ogólna, neurologia.</small></span><span class="a">Tak → <span class="badge b-r">ryczałt</span><br>Nie → umowa z konkursu, <span class="badge b-c">w kwocie umowy</span></span></li>
+  </ol>
+  <p class="note">Leki w programach lekowych, chemioterapia i SOR są rozliczane osobno, obok pobytu. Uproszczenie: szczegóły zależą od umowy konkretnego szpitala.</p>
+</section>
+
+<section id="przyklady">
+  <h2><span class="num">7</span>Pięciu pacjentów jednego dnia</h2>
+  <p>Ten sam szpital, ten sam dzień. Każdy pacjent jest rozliczany inaczej. Osoby są wymyślone, grupy JGP i zasady — prawdziwe.</p>
+  <div class="cases">
+    <div class="case">
+      <span class="who">Pani Zofia, 74 lata · interna</span>
+      <h3>Zapalenie płuc, 6 dni w szpitalu</h3>
+      <p class="path">Grupa JGP: zapalenie płuc (sekcja D) · oddział w profilu sieci</p>
+      <span><span class="badge b-r">ryczałt</span></span>
+      <p class="why">Szpital wykazuje pobyt NFZ, ale nie dostaje za niego osobnego przelewu. Pobyt podnosi „wynik”, od którego zależy przyszły ryczałt.</p>
+    </div>
+    <div class="case">
+      <span class="who">Pan Jan, 69 lat · okulistyka</span>
+      <h3>Operacja zaćmy, wyjście tego samego dnia</h3>
+      <p class="path">Grupa JGP: B19G · zakres „Okulistyka – B18G, B19G”</p>
+      <span><span class="badge b-o">za wykonanie</span> <span class="badge b-f">bez limitu</span></span>
+      <p class="why">Od 2019 r. NFZ płaci za każdą operację zaćmy. Szpital, który operuje więcej, dostaje więcej. Cel: krótsze kolejki.</p>
+    </div>
+    <div class="case">
+      <span class="who">Kuba, 9 lat · chirurgia dziecięca</span>
+      <h3>Zapalenie wyrostka, operacja</h3>
+      <p class="path">Grupa JGP z sekcji P (pediatria) · oddział dziecięcy</p>
+      <span><span class="badge b-o">za wykonanie</span> <span class="badge b-f">bez limitu</span></span>
+      <p class="why">Od 2021 r. leczenie dzieci jest płatne za każdego pacjenta. Oddziały dziecięce w sieci wyszły wtedy z ryczałtu.</p>
+    </div>
+    <div class="case">
+      <span class="who">Pan Marek, 57 lat · kardiologia</span>
+      <h3>Zawał, koronarografia i stent</h3>
+      <p class="path">Grupa JGP: E12G (ostry zespół wieńcowy, leczenie inwazyjne)</p>
+      <span><span class="badge b-o">za wykonanie</span> <span class="badge b-c">w kwocie umowy</span></span>
+      <p class="why">Kardiologia inwazyjna ma osobną pozycję w umowie. Ten sam oddział leczy zachowawczo niewydolność serca — to już jest w ryczałcie.</p>
+    </div>
+    <div class="case wide">
+      <span class="who">Pani Ewa, 61 lat, i pan Tomasz, 64 lata · chirurgia ogólna</span>
+      <h3>Ta sama operacja jelita grubego (grupa F30), dwa sposoby zapłaty</h3>
+      <p class="path">Pani Ewa ma raka i kartę DiLO → zakres „pakiet onkologiczny”. Pan Tomasz ma chorobę zapalną jelit → zakres podstawowy chirurgii.</p>
+      <span><span class="badge b-o">Ewa: za wykonanie, bez limitu</span> <span class="badge b-r">Tomasz: ryczałt</span></span>
+      <p class="why">O sposobie zapłaty decyduje nie grupa JGP, tylko <b>zakres</b>, w którym szpital ją wykazał: wiek, rozpoznanie nowotworu, oddział. W Koszalinie w 2025 r. grupa F30 to 3,7 mln zł za wykonanie (onkologia) i 1,2 mln zł w ryczałcie.</p>
+    </div>
+  </div>
+</section>
+
+<section id="koszalin">
+  <h2><span class="num">8</span>Przykład z danych: jeden szpital, jeden rok</h2>
+  <p><b>Szpital Wojewódzki w Koszalinie</b> (sieć szpitali, III stopień) miał w 2025 r. umowy z NFZ na <b>462 mln zł</b>. To 96% jego przychodów (479 mln zł według sprawozdania finansowego).</p>
+  <div class="bar" role="img" aria-label="Umowy z NFZ 2025: ryczałt 40%, za wykonanie z grupami JGP 21%, za wykonanie bez grup JGP 26%, poza szpitalem 14%">
+    <span style="flex:184.1;background:var(--color-data-strong)">ryczałt 40%</span>
+    <span class="light" style="flex:95.5;background:var(--color-data-soft)">JGP za wykonanie 21%</span>
+    <span class="light hatch" style="flex:117.9">leki, SOR, chemioterapia 26%</span>
+    <span class="light faint" style="flex:64.2">poza szpitalem 14%</span>
+  </div>
+  <ul class="legend">
+    <li><i style="background:var(--color-data-strong)"></i><span>Ryczałt sieci szpitali i dopłaty</span><b>184 mln zł</b></li>
+    <li><i style="background:var(--color-data-soft)"></i><span>Za wykonanie: grupy JGP (dzieci, porody III poziomu, onkologia, zaćma, endoprotezy, zawał)</span><b>95,5 mln zł</b></li>
+    <li><i class="hatch"></i><span>Za wykonanie bez grup JGP: programy lekowe 72,8, SOR 27,3, chemioterapia 16,0 mln zł</span><b>118 mln zł</b></li>
+    <li><i class="faint"></i><span>Poza szpitalem: poradnie, badania, rehabilitacja, nocna opieka, transport</span><b>64,2 mln zł</b></li>
+  </ul>
+  <p>Wniosek: <b>ryczałt to mniej niż połowa</b> pieniędzy z NFZ. Najszybciej rosną programy lekowe: 2,9 razy więcej niż w 2019 r.</p>
+  <h3>A w samych oddziałach?</h3>
+  <p>Szpital wykazał w 2025 r. grupy JGP za 272 mln zł. Dwie trzecie (182 mln zł) w zakresach ryczałtowych, jedna trzecia (90 mln zł) za wykonanie. Oddziały różnią się bardzo:</p>
+  <table>
+    <thead><tr><th>Oddział</th><th class="r">Grupy JGP (mln zł)</th><th class="r">Za wykonanie</th><th>Dlaczego</th></tr></thead>
+    <tbody>
+      <tr><td>Interna</td><td class="r">17,2</td><td class="r">0%</td><td>Cały oddział w ryczałcie.</td></tr>
+      <tr><td>Neurochirurgia</td><td class="r">52,4</td><td class="r">1%</td><td>Prawie wszystko w ryczałcie; osobno tylko onkologia i dzieci.</td></tr>
+      <tr><td>Kardiologia</td><td class="r">42,3</td><td class="r">18%</td><td>Zawał z koronarografią (E10–E15) osobno, reszta w ryczałcie.</td></tr>
+      <tr><td>Położnictwo i ginekologia</td><td class="r">19,7</td><td class="r">43%</td><td>Porody III poziomu i onkologia osobno; ginekologia w ryczałcie.</td></tr>
+      <tr><td>Okulistyka</td><td class="r">10,3</td><td class="r">86%</td><td>Zaćma i zabiegi oka osobno, bez limitu.</td></tr>
+      <tr><td>Oddział dziecięcy</td><td class="r">12,8</td><td class="r">100%</td><td>Leczenie dzieci poza ryczałtem od 2021 r.</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Źródła: plan umów z API NFZ „Umowy” (filtr NIP 669-104-44-10, OW 16), rozliczenia grup JGP z zestawienia świadczeń NFZ (metoda: kod zakresu z osobną kwotą w umowie = za wykonanie). Plan jest aneksowany w ciągu roku, rozliczenie to wartość wykazanych grup. Szczegóły dla każdego oddziału: karta szpitala, zakładka „Finanse”.</p>
+</section>
+
+<section id="czytanie">
+  <h2><span class="num">9</span>Jak czytać kwoty na portalu</h2>
+  <ul class="short">
+    <li><span><b>Kwota grup JGP w oddziale na ryczałcie to nie przelew.</b> To wartość pracy według cennika NFZ. Porównuj ją między szpitalami jak „ile leczono”, nie „ile zarobiono”.</span></li>
+    <li><span><b>Plan umowy to nie wykonanie.</b> API NFZ podaje kwotę umowy z aneksami. Zestawienie świadczeń NFZ podaje wartość wykazanych grup JGP — tylko JGP, bez leków i SOR.</span></li>
+    <li><span><b>Przychód to nie zysk.</b> NFZ nie publikuje kosztów leczenia. „Droga” grupa JGP nie musi być dla szpitala opłacalna.</span></li>
+    <li><span><b>„Bez limitu” to zasada, nie gwarancja terminu.</b> Nadwykonania NFZ płaci po rozliczeniu, często z opóźnieniem.</span></li>
+    <li><span><b>Każdy szpital ma inną umowę.</b> Lista świadczeń poza ryczałtem zależy od poziomu sieci i profili szpitala.</span></li>
+  </ul>
+</section>
+
+<section id="os">
+  <h2><span class="num">10</span>Oś czasu</h2>
+  <ul class="timeline">
+    <li><span class="y">2015</span><p><b>Pakiet onkologiczny.</b> Karta DiLO i szybka ścieżka dla pacjentów z podejrzeniem nowotworu. Leczenie z kartą bez limitu.</p></li>
+    <li><span class="y">X 2017</span><p><b>Sieć szpitali (PSZ).</b> Szpitale z wykazu dostają ryczałt zamiast kontraktów z konkursu na podstawowe oddziały.</p></li>
+    <li><span class="y">IV 2019</span><p><b>Zniesienie limitów:</b> operacje zaćmy, tomografia, rezonans; w tym samym roku endoprotezoplastyka biodra i kolana.</p></li>
+    <li><span class="y">2021</span><p><b>Dzieci bez limitu.</b> Świadczenia dla osób do 18 lat płatne za każdego pacjenta; nadwyżkę pokrywa Fundusz Medyczny. Oddziały pediatryczne w sieci wychodzą z ryczałtu.</p></li>
+    <li><span class="y">2025–2026</span><p><b>Opóźnienia w płaceniu nadwykonań.</b> Oddziały NFZ zapowiadają, że w pierwszej kolejności płacą za dzieci i onkologię.</p></li>
+  </ul>
+</section>
+
+<section id="slowniczek">
+  <h2>Słowniczek</h2>
+  <dl class="gloss">
+    <dt>NFZ</dt><dd>Narodowy Fundusz Zdrowia: płaci szpitalom ze składek zdrowotnych.</dd>
+    <dt>Sieć szpitali (PSZ)</dt><dd>System podstawowego szpitalnego zabezpieczenia: lista szpitali finansowanych ryczałtem, bez konkursu ofert.</dd>
+    <dt>Ryczałt</dt><dd>Stała kwota na okres rozliczeniowy za leczenie w oddziałach sieci.</dd>
+    <dt>Profil</dt><dd>Rodzaj oddziału, z którym szpital wszedł do sieci (np. choroby wewnętrzne).</dd>
+    <dt>JGP</dt><dd>Jednorodne Grupy Pacjentów: cennik NFZ. Każdy pobyt trafia do jednej grupy z wyceną.</dd>
+    <dt>Zakres</dt><dd>Pozycja umowy, w której szpital wykazuje grupę JGP (np. „Okulistyka – B18G, B19G”). Od zakresu zależy sposób zapłaty.</dd>
+    <dt>Finansowane odrębnie</dt><dd>Świadczenia w szpitalu sieci płatne za wykonanie, poza ryczałtem.</dd>
+    <dt>Bez limitu</dt><dd>NFZ płaci za każdego pacjenta, także ponad kwotę z umowy.</dd>
+    <dt>Karta DiLO</dt><dd>Karta diagnostyki i leczenia onkologicznego: otwiera szybką ścieżkę leczenia nowotworu.</dd>
+    <dt>Nadwykonanie</dt><dd>Świadczenia ponad kwotę z umowy.</dd>
+    <dt>Fundusz Medyczny</dt><dd>Państwowy fundusz, który m.in. pokrywa nadwykonania w leczeniu dzieci.</dd>
+  </dl>
+  <h3>Źródła</h3>
+  <ul class="sources">
+    <li>API NFZ „Umowy”: <a href="https://api.nfz.gov.pl/app-umw-api/">api.nfz.gov.pl/app-umw-api</a> — umowy i plany szpitala.</li>
+    <li>Zestawienie świadczeń NFZ (rozliczenia grup JGP), plik w <code>data/</code> projektu.</li>
+    <li><a href="https://www.prawo.pl/zdrowie/zacma-rezonans-i-tomografia-bez-limitow-od-kwietnia-2019-r,380327.html">Prawo.pl: zaćma, rezonans i tomografia bez limitów od kwietnia 2019 r.</a></li>
+    <li><a href="https://www.rynekzdrowia.pl/Finanse-i-zarzadzanie/Szumowski-TK-rezonans-magnetyczny-operacje-zacmy-bez-limitu,192594,1.html">Rynek Zdrowia: TK, rezonans, operacje zaćmy bez limitu</a></li>
+    <li><a href="https://www.cowzdrowiu.pl/aktualnosci/post/nfz-wprowadza-bezlimitowe-finansowanie-swiadczen-dla-dzieci">Cowzdrowiu: NFZ wprowadza bezlimitowe finansowanie świadczeń dla dzieci</a></li>
+    <li><a href="https://politykazdrowotna.com/artykul/pediatria-w-szpitalach-sieciowych-traci-na-zmianie-finansowania-n827659">Polityka Zdrowotna: pediatria w szpitalach sieciowych a zmiana finansowania</a></li>
+    <li><a href="https://www.rynekzdrowia.pl/Finanse-i-zarzadzanie/Na-16-tys-zl-szkoda-dlugopisu-NFZ-wydal-komunikat-o-wyplacie-dla-szpitali,283247,1.html">Rynek Zdrowia: komunikat NFZ o wypłatach dla szpitali</a></li>
+  </ul>
+  <p class="note">Część opisu (cele ryczałtu, poziomy sieci, pakiet onkologiczny) to wiedza ogólna o systemie. Szczegóły przepisów — ustawa o świadczeniach opieki zdrowotnej finansowanych ze środków publicznych i zarządzenia Prezesa NFZ — warto sprawdzić przed publikacją.</p>
+</section>
+
+</main>
+</body>
+</html>

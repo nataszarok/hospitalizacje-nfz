@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kardiologia w Polsce: dojazd</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&display=swap">
+<style>
+/* Prototyp „adresy + siatka 500 m”: Poznań, powiat poznański i powiaty ościenne, kardiologia (4100).
+   Dane: region.json z compute.py (pack.py wstawia je niżej). Tokeny jak w mapa-oddzialow.html. */
+:root {
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-soft: #E9F6F2;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data: #2856A3; --color-data-faint: #E4EAF4; --color-signal: #C65D2E; --color-signal-soft: #FBEEE7;
+  --color-positive: #1D6B3A; --color-estimate-bg: #FFF4E0; --color-estimate-fg: #8A5300;
+  --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 40px 16px 80px; display: grid; gap: 44px; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 4vw, 42px); letter-spacing: -0.035em; color: var(--color-heading); }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; letter-spacing: -0.03em; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; max-width: 76ch; }
+code { font-size: .86em; background: var(--color-background-soft); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 4px; }
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-primary-hover); }
+.lead { font-size: 17px; color: var(--color-text-secondary); }
+.badge { justify-self: start; font-size: 12px; font-weight: 600; color: var(--color-estimate-fg); background: var(--color-estimate-bg); border-radius: var(--radius-pill); padding: 3px 12px; }
+section { display: grid; gap: 16px; }
+.head { display: grid; gap: 12px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.box { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 16px 18px; display: grid; gap: 8px; align-content: start; }
+.box p, .box li { font-size: 14px; color: var(--color-text-secondary); }
+.box ul, .box ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.note { font-size: 13px; color: var(--color-text-tertiary); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.kpi { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 10px 14px; display: grid; gap: 2px; }
+.kpi small { font-size: 12px; color: var(--color-text-tertiary); }
+.kpi b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi b s { color: var(--color-signal); font-weight: 500; font-size: 17px; text-decoration-thickness: 1px; margin-right: 6px; }
+.kpi span { font-size: 12px; color: var(--color-text-secondary); }
+.app { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 16px; }
+@media (max-width: 860px) { .app { grid-template-columns: minmax(0, 1fr); } }
+.side { display: grid; gap: 14px; align-content: start; }
+.field { display: grid; gap: 6px; }
+.lab { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button, .sites button, .linkbtn { font: inherit; font-size: 13px; border: 1px solid var(--color-border-strong); background: #fff; color: var(--color-text); border-radius: var(--radius-control); padding: 4px 10px; cursor: pointer; }
+.seg button.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.seg button:disabled { opacity: .45; cursor: default; }
+select { font: inherit; font-size: 13px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); padding: 4px 8px; background: #fff; color: var(--color-text); }
+.sites { display: grid; gap: 3px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.sites .city { font-size: 12px; font-weight: 600; color: var(--color-text-tertiary); margin-top: 6px; }
+.sites button { text-align: left; display: flex; gap: 8px; align-items: center; padding: 3px 8px; font-size: 12px; }
+.sites button i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.sites button.off { text-decoration: line-through; color: var(--color-text-tertiary); background: var(--color-signal-soft); border-color: var(--color-signal); }
+.sites button.zero { color: var(--color-text-tertiary); border-style: dashed; }
+.main { display: grid; gap: 14px; min-width: 0; }
+.mapwrap { position: relative; }
+canvas.map { width: 100%; height: auto; display: block; background: var(--color-background-soft); border-radius: var(--radius-card); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--color-text-secondary); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -2px; }
+.zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 4px; }
+.zoom button { font: inherit; font-size: 15px; width: 32px; height: 32px; border: 1px solid var(--color-border-strong); background: #fff; color: var(--color-text); border-radius: 8px; cursor: pointer; box-shadow: 0 2px 6px rgba(22,58,52,.08); }
+.zoom button.home { font-size: 12px; }
+canvas.map { cursor: grab; touch-action: none; } canvas.map.drag { cursor: grabbing; }
+.tip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--color-border-strong); border-radius: 8px; padding: 6px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 8px 24px rgba(22,58,52,.14); max-width: 280px; }
+.simbox { border: 1px solid var(--color-signal); background: var(--color-signal-soft); border-radius: var(--radius-card); padding: 12px 14px; display: grid; gap: 8px; }
+.simbox .kpi { background: #fff; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.t th { text-align: right; font-size: 12px; font-weight: 600; color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border); padding: 6px 8px; vertical-align: bottom; }
+table.t td { text-align: right; border-bottom: 1px solid var(--color-border-subtle); padding: 6px 8px; font-variant-numeric: tabular-nums; vertical-align: top; }
+table.t th:first-child, table.t td:first-child { text-align: left; }
+table.t td i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+table.t tr.off td { color: var(--color-text-tertiary); }
+table.t tr.core td:first-child { font-weight: 600; }
+table.t .up { color: var(--color-signal); } table.t .down { color: var(--color-positive); }
+.scroll { overflow-x: auto; }
+</style>
+<body>
+<div class="wrap">
+  <header class="head">
+    <span class="kicker">Mapa oddziałów · model krajowy „adresy + siatka + korki”</span>
+    <h1>Polska: dojazd do kardiologii</h1>
+    <p class="lead">Cały kraj: mieszkańcy w komórkach 500 m (miasta od 50 tys. i gminy wokół nich) albo 1 km (reszta), ludność ze spisu 2021 i budynków, skalowana do GUS 2025. Oddziały kardiologii pod adresami z RPWDL — także sieci z oddziałami w wielu województwach. Czasy bez korków i w szczycie.</p>
+    <span class="badge">Prototyp · kardiologia dla dorosłych (4100) · dane 2025</span>
+  </header>
+
+  <section>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Polska według powiatów</h2>
+      <div class="seg" id="k-metric"><button data-v="free">bez korków</button><button data-v="peak">szczyt</button><button data-v="old">model krajowy (dziś)</button><button data-v="diff">różnica</button></div></div>
+    <div class="kpis" id="k-kpis"></div>
+    <div class="two" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+      <div><svg id="k-map" role="img" aria-label="Mapa powiatów: średni czas do najbliższej kardiologii" style="width:100%;height:auto;background:var(--color-background-soft);border-radius:12px"></svg>
+        <div class="legend" id="k-legend"></div>
+        <p class="note">Kliknij powiat, aby otworzyć szczegóły województwa (komórki, przybliżanie, symulacja zamknięcia).</p></div>
+      <div class="scroll"><table class="t" id="k-woj"></table></div>
+    </div>
+  </section>
+
+  <div id="woj-app" style="display:grid;gap:44px">
+  <p class="note" id="woj-status">Wybierz województwo na mapie albo w tabeli.</p>
+
+  <section>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">Co zmieniają dokładne adresy</h2>
+      <div class="seg" id="c-region" aria-label="Region"></div></div>
+    <div class="kpis" id="kpis-cmp"></div>
+    <p class="note">Przekreślone: obecny model krajowy (skupiska 12 km, placówka = miasto siedziby podmiotu). Pogrubione: ten prototyp, bez korków. Region wybrany tu działa też na mapie i w tabelach niżej.</p>
+    <div class="scroll"><table class="t" id="tab-powiaty"></table></div>
+  </section>
+
+  <section>
+    <h2>Mapa</h2>
+    <div class="app">
+      <aside class="side">
+        <div class="field"><span class="lab">Widok</span><div class="seg" id="c-view"><button data-v="time">Czas do najbliższej</button><button data-v="catch">Kto jedzie dokąd</button><button data-v="diff">Różnica z modelem krajowym</button></div></div>
+        <div class="field"><span class="lab">Jednostka</span><div class="seg" id="c-level"><button data-v="cell">Komórki 500 m</button><button data-v="gm">Gminy</button><button data-v="pw">Powiaty</button></div></div>
+        <div class="field"><span class="lab">Miara</span><div class="seg" id="c-metric"><button data-v="min">Minuty</button><button data-v="km">Kilometry drogą</button></div></div>
+        <div class="field"><span class="lab">Kogo liczymy</span><div class="seg" id="c-who"><button data-v="all">Mieszkańcy</button><button data-v="pat">Pacjenci</button></div></div>
+        <div class="field"><span class="lab">Korki</span><div class="seg" id="c-traffic"><button data-v="free">bez korków</button><button data-v="peak">szczyt (szacunek)</button></div></div>
+        <div class="field"><span class="lab">Ludność w komórkach</span><div class="seg" id="c-pop"><button data-v="census">spis 2021 + budynki</button><button data-v="osm">same budynki OSM</button></div></div>
+        <div class="field"><span class="lab">Oddziały (kliknij, aby zamknąć)</span>
+          <div class="seg" style="margin-bottom:4px"><button type="button" class="linkbtn" id="c-zero"></button><button type="button" class="linkbtn" id="c-clear">Wyczyść</button></div>
+          <div class="sites" id="c-sites"></div></div>
+      </aside>
+      <div class="main">
+        <div class="mapwrap"><canvas class="map" id="map" role="img" aria-label="Mapa obszaru: czas dojazdu do najbliższej kardiologii"></canvas>
+          <div class="zoom"><button type="button" data-z="in" aria-label="Przybliż">+</button><button type="button" data-z="out" aria-label="Oddal">−</button><button type="button" class="home" data-z="home" aria-label="Cały region" title="Cały region">⤢</button></div>
+          <div class="tip" id="tip" hidden></div></div>
+        <p class="note" style="margin-top:-8px">Przybliżanie: kółko myszy, podwójne kliknięcie albo przyciski; przesuwanie: przeciągnij mapę.</p>
+        <div class="legend" id="legend"></div>
+        <div class="simbox" id="sim" hidden></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h3 id="h-hist" style="flex:1"></h3><select id="c-area" aria-label="Obszar histogramu"></select></div>
+        <svg id="hist" role="img" aria-label="Rozkład czasu dojazdu" style="width:100%;height:auto"></svg>
+        <p class="note" id="hist-note"></p>
+        <h3>Oddziały: kto ma je najbliżej</h3>
+        <div class="scroll"><table class="t" id="tab-sites"></table></div>
+        <p class="note">Hospitalizacje 2025: oddziały 4100 podmiotu w danym województwie (pliki NFZ), podzielone między adresy według łóżek. Oczekiwani pacjenci: mieszkańcy, dla których adres jest najbliższy × krajowy wskaźnik kardiologii dla płci i wieku gminy. Wskaźnik &gt; 1: ośrodek leczy więcej osób, niż wynika z jego najbliższego otoczenia (ośrodek referencyjny albo pacjenci z dalszych gmin).</p>
+        <h3>Gminy, w których model krajowy myli się najbardziej</h3>
+        <div class="scroll"><table class="t" id="tab-gminy"></table></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <section>
+    <h2>Jak to liczymy</h2>
+    <div class="two">
+      <div class="box"><h3>1. Oddziały pod adresami</h3><ol>
+        <li>RPWDL: każda czynna komórka z kodem 4100 w województwach wielkopolskim, kujawsko-pomorskim i sąsiednich. Miejsce = podmiot × adres; łóżka = suma komórek pod adresem.</li>
+        <li>Współrzędne: geokoder GUGiK (punkty adresowe PRG). Gdy PRG nie ma punktu (np. Konin, Szpitalna 45), zapas: Nominatim (OpenStreetMap). Wszystkie adresy mają współrzędne.</li>
+        <li>Do obliczeń trafiają adresy w promieniu ok. 100 km od obszaru (<span id="n-sites"></span>), bo mieszkańcy z krańców jadą także poza obszar.</li>
+        <li>Wolumen: hospitalizacje 2025 na oddziałach 4100 według OW NFZ i NIP. Podmiot z kilkoma adresami (np. USK: Długa i Przybyszewskiego; sieć American Heart of Poland) — podział według łóżek.</li>
+        <li>Adres bez hospitalizacji NFZ w 2025 (np. drugi podmiot pod tym samym adresem) jest domyślnie pominięty; przycisk nad listą go włącza.</li>
+      </ol></div>
+      <div class="box"><h3>2. Ludność w komórkach 500 m</h3><ol>
+        <li>Ludność gminy według płci i wieku: GUS BDL 2025 (jak w modelu krajowym).</li>
+        <li>Spis 2021: ludność w kwadratach 1 km (Eurostat GEOSTAT, bezpłatna). Kwadrat dzielimy na komórki 500 m według budynków z OpenStreetMap: powierzchnia × kondygnacje (opis w OSM albo typ: blok 4, dom 1,5), a gdy jest liczba mieszkań — mieszkania × 55 m².</li>
+        <li>Potem każdą gminę skalujemy do GUS BDL 2025 (spis jest z 2021). Komórki z mniej niż 3 osobami łączymy z resztą gminy.</li>
+        <li>Wariant „same budynki OSM” (bez spisu) zostaje do porównania — przełącznik w panelu mapy.</li>
+        <li>Pacjenci: ludność komórki × wskaźnik gminy (struktura płci i wieku gminy × krajowy wskaźnik hospitalizacji kardiologii w 8 grupach).</li>
+      </ol></div>
+      <div class="box"><h3>3. Dojazd</h3><ol>
+        <li>OSRM, ten sam graf co model krajowy: czas i długość najszybszej trasy ze środka budynków komórki (nie ze środka kwadratu, który trafia czasem w las) do każdego adresu (<span id="n-cells"></span>).</li>
+        <li>Plik trzyma dla komórki tylko <span id="n-k"></span> najbliższych adresów. Dwunasty adres jest zawsze dalej niż <span id="n-kth"></span> min, więc zamknięcie kilku oddziałów nie wychodzi poza listę.</li>
+        <li>Korki: drugi graf OSRM „szczyt” z wolniejszymi drogami (opis niżej, w odpowiedzi 3). Trasa w szczycie może być inna niż bez korków.</li>
+      </ol></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Adresy oddziałów: sieci i oddziały poza siedzibą</h2>
+    <div class="two">
+      <div class="box"><h3>Skąd adres oddziału</h3><ul>
+        <li>RPWDL ma adres każdej komórki organizacyjnej. Przykład: American Heart of Poland ma siedzibę w Ustroniu (śląskie), a 15 oddziałów kardiologii w 9 województwach (m.in. Łęczyca, Drawsko Pomorskie, Suwałki, Józefów). Każdy jest na mapie pod własnym adresem.</li>
+        <li>Wolumen NFZ jest według OW umowy i NIP: hospitalizacje podmiotu w województwie dzielimy między jego adresy w tym województwie według łóżek.</li>
+        <li>99,3% hospitalizacji kardiologii ma adres 4100 w tym samym województwie co umowa. <span id="k-fallback"></span></li>
+        <li>Kontrola: każdy z <span id="k-nsites"></span> adresów leży w powiecie zapisanym w RPWDL (geokoder GUGiK; zapas: Nominatim).</li>
+      </ul></div>
+      <div class="box"><h3>Ograniczenia</h3><ul>
+        <li><b>Szczyt to szacunek:</b> współczynniki prędkości według klasy drogi (główne w mieście × 0,55, osiedlowe × 0,8, ekspresowe × 0,85, reszta × 0,9), nie pomiar ruchu.</li>
+        <li><b>Opis dróg w OSM:</b> ulice opisane jako drogi gruntowe albo wewnętrzne wydłużają dojazd na skraju miast (np. Głuszyna w Poznaniu).</li>
+        <li><b>Najbliższy oddział ≠ oddział, do którego pacjent trafia.</b> Wskaźnik „hospitalizacje / oczekiwani pacjenci” w tabeli oddziałów pokazuje tę różnicę.</li>
+        <li><b>Symulacja w województwie:</b> zamknięcie liczy się dla komórek wybranego województwa; mieszkańcy sąsiednich województw nie są w tabeli.</li>
+        <li><b>Spis 2021</b>, ludność gmin 2025: nowe osiedla po 2021 mają ludność tylko z budynków.</li>
+      </ul></div>
+    </div>
+  </section>
+</div>
+<script src="mapa-kraj/index.js"></script>
+<script>
+/** Aplikacja województwa: ten sam kod co prototyp regionów; D = dane jednego województwa (mapa-kraj/woj-XX.js). */
+function startApp(D) {
+  const NB = Uint8Array.from(atob(D.near), (c) => c.charCodeAt(0)); const DV = new DataView(NB.buffer); const K = D.K;
+  const NC = D.cells.length, NS = D.sites.length;
+  // Granice miast na mapie: gminy miejskie ≥ 50 tys. i miasta rdzeni regionów prototypu
+  const CITY_GM = new Set(D.gminy.map((g, k) => ["3064011", "0461011", "3019011"].includes(g[0]) || (g[0].endsWith("1") && g[3] >= 50000) ? k : -1));
+  const SZ = (c) => c[5] || 1;  // rozmiar komórki w jednostkach mapy (1 = 500 m, 2 = 1 km)
+  const REG = Object.fromEntries(Object.entries(D.regions).map(([name, r]) => [name, new Set(r.powiaty)]));
+  const E = 7; // bajty wpisu: adres u8, min×10 u16, km×10 u16, min w szczycie×10 u16
+  const PAL = ["#2856A3", "#C65D2E", "#1D6B3A", "#8A5300", "#7B3FA0", "#087F75", "#B23A6E", "#5F87C9", "#6B7F2A", "#A0522D"];
+  /** Kolory adresów: zachłanne kolorowanie grafu sąsiedztwa obszarów (sąsiednie obszary mają różne kolory). */
+  let COLORS = D.sites.map((_, j) => PAL[j % PAL.length]);
+  const siteCol = (j) => COLORS[j];
+  function recolor(near) {
+    const adj = D.sites.map(() => new Set()); const size = D.sites.map(() => 0);
+    D.cells.forEach((c, i) => {
+      const a = near[i][0]; if (a < 0) return; size[a] += popOf(i);
+      const z = SZ(c); for (const key of [(c[0] + z) + "," + c[1], c[0] + "," + (c[1] + z), (c[0] + z) + "," + (c[1] + z)]) {
+        const n = cellAt.get(key); if (n === undefined) continue; const b = near[n][0];
+        if (b >= 0 && b !== a) { adj[a].add(b); adj[b].add(a); }
+      }
+    });
+    // Wśród kolorów wolnych od sąsiadów bierzemy najrzadziej użyty, żeby paleta się rozłożyła.
+    const col = new Array(D.sites.length).fill(null); const count = new Map(PAL.map((c) => [c, 0]));
+    [...D.sites.keys()].sort((x, y) => size[y] - size[x]).forEach((j) => {
+      const used = new Set([...adj[j]].map((k) => col[k]));
+      const free = PAL.filter((c) => !used.has(c)).sort((x, y) => count.get(x) - count.get(y));
+      col[j] = free[0] ?? PAL[j % PAL.length]; count.set(col[j], count.get(col[j]) + (size[j] > 0 ? 1 : 0));
+    });
+    COLORS = col;
+  }
+  const B_MIN = [[10, "#E4EAF4"], [20, "#B5C7E6"], [30, "#7E9FD6"], [45, "#4F78C0"], [60, "#2856A3"], [Infinity, "#1B3D78"]];
+  const B_KM = [[5, "#E4EAF4"], [15, "#B5C7E6"], [25, "#7E9FD6"], [35, "#4F78C0"], [50, "#2856A3"], [Infinity, "#1B3D78"]];
+  const B_DIFF = [[-15, "#1D6B3A", "krócej o > 15 min"], [-5, "#8FC1A0", "krócej o 5–15 min"], [5, "#EEF2F1", "± 5 min"], [15, "#F0B79A", "dłużej o 5–15 min"], [Infinity, "#C65D2E", "dłużej o > 15 min"]];
+  const state = { view: "time", level: "cell", metric: "min", who: "all", traffic: "free", pop: "census", region: "Poznań", closed: new Set(), showZero: false, area: "all" };
+  const popOf = (i) => state.pop === "census" ? D.cells[i][3] : D.cells[i][4];
+  /** Komórka w wybranym regionie (powiat regionu); „Wszystkie” = cały obszar. */
+  const inRegion = (i) => state.region === "all" || REG[state.region].has(D.gminy[D.cells[i][2]][2]);
+  const pInRegion = (k) => state.region === "all" || REG[state.region].has(k);
+  const zero = new Set(D.sites.map((s, j) => s.hosp ? -1 : j).filter((j) => j >= 0));
+  const int = (v) => Math.round(v).toLocaleString("pl-PL");
+  const num = (v, d = 1) => Number(v).toLocaleString("pl-PL", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const pct = (v) => `${num(v, 1)}%`;
+  const U = () => state.metric === "min" ? "min" : "km";
+  const bands = () => state.metric === "min" ? B_MIN : B_KM;
+  const bandOf = (v) => bands().findIndex(([l]) => v <= l);
+  const bandLabel = (i) => { const b = bands(); const lo = i ? b[i - 1][0] : 0; return b[i][0] === Infinity ? `> ${lo} ${U()}` : `${lo ? lo + "–" : "≤ "}${b[i][0]} ${U()}`; };
+  const title = (s) => s.toLowerCase().replace(/(^|[\s\-("„.])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()).replace(/\b(Im|W|Z|Nr|Sp|I|Ze|Na|Dla)\b\.?/g, (m) => m.toLowerCase());
+  const weight = (i) => state.who === "pat" ? popOf(i) * D.gminy[D.cells[i][2]][4] / 1000 : popOf(i);
+  const whoWord = () => state.who === "pat" ? "pacjentów rocznie (szacunek)" : "mieszkańców";
+  const isClosed = (j, closed) => closed.has(j) || (!state.showZero && zero.has(j));
+
+  /** Najbliższy otwarty adres komórki z listy K najbliższych (bez korków): [adres, min, km, min w szczycie]; brak → [-1, ∞, ∞, ∞]. */
+  function nearest(closed = state.closed) {
+    const out = new Array(NC);
+    for (let i = 0; i < NC; i++) {
+      out[i] = [-1, Infinity, Infinity, Infinity];
+      if (state.traffic === "peak") {
+        // W szczycie najbliższy może być inny adres: bierzemy najmniejszy czas w szczycie spośród otwartych z listy
+        for (let k = 0; k < K; k++) {
+          const o = (i * K + k) * E; const j = NB[o]; if (isClosed(j, closed)) continue;
+          const pk = DV.getUint16(o + 5, true) / 10;
+          if (pk < out[i][3]) out[i] = [j, DV.getUint16(o + 1, true) / 10, DV.getUint16(o + 3, true) / 10, pk];
+        }
+      } else for (let k = 0; k < K; k++) {
+        const o = (i * K + k) * E; const j = NB[o];
+        if (!isClosed(j, closed)) { out[i] = [j, DV.getUint16(o + 1, true) / 10, DV.getUint16(o + 3, true) / 10, DV.getUint16(o + 5, true) / 10]; break; }
+      }
+    }
+    return out;
+  }
+  const minOf = (n) => state.traffic === "peak" ? n[3] : n[1];
+  const val = (n) => state.metric === "min" ? minOf(n) : n[2];
+  /** Średnie ważone dla gmin i powiatów + oczekiwani pacjenci i ludność według adresów. */
+  function summarize(near) {
+    const g = D.gminy.map(() => ({ w: 0, s: 0, le15: 0, gt30: 0, max: 0 })); const p = D.powiaty.map(() => ({ w: 0, s: 0, le15: 0, gt30: 0, old: 0, max: 0 }));
+    const site = D.sites.map(() => ({ pop: 0, pat: 0, s: 0, reg: 0 }));  // reg: mieszkańcy z wybranego regionu
+    D.cells.forEach((c, i) => {
+      const n = near[i]; const v = val(n); const w = weight(i); const gm = D.gminy[c[2]];
+      // Oddziały: cały obszar (obszar oddziału może wychodzić poza wybrany region)
+      if (n[0] >= 0) { const pp = popOf(i); const s = site[n[0]]; s.pop += pp; s.pat += pp * gm[4] / 1000; s.s += v * pp; if (inRegion(i)) s.reg += pp; }
+      if (!inRegion(i)) return;
+      for (const a of [g[c[2]], p[gm[2]]]) { a.w += w; a.s += v * w; if (v <= 15) a.le15 += w; if (v > 30) a.gt30 += w; if (v > a.max) a.max = v; }
+      p[gm[2]].old += gm[5] * w;
+    });
+    return { g, p, site };
+  }
+
+  // Mapa (canvas): jednostka danych = 500 m
+  const cv = document.getElementById("map"); const ctx = cv.getContext("2d"); let SC = 6;
+  /** Widok mapy: prostokąt regionu (komórki jego powiatów) z marginesem; skala tak, by szerokość płótna ≈ 1400 px. */
+  const view = { x0: 0, y0: 0, w: D.W, h: D.H }; const home = { ...view };
+  /** Widok startowy regionu; płótno ma stałą szerokość 1400 px, przybliżenie zmienia tylko prostokąt widoku. */
+  function setView() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    D.cells.forEach((c, i) => { if (!inRegion(i)) return; x0 = Math.min(x0, c[0]); y0 = Math.min(y0, c[1]); x1 = Math.max(x1, c[0] + SZ(c)); y1 = Math.max(y1, c[1] + SZ(c)); });
+    Object.assign(home, { x0: x0 - 3, y0: y0 - 3, w: x1 - x0 + 6, h: y1 - y0 + 6 }); Object.assign(view, home);
+    cv.width = 1400; cv.height = Math.round(1400 * home.h / home.w); SC = cv.width / view.w;
+  }
+  /** Przybliżenie wokół punktu (jednostki mapy); k > 1 przybliża. Najmniej: widok regionu, najwięcej: ok. 25 km szerokości. */
+  function zoomAt(mx, my, k) {
+    const w = Math.max(50, Math.min(home.w, view.w / k)); const f = w / view.w;
+    view.x0 = mx - (mx - view.x0) * f; view.y0 = my - (my - view.y0) * f; view.w = w; view.h = w * cv.height / cv.width;
+    if (w >= home.w) Object.assign(view, home);
+    SC = cv.width / view.w; renderMap(cache.near, cache.sum);
+  }
+  const toMap = (e) => { const r = cv.getBoundingClientRect(); return [view.x0 + (e.clientX - r.left) / r.width * view.w, view.y0 + (e.clientY - r.top) / r.height * view.h]; };
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); const [mx, my] = toMap(e); zoomAt(mx, my, e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
+  cv.addEventListener("dblclick", (e) => { const [mx, my] = toMap(e); zoomAt(mx, my, 2); });
+  let drag = null;
+  cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, x0: view.x0, y0: view.y0 }; cv.setPointerCapture(e.pointerId); cv.classList.add("drag"); });
+  cv.addEventListener("pointerup", () => { drag = null; cv.classList.remove("drag"); });
+  cv.addEventListener("pointermove", (e) => {
+    if (!drag) return; const r = cv.getBoundingClientRect();
+    view.x0 = drag.x0 - (e.clientX - drag.x) / r.width * view.w; view.y0 = drag.y0 - (e.clientY - drag.y) / r.height * view.h;
+    renderMap(cache.near, cache.sum);
+  });
+  document.querySelector(".zoom").addEventListener("click", (e) => {
+    const z = e.target.closest("button")?.dataset.z; if (!z) return;
+    if (z === "home") { Object.assign(view, home); SC = cv.width / view.w; renderMap(cache.near, cache.sum); }
+    else zoomAt(view.x0 + view.w / 2, view.y0 + view.h / 2, z === "in" ? 1.6 : 1 / 1.6);
+  });
+  const gPaths = D.gminy.map((g) => new Path2D(g[6])); const pPaths = D.powiaty.map((p) => new Path2D(p[2]));
+  const cellAt = new Map();
+  D.cells.forEach((c, i) => { const z = SZ(c); for (let dx = 0; dx < z; dx++) for (let dy = 0; dy < z; dy++) cellAt.set((c[0] + dx) + "," + (c[1] + dy), i); });
+  function colorOf(v) { return v === Infinity ? "#999" : bands()[bandOf(v)][1]; }
+  function diffColor(d) { return B_DIFF.find(([l]) => d <= l)[1]; }
+  function renderMap(near, sum) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.setTransform(SC, 0, 0, SC, -view.x0 * SC, -view.y0 * SC);
+    if (state.level === "cell") {
+      D.cells.forEach((c, i) => {
+        const n = near[i];
+        if (state.view === "catch") { ctx.fillStyle = n[0] < 0 ? "#999" : siteCol(n[0]); ctx.globalAlpha = Math.min(1, 0.3 + popOf(i) / 1500 / SZ(c) ** 2); }
+        else if (state.view === "diff") { ctx.fillStyle = diffColor(minOf(n) - D.gminy[c[2]][5]); ctx.globalAlpha = 1; }
+        else { ctx.fillStyle = colorOf(val(n)); ctx.globalAlpha = 1; }
+        ctx.fillRect(c[0], c[1], SZ(c) + 1.5 / SC, SZ(c) + 1.5 / SC);
+      });
+      ctx.globalAlpha = 1;
+    } else {
+      const units = state.level === "gm" ? sum.g : sum.p; const paths = state.level === "gm" ? gPaths : pPaths;
+      // Jednostki spoza regionu nie mają sumy (summarize liczy tylko region), więc zostają puste
+      units.forEach((u, k) => {
+        if (!u.w) return; const mean = u.s / u.w;
+        if (state.view === "diff") { const old = state.level === "gm" ? D.gminy[k][5] : sum.p[k].old / sum.p[k].w; ctx.fillStyle = diffColor(mean - old); }
+        else if (state.view === "catch") { ctx.fillStyle = "#EEF2F1"; } else ctx.fillStyle = colorOf(mean);
+        ctx.fill(paths[k]);
+      });
+      if (state.view === "catch") D.cells.forEach((c, i) => { const n = near[i]; ctx.fillStyle = n[0] < 0 ? "#999" : siteCol(n[0]); ctx.globalAlpha = Math.min(1, 0.3 + popOf(i) / 1500 / SZ(c) ** 2); ctx.fillRect(c[0], c[1], SZ(c) + 1.5 / SC, SZ(c) + 1.5 / SC); });
+      ctx.globalAlpha = 1;
+    }
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#B9CEC9"; ctx.lineWidth = (state.level === "gm" ? 2 : 1) / SC;  // grubość w pikselach płótna, niezależnie od przybliżenia gPaths.forEach((p) => ctx.stroke(p));
+    ctx.strokeStyle = "#536C68"; ctx.lineWidth = 2.5 / SC; pPaths.forEach((p) => ctx.stroke(p));
+    ctx.strokeStyle = "#1C3534"; ctx.lineWidth = 4.5 / SC; CITY_GM.forEach((k) => { if (k >= 0) ctx.stroke(gPaths[k]); });
+    // Adresy: w obszarze kropka; poza obszarem kropka przy krawędzi ze strzałką i nazwą miasta
+    const seen = new Set();
+    D.sites.forEach((s, j) => {
+      const off = isClosed(j, state.closed); let [x, y] = s.xy; const X0 = view.x0, Y0 = view.y0, X1 = view.x0 + view.w, Y1 = view.y0 + view.h;
+      const out = x < X0 || y < Y0 || x > X1 || y > Y1;
+      // Poza mapą: tylko adresy, które są komuś najbliższe (albo zamknięte w symulacji)
+      if (out && !(sum.site[j].reg > 0 || state.closed.has(j))) return;
+      if (out) { if (seen.has(s.city)) return; seen.add(s.city); x = Math.max(X0 + 14 / SC, Math.min(X1 - 14 / SC, x)); y = Math.max(Y0 + 14 / SC, Math.min(Y1 - 14 / SC, y)); }
+      ctx.beginPath(); ctx.arc(x, y, (out ? 7 : 10) / SC, 0, 2 * Math.PI); ctx.fillStyle = off ? "#fff" : siteCol(j); ctx.fill();
+      ctx.lineWidth = 3 / SC; ctx.strokeStyle = off ? "#C65D2E" : "#fff"; ctx.stroke();
+      if (!out && SC > 25) { ctx.font = `${15 / SC}px Inter, sans-serif`; ctx.fillStyle = "#1C3534"; ctx.textAlign = "left"; ctx.fillText(s.address.split(",")[0], x + 13 / SC, y + 5 / SC); }
+      if (out) { const right = x > X0 + view.w / 2; ctx.font = `${18 / SC}px Inter, sans-serif`; ctx.fillStyle = "#536C68"; ctx.textAlign = right ? "right" : "left"; ctx.fillText(`${s.city} →`, x + (right ? -14 : 14) / SC, y + 6 / SC); }
+    });
+    const lg = document.getElementById("legend");
+    if (state.view === "catch") lg.innerHTML = `<span style="color:var(--color-text-tertiary)">Kolor = najbliższy otwarty adres (lista po lewej ma te same kolory); jaśniej = mniej mieszkańców w komórce. Kropki przy krawędzi: adresy poza mapą.</span>`;
+    else if (state.view === "diff") lg.innerHTML = B_DIFF.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("") + `<span style="flex-basis:100%;color:var(--color-text-tertiary)">Czas z adresów${state.traffic === "peak" ? " w szczycie" : ""} minus średni czas gminy w modelu krajowym (bez korków). Zielony: model krajowy zawyżał; pomarańczowy: zaniżał.</span>`;
+    else lg.innerHTML = bands().map(([, c], i) => `<span><i style="background:${c}"></i>${bandLabel(i)}</span>`).join("") + `<span style="flex-basis:100%;color:var(--color-text-tertiary)">${state.level === "cell" ? "Komórka 500 m" : state.level === "gm" ? "Gmina: średnia ważona" : "Powiat: średnia ważona"} ${state.who === "pat" ? "pacjentami" : "ludnością"}; ${state.metric === "min" ? "czas" : "km drogą"} do najbliższego otwartego adresu${state.metric === "min" && state.traffic === "peak" ? ", w szczycie (szacunek)" : ""}. Gruba linia: granica miasta; ciemne linie: powiaty; poza regionem bez koloru.</span>`;
+  }
+  const tip = document.getElementById("tip");
+  cv.addEventListener("mousemove", (e) => {
+    if (drag) { tip.hidden = true; return; }
+    const r = cv.getBoundingClientRect(); const x = view.x0 + (e.clientX - r.left) / r.width * view.w, y = view.y0 + (e.clientY - r.top) / r.height * view.h;
+    const i = cellAt.get(Math.floor(x) + "," + Math.floor(y));
+    let k = D.gminy.findIndex((_, q) => ctx.isPointInPath(gPaths[q], (x - view.x0) * SC, (y - view.y0) * SC));
+    if (i === undefined && k < 0) { tip.hidden = true; return; }
+    let html = "";
+    if (i !== undefined) {
+      const c = D.cells[i]; k = c[2];
+      const list = []; for (let q = 0; q < K && list.length < 3; q++) { const o = (i * K + q) * E; const j = NB[o]; if (!isClosed(j, state.closed)) list.push([j, DV.getUint16(o + 1, true) / 10, DV.getUint16(o + 3, true) / 10, DV.getUint16(o + 5, true) / 10]); }
+      html = `<b>${D.gminy[k][1]}</b> · komórka ok. ${int(popOf(i))} mieszk. (same budynki: ${int(c[4])})<br>` + list.map(([j, m, km, pk]) => `${D.sites[j].city}, ${D.sites[j].address.split(",")[0]}: ${num(m)} min (szczyt ${num(pk)}) · ${num(km)} km`).join("<br>");
+    } else html = `<b>${D.gminy[k][1]}</b>`;
+    const s = cache.sum.g[k]; const g = D.gminy[k];
+    html += `<br><span style="color:var(--color-text-tertiary)">Gmina: ${s.w ? `średnio ${num(s.s / s.w)} ${U()}; ` : ""}model krajowy ${num(g[5])} min; ${int(g[3])} mieszk.</span>`;
+    tip.innerHTML = html; tip.hidden = false;
+    const box = cv.parentElement.getBoundingClientRect();
+    tip.style.left = `${Math.min(e.clientX - box.left + 12, box.width - 290)}px`; tip.style.top = `${e.clientY - box.top + 12}px`;
+  });
+  cv.addEventListener("mouseleave", () => { tip.hidden = true; });
+
+  /** Histogram: przedziały co 2 (min albo km) do 90; kontur = przed zamknięciem. */
+  function inArea(c, i) { return inRegion(i) && (state.area === "all" || (state.area.startsWith("g") ? c[2] === Number(state.area.slice(1)) : String(D.gminy[c[2]][2]) === state.area)); }
+  function renderHist(near, before) {
+    const N = 45, BW = 2;
+    const hist = (nr) => { const h = new Array(N + 1).fill(0); let t = 0; D.cells.forEach((c, i) => { if (!inArea(c, i)) return; const v = val(nr[i]); const w = weight(i); h[Math.min(N, Math.max(0, Math.ceil(v / BW) - 1))] += w; t += w; }); return { h: h.map((v) => v / (t || 1) * 100), t }; };
+    const now = hist(near), prev = before ? hist(before) : null;
+    const W = 680, H = 190, L = 34, R = 10, T = 10, B = 28, bw = (W - L - R) / (N + 1);
+    const top = Math.max(5, Math.ceil(Math.max(...now.h, ...(prev?.h ?? [0])) / 5) * 5); const y = (v) => T + (H - T - B) * (1 - v / top);
+    let s = "";
+    for (const v of [0, top / 2, top]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D9E6E3"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="#6C827E">${num(v, 0)}%</text>`;
+    now.h.forEach((v, i) => {
+      const c = bands()[bandOf((i + 0.5) * BW)][1];
+      s += `<rect x="${L + i * bw + 0.5}" y="${y(v)}" width="${bw - 1}" height="${y(0) - y(v)}" fill="${c === "#E4EAF4" ? "#B5C7E6" : c}"><title>${i < N ? `${i * BW}–${(i + 1) * BW}` : `> ${N * BW}`} ${U()}: ${pct(v)}${prev ? ` (przed: ${pct(prev.h[i])})` : ""}</title></rect>`;
+      if (prev) s += `<rect x="${L + i * bw + 0.5}" y="${y(prev.h[i])}" width="${bw - 1}" height="${y(0) - y(prev.h[i])}" fill="none" stroke="#C65D2E" stroke-dasharray="3 2"/>`;
+    });
+    for (let i = 0; i <= N; i += 5) s += `<text x="${L + i * bw}" y="${H - B + 14}" text-anchor="middle" font-size="10" fill="#6C827E">${i * BW}</text>`;
+    s += `<text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="10" fill="#6C827E">${U()}</text>`;
+    const h = document.getElementById("hist"); h.setAttribute("viewBox", `0 0 ${W} ${H}`); h.innerHTML = s;
+    const area = document.getElementById("c-area"); const areaName = area.options[area.selectedIndex].text;
+    document.getElementById("h-hist").textContent = `Rozkład: ${state.metric === "min" ? "czas dojazdu" : "km drogą"} do najbliższej kardiologii`;
+    let cum = 0; const marks = (state.metric === "min" ? [10, 20, 30, 45] : [5, 15, 25, 35]).map((m) => { cum = 0; now.h.forEach((v, i) => { if ((i + 1) * BW <= m) cum += v; }); return `≤ ${m} ${U()}: ${pct(cum)}`; });
+    document.getElementById("hist-note").textContent = `${areaName}: ${int(now.t)} ${whoWord()}; przedziały co 2 ${U()}. Łącznie ${marks.join(" · ")}.${prev ? " Kontur: przed zamknięciem." : ""}`;
+  }
+
+  const cache = {};
+  function render() {
+    const near = nearest(); const sum = summarize(near); cache.sum = sum; cache.near = near; recolor(near);
+    const before = state.closed.size ? nearest(new Set()) : null; const sumB = before ? summarize(before) : null;
+    document.querySelectorAll("#c-view button").forEach((b) => { b.classList.toggle("on", b.dataset.v === state.view); b.disabled = b.dataset.v === "diff" && state.metric !== "min"; });
+    document.querySelectorAll("#c-level button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.level));
+    document.querySelectorAll("#c-metric button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.metric));
+    document.querySelectorAll("#c-who button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.who));
+    document.querySelectorAll("#c-traffic button").forEach((b) => { b.classList.toggle("on", b.dataset.v === state.traffic); b.disabled = state.metric !== "min" || (b.dataset.v === "peak" && !D.peak); });
+    document.querySelectorAll("#c-pop button").forEach((b) => { b.classList.toggle("on", b.dataset.v === state.pop); b.disabled = b.dataset.v === "census" && !D.calib; });
+    document.querySelectorAll("#c-region button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.region));
+    document.getElementById("c-zero").textContent = state.showZero ? "Ukryj adresy bez NFZ 2025" : `Pokaż adresy bez NFZ 2025 (${zero.size})`;
+    // Lista adresów według miast (Poznań pierwszy)
+    let html = "", city = "";
+    D.sites.forEach((s, j) => {
+      // Lista: adresy na mapie regionu albo najbliższe komuś w regionie (albo zamknięte)
+      const [x, y] = s.xy; const visible = x >= view.x0 && y >= view.y0 && x <= view.x0 + view.w && y <= view.y0 + view.h;
+      if (!visible && !(sum.site[j].reg > 0) && !state.closed.has(j)) return;
+      if (s.city !== city) { city = s.city; html += `<div class="city">${city}</div>`; }
+      const cls = zero.has(j) && !state.showZero ? "zero" : state.closed.has(j) ? "off" : "";
+      html += `<button type="button" data-j="${j}" class="${cls}" title="${title(s.owner)} · ${s.beds} łóżek · ${int(s.hosp)} hosp. 2025"><i style="background:${siteCol(j)}"></i>${s.address.split(",")[0]} · ${title(s.owner).slice(0, 26)}${s.hosp ? "" : " (bez NFZ)"}</button>`;
+    });
+    document.getElementById("c-sites").innerHTML = html;
+    renderMap(near, sum); renderHist(near, before);
+    // Porównanie z modelem krajowym (minuty bez korków, mieszkańcy) — liczone raz w init()
+    // Tabela powiatów
+    const coreP = new Set(D.powiaty.map((p, k) => D.core.includes(p[0]) ? k : -1));
+    const prow = D.powiaty.map((p, k) => ({ k, name: p[1], a: sum.p[k], b: sumB?.p[k] })).filter((r) => pInRegion(r.k) && r.a.w > 0).sort((x, y) => (coreP.has(y.k) - coreP.has(x.k)) || x.a.s / x.a.w - y.a.s / y.a.w);
+    document.getElementById("tab-powiaty").innerHTML = `<tr><th>Powiat</th><th>${state.who === "pat" ? "Pacjenci rocznie" : "Mieszkańcy"}</th><th>Model krajowy, min</th><th>Adresy, ${U()}</th><th>Różnica</th><th>≤ 15 ${U()}</th><th>&gt; 30 ${U()}</th><th>Najdalej, ${U()}</th>${sumB ? "<th>Po zamknięciu</th>" : ""}</tr>` +
+      prow.map(({ k, name, a, b }) => { const mean = a.s / a.w, old = a.old / a.w, d = mean - old;
+        return `<tr class="${coreP.has(k) ? "core" : ""}"><td>${D.core.includes(D.powiaty[k][0]) || ["Poznań", "Bydgoszcz", "Toruń"].includes(name) ? `m. ${name}` : `pow. ${name}`}</td><td>${int(a.w)}</td><td>${num(old)}</td><td>${num(mean)}</td><td class="${state.metric !== "min" ? "" : d > 2 ? "up" : d < -2 ? "down" : ""}">${state.metric === "min" ? (d > 0 ? "+" : "") + num(d) : "—"}</td><td>${pct(a.le15 / a.w * 100)}</td><td>${pct(a.gt30 / a.w * 100)}</td><td>${num(a.max, 0)}</td>${b ? `<td>${mean - b.s / b.w > 0.05 ? "+" : ""}${num(mean - b.s / b.w)} ${U()}</td>` : ""}</tr>`; }).join("");
+    // Tabela adresów: tylko te, które są komuś najbliższe albo zamknięte
+    const rows = D.sites.map((s, j) => ({ s, j, a: sum.site[j], b: sumB?.site[j] })).filter((r) => r.a.reg > 0 || state.closed.has(r.j) || (r.b && r.b.reg > 0)).sort((x, y) => y.a.pop - x.a.pop);
+    document.getElementById("tab-sites").innerHTML = `<tr><th>Adres oddziału</th><th>Łóżka</th><th>Hosp. 2025</th><th>Mieszkańcy najbliżej (cały obszar)</th><th>z regionu</th><th>na łóżko</th><th>Oczekiwani pacjenci rocznie</th><th>Hosp. / oczekiwani</th><th>Średnio ${U()}</th>${sumB ? "<th>Zmiana mieszkańców</th>" : ""}</tr>` +
+      rows.map(({ s, j, a, b }) => { const off = state.closed.has(j);
+        return `<tr class="${off ? "off" : ""}"><td><i style="background:${siteCol(j)}"></i>${s.address}<br><small style="color:var(--color-text-tertiary)">${title(s.owner).slice(0, 60)}</small></td><td>${s.beds}</td><td>${int(s.hosp)}</td><td>${int(a.pop)}</td><td>${int(a.reg)}</td><td>${a.pop ? int(a.pop / s.beds) : "—"}</td><td>${int(a.pat)}</td><td>${a.pat ? num(s.hosp / a.pat, 2) : "—"}</td><td>${a.pop ? num(a.s / a.pop) : "—"}</td>${b ? `<td>${off ? "zamknięty" : (a.pop - b.pop >= 0 ? "+" : "") + int(a.pop - b.pop)}</td>` : ""}</tr>`; }).join("");
+    // Gminy: największa różnica z modelem krajowym (minuty)
+    const grow = D.gminy.map((g, k) => ({ g, k, mean: sum.g[k].s / sum.g[k].w })).filter((r) => sum.g[r.k].w > 0);  // tylko region
+    grow.sort((x, y) => Math.abs(y.mean - y.g[5]) * Math.sqrt(y.g[3]) - Math.abs(x.mean - x.g[5]) * Math.sqrt(x.g[3]));
+    document.getElementById("tab-gminy").innerHTML = state.metric !== "min" ? `<tr><td>Porównanie tylko w minutach.</td></tr>` : `<tr><th>Gmina</th><th>Powiat</th><th>Mieszkańcy</th><th>Model krajowy, min</th><th>Adresy, min</th><th>Różnica</th></tr>` +
+      grow.slice(0, 12).map(({ g, k, mean }) => `<tr><td>${g[1]}</td><td>${D.powiaty[g[2]][1]}</td><td>${int(g[3])}</td><td>${num(g[5])}</td><td>${num(mean)}</td><td class="${mean - g[5] > 0 ? "up" : "down"}">${mean - g[5] > 0 ? "+" : ""}${num(mean - g[5])}</td></tr>`).join("");
+    // Symulacja
+    const sim = document.getElementById("sim"); sim.hidden = !before;
+    if (before) {
+      let farther = 0, extra = 0, new30 = 0, tot = 0;
+      D.cells.forEach((c, i) => { if (!inRegion(i)) return; const w = weight(i); const a = val(near[i]), b = val(before[i]); tot += w; if (a > b + 0.05) { farther += w; extra += (a - b) * w; } if (a > 30 && b <= 30) new30 += w; });
+      const recv = D.sites.map((s, j) => ({ s, j, d: sum.site[j].pop - sumB.site[j].pop })).filter((r) => r.d > 0).sort((x, y) => y.d - x.d).slice(0, 4);
+      sim.innerHTML = `<h3>Symulacja: zamknięte ${state.closed.size} ${state.closed.size === 1 ? "adres" : "adresy"}</h3><div class="kpis">` +
+        [[`${state.who === "pat" ? "Pacjenci" : "Mieszkańcy"} z dalszą drogą`, int(farther), `średnio +${num(farther ? extra / farther : 0)} ${U()}`],
+         [`Nowo > 30 ${U()}`, int(new30), whoWord()],
+         ["Najwięcej przejmie", recv[0] ? `+${int(recv[0].d)}` : "—", recv[0] ? `${recv[0].s.city}, ${recv[0].s.address.split(",")[0]} (mieszkańcy)` : ""]]
+          .map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join("") + `</div>` +
+        `<p class="note">Przejmą mieszkańców: ${recv.map((r) => `${r.s.city}, ${r.s.address.split(",")[0]} +${int(r.d)}`).join(" · ")}.</p>`;
+    }
+  }
+  /** Średnie powiatów dla stałych ustawień (bez zmiany stanu strony): minuty, mieszkańcy, cały obszar. */
+  function snapshot(over) {
+    const keep = { ...state, closed: state.closed }; Object.assign(state, { metric: "min", who: "all", traffic: "free", pop: "census", region: "all" }, over);
+    const sum = summarize(nearest(new Set())); Object.assign(state, keep); return sum;
+  }
+  const mean = (a) => a.s / a.w, old = (a) => a.old / a.w;
+  const pk = (kod) => D.powiaty.findIndex((p) => p[0] === kod);
+  /** Wybór regionu: przyciski, obszary histogramu, KPI porównania z modelem krajowym. */
+  function setRegion(name) {
+    state.region = name; state.area = "all"; setView();
+    const area = document.getElementById("c-area");
+    const cityOpts = [["3064011", "m. Poznań"], ["0461011", "m. Bydgoszcz"], ["3019011", "m. Piła"]].map(([t, n]) => [D.gminy.findIndex((g) => g[0] === t), n]).filter(([k]) => k >= 0 && pInRegion(D.gminy[k][2]));
+    area.innerHTML = `<option value="all">${name === "all" ? "Cały obszar" : `Region ${name}`}</option>` + cityOpts.map(([k, n]) => `<option value="g${k}">${n}</option>`).join("") +
+      D.powiaty.map((p, k) => pInRegion(k) ? `<option value="${k}">${["Poznań", "Bydgoszcz", "Toruń"].includes(p[1]) ? "m. " : "pow. "}${p[1]}</option>` : "").join("");
+    const sum = base; let all = { s: 0, w: 0, old: 0 }; sum.p.forEach((a, k) => { if (!pInRegion(k)) return; all.s += a.s; all.w += a.w; all.old += a.old; });
+    const PICK = {
+      "Poznań": [["3064", "m. Poznań", "każdy mieszkaniec miasta = 0 min w modelu krajowym"], ["3021", "pow. poznański", "gminy wokół Poznania"], ["3016", "pow. obornicki", "Kowanówko: oddział szpitala z siedzibą w Poznaniu"]],
+      "Bydgoszcz": [["0461", "m. Bydgoszcz", "5 adresów kardiologii w mieście"], ["0403", "pow. bydgoski", "gminy wokół Bydgoszczy (Osielsko: adres bez NFZ)"], ["0463", "m. Toruń", "2 adresy w mieście"]],
+      "Piła": [["3019", "pow. pilski", "jedna kardiologia: Piła"], ["3031", "pow. złotowski", "brak kardiologii w powiecie"], ["3002", "pow. czarnkowsko-trzcianecki", "brak kardiologii w powiecie"]],
+      "all": [["3064", "m. Poznań", "miasto = 0 min w modelu krajowym"], ["0461", "m. Bydgoszcz", "miasto = 0 min w modelu krajowym"], ["3019", "pow. pilski", ""]],
+    }[name] ?? (() => {
+      // Inne obszary (wersja krajowa): miasta ≥ 50 tys. i powiaty z największą różnicą między modelami
+      const rows = D.powiaty.map((p, k) => ({ kod: p[0], n: `${D.core.includes(p[0]) ? "m." : "pow."} ${p[1]}`, a: base.p[k] })).filter((r) => r.a.w > 0);
+      rows.sort((x, y) => Math.abs(mean(y.a) - old(y.a)) * Math.sqrt(y.a.w) - Math.abs(mean(x.a) - old(x.a)) * Math.sqrt(x.a.w));
+      return rows.slice(0, 4).map((r) => [r.kod, r.n, mean(r.a) < old(r.a) ? "model krajowy zawyżał" : "model krajowy zaniżał"]);
+    })();
+    document.getElementById("kpis-cmp").innerHTML = [[name === "all" ? "Cały obszar" : `Region ${name}`, mean(all), old(all), `${int(all.w)} mieszkańców`], ...PICK.map(([kod, n, why]) => [n, mean(sum.p[pk(kod)]), old(sum.p[pk(kod)]), why])]
+      .map(([a, n, o, c]) => `<div class="kpi"><small>${a}: średnio do najbliższej kardiologii</small><b><s>${num(o)}</s>${num(n)} min</b><span>${c}</span></div>`).join("");
+  }
+  let base;
+  function init() {
+    document.getElementById("c-region").innerHTML = [...Object.keys(D.regions), "all"].map((n) => `<button type="button" data-v="${n}">${n === "all" ? "Wszystkie" : n}</button>`).join("");
+    const setText = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+    setText("n-sites", `${NS} adresów, ${NS - zero.size} z hospitalizacjami NFZ w 2025`);
+    setText("n-cells", `${int(NC)} komórek × ${NS} adresów`);
+    setText("n-k", K); setText("n-kth", num(D.kthMin[0], 0));
+    if (D.noOsm) document.getElementById("c-pop").closest(".field").hidden = true;
+    if (!D.calib) state.pop = "osm"; if (!D.peak) state.traffic = "free";
+    base = snapshot({ pop: state.pop });
+    // Odpowiedź 1: spis vs same budynki — średni czas powiatu i ludność przesunięta między komórkami
+    const box = document.getElementById("ans-census");
+    if (!box) {} else if (D.calib && !D.noOsm) {
+      const osm = snapshot({ pop: "osm" }); let moved = 0, tot = 0;
+      D.cells.forEach((c) => { moved += Math.abs(c[3] - c[4]); tot += c[3]; });
+      const rows = D.powiaty.map((p, k) => ({ p, k, a: mean(base.p[k]), b: mean(osm.p[k]) })).sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b));
+      const big = rows.filter((r) => Math.abs(r.a - r.b) >= 1).length;
+      const gd = D.gminy.map((g, k) => base.g[k].w ? Math.abs(mean(base.g[k]) - mean(osm.g[k])) : 0); const gBig = gd.filter((d) => d >= 1).length; const gMax = Math.max(...gd);
+      box.innerHTML = `<p><b>Mało dla średnich, więcej dla mapy.</b> Spis przesuwa ${pct(moved / 2 / tot * 100)} mieszkańców między komórkami 500 m (sumy gmin się nie zmieniają). Średni czas powiatu zmienia się najwyżej o ${num(Math.abs(rows[0].a - rows[0].b))} min (o 1 min i więcej w ${big} z ${D.powiaty.length} powiatów); gminy: o 1 min i więcej w ${gBig} z ${D.gminy.length}, najwięcej ${num(gMax)} min. Spis poprawia głównie to, w której części gminy mieszkają ludzie — widać to na mapie komórek i w widoku „Kto jedzie dokąd”.</p>` +
+        `<table class="t"><tr><th>Powiat</th><th>Same budynki, min</th><th>Spis + budynki, min</th><th>Różnica</th></tr>` +
+        rows.slice(0, 6).map((r) => `<tr><td>${["Poznań", "Bydgoszcz", "Toruń"].includes(r.p[1]) ? "m. " : "pow. "}${r.p[1]}</td><td>${num(r.b)}</td><td>${num(r.a)}</td><td>${r.a - r.b > 0 ? "+" : ""}${num(r.a - r.b)}</td></tr>`).join("") + `</table>` +
+        `<p class="note">${D.calib.source}: w gminach obszaru ${int(D.calib.census_total)} osób w kwadratach z budynkami (2021). Ludność gminy 2025 / spis 2021: mediana ${num(D.calib.gm_ratio_p10_p50_p90[1], 3)}, 10–90% gmin: ${num(D.calib.gm_ratio_p10_p50_p90[0], 2)}–${num(D.calib.gm_ratio_p10_p50_p90[2], 2)}. Plik Eurostat ma 37,1 mln osób w kwadratach Polski (część kwadratów jest utajniona).</p>`;
+    } else box.innerHTML = "<p>Brak pliku spisu: strona liczy tylko z budynków.</p>";
+    // Odpowiedź 3: o ile szczyt wydłuża dojazd (średnie miast i całego obszaru)
+    if (D.peak && document.getElementById("ans-traffic")) {
+      const pkS = snapshot({ traffic: "peak" }); const city = (kod) => `${num(mean(base.p[pk(kod)]))} → ${num(mean(pkS.p[pk(kod)]))} min`;
+      let a0 = 0, a1 = 0, w = 0; base.p.forEach((a, k) => { a0 += a.s; a1 += pkS.p[k].s; w += a.w; });
+      document.getElementById("ans-traffic").innerHTML = `Wynik (średnio, bez korków → szczyt): m. Poznań ${city("3064")}, m. Bydgoszcz ${city("0461")}, pow. pilski ${city("3019")}, cały obszar ${num(a0 / w)} → ${num(a1 / w)} min. Przełącznik „Korki” w panelu mapy.`;
+    }
+    setRegion(Object.keys(D.regions)[0]); render();
+  }
+  const on = (id, fn) => document.getElementById(id).addEventListener("click", (e) => { const b = e.target.closest("button"); const v = b?.dataset.v; if (v !== undefined && !b.disabled) { fn(v); render(); } });
+  on("c-view", (v) => { state.view = v; }); on("c-level", (v) => { state.level = v; }); on("c-who", (v) => { state.who = v; });
+  on("c-metric", (v) => { state.metric = v; if (v !== "min" && state.view === "diff") state.view = "time"; }); on("c-traffic", (v) => { state.traffic = v; });
+  on("c-pop", (v) => { state.pop = v; }); on("c-region", (v) => { setRegion(v); });
+  document.getElementById("c-sites").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const j = Number(b.dataset.j); if (zero.has(j) && !state.showZero) return; state.closed.has(j) ? state.closed.delete(j) : state.closed.add(j); render(); });
+  document.getElementById("c-zero").addEventListener("click", () => { state.showZero = !state.showZero; render(); });
+  document.getElementById("c-clear").addEventListener("click", () => { state.closed.clear(); render(); });
+  document.getElementById("c-area").addEventListener("change", (e) => { state.area = e.target.value; render(); });
+  init();
+}
+
+/** Przegląd kraju (mapa-kraj/index.js) i ładowanie województwa na żądanie. */
+(() => {
+  const KR = window.KRAJ; if (!KR) { document.getElementById("woj-status").textContent = "Brak danych mapa-kraj/index.js."; return; }
+  const int = (v) => Math.round(v).toLocaleString("pl-PL");
+  const num = (v, d = 1) => Number(v).toLocaleString("pl-PL", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const B = [[10, "#E4EAF4"], [20, "#B5C7E6"], [30, "#7E9FD6"], [45, "#4F78C0"], [60, "#2856A3"], [Infinity, "#1B3D78"]];
+  const BD = [[-10, "#1D6B3A", "krócej o > 10 min"], [-3, "#8FC1A0", "krócej o 3–10 min"], [3, "#EEF2F1", "± 3 min"], [10, "#F0B79A", "dłużej o 3–10 min"], [Infinity, "#C65D2E", "dłużej o > 10 min"]];
+  const st = { metric: "free" };
+  const P = KR.powiaty.filter((p) => p[3] > 0);  // [kod, nazwa, ścieżka, ludność, bez korków, szczyt, model krajowy, >30 bez korków %, >30 szczyt %]
+  const W = (f) => { let s = 0, w = 0; P.forEach((p) => { s += f(p) * p[3]; w += p[3]; }); return s / w; };
+  const val = (p) => st.metric === "free" ? p[4] : st.metric === "peak" ? p[5] : st.metric === "old" ? p[6] : p[4] - p[6];
+  const col = (v) => st.metric === "diff" ? BD.find(([l]) => v <= l)[1] : B.find(([l]) => v <= l)[1];
+  const pristine = document.getElementById("woj-app").cloneNode(true);
+  [...document.getElementById("woj-app").children].forEach((c) => { if (c.id !== "woj-status") c.hidden = true; });
+  function draw() {
+    document.querySelectorAll("#k-metric button").forEach((b) => b.classList.toggle("on", b.dataset.v === st.metric));
+    const svg = document.getElementById("k-map"); svg.setAttribute("viewBox", `0 0 ${KR.W} ${KR.H}`);
+    svg.innerHTML = KR.powiaty.map((p) => `<path d="${p[2]}" fill="${p[3] ? col(val(p)) : "#ddd"}" stroke="#fff" stroke-width="0.6" data-woj="${p[0].slice(0, 2)}" style="cursor:pointer"><title>${p[0].slice(2, 3) === "6" ? "m." : "pow."} ${p[1]}: bez korków ${num(p[4])} min, szczyt ${num(p[5])} min, model krajowy ${num(p[6])} min; > 30 min: ${num(p[7])}% (szczyt ${num(p[8])}%)</title></path>`).join("") +
+      KR.sites.map(([x, y, nfz]) => `<circle cx="${x}" cy="${y}" r="${nfz ? 2.2 : 1.6}" fill="${nfz ? "#C65D2E" : "#fff"}" stroke="#C65D2E" stroke-width="0.6" pointer-events="none"/>`).join("");
+    document.getElementById("k-legend").innerHTML = (st.metric === "diff" ? BD.map(([, c, l]) => `<span><i style="background:${c}"></i>${l}</span>`) : B.map(([l, c], i) => `<span><i style="background:${c}"></i>${l === Infinity ? "> 60" : `${i ? B[i - 1][0] + "–" : "≤ "}${l}`} min</span>`)).join("") +
+      `<span><i style="background:#C65D2E;border-radius:50%"></i>adres kardiologii</span><span style="flex-basis:100%;color:var(--color-text-tertiary)">${st.metric === "diff" ? "Średni czas powiatu z adresów (bez korków) minus obecny model krajowy." : "Średni czas mieszkańca powiatu do najbliższej kardiologii."}</span>`;
+  }
+  // KPI kraju
+  document.getElementById("k-kpis").innerHTML = [["Średnio, bez korków", `${num(W((p) => p[4]))} min`, `model krajowy dziś: ${num(W((p) => p[6]))} min`],
+    ["Średnio, szczyt", `${num(W((p) => p[5]))} min`, "szacunek korków"], ["> 30 min, bez korków", `${num(W((p) => p[7]))}%`, "mieszkańców"], ["> 30 min, szczyt", `${num(W((p) => p[8]))}%`, "mieszkańców"],
+    ["Adresy kardiologii", int(KR.stats.sites), `${KR.stats.sitesNfz} z hospitalizacjami NFZ 2025`]].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}</b><span>${c}</span></div>`).join("");
+  const fb = document.getElementById("k-fallback"); if (fb) fb.textContent = `${KR.stats.fallback} podmiotów leczy kardiologię bez komórki 4100 w RPWDL — dla nich adres szpitala z największą liczbą łóżek w województwie.`;
+  const ns = document.getElementById("k-nsites"); if (ns) ns.textContent = KR.stats.sites;
+  // Tabela województw
+  const wo = Object.entries(KR.woj).map(([k, n]) => { const ps = P.filter((p) => p[0].startsWith(k)); let w = 0, a = [0, 0, 0, 0, 0]; ps.forEach((p) => { w += p[3]; [4, 5, 6, 7, 8].forEach((q, i) => { a[i] += p[q] * p[3]; }); }); return { k, n, w, a: a.map((v) => v / w) }; });
+  document.getElementById("k-woj").innerHTML = `<tr><th>Województwo</th><th>Mieszkańcy</th><th>Model krajowy</th><th>Bez korków</th><th>Szczyt</th><th>&gt; 30 min (szczyt)</th><th></th></tr>` +
+    wo.map((r) => `<tr><td>${r.n}</td><td>${int(r.w)}</td><td>${num(r.a[2])}</td><td>${num(r.a[0])}</td><td>${num(r.a[1])}</td><td>${num(r.a[3])}% (${num(r.a[4])}%)</td><td><button type="button" class="linkbtn" data-woj="${r.k}">Otwórz</button></td></tr>`).join("");
+  function load(code) {
+    const status = document.getElementById("woj-status"); status.textContent = `Wczytywanie: ${KR.woj[code]}…`;
+    const start = () => {
+      const fresh = pristine.cloneNode(true); document.getElementById("woj-app").replaceWith(fresh);
+      fresh.querySelector("#woj-status").textContent = `Województwo ${KR.woj[code]}: komórki 500 m / 1 km, adresy kardiologii (także z sąsiednich województw).`;
+      startApp(window.WOJ[code]); fresh.scrollIntoView({ behavior: "smooth" });
+    };
+    if (window.WOJ?.[code]) return start();
+    const sc = document.createElement("script"); sc.src = `mapa-kraj/woj-${code}.js`; sc.onload = start;
+    sc.onerror = () => { status.textContent = `Brak pliku mapa-kraj/woj-${code}.js.`; }; document.body.appendChild(sc);
+  }
+  document.getElementById("k-metric").addEventListener("click", (e) => { const v = e.target.closest("button")?.dataset.v; if (v) { st.metric = v; draw(); } });
+  document.getElementById("k-map").addEventListener("click", (e) => { const w = e.target.closest("path")?.dataset.woj; if (w) load(w); });
+  document.getElementById("k-woj").addEventListener("click", (e) => { const w = e.target.closest("button")?.dataset.woj; if (w) load(w); });
+  draw();
+  window.loadWoj = load;  // do testów
+})();
+</script>
+</body>
+</html>
