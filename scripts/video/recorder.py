@@ -26,11 +26,38 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-# Okno przeglądarki w px CSS i gęstość pikseli. Klatki mają VIEW × DSF, więc powiększenie do ok. 1,5× nie traci ostrości.
-VIEW_W, VIEW_H, DSF = 1600, 900, 1.5
-OUT_W, OUT_H, FPS = 1920, 1080, 30
-# Scena: obraz strony w ramce na jasnym tle, pod nim pas na napisy.
-STAGE_X, STAGE_Y, STAGE_W, STAGE_H = 128, 20, 1664, 936
+FPS = 30
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Układ filmu. Okno przeglądarki (px CSS) × gęstość = klatka; obraz strony w ramce (`stage`), pod nim pas napisów."""
+    name: str
+    view_w: int
+    view_h: int
+    dsf: float
+    out_w: int
+    out_h: int
+    stage: tuple[int, int, int, int]  # x, y, szerokość, wysokość obrazu strony w filmie
+    caption_y: int  # środek pasa napisów
+    caption_font: int
+    caption_max_w: int
+    touch: bool  # kursor jako dotyk palca (telefon) zamiast strzałki
+
+
+# Poziomy (YouTube, prezentacja): okno 1600×900, klatki 2400×1350.
+DESKTOP = Layout("desktop", 1600, 900, 1.5, 1920, 1080, (128, 20, 1664, 936), 1018, 32, 1560, False)
+# Pionowy (telefon: Reels, Shorts, TikTok): mobilny układ strony 400×640, klatki 1200×1920.
+PHONE = Layout("phone", 400, 640, 3.0, 1080, 1920, (40, 48, 1000, 1600), 1784, 46, 980, True)
+L = DESKTOP
+
+
+def use(layout: Layout) -> None:
+    """Wybierz układ przed nagraniem (moduł trzyma jeden bieżący układ)."""
+    global L
+    L = layout
+
+
 STAGE_BG = "#EDF4F1"  # --color-background-muted
 AUDIO_RATE = 24000
 
@@ -74,11 +101,12 @@ def ease(p: float) -> float:
     return 4 * p * p * p if p < 0.5 else 1 - (-2 * p + 2) ** 3 / 2
 
 
-# Nakładka kursora: strzałka i fala przy kliknięciu. Pozycja w sessionStorage, żeby kursor nie skakał po przejściu na inną stronę.
+# Nakładka kursora: strzałka (komputer) albo kółko palca (telefon, `__TOUCH__` = true) i fala przy kliknięciu. Pozycja w sessionStorage, żeby kursor nie skakał po przejściu na inną stronę.
 CURSOR_JS = r"""
 (() => {
   if (window.__fdCursor) return;
   window.__fdCursor = true;
+  const touch = __TOUCH__;
   const install = () => {
     const style = document.createElement('style');
     style.textContent = `
@@ -90,9 +118,12 @@ CURSOR_JS = r"""
     document.documentElement.appendChild(style);
     const cursor = document.createElement('div');
     cursor.id = 'fd-cursor';
-    cursor.innerHTML = '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M5 3 L5 22 L10 17.5 L13.6 25.2 L17 23.7 L13.5 16.2 L20.5 16.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    if (touch) {
+      // Palec widać tylko przy dotyku i wskazaniu (Recorder.move / lift ustawia przezroczystość).
+      cursor.style.cssText = 'width:30px;height:30px;border-radius:50%;background:rgba(28,53,52,.30);border:2px solid rgba(255,255,255,.9);filter:drop-shadow(0 1px 3px rgba(0,0,0,.35));opacity:0;transition:opacity .16s';
+    } else cursor.innerHTML = '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M5 3 L5 22 L10 17.5 L13.6 25.2 L17 23.7 L13.5 16.2 L20.5 16.2 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
     document.documentElement.appendChild(cursor);
-    const place = (x, y) => { cursor.style.transform = `translate(${x - 5}px, ${y - 3}px)`; sessionStorage.setItem('fd-cursor', `${x},${y}`); };
+    const place = (x, y) => { cursor.style.transform = touch ? `translate(${x - 17}px, ${y - 17}px)` : `translate(${x - 5}px, ${y - 3}px)`; sessionStorage.setItem('fd-cursor', `${x},${y}`); };
     const saved = (sessionStorage.getItem('fd-cursor') || '').split(',').map(Number);
     if (saved.length === 2 && saved.every(Number.isFinite)) place(saved[0], saved[1]);
     window.addEventListener('mousemove', (e) => place(e.clientX, e.clientY), true);
@@ -105,6 +136,11 @@ CURSOR_JS = r"""
   if (document.documentElement) install(); else document.addEventListener('DOMContentLoaded', install);
 })();
 """
+
+def cursor_js() -> str:
+    """Skrypt nakładki kursora dla bieżącego układu."""
+    return CURSOR_JS.replace("__TOUCH__", "true" if L.touch else "false")
+
 
 # Płynne przewinięcie okna albo przewijanego kontenera (requestAnimationFrame, cubic in-out).
 SCROLL_JS = r"""
@@ -204,10 +240,11 @@ class Recorder:
     zooms: list[Zoom] = field(default_factory=list)
     captions: list[Caption] = field(default_factory=list)
     speech: list[tuple[float, Line]] = field(default_factory=list)
-    mx: float = VIEW_W * 0.55
-    my: float = VIEW_H * 0.62
+    mx: float = -1.0
+    my: float = -1.0
     _cdp: object = None
     _speech_end: float = 0.0
+    _down: bool = False  # telefon: palec na ekranie
     t_start: float = 0.0
     t_end: float = 0.0
 
@@ -231,8 +268,10 @@ class Recorder:
 
         self._cdp.on("Page.screencastFrame", lambda params: asyncio.ensure_future(on_frame(params)))
         await self._cdp.send("Page.startScreencast", {
-            "format": "jpeg", "quality": 92, "maxWidth": int(VIEW_W * DSF), "maxHeight": int(VIEW_H * DSF), "everyNthFrame": 1,
+            "format": "jpeg", "quality": 92, "maxWidth": int(L.view_w * L.dsf), "maxHeight": int(L.view_h * L.dsf), "everyNthFrame": 1,
         })
+        if self.mx < 0:
+            self.mx, self.my = L.view_w * 0.55, L.view_h * 0.62
         await self.page.mouse.move(self.mx, self.my)
         self.t_start = time.time()
 
@@ -277,7 +316,7 @@ class Recorder:
             box = (box["x"], box["y"], box["width"], box["height"])
         x, y, w, h = box
         x, y, w, h = x - pad, y - pad, w + 2 * pad, h + 2 * pad
-        aspect = VIEW_W / VIEW_H
+        aspect = L.view_w / L.view_h
         if w / h < aspect:
             cx = x + w / 2
             w = h * aspect
@@ -286,14 +325,14 @@ class Recorder:
             cy = y + h / 2
             h = w / aspect
             y = cy - h / 2
-        min_w = VIEW_W / max_scale
+        min_w = L.view_w / max_scale
         if w < min_w:
             cx, cy = x + w / 2, y + h / 2
             w, h = min_w, min_w / aspect
             x, y = cx - w / 2, cy - h / 2
-        w, h = min(w, VIEW_W), min(h, VIEW_H)
-        x = min(max(0, x), VIEW_W - w)
-        y = min(max(0, y), VIEW_H - h)
+        w, h = min(w, L.view_w), min(h, L.view_h)
+        x = min(max(0, x), L.view_w - w)
+        y = min(max(0, y), L.view_h - h)
         now = time.time()
         self.zooms.append(Zoom(now, now + dur, (x, y, w, h)))
         if wait:
@@ -309,10 +348,34 @@ class Recorder:
             await asyncio.sleep(dur)
 
     # --- mysz, przewijanie, klawiatura -------------------------------------------
+    async def _finger(self, visible: bool) -> None:
+        await self.page.evaluate("(v) => { const c = document.getElementById('fd-cursor'); if (c) c.style.opacity = v ? '1' : '0'; }", visible)
+
+    async def lift(self) -> None:
+        """Telefon: palec znika z ekranu, a mysz czeka w nagłówku strony (nie dotyka wykresów przy przewijaniu)."""
+        if not L.touch or not self._down:
+            return
+        await self._finger(False)
+        await asyncio.sleep(0.18)
+        self.mx, self.my = L.view_w * 0.55, 22.0
+        await self.page.mouse.move(self.mx, self.my)
+        self._down = False
+
     async def move(self, x: float, y: float, dur: float | None = None) -> None:
-        """Ruch myszy po łuku z wygładzeniem; czas zależy od odległości."""
+        """Ruch myszy po łuku z wygładzeniem; czas zależy od odległości.
+
+        Telefon: daleki ruch to nowe dotknięcie (palec pojawia się w celu), bliski — przesunięcie palca.
+        """
         sx, sy = self.mx, self.my
         dist = math.hypot(x - sx, y - sy)
+        if L.touch and (not self._down or dist > 160):
+            await self._finger(False)
+            await self.page.mouse.move(x, y)
+            self.mx, self.my = x, y
+            await self._finger(True)
+            self._down = True
+            await asyncio.sleep(min(0.5, dur or 0.35))
+            return
         if dist < 1:
             return
         dur = dur if dur is not None else min(1.1, 0.35 + dist / 1400)
@@ -342,6 +405,9 @@ class Recorder:
         await self.page.mouse.down()
         await asyncio.sleep(0.09)
         await self.page.mouse.up()
+        if L.touch:
+            await asyncio.sleep(0.3)
+            await self.lift()
 
     async def type(self, text: str, delay: float = 0.13) -> None:
         for ch in text:
@@ -349,6 +415,7 @@ class Recorder:
             await asyncio.sleep(delay)
 
     async def scroll_to(self, y: float, dur: float = 1.2, target: str | None = None) -> float:
+        await self.lift()
         return await self.page.evaluate(SCROLL_JS, {"target": target, "y": y, "dur": dur * 1000})
 
     async def scroll_by(self, dy: float, dur: float = 1.2) -> float:
@@ -366,7 +433,7 @@ class Recorder:
 
 
 def _rect_at(zooms: list[Zoom], t: float) -> tuple[float, float, float, float]:
-    full = (0.0, 0.0, float(VIEW_W), float(VIEW_H))
+    full = (0.0, 0.0, float(L.view_w), float(L.view_h))
     rect = full
     for z in zooms:
         if t < z.t0:
@@ -375,11 +442,11 @@ def _rect_at(zooms: list[Zoom], t: float) -> tuple[float, float, float, float]:
         p = 1.0 if z.t1 <= z.t0 else ease((t - z.t0) / (z.t1 - z.t0))
         # Szerokość w skali logarytmicznej (równe tempo powiększania), środek liniowo.
         w = math.exp(math.log(rect[2]) + (math.log(target[2]) - math.log(rect[2])) * p)
-        h = w * VIEW_H / VIEW_W
+        h = w * L.view_h / L.view_w
         cx = rect[0] + rect[2] / 2 + (target[0] + target[2] / 2 - rect[0] - rect[2] / 2) * p
         cy = rect[1] + rect[3] / 2 + (target[1] + target[3] / 2 - rect[1] - rect[3] / 2) * p
-        x = min(max(0.0, cx - w / 2), VIEW_W - w)
-        y = min(max(0.0, cy - h / 2), VIEW_H - h)
+        x = min(max(0.0, cx - w / 2), L.view_w - w)
+        y = min(max(0.0, cy - h / 2), L.view_h - h)
         rect = (x, y, w, h)
     return rect
 
@@ -437,7 +504,7 @@ def compose(rec: Recorder, out: Path, intro: Image.Image, outro: Image.Image, ca
         f.writeframes((np.clip(audio / peak * 0.89, -1, 1) * 32767).astype("<i2").tobytes())
 
     proc = subprocess.Popen([
-        ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{OUT_W}x{OUT_H}", "-r", str(FPS), "-i", "-",
+        ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L.out_w}x{L.out_h}", "-r", str(FPS), "-i", "-",
         "-i", str(wav), "-i", str(srt), "-map", "0:v", "-map", "1:a", "-map", "2:s",
         "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
         # Głośność jak w serwisach wideo: −16 LUFS.
@@ -449,13 +516,13 @@ def compose(rec: Recorder, out: Path, intro: Image.Image, outro: Image.Image, ca
     cache: dict[int, Image.Image] = {}
 
     # Tło sceny: jasne pole, cień i zaokrąglone rogi obrazu strony.
-    stage = Image.new("RGB", (OUT_W, OUT_H), STAGE_BG)
-    shadow = Image.new("L", (OUT_W, OUT_H), 0)
-    ImageDraw.Draw(shadow).rounded_rectangle((STAGE_X, STAGE_Y + 6, STAGE_X + STAGE_W, STAGE_Y + STAGE_H + 6), 16, fill=70)
-    stage.paste(Image.new("RGB", (OUT_W, OUT_H), "#1C3534"), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
-    mask = Image.new("L", (STAGE_W, STAGE_H), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, STAGE_W - 1, STAGE_H - 1), 14, fill=255)
-    blank = Image.new("RGB", (OUT_W, OUT_H), "white")
+    stage = Image.new("RGB", (L.out_w, L.out_h), STAGE_BG)
+    shadow = Image.new("L", (L.out_w, L.out_h), 0)
+    ImageDraw.Draw(shadow).rounded_rectangle((L.stage[0], L.stage[1] + 6, L.stage[0] + L.stage[2], L.stage[1] + L.stage[3] + 6), 16, fill=70)
+    stage.paste(Image.new("RGB", (L.out_w, L.out_h), "#1C3534"), (0, 0), shadow.filter(ImageFilter.GaussianBlur(14)))
+    mask = Image.new("L", (L.stage[2], L.stage[3]), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, L.stage[2] - 1, L.stage[3] - 1), 14, fill=255)
+    blank = Image.new("RGB", (L.out_w, L.out_h), "white")
 
     def frame_at(t: float) -> Image.Image:
         # Ostatnia klatka przed czasem t (screencast wysyła klatki tylko po zmianie obrazu).
@@ -486,10 +553,10 @@ def compose(rec: Recorder, out: Path, intro: Image.Image, outro: Image.Image, ca
         t = rec.t_start + t_rel
         src = frame_at(t)
         x, y, w, h = _rect_at(rec.zooms, t)
-        k = src.width / VIEW_W
-        page = src.resize((STAGE_W, STAGE_H), Image.Resampling.BICUBIC, box=(x * k, y * k, (x + w) * k, (y + h) * k))
+        k = src.width / L.view_w
+        page = src.resize((L.stage[2], L.stage[3]), Image.Resampling.BICUBIC, box=(x * k, y * k, (x + w) * k, (y + h) * k))
         img = stage.copy()
-        img.paste(page, (STAGE_X, STAGE_Y), mask)
+        img.paste(page, (L.stage[0], L.stage[1]), mask)
         return img
 
     def dip(a: Image.Image, b: Image.Image, p: float) -> Image.Image:
