@@ -232,6 +232,38 @@
   margin: 0 0 4px;
 }
 
+/* Kompleks: budynki pod różnymi adresami na jednym terenie. Ramka przerywana na tle kafla (teren), w środku zwykłe ramki
+   budynków; odstęp wewnętrzny = `PLAN.complexPad` (hospitalStructure.ts) — od niego zależy szerokość rzutu w kompleksie. */
+.complex {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-background-soft);
+}
+
+.complexHead {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.complexHead .beds {
+  color: var(--color-text-tertiary);
+  font-weight: var(--fw-regular);
+}
+
+.complexHead small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+}
+
 /* Budynki bez łóżek: małe ramki w jednym wierszu, razem na całą szerokość. */
 .placeRow {
   display: flex;

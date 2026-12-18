@@ -22,6 +22,8 @@ export interface HospitalStructureFile {
     other: StructureOther[];
     /** Budynek (indeks adresu) → placówki (najwyżej 2, od najczęstszej), także budynków bez łóżek. */
     sites: Record<string, number[]>;
+    /** Kompleksy (`scripts/rpwdl_kompleksy.csv`): nazwa i indeksy adresów; tylko szpitale z listy. */
+    complexes?: [name: string, addresses: number[]][];
   }>;
 }
 
@@ -66,6 +68,8 @@ export interface HospitalStructure {
   other: StructureOther[];
   /** Budynek (indeks adresu) → placówki (indeksy `sites`). */
   buildingSites: Record<string, number[]>;
+  /** Kompleksy: budynki pod różnymi adresami na jednym terenie (np. wejścia od innych ulic). */
+  complexes: StructureComplex[];
   /** Kod → sposób zapłaty w latach karty (`null` = brak umów w roku). */
   pay: Record<string, (ContractPay | null)[]>;
   /** Poradnie AOS z profilu RPWDL (dziedziny, lokalizacje). */
@@ -73,6 +77,9 @@ export interface HospitalStructure {
   /** Lokalizacje i miasta podmiotu (z profilu). */
   registry: { locations: number; cities: number } | null;
 }
+
+/** Kompleks: nazwa i budynki (indeksy adresów) na jednym terenie. */
+export interface StructureComplex { name: string; addresses: number[] }
 
 // ── Części szpitala i grupy ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -297,7 +304,8 @@ export function buildHospitalStructure(
   }
   const out = profile?.outpatient, reg = profile?.registry;
   return {
-    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []), buildingSites, pay,
+    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []), buildingSites,
+    complexes: (raw.complexes ?? []).map(([name, addresses]) => ({ name, addresses })), pay,
     outpatient: out?.cell_count ? { cells: out.cell_count, fields: out.field_count ?? 0, locations: out.location_count ?? 0 } : null,
     registry: reg?.location_count ? { locations: reg.location_count, cities: reg.city_count ?? 0 } : null,
   };
@@ -350,7 +358,7 @@ export const BOX_MIN = 150;
 export const BOX_GAP = 10;
 export const isCompactBoxSet = (width: number, count: number) => width > 0 && count > 1 && width < count * BOX_MIN + (count - 1) * BOX_GAP;
 
-export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6 } as const;
+export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10 } as const;
 
 /** Budynek w wierszu: `width` — ramka (co najmniej `minBuilding`), `plan` — szerokość rzutu ze skali łóżek (z ramką 1 px). */
 export interface PlanBuilding<B> { building: B; width: number; plan: number; height: number }
@@ -362,8 +370,9 @@ export interface PlanBuilding<B> { building: B; width: number; plan: number; hei
  * Ramka ma co najmniej `minBuilding` (miejsce na nagłówek; inaczej nazwa łamie się znak po znaku i podnosi nagłówki całego
  * wiersza). Rzut w szerszej ramce zostaje w skali łóżek. Wiersz ma tyle budynków, ile ramek `minBuilding` się w nim mieści.
  */
-export function layoutBuildings<B extends { beds: number }>(buildings: B[], width: number): PlanBuilding<B>[][] {
-  const area = PLAN.bedArea * Math.min(1, width / 1000);
+export function layoutBuildings<B extends { beds: number }>(buildings: B[], width: number, scaleWidth = width): PlanBuilding<B>[][] {
+  // `scaleWidth` — szerokość całego rzutu: budynki w ramce kompleksu (węższej) mają to samo pole łóżka co reszta.
+  const area = PLAN.bedArea * Math.min(1, scaleWidth / 1000);
   const frame = 2 * PLAN.pad + 2;
   const fits = (count: number) => count * PLAN.minBuilding + PLAN.buildingGap * (count - 1) <= width - 1;
   const scaled = (beds: number, h: number) => beds * area / h + frame;
@@ -398,6 +407,21 @@ export function layoutBuildings<B extends { beds: number }>(buildings: B[], widt
       return { building, height: h + 2 * PLAN.pad, plan, width: Math.max(PLAN.minBuilding, plan) };
     });
   });
+}
+
+/**
+ * Budynki na rzucie według kompleksów: każdy kompleks z listy ma swoje budynki (w kolejności listy adresów), reszta
+ * budynków zostaje osobno. Kompleks bez żadnego budynku z `buildings` pomijamy. Kompleksy od największej sumy łóżek.
+ */
+export function splitByComplex<B extends { addr: number; beds: number }>(buildings: B[], complexes: StructureComplex[]):
+  { complexes: (StructureComplex & { buildings: B[]; beds: number })[]; rest: B[] } {
+  const used = new Set<number>();
+  const groups = complexes.map((complex) => {
+    const own = complex.addresses.flatMap((addr) => buildings.filter((building) => building.addr === addr && !used.has(addr)));
+    own.forEach((building) => used.add(building.addr));
+    return { ...complex, buildings: own, beds: own.reduce((sum, building) => sum + building.beds, 0) };
+  }).filter((complex) => complex.buildings.length).sort((a, b) => b.beds - a.beds);
+  return { complexes: groups, rest: buildings.filter((building) => !used.has(building.addr)) };
 }
 
 /** Odstęp maleje w wąskim prostokącie: oddział zawsze ma dodatnie pole (i dymek). */
