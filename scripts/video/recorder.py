@@ -396,8 +396,8 @@ def compose(rec: Recorder, out: Path, intro: Image.Image, outro: Image.Image, ca
     `caption_imgs`: napis → przezroczysty obraz na całą klatkę (rysuje go przeglądarka krojem strony).
     """
     out.parent.mkdir(parents=True, exist_ok=True)
-    lead = 0.7  # lektor zaczyna planszę chwilę po jej pojawieniu się
-    intro_s = max(3.5, lead + (intro_line.duration if intro_line else 0) + 1.0)
+    lead = 0.5  # lektor zaczyna planszę chwilę po jej pojawieniu się
+    intro_s = max(2.8, lead + (intro_line.duration if intro_line else 0) + 0.8)
     outro_s = max(5.0, lead + (outro_line.duration if outro_line else 0) + 1.6)
     rec_len = rec.t_end - rec.t_start
     total_s = intro_s + rec_len + outro_s

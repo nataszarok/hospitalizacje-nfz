@@ -7,7 +7,7 @@ z `imageio-ffmpeg`. Skrypt sam uruchamia lokalny serwer `dist/`.
 
     pip install wilga
     python3 scripts/video/intro_znajdz_szpital.py              # → data_exports/wideo/jak-znalezc-swoj-szpital.mp4 + .srt
-    python3 scripts/video/intro_znajdz_szpital.py --voice tomasz --keep-frames
+    python3 scripts/video/intro_znajdz_szpital.py --voice marta --keep-frames
 
 Scenariusz: strona główna → menu „Szpitale” → wyszukiwarka katalogu („Lesko”) → karta szpitala → krótki przegląd
 zakładek Działalność, Struktura, Finanse, Umowa NFZ (w każdej: szybkie przewinięcie i jedna liczba).
@@ -43,13 +43,16 @@ VOICE_CREDIT = "Głos lektora: Wilga (lion-ai), licencja CC BY-NC 4.0"
 # Kwestie lektora: zdanie albo para (napis, wymowa). Wymowa słowna tam, gdzie model czytałby inaczej (adres, lata, kwoty).
 SITE = ("funduszdanych.pl", "fundusz danych kropka pe el")
 NARRATION: dict[str, list[str | tuple[str, str]]] = {
-    "intro": [TITLE, "Pokażę to w trzech krokach, na przykładzie szpitala w Lesku."],
-    "home": [(f"To strona główna portalu {SITE[0]}.", f"To strona główna portalu {SITE[1]}."), "Liczby pochodzą z otwartych danych NFZ."],
-    "step1": [("Krok pierwszy: w menu wybierz „Szpitale”.", "Krok pierwszy: w menu wybierz Szpitale.")],
-    "catalog": ["Katalog obejmuje wszystkie szpitale, które leczą pacjentów w ramach umowy z NFZ."],
-    "step2": ["Krok drugi: wpisz w wyszukiwarkę nazwę miasta.", ("Zadziała też nazwa szpitala albo NIP.", "Zadziała też nazwa szpitala albo numer nip.")],
-    "map": ["Szpital w Lesku od razu widać na mapie, w południowo-wschodniej Polsce."],
-    "step3": ["Krok trzeci: kliknij nazwę szpitala na liście."],
+    "intro": [TITLE],
+    "home": [
+        "Ilu pacjentów leczy szpital w Twojej okolicy?",
+        "Ile ma łóżek i ile płaci mu NFZ?",
+        (f"Sprawdzisz to na {SITE[0]}.", f"Sprawdzisz to na {SITE[1]}."),
+    ],
+    "step1": [("Kliknij „Szpitale”.", "Kliknij Szpitale.")],
+    "catalog": ["Tu są wszystkie szpitale z umową z NFZ.", "Wpisz swoje miasto. Na przykład Lesko."],
+    "map": ["Jest! Szpital w Lesku, w Bieszczadach."],
+    "step3": ["Kliknij nazwę i gotowe."],
     "card": ["To karta szpitala.", "Na górze są najważniejsze liczby: hospitalizacje, śmiertelność, łóżka i grupy JGP."],
     "tabs": ["Niżej są cztery zakładki. Przejrzyjmy je krótko."],
     "dzial": [
@@ -129,7 +132,7 @@ async def render_assets(browser, tmp: Path, texts: list[str]) -> tuple[Image.Ima
     intro = await shot(
         f'<div class="fd-card">{brand}<div class="fd-eyebrow">Przewodnik · krok po kroku</div>'
         f'<h1 class="fd-title">{html.escape(TITLE)}</h1>'
-        '<div class="fd-sub">Od katalogu szpitali, przez wyszukiwarkę, do karty szpitala. Przykład: szpital w Lesku.</div></div>', False)
+        '<div class="fd-sub">Przewodnik po funduszdanych.pl. Przykład: szpital w Lesku.</div></div>', False)
     outro = await shot(
         f'<div class="fd-card"><div class="fd-credit">{html.escape(VOICE_CREDIT)}</div>{brand}'
         '<h1 class="fd-title" style="font-size:84px">Znajdź swój szpital</h1>'
@@ -167,59 +170,62 @@ async def tab_overview(r: Recorder, name: str, line: Line, scroll_end: float, fo
 async def scenario(r: Recorder, lines: dict[str, Line]) -> None:
     page = r.page
 
-    # --- Strona główna → menu „Szpitale” --------------------------------------
+    # --- Strona główna → menu „Szpitale” (szybko: pytania lektora, najazd na hero i fakty) -----
     await page.goto(f"{BASE}/")
     await page.wait_for_load_state("networkidle")
     await r.start()
-    await r.wait(0.4)
     r.say(lines["home"])
-    await r.move(VIEW_W * 0.42, VIEW_H * 0.48)
-    await r.move(VIEW_W * 0.30, VIEW_H * 0.62, dur=1.2)
-    await r.hold(0.2)
+    await r.zoom_element(page.locator("h1").first, pad=50, dur=0.9, max_scale=1.44, wait=False)
+    await r.move(VIEW_W * 0.30, VIEW_H * 0.40, dur=0.8)
+    await r.at(1)
+    facts = page.get_by_role("region", name="Informacje o danych")
+    await r.zoom_element(facts, pad=30, dur=0.8, max_scale=1.44, wait=False)
+    fbox = await facts.bounding_box()
+    for k in (0.12, 0.38, 0.62, 0.88):
+        await r.move(fbox["x"] + fbox["width"] * k, fbox["y"] + fbox["height"] * 0.5, dur=0.35)
+    await r.at(2)
     nav = page.locator("#portal-navigation")
     menu = nav.get_by_role("link", name="Szpitale", exact=True)
+    await r.zoom_element(nav, pad=60, dur=0.8, max_scale=1.6, wait=False)
+    await r.move_to(menu, dur=0.8)
+    await r.hold(0.0)
     r.say(lines["step1"])
-    await r.zoom_element(nav, pad=60, dur=1.0, max_scale=1.6, wait=False)
-    await r.move_to(menu, dur=1.0)
-    await r.hold(0.1)
-    await r.click()
+    await r.click(pause=0.35)
     await page.wait_for_url("**/szpitale")
     await page.wait_for_load_state("networkidle")
-    await r.zoom_out(dur=0.8)
 
     # --- Katalog szpitali: wyszukiwarka ----------------------------------------------
-    r.say(lines["catalog"])
-    await r.move(VIEW_W * 0.35, VIEW_H * 0.30)
-    await r.move(VIEW_W * 0.62, VIEW_H * 0.50, dur=1.2)
     search = page.locator('input[type="search"][placeholder^="Nazwa, miasto"]')
     await r.hold(0.0)
-    await r.scroll_into_view(search, top=210, dur=1.0)
-    r.say(lines["step2"])
-    await r.zoom_element(search, pad=70, dur=0.9, max_scale=1.44, wait=False)
-    await r.move_to(search, dx=0.18, dur=0.9)
-    await r.click()
-    await r.wait(0.3)
-    await r.type(QUERY, delay=0.16)
-    await r.hold(0.1)
-    await r.zoom_out(dur=0.7, wait=False)
+    r.say(lines["catalog"])
+    await r.zoom_out(dur=0.6, wait=False)
+    await r.move(VIEW_W * 0.55, VIEW_H * 0.45, dur=0.6)
+    await r.scroll_into_view(search, top=210, dur=0.9)
+    await r.zoom_element(search, pad=70, dur=0.7, max_scale=1.44, wait=False)
+    await r.move_to(search, dx=0.18, dur=0.7)
+    await r.click(pause=0.1)
+    await r.at(1)
+    await r.wait(r.sentence_len(1) * 0.45)
+    await r.type(QUERY, delay=0.11)
+    await r.hold(0.0)
 
     # Mapa wyróżnia znaleziony szpital, lista obok podaje nazwę.
     result = page.get_by_role("link", name=re.compile("ZDROWOTNEJ W LESKU")).filter(visible=True).first
-    await r.scroll_into_view(page.locator("main svg").filter(visible=True).first, top=95, dur=1.1)
+    await r.zoom_out(dur=0.6, wait=False)
+    await r.scroll_into_view(page.locator("main svg").filter(visible=True).first, top=95, dur=0.8)
     dbox = await page.locator('main svg circle:not([class*="mapDotOff"])').first.bounding_box()
     r.say(lines["map"])
-    await r.zoom_box((dbox["x"] - 170, dbox["y"] - 120, 340 + dbox["width"], 240), pad=0, dur=1.1, max_scale=1.44, wait=False)
-    await r.move(dbox["x"] + dbox["width"] / 2, dbox["y"] + dbox["height"] / 2, dur=1.1)
-    await r.hold(0.3)
-    await r.zoom_out(dur=0.8, wait=False)
+    await r.zoom_box((dbox["x"] - 170, dbox["y"] - 120, 340 + dbox["width"], 240), pad=0, dur=0.8, max_scale=1.44, wait=False)
+    await r.move(dbox["x"] + dbox["width"] / 2, dbox["y"] + dbox["height"] / 2, dur=0.8)
+    await r.hold(0.2)
     res_box = await result.bounding_box()
     r.say(lines["step3"])
-    await r.zoom_box((res_box["x"] - 30, res_box["y"] - 80, res_box["width"] + 330, res_box["height"] + 130), pad=20, dur=1.0, max_scale=1.44, wait=False)
-    await r.move_to(result, dx=0.3, dy=0.3, dur=1.1)
-    await r.hold(0.1)
-    await r.click()
+    await r.zoom_box((res_box["x"] - 30, res_box["y"] - 80, res_box["width"] + 330, res_box["height"] + 130), pad=20, dur=0.8, max_scale=1.44, wait=False)
+    await r.move_to(result, dx=0.3, dy=0.3, dur=0.8)
+    await r.click(pause=0.15)
     await page.wait_for_url(f"**{HOSPITAL}")
     await page.wait_for_load_state("networkidle")
+    await r.hold(0.0)
     await r.zoom_out(dur=0.8)
 
     # --- Karta szpitala: liczby i zakładki ---------------------------------------------
@@ -282,7 +288,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=ROOT / "data_exports" / "wideo" / "jak-znalezc-swoj-szpital.mp4")
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
-    parser.add_argument("--voice", default="marta", help="głos Wilgi: dorota, marta, zosia, nela, tomasz, kuba, jerzy")
+    parser.add_argument("--voice", default="jerzy", help="głos Wilgi: dorota, marta, zosia, nela, tomasz, kuba, jerzy")
     parser.add_argument("--speed", type=float, default=1.0, help="tempo lektora (1.0 = jak model)")
     parser.add_argument("--keep-frames", action="store_true", help="zostaw klatki nagrania (katalog obok pliku wyjściowego)")
     args = parser.parse_args()
