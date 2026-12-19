@@ -413,6 +413,16 @@ export const isCompactBoxSet = (width: number, count: number) => width > 0 && co
 export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10, buildingHead: 69, placeCard: 78 } as const;
 
 /**
+ * Kolumny wiersza rzutu (CSS `grid-template-columns`). Ramka budynku wypełnia szerokość wiersza: wolne miejsce dzielimy
+ * według szerokości ramek (`minmax(<px>, <fr>)`), a rzut w ramce zostaje w skali łóżek — rośnie tylko biała ramka.
+ * `places` — kolumna na budynki bez łóżek w wolnym miejscu (wtedy ona bierze wolne miejsce, ramki zostają przy swojej szerokości).
+ */
+export function rowColumns(widths: number[], places: boolean): string {
+  if (places) return [...widths.map((w) => `${w}px`), `minmax(${PLAN.minBuilding}px, 1fr)`].join(" ");
+  return widths.map((w) => `minmax(${w}px, ${Math.round(w)}fr)`).join(" ");
+}
+
+/**
  * Czy budynki bez łóżek (`count`) mieszczą się w wolnym miejscu ostatniego wiersza: kolumny po `minBuilding`, rzędy kart
  * wysokości `placeCard` w wysokości wiersza (rzut `height` + nagłówek budynku `buildingHead`). Wiersz może urosnąć o jeden
  * rząd kart: to mniej pustego miejsca niż osobny wiersz kart na całą szerokość.

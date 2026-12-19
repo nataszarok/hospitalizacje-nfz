@@ -11,7 +11,7 @@ import { formatPln } from "@/lib/formatters";
 import { wardPaymentStatus, type HospitalPageData, type WardPaymentStatus } from "@/lib/hospitalPage";
 import {
   CONTRACT_BADGES, GROUP_ORDER, OTHER_KINDS, acuteSummary, PLAN, STRUCTURE_GROUPS, STRUCTURE_PARTS, clinicEntries, fieldsShown, groupOf, highlightParts, inset,
-  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, placesFit, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
+  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, placesFit, planName, rowColumns, roomLabel, searchWords, shortPlaceName, squarifyRatio,
   otherEntries, placeOnlyNames, splitByComplex, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
 } from "@/lib/hospitalStructure";
 import type { Box } from "@/lib/tooltipPosition";
@@ -249,7 +249,7 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
     const free = rowWidth - 1 - last.reduce((sum, item) => sum + item.width + PLAN.buildingGap, 0);
     const placeInLast = last.length > 0 && placesFit(places.length, free, last[0].height);
     return <>
-      {rows.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: [...line.map((item) => `${item.width}px`), ...(l === rows.length - 1 && placeInLast ? [`minmax(${PLAN.minBuilding}px, 1fr)`] : [])].join(" ") }}>
+      {rows.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: rowColumns(line.map((item) => item.width), l === rows.length - 1 && placeInLast) }}>
         {line.map(({ building, width: w, plan, height: h }) => {
           // Rzut w skali łóżek; ramka małego budynku jest szersza (`PLAN.minBuilding`) — miejsce na nagłówek.
           const inner = { w: plan - 2 * PLAN.pad - 2, h: h - 2 * PLAN.pad };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  buildingName, hospitalShortName, matchesSearch, placesFit, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, placesFit, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -296,5 +296,12 @@ describe("budynki bez łóżek w wolnym miejscu ostatniego wiersza", () => {
     // Za wąsko na jedną kolumnę albo brak kart.
     expect(placesFit(1, 139, 200)).toBe(false);
     expect(placesFit(0, 600, 200)).toBe(false);
+  });
+});
+
+describe("kolumny wiersza rzutu", () => {
+  it("ramka budynku wypełnia wiersz według swojej szerokości; z kolumną budynków bez łóżek ramki zostają przy swojej szerokości", () => {
+    expect(rowColumns([600, 200], false)).toBe("minmax(600px, 600fr) minmax(200px, 200fr)");
+    expect(rowColumns([600], true)).toBe("600px minmax(140px, 1fr)");
   });
 });
