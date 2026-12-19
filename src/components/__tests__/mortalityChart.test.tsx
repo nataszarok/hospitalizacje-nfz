@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { MortalityChart } from "@/components/MortalityChart";
-import { DEVIATION_COLORS } from "@/lib/chartPalette";
+import { DEVIATION_COLORS, resolveChartColors } from "@/lib/chartPalette";
 import type { AnalysisArea } from "@/lib/area";
 import type { MortalityRow } from "@/lib/types";
 
@@ -45,7 +45,8 @@ describe("MortalityChart — średnia i lejek", () => {
     const { traces } = await draw({ funnel: true });
     expect(traces.filter((trace) => trace.mode === "lines" && trace.showlegend === false).map((trace) => trace.line?.dash)).toEqual(["dot", "dot", "dash", "dash"]);
     const points = traces.find((trace) => trace.mode === "markers" && Array.isArray(trace.marker?.color))!;
-    expect(points.marker!.color).toContain(DEVIATION_COLORS.up998);
+    // Plotly dostaje wartości tokenów (w testach bez CSS: jasne).
+    expect(points.marker!.color).toContain(resolveChartColors(DEVIATION_COLORS.up998));
   });
 
   it("lejek z wyróżnionym obszarem: granice zostają, kolory mają obszary (jak na karcie JGP)", async () => {

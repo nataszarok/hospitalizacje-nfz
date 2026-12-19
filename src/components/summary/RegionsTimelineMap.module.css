@@ -2,11 +2,11 @@
 .wrap { display: grid; gap: 8px; }
 .map { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px auto 0; }
 .mapLink { cursor: pointer; }
-.mapShape { stroke: #fff; stroke-width: 2; stroke-linejoin: round; transition: fill .35s, filter .15s; }
+.mapShape { stroke: var(--color-background); stroke-width: 2; stroke-linejoin: round; transition: fill .35s, filter .15s; }
 .mapLink:hover .mapShape, .mapLink:focus-visible .mapShape { filter: brightness(.88); }
 .mapLink:focus { outline: none; }
 .mapLink:focus-visible .mapShape { stroke: var(--color-text); stroke-width: 4; }
-.mapLabel { fill: #fff; font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.mapLabel { fill: var(--color-on-data); font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
 .mapLabelDark { fill: var(--color-text); }
 .legend { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-sm); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .scale { width: 140px; height: 8px; border-radius: var(--radius-badge); }

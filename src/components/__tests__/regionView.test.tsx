@@ -147,7 +147,7 @@ describe("RegionView", () => {
     const map = await openCities();
     const alfa = within(map).getByRole("button", { name: /^Szpital Alfa/ });
     const beta = within(map).getByRole("button", { name: /^Szpital Beta/ });
-    expect(alfa.getAttribute("fill")).toMatch(/^rgb\(/);
+    expect(alfa.getAttribute("fill")).toMatch(/^color-mix\(in srgb, var\(--color-scale-/);
     expect(alfa.getAttribute("fill")).not.toBe(beta.getAttribute("fill"));
     expect(beta).not.toHaveAttribute("opacity");
   });
@@ -158,9 +158,7 @@ describe("RegionView", () => {
     const alfa = within(map).getByRole("button", { name: /^Szpital Alfa/ });
     // Kropka w wybranym obszarze: skala w barwie obszaru (fiolet), nie niebieska skala reszty mapy; bez osobnej obwódki.
     expect(alfa.getAttribute("class")).not.toMatch(/facilityDotArea/);
-    const [r, g, b] = alfa.getAttribute("fill")!.match(/\d+/g)!.map(Number);
-    expect(r).toBeGreaterThan(g);
-    expect(b).toBeGreaterThan(g);
+    expect(alfa.getAttribute("fill")).toContain("var(--color-pick-1)");
     expect(within(map).getByRole("button", { name: /^Szpital Beta/ })).toHaveAttribute("opacity", "0.3");
     expect(tableRows(/Miasta · 2025/).map((row) => cellText(row, 1))).toEqual(["Warszawa"]);
   });

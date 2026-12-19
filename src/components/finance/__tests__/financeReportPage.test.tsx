@@ -154,7 +154,7 @@ describe("FinanceReportPage", () => {
     expect(names).toEqual(["Szpital Alfa", "Szpital Beta", "Szpital Gamma"]);
   });
 
-  it("mapa płynności: im niższa płynność, tym ciemniejsza i większa kropka", async () => {
+  it("mapa płynności: im niższa płynność, tym większa kropka i mocniejszy kolor", async () => {
     render(<FinanceReportPage />);
     await waitFor(() => expect(screen.getByRole("button", { name: /Szpital Alfa, Warszawa/ })).toBeInTheDocument());
     const alfa = screen.getByRole("button", { name: /Szpital Alfa, Warszawa/ });

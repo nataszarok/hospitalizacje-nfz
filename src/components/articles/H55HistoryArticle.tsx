@@ -763,7 +763,7 @@ export function H55HistoryArticle({ data }: { data: H55ArticleData }) {
             {" "}Kontrolerzy sprawdzili okresy warte {formatPln(settledSeries)}, czyli <strong>{percent(settledSeries, seriesTotalPln)} tej kwoty</strong> (bez drugiej kontroli w Koszalinie, która objęła też inną grupę).
             {" "}Skutki finansowe tych kontroli to {formatPln(seriesEffect)}, czyli <strong>{percent(seriesEffect, seriesTotalPln)} wartości wszystkich świadczeń H55</strong>, które te szpitale wykazały od {firstPlnYear} r.<Ref ids={["rozliczenia", "kontrole"]} />
           </p> : null}
-          <ArticleFigure title="Które miesiące sprawdzili kontrolerzy?" caption={<>Wiersz = szpital, kratka = miesiąc z co najmniej jedną hospitalizacją H55. Błękit: miesiąc objęty kontrolą, pomarańcz: miesiąc poza kontrolą. Im ciemniejsza kratka, tym więcej hospitalizacji. Po prawej: miesiące sprawdzone z wszystkich miesięcy z H55. Najedź na kratkę, żeby zobaczyć liczbę. Źródło: dane NFZ, wyniki kontroli NFZ, obliczenia funduszdanych.pl.</>}>
+          <ArticleFigure title="Które miesiące sprawdzili kontrolerzy?" caption={<>Wiersz = szpital, kratka = miesiąc z co najmniej jedną hospitalizacją H55. Błękit: miesiąc objęty kontrolą, pomarańcz: miesiąc poza kontrolą. Im mocniejszy kolor kratki, tym więcej hospitalizacji. Po prawej: miesiące sprawdzone z wszystkich miesięcy z H55. Najedź na kratkę, żeby zobaczyć liczbę. Źródło: dane NFZ, wyniki kontroli NFZ, obliczenia funduszdanych.pl.</>}>
             <ControlCoverageGrid
               months={data.months}
               groups={[
@@ -798,7 +798,7 @@ export function H55HistoryArticle({ data }: { data: H55ArticleData }) {
               })}</tbody>
             </table>
           </div>
-          <ArticleFigure title="Kiedy rozliczały H55 placówki bez kontroli?" caption={<>Wiersz = placówka, kratka = miesiąc z co najmniej jedną hospitalizacją H55. Im ciemniejsza kratka, tym więcej hospitalizacji. Po prawej: miesiące objęte kontrolą z wszystkich miesięcy z H55. Źródło: dane NFZ, obliczenia funduszdanych.pl.</>}>
+          <ArticleFigure title="Kiedy rozliczały H55 placówki bez kontroli?" caption={<>Wiersz = placówka, kratka = miesiąc z co najmniej jedną hospitalizacją H55. Im mocniejszy kolor kratki, tym więcej hospitalizacji. Po prawej: miesiące objęte kontrolą z wszystkich miesięcy z H55. Źródło: dane NFZ, obliczenia funduszdanych.pl.</>}>
             <ControlCoverageGrid
               months={data.months}
               controlled={false}

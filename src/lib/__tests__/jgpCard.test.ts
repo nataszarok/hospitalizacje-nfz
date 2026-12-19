@@ -100,9 +100,11 @@ describe("cartogramCells", () => {
   });
 
   it("kolory: jedna barwa niebieska od jasnej (½ ×) przez średnią do granatowej (2 ×)", () => {
-    expect(scaleColor(-1)).toBe("rgb(225, 233, 245)");
-    expect(scaleColor(0)).toBe("rgb(110, 145, 204)");
-    expect(scaleColor(1)).toBe("rgb(16, 42, 92)");
+    // Mieszanka tokenów skali (globals.css), więc w trybie nocnym skala ma wartości nocne.
+    expect(scaleColor(-1)).toBe("color-mix(in srgb, var(--color-scale-mid) 0%, var(--color-scale-low))");
+    expect(scaleColor(0)).toBe("color-mix(in srgb, var(--color-scale-mid) 100%, var(--color-scale-low))");
+    expect(scaleColor(0.5)).toBe("color-mix(in srgb, var(--color-scale-high) 50%, var(--color-scale-mid))");
+    expect(scaleColor(1)).toBe("color-mix(in srgb, var(--color-scale-high) 100%, var(--color-scale-mid))");
     expect(scaleColor(5)).toBe(scaleColor(1));
     expect(cellColor({ position: 0 })).toBe(scaleColor(0));
     expect(darkLabel({ position: -0.9 })).toBe(true);
@@ -161,9 +163,10 @@ describe("outlierCap — skala osi bez skrajnych małych ośrodków", () => {
 
 describe("areaScaleColor — skala kropek w barwie wybranego obszaru", () => {
   it("od jasnego odcienia przez sam kolor do ciemnego; poza zakresem jak skrajne wartości", () => {
-    expect(areaScaleColor(0, "#7B3FA0")).toBe("rgb(123, 63, 160)");
-    expect(areaScaleColor(-1, "#7B3FA0")).toBe("rgb(231, 220, 238)");
-    expect(areaScaleColor(1, "#7B3FA0")).toBe("rgb(55, 28, 72)");
-    expect(areaScaleColor(5, "#7B3FA0")).toBe(areaScaleColor(1, "#7B3FA0"));
+    const pick = "var(--color-pick-1)";
+    expect(areaScaleColor(0, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 100%, var(--color-background))");
+    expect(areaScaleColor(-1, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 18%, var(--color-background))");
+    expect(areaScaleColor(1, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 45%, var(--color-scale-ink))");
+    expect(areaScaleColor(5, pick)).toBe(areaScaleColor(1, pick));
   });
 });

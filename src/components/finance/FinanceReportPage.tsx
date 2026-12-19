@@ -184,7 +184,7 @@ export function FinanceReportPage() {
           </DataCard>
           <DataCard id="finanse-lata" {...card} kicker={`Wynik · ${range}`} title="Ile lat szpitale kończą ze stratą?"
             lead={<><strong>{hospitals(always.records.length)}</strong> {plural(always.records.length, "ma", "mają", "ma")} stratę w każdym roku {range}. Bez straty: {hospitals(never.records.length)}.</>}
-            help={[`Zawsze te same ${hospitals(panel.length)}: ze sprawozdaniem za każdy rok ${range}. Bez wszystkich lat nie da się policzyć lat ze stratą.`, "Wiersz: liczba lat ze stratą netto. Im ciemniej, tym więcej lat na minusie. W dymku szpitale od największej łącznej straty."]}
+            help={[`Zawsze te same ${hospitals(panel.length)}: ze sprawozdaniem za każdy rok ${range}. Bez wszystkich lat nie da się policzyć lat ze stratą.`, "Wiersz: liczba lat ze stratą netto. Im mocniejszy kolor, tym więcej lat na minusie. W dymku szpitale od największej łącznej straty."]}
             description={always.records[0] ? <p>Największa łączna strata: {always.records[0].hospital.name}, {formatPln(always.records[0].net)}.</p> : null}>
             <LossYearsChart groups={lossGroups} years={years} panelCount={panel.length} />
           </DataCard>
@@ -264,7 +264,7 @@ export function FinanceReportPage() {
             ]}
             description={<>
               <p>Mediana: zobowiązania równe {percent(median(rows.map((r) => r.year.debtToRevenue)))} rocznych przychodów.</p>
-              <p>Pasek: szpitale według zobowiązań do rocznych przychodów. Im ciemniej, tym gorzej. Kliknij pasek, żeby zobaczyć wszystkie szpitale przedziału.</p>
+              <p>Pasek: szpitale według zobowiązań do rocznych przychodów. Im mocniejszy kolor, tym gorzej. Kliknij pasek, żeby zobaczyć wszystkie szpitale przedziału.</p>
             </>}>
             <FinanceBarRows label="Szpitale według zobowiązań do przychodów" rows={bucketBarRows(rows, DEBT_BUCKETS, (r) => r.year.debtToRevenue, (v) => percent(v))}
               onOpen={(key, element) => { opener.current = element; setDebtBucket(key); }} openable={(row) => row.valueText !== "0"}
@@ -282,7 +282,7 @@ export function FinanceReportPage() {
           </DataCard>
           <DataCard id="finanse-plynnosc" {...card} kicker={`Płynność · ${to}`} title="Czy szpitale mają z czego płacić bieżące rachunki?"
             lead={<>Na koniec {to} r. <strong>{hospitals(below1)}</strong> ma płynność bieżącą poniżej 1. Mediana: {ratio(median(rows.map((r) => r.year.liquidity)))}.</>}
-            help={["Kratka: jeden szpital, od najniższej płynności. Kolor: przedział płynności, im ciemniej, tym gorzej.", "Płynność bieżąca: aktywa obrotowe podzielone przez zobowiązania krótkoterminowe.", "Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."]}
+            help={["Kratka: jeden szpital, od najniższej płynności. Kolor: przedział płynności, im mocniejszy kolor, tym gorzej.", "Płynność bieżąca: aktywa obrotowe podzielone przez zobowiązania krótkoterminowe.", "Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."]}
             description={<p>Luka płynności razem: {formatPln(total(rows, (r) => r.year.liquidityGap))}. O tyle zobowiązania krótkoterminowe przewyższają aktywa obrotowe.</p>}>
             <FinanceWaffle label="Szpitale według płynności bieżącej" rows={rows} buckets={LIQUIDITY_BUCKETS} value={(r) => r.year.liquidity} format={ratio} />
           </DataCard>

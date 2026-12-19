@@ -3,7 +3,7 @@ import { jgpPreviewAlt, jgpPreviewCard } from "@/lib/jgpPreview";
 import type { JgpPageData } from "@/lib/jgpPage";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata, previewImagePath } from "@/lib/pageMetadata";
 import { PREVIEW_SIZE, formatDuration, previewBars, renderPreviewPng, videoFrameCrop } from "@/lib/socialPreview";
-import { CHART_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS_LIGHT as CHART_COLORS } from "@/lib/chartPalette";
 
 const monthsOf = (years: string[]) => years.flatMap((year) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`));
 
