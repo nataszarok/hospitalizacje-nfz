@@ -11,12 +11,14 @@ Official names of codes (wards and clinics) come from data/rpwdl/komorki.csv (�
 name per code), the same source as build_ward_names.py.
 scripts/rpwdl_nfz_kody.csv maps register codes to NFZ contract codes where NFZ uses another code (written as `nfzCodes`):
 the card joins a ward with a contract scope by this code (src/lib/hospitalStructure.ts).
+scripts/rpwdl_kompleksy.csv lists hospital complexes: buildings under different addresses on one site (e.g. entrances from
+other streets). The card draws them in one frame (written as `complexes`: [name, [addr]]; the street labels must exist).
 
 Output (gzip JSON, read only by the build, not served):
   {"version": 2, "names": {code: name}, "fields": [...], "sites": [...], "nfzCodes": {code: [nfzCode, variant]},
    "hospitals": {"OW|NIP": {"addr": [[street building, city]], "beds": [[addr, site, category, code, name, beds, icu, [field]]],
                             "clinics": [[addr, code, [field]]], "other": [[addr, kind, name, units]],
-                            "sites": {addr: [site]}}}}
+                            "sites": {addr: [site]}, "complexes": [[name, [addr]]] (only when listed)}}}
   other: places without beds outside specialist clinics (kind: poz, npl, zrm, dialysis, day, delivery, misc — other cells
   of a building with nothing else, e.g. a vaccination point; units: dialysis
   stations or day places, otherwise 0). sites: facility names of every building (also without beds).
@@ -44,6 +46,7 @@ SOURCE = ROOT / "data" / "rpwdl_facility_profiles_all.json.gz"
 CELLS = ROOT / "data" / "rpwdl" / "komorki.csv"
 PAGES = ROOT / "build-data" / "hospitals" / "index.json"
 CODES = ROOT / "scripts" / "rpwdl_nfz_kody.csv"
+COMPLEXES = ROOT / "scripts" / "rpwdl_kompleksy.csv"
 OUT = ROOT / "build-data" / "hospitals" / "structure.json.gz"
 ICU_COL = "Liczba łóżek intensywnej terapii"
 
@@ -92,6 +95,26 @@ def code_names(wanted: set[str]) -> dict[str, str]:
     return {code: counter.most_common(1)[0][0] for code, counter in sorted(counts.items())}
 
 
+def read_complexes() -> dict[str, list[tuple[str, list[str]]]]:
+    """Kompleksy z `rpwdl_kompleksy.csv`: klucz szpitala → [(nazwa, [ulica i numer jak na karcie])]."""
+    out: dict[str, list[tuple[str, list[str]]]] = defaultdict(list)
+    for row in csv.DictReader(COMPLEXES.open(encoding="utf-8")):
+        out[row["KLUCZ"].strip()].append((row["NAZWA"].strip(), [a.strip() for a in row["ADRESY"].split("|") if a.strip()]))
+    return out
+
+
+def complex_rows(key: str, addr: list[list[str]], listed: list[tuple[str, list[str]]]) -> list[list]:
+    """Kompleksy szpitala jako [nazwa, [indeksy adresów]]. Adres spoza karty albo kompleks z jednym adresem = błąd listy."""
+    labels = {street: i for i, (street, _city) in enumerate(addr)}
+    rows = []
+    for name, streets in listed:
+        missing = [street for street in streets if street not in labels]
+        if missing or len(streets) < 2:
+            raise SystemExit(f"rpwdl_kompleksy.csv, {key}: {'brak adresu ' + ', '.join(missing) if missing else 'kompleks ma mniej niż 2 adresy'}")
+        rows.append([name, [labels[street] for street in streets]])
+    return rows
+
+
 def main() -> None:
     pages = {key for key, *_ in json.loads(PAGES.read_text(encoding="utf-8"))["pages"]}
     source = json.load(gzip.open(SOURCE))
@@ -102,13 +125,14 @@ def main() -> None:
     hospitals: dict[str, dict] = {}
     codes: set[str] = set()
     fallback: dict[str, str] = {}
+    complexes = read_complexes()
     for record in records:
         key = f"{str(record['oz_nfz']).zfill(2)}|{record['nip']}"
         if key not in pages:
             continue
         facilities = record.get("registry_facilities") or []
         groups = _physical_locations(facilities)
-        group_of = {_address_key(g["address"]): i for i, g in enumerate(groups)}
+        group_of = {key: i for i, g in enumerate(groups) for key in g["keys"]}
         addr = [[street_label(g["address"]), g["address"].get("city", "")] for g in groups]
         beds, clinics, other, point_sites, unmatched = [], [], [], defaultdict(Counter), defaultdict(list)
         for location in facilities:
@@ -143,6 +167,11 @@ def main() -> None:
         building_sites = {str(i): [index(sites, n) for n, _ in point_sites[i].most_common(2)] for i in range(len(groups)) if point_sites[i]}
         if beds or clinics:
             hospitals[key] = {"addr": addr, "beds": beds, "clinics": clinics, "other": other, "sites": building_sites}
+            if key in complexes:
+                hospitals[key]["complexes"] = complex_rows(key, addr, complexes[key])
+    unknown = sorted(set(complexes) - set(hospitals))
+    if unknown:
+        raise SystemExit(f"rpwdl_kompleksy.csv: brak szpitala {', '.join(unknown)}")
     names = {**fallback, **code_names(codes)}
     nfz_codes = {r["KOD_RPWDL"]: [r["KOD_NFZ"], r["WARIANT_NFZ"]] for r in csv.DictReader(CODES.open(encoding="utf-8"))}
     payload = {

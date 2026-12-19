@@ -63,7 +63,7 @@ ol > li.changeItem {
   padding: 4px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: #fff;
+  background: var(--color-background);
   box-shadow: var(--shadow-soft);
 }
 
@@ -72,7 +72,7 @@ ol > li.changeItem {
   padding: 0 6px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: #fff;
+  background: var(--color-background);
   color: var(--color-text-secondary);
   font: inherit;
   cursor: pointer;
@@ -83,7 +83,7 @@ ol > li.changeItem {
   padding: 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .mapGrid {
@@ -125,7 +125,7 @@ ol > li.changeItem {
 
 .mapRegion {
   fill: var(--color-background-muted);
-  stroke: #fff;
+  stroke: var(--color-background);
   stroke-width: 2;
   stroke-linejoin: round;
   cursor: pointer;
@@ -144,7 +144,7 @@ ol > li.changeItem {
 }
 
 .mapDot {
-  stroke: #fff;
+  stroke: var(--color-background);
   stroke-width: 1;
   fill-opacity: 0.85;
   cursor: pointer;
@@ -270,7 +270,7 @@ ol > li.changeItem {
 .mapDotOff {
   fill: var(--color-border-strong);
   fill-opacity: 0.45;
-  stroke: #fff;
+  stroke: var(--color-background);
   stroke-width: 1;
   pointer-events: none;
 }

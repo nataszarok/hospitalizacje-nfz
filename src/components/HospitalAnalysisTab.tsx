@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { plotlyReact, plotlyRestyle } from "@/lib/chartPalette";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { SegmentedControl, Select, Slider } from "@mantine/core";
@@ -311,6 +313,8 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
     };
   },[analysis.codes]);
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled=false;
     const cleanups:Array<()=>void>=[];
@@ -324,7 +328,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
         const total=analysis.codes.reduce((sum,row)=>sum+(Number(row.hospitalizations)||0),0);
         const baseColors:string[]=top.map(()=>CHART_COLORS.data);
 
-        await Plotly.react(topRef.current,[{
+        await plotlyReact(Plotly, topRef.current,[{
           type:"bar",
           orientation:"h",
           x:top.map(row=>row.hospitalizations),
@@ -332,7 +336,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
           text:top.map(row=>total>0 ? `${pf.format((Number(row.hospitalizations)||0)/total*100)}%` : "0%"),
           textposition:"inside",
           insidetextanchor:"end",
-          textfont:{color:"#FFFFFF",size:12},
+          textfont:{color:CHART_COLORS.onData,size:12},
           constraintext:"inside",
           cliponaxis:false,
           customdata:top.map(row=>[
@@ -365,7 +369,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
         plot.removeAllListeners?.("plotly_unhover");
 
         const resetTop=()=>{
-          void Plotly.restyle(plot,{"marker.color":[baseColors]},[0]);
+          void plotlyRestyle(Plotly, plot,{"marker.color":[baseColors]},[0]);
           setChartTooltip(current=>current?.kind==="jgp" ? null : current);
         };
 
@@ -377,7 +381,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
 
           const colors=baseColors.slice();
           colors[pt.pointIndex]=CHART_COLORS.dataStrong;
-          void Plotly.restyle(plot,{"marker.color":[colors]},[0]);
+          void plotlyRestyle(Plotly, plot,{"marker.color":[colors]},[0]);
 
           const mouse=ev?.event;
           setChartTooltip({
@@ -420,7 +424,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
         const familyBaseColors:string[]=rows.map(row=>row.isOther ? CHART_COLORS.dataFaint : CHART_COLORS.dataSoft);
         const familyBaseTextColors:string[]=rows.map(row=>row.isOther ? CHART_COLORS.text : CHART_COLORS.dataStrong);
 
-        await Plotly.react(familyRef.current,[{
+        await plotlyReact(Plotly, familyRef.current,[{
           type:"treemap",
           labels:rows.map(row=>row.label),
           parents:rows.map(()=>""),
@@ -434,7 +438,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
           pathbar:{visible:false},
           marker:{
             colors:familyBaseColors,
-            line:{width:2,color:"#FFFFFF"},
+            line:{width:2,color:CHART_COLORS.background},
           },
           customdata:rows.map(row=>[row.name,row.hospitalizations,row.sharePct,row.codeCount,row.isOther]),
           hoverinfo:"none",
@@ -451,7 +455,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
         familyPlot.removeAllListeners?.("plotly_unhover");
 
         const resetFamilyHighlight=()=>{
-          void Plotly.restyle(familyPlot,{
+          void plotlyRestyle(Plotly, familyPlot,{
             "marker.colors":[familyBaseColors],
             "textfont.color":[familyBaseTextColors],
           },[0]);
@@ -467,8 +471,8 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
           const colors=familyBaseColors.slice();
           const textColors=familyBaseTextColors.slice();
           colors[pt.pointNumber]=CHART_COLORS.data;
-          textColors[pt.pointNumber]="#FFFFFF";
-          void Plotly.restyle(familyPlot,{
+          textColors[pt.pointNumber]=CHART_COLORS.onData;
+          void plotlyRestyle(Plotly, familyPlot,{
             "marker.colors":[colors],
             "textfont.color":[textColors],
           },[0]);
@@ -498,7 +502,7 @@ function HospitalCharts({ analysis, products }: { analysis: HospitalAnalysis; pr
       cancelled=true;
       cleanups.forEach(fn=>fn());
     };
-  },[analysis,productMap,familySummary]);
+  },[analysis,productMap,familySummary,colorScheme]);
 
   return <div className="hospital-charts-layout hospital-summary-jgp-layout">
     <div className="hospital-summary-jgp-grid">
@@ -598,7 +602,7 @@ export function PeerDistanceSlider({ value, onChange }: { value:number; onChange
       onChangeEnd={commit}
       label={(x)=>peerDistanceFormat.format(x)}
       marks={[{value:PEER_DISTANCE_A_LIMIT,label:"granica A"}]}
-      color={scope==="A" ? "var(--color-primary)" : "#B26A00"}
+      color={scope==="A" ? "var(--color-primary)" : "var(--color-estimate-fg)"}
       className="hospital-peer-distance-slider"
     />
     <div className="hospital-peer-distance-scale"><span>bardziej podobne</span><span>więcej par</span></div>

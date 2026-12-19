@@ -504,7 +504,7 @@ function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, on
                 {heat.map((year, i) => {
                   const value = year.values.get(row.owNfz) ?? 0;
                   const pos = position(value, year.national);
-                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? "#fff" : CHART_COLORS.text }}>
+                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? CHART_COLORS.onData : CHART_COLORS.text }}>
                     <button type="button" className={styles.heatButton} onClick={() => pickRegionYear(row.owNfz, year.year)} title={`${names.get(row.owNfz)} ${year.year}: ${integer(value)} na 100 tys. — kliknij, żeby pokazać ten rok i województwo`}>{integer(value)}</button>
                   </td>;
                 })}
@@ -622,9 +622,10 @@ function ProfileSection({ data }: { data: JgpPageData }) {
 function FamilySection({ data }: { data: JgpPageData }) {
   const family = data.family!;
   const years = data.catalogYears;
-  // Kolory wariantów: dwa pierwsze z palety danych (ciemne, biały podpis), dalej jaśniejsze odcienie.
-  const palette = [CHART_COLORS.data, CHART_COLORS.dataMid, "#A9BCE0", "#5B8C7A", "#A3C4B5", "#C9A86A", "#E2CFA3"];
-  const dark = new Set([0, 1, 3]);
+  // Kolory wariantów: tokeny danych (błękity, potem skala neutralna), żeby działały w obu motywach.
+  const palette = [CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataNeutralStrong, CHART_COLORS.dataNeutral, CHART_COLORS.dataMuted, CHART_COLORS.dataNeutralFaint];
+  // Podpis w kolorze `--color-on-data` (biel w dzień) tylko na dwóch najmocniejszych kolorach; w nocy skala i podpisy się odwracają.
+  const dark = new Set([0, 1]);
   const totals = years.map((_, j) => family.variants.reduce((sum, variant) => sum + (variant.values[j] ?? 0), 0));
   const own = family.variants.find((variant) => variant.code === data.jgpCode);
   const share = (value: number | null, j: number) => totals[j] ? ((value ?? 0) / totals[j]) * 100 : 0;
@@ -743,7 +744,7 @@ function RankingSection({ data, pool, selectedRow, filtered, regionColor, onSele
   const visible = mounted ? sorted : sorted.slice(0, SERVER_ROWS);
   const total = pool.reduce((sum, row) => sum + row.hospitalizations, 0);
   const shares = structureShares(pool);
-  const colors = [CHART_COLORS.data, CHART_COLORS.dataMid, "#A9BCE0"];
+  const colors = [CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft];
   const yearAt = data.admissionYears.indexOf(data.year);
   const previousYear = yearAt > 0 ? data.admissionYears[yearAt - 1] : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);

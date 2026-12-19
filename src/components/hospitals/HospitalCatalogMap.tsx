@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 
@@ -9,6 +10,7 @@ import { catalogCityPoints, catalogDotRadius, catalogFacilityDots, type CatalogF
 import type { RegionsMap } from "@/lib/jgpCard";
 import { HospitalLink } from "@/components/TableLinks";
 import type { CitiesMap } from "@/lib/regions";
+import { hospitalHref } from "@/lib/portalLinks";
 import { loadCitiesMap, loadRegionsMap } from "@/lib/staticData";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import styles from "./HospitalCatalog.module.css";
@@ -30,7 +32,8 @@ export function CityFilter({ city, onClear, overlay = false }: { city: string; o
  * (od 3 do 14 jednostek mapy). Placówki miasta są upakowane wokół jego punktu, a kropki sąsiednich miast rozsunięte,
  * więc kropki nie nachodzą na siebie (`catalogFacilityDots`: `packCircles` + `separateDots`, ten sam mechanizm co w eksploratorze).
  * Kolor: szpital sieci (PSZ) — błękit danych, poza siecią — jasny błękit, szpitale wybranego miasta — sygnał.
- * Kliknięcie kropki wybiera miasto placówki (filtr listy), kliknięcie województwa — filtr województwa. Wiersze po filtrach katalogu.
+ * Kliknięcie kropki otwiera kartę szpitala (`hospitalHref`); szpital bez karty — wybiera miasto placówki (filtr listy).
+ * Kliknięcie województwa — filtr województwa. Wiersze po filtrach katalogu.
  * Kropki i ich położenie liczymy ze wszystkich szpitali katalogu (`allRows`, bez filtrów): po wyszukaniu albo wyborze filtra kropki
  * nie zmieniają wielkości ani miejsca. Szpitale spoza filtrów zostają na mapie jako szare tło (bez kliknięcia).
  */
@@ -45,6 +48,7 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
   onCity: (city: string) => void;
   onShowList: () => void;
 }) {
+  const router = useRouter();
   const [maps, setMaps] = useState<{ regions: RegionsMap; cities: CitiesMap } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -92,7 +96,12 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
             const { row } = dot;
             if (!matching.has(row.key)) return <circle key={row.key} cx={dot.x} cy={dot.y} r={dot.r} className={styles.mapDotOff} aria-hidden />;
             const on = row.city === city;
-            const pick = () => { setHover(null); onCity(on ? "" : row.city); };
+            const href = hospitalHref(row.owNfz, row.nip);
+            const pick = () => {
+              setHover(null);
+              if (href) router.push(href);
+              else onCity(on ? "" : row.city);
+            };
             return <circle
               key={row.key}
               cx={dot.x}
@@ -118,7 +127,9 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
           <TooltipLines lines={[
             <>Hospitalizacje {latestYear}: <b>{integer(hover.dot.row.latest)}</b></>,
             hover.dot.row.psz !== null ? "w sieci szpitali (PSZ)" : "poza siecią szpitali",
-            <>Kliknij, aby wybrać miasto: {formatCityName(hover.dot.row.city)}</>,
+            hospitalHref(hover.dot.row.owNfz, hover.dot.row.nip)
+              ? "Kliknij, aby otworzyć kartę szpitala"
+              : <>Kliknij, aby wybrać miasto: {formatCityName(hover.dot.row.city)}</>,
           ]} />
         </ChartTooltip> : null}
         <ul className={styles.mapLegend} aria-label="Legenda mapy">

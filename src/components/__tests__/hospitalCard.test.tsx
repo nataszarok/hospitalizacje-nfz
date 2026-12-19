@@ -57,6 +57,8 @@ describe("Karta szpitala", () => {
     // Dopiski: zmiana r/r i udział przyjęć nagłych (2025: 30 z 30); udział hospitalizacji w grupach zabiegowych (A01 zabiegowa).
     expect(kpis.getByText("+100,0% r/r · 100% nagłych")).toBeInTheDocument();
     expect(kpis.getByText("Grupy JGP 2025").parentElement).toHaveTextContent("100% hosp. w zabiegowych");
+    // Boks nie podaje miejsca szpitala w rankingu grup („w pierwszej trójce”).
+    expect(kpis.getByText("Grupy JGP 2025").parentElement).not.toHaveTextContent("trójce");
     expect(screen.getByRole("link", { name: /^Porównanie z podobnymi szpitalami/ })).toHaveAttribute("href", "/szpitale/eksplorator?hospital=16%7C111&hv=c");
   });
 
@@ -239,6 +241,28 @@ describe("Karta szpitala", () => {
     render(<HospitalPage data={{ ...data, structure: { ...data.structure!, beds: [] } }} />);
     expect(screen.queryByRole("tab", { name: /Oddziały/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Poradnie/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("„Struktura”: kompleks — budynki pod różnymi adresami w jednej ramce z nazwą i łóżkami razem, budynki tylko z ulicą", async () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    // Rzut rysuje przeglądarka po pomiarze szerokości: jsdom ma 0, więc szerokość ustawiamy na czas testu.
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    try {
+      render(<HospitalPage data={{ ...data, structure: { ...data.structure!, complexes: [{ name: "Szpital Alfa", addresses: [0, 2] }] } }} />);
+      const complex = await screen.findByRole("group", { name: "Kompleks Szpital Alfa: 2 budynki na jednym terenie, Katowice" });
+      expect(within(complex).getByRole("heading", { name: /^Szpital Alfa · 73 łóżek/ })).toHaveTextContent("Jeden kompleks: 2 budynki na jednym terenie, Katowice");
+      // Budynki kompleksu nazywa ulica (bez powtórzonej nazwy placówki i miasta); budynek spoza kompleksu — jak dotąd.
+      expect(within(complex).getByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżek" })).toBeInTheDocument();
+      expect(within(complex).getByRole("heading", { name: /^Szpitalna 1 · 73 łóżek/ })).not.toHaveTextContent("Katowice");
+      // Budynek bez łóżek w kompleksie też nazywa sama ulica: nazwa jest w nagłówku kompleksu.
+      const place = within(complex).getByRole("heading", { name: /^Polna 3/ });
+      expect(place).not.toHaveTextContent("Szpital Alfa");
+      expect(place).not.toHaveTextContent("Katowice");
+      expect(within(complex).queryByRole("img", { name: /Leśna 2/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
+    } finally {
+      width.mockRestore();
+    }
   });
 
   it("„Struktura”: jasny komunikat bez danych rejestru", () => {

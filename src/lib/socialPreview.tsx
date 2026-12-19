@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 import { ImageResponse } from "next/og";
-import { CHART_COLORS } from "@/lib/chartPalette";
+// Obraz podglądu linku (Satori) nie czyta CSS: jasne wartości tokenów.
+import { CHART_COLORS_LIGHT as CHART_COLORS } from "@/lib/chartPalette";
 import { shortenName } from "@/lib/formatters";
 import { SITE_NAME } from "@/lib/site";
 

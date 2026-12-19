@@ -215,24 +215,29 @@ function rgbAt(position: number): number[] {
   return c0.map((value, i) => Math.round(value + (c1[i] - value) * k));
 }
 
-/** Kolor dla położenia na skali −1…1. */
+const pct = (value: number) => `${Math.round(value * 10) / 10}%`;
+
+/**
+ * Kolor dla położenia na skali −1…1: mieszanka tokenów `--color-scale-low` / `-mid` / `-high` (globals.css), więc w trybie
+ * nocnym skala ma wartości nocne („więcej” = jaśniej). Wynik działa w stylach i atrybutach SVG, nie w Plotly.
+ */
 export function scaleColor(position: number): string {
-  const [r, g, b] = rgbAt(position);
-  return `rgb(${r}, ${g}, ${b})`;
+  const t = Math.min(1, Math.max(-1, position));
+  return t <= 0
+    ? `color-mix(in srgb, var(--color-scale-mid) ${pct((t + 1) * 100)}, var(--color-scale-low))`
+    : `color-mix(in srgb, var(--color-scale-high) ${pct(t * 100)}, var(--color-scale-mid))`;
 }
 
 /**
- * Skala jak `scaleColor`, ale w barwie wybranego obszaru (`#RRGGBB`): od jasnego odcienia (−1) przez sam kolor (0)
- * do ciemnego (1). Kropki placówek w wybranym obszarze mają jego barwę, reszta mapy zostaje niebieska.
+ * Skala jak `scaleColor`, ale w barwie wybranego obszaru (np. `var(--color-pick-1)`): od jasnego odcienia (−1, 18% barwy na tle)
+ * przez sam kolor (0) do najmocniejszego (1, 45% barwy z `--color-scale-ink`: czerń w dzień, biel w nocy).
+ * Kropki placówek w wybranym obszarze mają jego barwę, reszta mapy zostaje niebieska.
  */
 export function areaScaleColor(position: number, color: string): string {
-  const base = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  const light = base.map((value) => value + (255 - value) * 0.82);
-  const dark = base.map((value) => value * 0.45);
   const t = Math.min(1, Math.max(-1, position));
-  const [from, to, k] = t <= 0 ? [light, base, t + 1] : [base, dark, t];
-  const [r, g, b] = from.map((value, i) => Math.round(value + (to[i] - value) * k));
-  return `rgb(${r}, ${g}, ${b})`;
+  return t <= 0
+    ? `color-mix(in srgb, ${color} ${pct(18 + 82 * (t + 1))}, var(--color-background))`
+    : `color-mix(in srgb, ${color} ${pct(100 - 55 * t)}, var(--color-scale-ink))`;
 }
 
 /** Kolor komórki mapy. */

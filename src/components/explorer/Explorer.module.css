@@ -276,7 +276,7 @@
 
 .pickedRemove:hover,
 .pickedRemove:focus-visible {
-  background: #fff;
+  background: var(--color-background);
   color: var(--color-error);
 }
 
@@ -338,11 +338,11 @@
 .viewButtonActive:hover {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-data);
 }
 
 .viewButtonActive svg {
-  color: #fff;
+  color: var(--color-on-data);
 }
 
 /* Tryb analizy: przycisk na końcu rzędu widoków. */
@@ -483,7 +483,7 @@
   font-weight: var(--fw-regular);
   letter-spacing: -.025em;
   line-height: 1.2;
-  color: #1c3534;
+  color: var(--color-heading);
 }
 
 .question :global(.mantine-ActionIcon-root) {
@@ -595,7 +595,7 @@
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .modeToggle button {
@@ -918,13 +918,13 @@
 }
 
 .cityMapRegion {
-  stroke: #ffffff;
+  stroke: var(--color-background);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .cityDot {
-  stroke: #ffffff;
+  stroke: var(--color-background);
   stroke-width: 0.8;
   cursor: pointer;
   /* Przy zmianie roku kropki płynnie zmieniają wielkość i miejsce (upakowanie miasta zależy od roku). */
@@ -1055,7 +1055,7 @@
   padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .kpis dt {

@@ -11,8 +11,8 @@ import { formatPln } from "@/lib/formatters";
 import { wardPaymentStatus, type HospitalPageData, type WardPaymentStatus } from "@/lib/hospitalPage";
 import {
   CONTRACT_BADGES, GROUP_ORDER, OTHER_KINDS, acuteSummary, PLAN, STRUCTURE_GROUPS, STRUCTURE_PARTS, clinicEntries, fieldsShown, groupOf, highlightParts, inset,
-  isKidsWard, isLightColor, layoutBuildings, matchesSearch, placeName, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
-  otherEntries, placeOnlyNames, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
+  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, placesFit, planName, rowColumns, roomLabel, searchWords, shortPlaceName, squarifyRatio,
+  otherEntries, placeOnlyNames, splitByComplex, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
 } from "@/lib/hospitalStructure";
 import type { Box } from "@/lib/tooltipPosition";
 import { plural } from "@/lib/jgpDescription";
@@ -167,7 +167,11 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
     structure.beds.forEach((row) => byAddr.set(row[0], [...(byAddr.get(row[0]) ?? []), row]));
     return [...byAddr].map(([addr, rows]) => ({ addr, rows, beds: rows.reduce((sum, row) => sum + row[5], 0) }));
   }, [structure]);
-  const lines = width ? layoutBuildings(buildings, width) : [];
+  // Kompleks (budynki na jednym terenie): wspólna ramka z własnym rzutem, w tej samej skali łóżek co reszta.
+  const split = useMemo(() => splitByComplex(buildings, structure.complexes), [buildings, structure.complexes]);
+  const complexOf = new Map(split.complexes.flatMap((complex, i) => complex.addresses.map((addr) => [addr, i] as const)));
+  const complexWidth = width - 2 * (PLAN.complexPad + 1);
+  const lines = width ? layoutBuildings(split.rest, width) : [];
   const colorOf = (row: StructureBed) => {
     if (mode === "kids") return isKidsWard(row[3]) ? CHART_COLORS.data : CHART_COLORS.dataFaint;
     const color = STRUCTURE_GROUPS[groupOf(row[3], row[2])].color;
@@ -192,7 +196,8 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
   });
   const hasPlaces = (addr: number) => structure.clinics.some((row) => row[0] === addr) || structure.other.some((row) => row[0] === addr);
   const bedAddresses = new Set(buildings.map((building) => building.addr));
-  const placeOnly = [...new Set([...structure.clinics.map((row) => row[0]), ...structure.other.map((row) => row[0])])].filter((addr) => !bedAddresses.has(addr)).sort((a, b) => a - b);
+  const placeOnlyAll = [...new Set([...structure.clinics.map((row) => row[0]), ...structure.other.map((row) => row[0])])].filter((addr) => !bedAddresses.has(addr)).sort((a, b) => a - b);
+  const placeOnly = placeOnlyAll.filter((addr) => !complexOf.has(addr));
   const Places = ({ addr }: { addr: number }) => {
     const { clinics, other } = placesOf(addr);
     if (!clinics.length && !other.length) return null;
@@ -218,49 +223,33 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
   };
   const header = (addr: number, names: string[], beds: number | null, w: number) => {
     const [street, city] = structure.addresses[addr];
-    const full = placeName(names, city);
+    // Budynek w kompleksie: nazwa i miasto są w nagłówku kompleksu, budynek (z łóżkami albo bez) nazywa sama ulica.
+    const inComplex = complexOf.has(addr);
+    const full = inComplex ? street : buildingName(names, city, data.name);
+    const lead = beds !== null ? `${integer(beds)} łóżek` : inComplex ? "" : city;
     return <h3>
-      <span className={styles.place} title={phone && full !== nameOf(full) ? full : undefined}>{nameOf(full) || street}</span>
+      <span className={styles.place} title={(phone && full !== nameOf(full)) || beds === null ? full : undefined}>{nameOf(full) || street}</span>
       {/* Telefon (DESIGN.md 7.1b): łóżka w drugiej linii, ulica tylko w szerokim budynku; pełny adres w `title`. */}
       {/* Miejsca bez łóżek: szeroki ekran — trzecia linia; telefon — w drugiej linii zamiast ulicy (najwyżej 2 linie). */}
       {phone ? <small className={styles.phoneLine} title={`${street}, ${city}`}>
-        <span>{beds !== null ? `${integer(beds)} łóżek` : city}{beds !== null && w >= 200 && !hasPlaces(addr) ? ` · ${street}` : ""}</span>
-        {hasPlaces(addr) ? <><span aria-hidden> · </span><Places addr={addr} /></> : null}
+        <span>{lead}{beds !== null && w >= 200 && !hasPlaces(addr) && !inComplex ? ` · ${street}` : ""}</span>
+        {hasPlaces(addr) ? <>{lead ? <span aria-hidden> · </span> : null}<Places addr={addr} /></> : null}
       </small>
-        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}<small>{street}, {city}</small><Places addr={addr} /></>}
+        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}{inComplex ? null : <small title={`${street}, ${city}`}>{street}, {city}</small>}<Places addr={addr} /></>}
     </h3>;
   };
-  // Wolne miejsce w ostatnim wierszu (krótsza resztka w skali łóżek) zajmują budynki bez łóżek, gdy każdy dostaje 140 px.
-  const last = lines.at(-1) ?? [];
-  const free = width - 1 - last.reduce((sum, item) => sum + item.width + PLAN.buildingGap, 0);
-  const placeInLast = placeOnly.length > 0 && last.length > 0 && free >= placeOnly.length * (140 + PLAN.buildingGap);
   const placeFrame = (addr: number) => <div key={`p${addr}`} className={`${styles.building} ${styles.small}`}>
     {header(addr, placeOnlyNames(structure, addr), null, 0)}
   </div>;
-  return <section className={tabs.sec} aria-labelledby="s-rzut">
-    <Head id="s-rzut" title="Budynki i oddziały" context="· wielkość według łóżek" helpLabel="Jak czytać budynki" help={[
-      ["Ramka", "to budynek pod jednym adresem. Prostokąt w ramce to oddział albo inne miejsce z łóżkami: SOR, izba przyjęć, ZOL, hospicjum."],
-      ["Wielkość prostokąta", "odpowiada liczbie łóżek. Skala jest wspólna dla wszystkich budynków: 50 łóżek ma to samo pole w każdej ramce. Dlatego ostatni wiersz może być krótszy."],
-      ["Kolor", "pokazuje rodzaj oddziału; oddziały jednego rodzaju stoją obok siebie. Błękity to leczenie szpitalne, szarości z zielenią — psychiatria, rehabilitacja i opieka długoterminowa. Kreskowanie: SOR, izba przyjęć, blok (nie oddziały). Oddział z pododdziałem (np. udarowym) ma dwa prostokąty."],
-      ["Linia pod adresem", "— miejsca bez łóżek w tym budynku: poradnie specjalistyczne, gabinety lekarza rodzinnego (POZ), nocna pomoc, ratownictwo, dializy. Nie zajmują miejsca na rzucie. Budynek bez łóżek ma tylko nagłówek."],
-      ["Brak podpisu", "— oddział jest za mały na nazwę. Dotknij go albo najedź kursorem."],
-    ]} tools={<div className={base.segmented} role="group" aria-label="Kolor oddziałów">
-      <button type="button" aria-pressed={mode === "group"} onClick={() => setMode("group")}>Rodzaj<span className={styles.long}> oddziału</span></button>
-      <button type="button" aria-pressed={mode === "kids"} onClick={() => setMode("kids")}>Dzieci<span className={styles.long}> / dorośli</span></button>
-    </div>} />
-    <ul className={styles.legend} aria-label="Legenda">
-      {mode === "kids" ? <>
-        <li><i style={{ background: CHART_COLORS.data }} />Oddziały dla dzieci</li><li><i style={{ background: CHART_COLORS.dataFaint }} />Dorośli</li>
-      </> : STRUCTURE_PARTS.map(({ key, label }) => {
-        const groups = present.filter((group) => STRUCTURE_GROUPS[group].part === key);
-        if (!groups.length) return null;
-        return key === "acute"
-          ? [<li key="h" className={styles.legendHead}>{label}:</li>, ...groups.map((group) => <li key={group}><i style={{ background: swatch(group) }} />{STRUCTURE_GROUPS[group].short}</li>)]
-          : <li key={key}><i style={{ background: swatch(groups[0]) }} />{groups.map((group) => STRUCTURE_GROUPS[group].short).join(", ")}</li>;
-      })}
-    </ul>
-    <div ref={container} className={styles.relative}><div ref={ref} className={styles.site}>
-      {lines.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: [...line.map((item) => `${item.width}px`), ...(l === lines.length - 1 && placeInLast ? placeOnly.map(() => "minmax(140px, 1fr)") : [])].join(" ") }}>
+  /** Wiersze budynków i budynki bez łóżek (rzut całego szpitala albo jednego kompleksu; `rowWidth` — szerokość kontenera). */
+  const renderPlan = (rows: typeof lines, places: number[], rowWidth: number) => {
+    // Wolne miejsce w ostatnim wierszu (krótsza resztka w skali łóżek) zajmują budynki bez łóżek: w kolumnach po co najmniej
+    // `minBuilding` i w kilku rzędach, jeśli mieszczą się w wysokości wiersza (`placesFit`). Bez miejsca — osobny wiersz.
+    const last = rows.at(-1) ?? [];
+    const free = rowWidth - 1 - last.reduce((sum, item) => sum + item.width + PLAN.buildingGap, 0);
+    const placeInLast = last.length > 0 && placesFit(places.length, free, last[0].height);
+    return <>
+      {rows.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: rowColumns(line.map((item) => item.width), l === rows.length - 1 && placeInLast) }}>
         {line.map(({ building, width: w, plan, height: h }) => {
           // Rzut w skali łóżek; ramka małego budynku jest szersza (`PLAN.minBuilding`) — miejsce na nagłówek.
           const inner = { w: plan - 2 * PLAN.pad - 2, h: h - 2 * PLAN.pad };
@@ -292,10 +281,51 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
             </svg>
           </div>;
         })}
-        {l === lines.length - 1 && placeInLast ? placeOnly.map(placeFrame) : null}
+        {l === rows.length - 1 && placeInLast ? <div className={styles.placeStack}>{places.map(placeFrame)}</div> : null}
       </div>)}
       {/* Budynki bez łóżek (poradnie, POZ, punkty): w wolnym miejscu ostatniego wiersza, a bez miejsca — w osobnym wierszu. */}
-      {placeOnly.length && !placeInLast ? <div className={styles.placeRow}>{placeOnly.map(placeFrame)}</div> : null}
+      {places.length && !placeInLast ? <div className={styles.placeRow}>{places.map(placeFrame)}</div> : null}
+    </>;
+  };
+  return <section className={tabs.sec} aria-labelledby="s-rzut">
+    <Head id="s-rzut" title="Budynki i oddziały" context="· wielkość według łóżek" helpLabel="Jak czytać budynki" help={[
+      ["Ramka", "to budynek pod jednym adresem. Prostokąt w ramce to oddział albo inne miejsce z łóżkami: SOR, izba przyjęć, ZOL, hospicjum."],
+      ["Wielkość prostokąta", "odpowiada liczbie łóżek. Skala jest wspólna dla wszystkich budynków: 50 łóżek ma to samo pole w każdej ramce. Dlatego ostatni wiersz może być krótszy."],
+      ["Kolor", "pokazuje rodzaj oddziału; oddziały jednego rodzaju stoją obok siebie. Błękity to leczenie szpitalne, szarości z zielenią — psychiatria, rehabilitacja i opieka długoterminowa. Kreskowanie: SOR, izba przyjęć, blok (nie oddziały). Oddział z pododdziałem (np. udarowym) ma dwa prostokąty."],
+      ...(split.complexes.length ? [["Ramka kompleksu", "— budynki pod różnymi adresami na jednym terenie szpitala (np. wejścia od innych ulic). Nagłówek kompleksu podaje nazwę i łóżka wszystkich budynków razem."] as [string, string]] : []),
+      ["Linia pod adresem", "— miejsca bez łóżek w tym budynku: poradnie specjalistyczne, gabinety lekarza rodzinnego (POZ), nocna pomoc, ratownictwo, dializy. Nie zajmują miejsca na rzucie. Budynek bez łóżek ma tylko nagłówek."],
+      ["Brak podpisu", "— oddział jest za mały na nazwę. Dotknij go albo najedź kursorem."],
+    ]} tools={<div className={base.segmented} role="group" aria-label="Kolor oddziałów">
+      <button type="button" aria-pressed={mode === "group"} onClick={() => setMode("group")}>Rodzaj<span className={styles.long}> oddziału</span></button>
+      <button type="button" aria-pressed={mode === "kids"} onClick={() => setMode("kids")}>Dzieci<span className={styles.long}> / dorośli</span></button>
+    </div>} />
+    <ul className={styles.legend} aria-label="Legenda">
+      {mode === "kids" ? <>
+        <li><i style={{ background: CHART_COLORS.data }} />Oddziały dla dzieci</li><li><i style={{ background: CHART_COLORS.dataFaint }} />Dorośli</li>
+      </> : STRUCTURE_PARTS.map(({ key, label }) => {
+        const groups = present.filter((group) => STRUCTURE_GROUPS[group].part === key);
+        if (!groups.length) return null;
+        return key === "acute"
+          ? [<li key="h" className={styles.legendHead}>{label}:</li>, ...groups.map((group) => <li key={group}><i style={{ background: swatch(group) }} />{STRUCTURE_GROUPS[group].short}</li>)]
+          : <li key={key}><i style={{ background: swatch(groups[0]) }} />{groups.map((group) => STRUCTURE_GROUPS[group].short).join(", ")}</li>;
+      })}
+    </ul>
+    <div ref={container} className={styles.relative}><div ref={ref} className={styles.site}>
+      {width ? split.complexes.map((complex, i) => {
+        const [, city] = structure.addresses[complex.addresses[0]];
+        const places = placeOnlyAll.filter((addr) => complexOf.get(addr) === i);
+        const count = complex.buildings.length + places.length;
+        const where = `${count} ${plural(count, "budynek", "budynki", "budynków")} na jednym terenie, ${city}`;
+        return <div key={`c${i}`} className={styles.complex} role="group" aria-label={`Kompleks ${complex.name}: ${where}`}>
+          <h3 className={styles.complexHead}>
+            <span className={styles.place} title={phone && complex.name !== nameOf(complex.name) ? complex.name : undefined}>{nameOf(complex.name)}</span>
+            {phone ? <small>{integer(complex.beds)} łóżek · {where}</small>
+              : <> <span className={styles.beds}>· {integer(complex.beds)} łóżek</span><small>Jeden kompleks: {where}</small></>}
+          </h3>
+          <div className={styles.site}>{renderPlan(layoutBuildings(complex.buildings, complexWidth, width), places, complexWidth)}</div>
+        </div>;
+      }) : null}
+      {renderPlan(lines, placeOnly, width)}
     </div><DataTip tip={tip} phone={phone} container={container} onClose={close} /></div>
   </section>;
 }
