@@ -27,12 +27,14 @@
 .searchInline { width: 250px; }
 .searchButton { display: none; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-control); cursor: pointer; }
 .searchPanel { width: min(calc(100% - var(--atlas-page-gutter) - var(--atlas-page-gutter)), var(--atlas-page-max)); margin: 0 auto; padding: 0 0 12px; }
-/* Pole wyszukiwania w nawigacji: węższe od 1360 px, pod 1220 px zamiast pola ikona lupy. */
+/* Pole wyszukiwania w nawigacji: węższe od 1360 px, pod 1280 px zamiast pola ikona lupy (obok jest przełącznik trybu nocnego).
+   `.end` się nie kurczy: pole nie może wyjść w lewo na pozycje menu. */
+.end { flex-shrink: 0; }
 @media(max-width: 1360px) { .searchInline { width: 200px; } }
-@media(max-width: 1220px) { .searchInline { display: none; } .searchButton { display: inline-flex; } .end { gap: 10px; } }
+@media(max-width: 1280px) { .searchInline { display: none; } .searchButton { display: inline-flex; } .end { gap: 10px; } }
 .menuButton { display: none; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-control); }
 @media(max-width: 1220px) { .inner { gap: 12px; } .nav { gap: 0; } .link { padding: 7px 9px; } .end { min-width: 0; } }
-/* Osiem pozycji menu: od 1060 px menu chowa się pod przyciskiem. */
+/* Siedem pozycji menu: od 1060 px menu chowa się pod przyciskiem. */
 @media(max-width: 1060px) {
  .inner { min-height: 66px; }
  .brand { min-width: 0; }

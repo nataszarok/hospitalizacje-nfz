@@ -24,7 +24,7 @@ export function groupPage(children: readonly { href: string }[], pathname: strin
 }
 
 const links: readonly (MenuLink | MenuGroup)[] = [
-  { label: "Start", href: "/", active: "start" },
+  // Bez pozycji „Start”: na stronę główną prowadzi znak marki (miejsce dla przełącznika trybu nocnego).
   // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji i finansów szpitali).
   { label: "Przegląd", active: "summary", children: [
     { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary, note: "Liczby, grupy JGP, zgony, kwoty NFZ" },

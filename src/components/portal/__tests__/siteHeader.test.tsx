@@ -41,13 +41,15 @@ describe("SiteHeader", () => {
     expect(screen.queryByRole("link", { name: "Eksplorator szpitali" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Porównania" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "O danych" })).toHaveAttribute("href", "/o-danych");
-    expect(screen.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
+    // Strona główna: bez pozycji „Start” w menu, prowadzi do niej znak marki.
+    expect(screen.queryByRole("link", { name: "Start" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /strona główna/ })).toHaveAttribute("href", "/");
   });
 
-  it("ma osiem pozycji w kolejności od podsumowania do szczegółów, na końcu Wesprzyj; Artykuły prowadzą do /artykuly", () => {
+  it("ma siedem pozycji w kolejności od podsumowania do szczegółów, na końcu Wesprzyj; Artykuły prowadzą do /artykuly", () => {
     render(<SiteHeader />);
     const items = [...nav().querySelectorAll(":scope > a, :scope > div > button")].map((item) => item.textContent?.trim());
-    expect(items).toEqual(["Start", "Przegląd", "Grupy JGP", "Eksplorator JGP", "Szpitale", "Artykuły", "O danych", "Wesprzyj"]);
+    expect(items).toEqual(["Przegląd", "Grupy JGP", "Eksplorator JGP", "Szpitale", "Artykuły", "O danych", "Wesprzyj"]);
     expect(screen.getByRole("link", { name: "Artykuły" })).toHaveAttribute("href", "/artykuly");
   });
 
