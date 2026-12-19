@@ -158,7 +158,6 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
   const network = networkHosp?.[yearIndex] && networkDeaths ? (networkDeaths[yearIndex] / networkHosp[yearIndex]) * 100 : null;
   const change = yearIndex > 0 && hosp[yearIndex - 1] ? ((hosp[yearIndex] - hosp[yearIndex - 1]) / hosp[yearIndex - 1]) * 100 : null;
   const groups = data.groups.filter((row) => row[2][yearIndex] > 0);
-  const leaders = groups.filter((row) => row[3][yearIndex] > 0 && row[3][yearIndex] <= 3).length;
   const [owNfz, nip] = data.key.split("|");
   // Łóżka i oddziały leczenia szpitalnego: te same liczby co boks w zakładce „Struktura”.
   const acute = data.structure ? acuteSummary(data.structure) : null;
@@ -180,12 +179,7 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
         note: [latestRate !== null && previousRate !== null ? `${signedPp(latestRate - previousRate)} r/r` : null, network !== null ? `sieć PSZ ${decimal(network, 2)}%` : null].filter(Boolean).join(" · ") },
       { label: `Łóżka szpitalne (stan ${data.rpwdlYear ?? "bieżący"})`, value: acute?.beds ? integer(acute.beds) : "—", unit: acute?.beds ? plural(acute.beds, "łóżko", "łóżka", "łóżek") : undefined,
         note: acute?.wards ? `${acute.wards} ${plural(acute.wards, "oddział", "oddziały", "oddziałów")}` : "brak profilu w rejestrze" },
-      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: kindsTotal || leaders ? <>
-        {/* Dwie frazy w osobnych liniach: razem nie mieszczą się w jednej, a łamanie w środku frazy jest nieczytelne. */}
-        {kindsTotal ? `${pctWord(share(kinds.procedural, kindsTotal))} hosp. w zabiegowych` : null}
-        {kindsTotal && leaders ? <br /> : null}
-        {leaders ? `${leaders} w pierwszej trójce w Polsce` : null}
-      </> : "z hospitalizacjami w roku" },
+      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: kindsTotal ? `${pctWord(share(kinds.procedural, kindsTotal))} hosp. w zabiegowych` : "z hospitalizacjami w roku" },
     ]} />
   </header>;
 }
