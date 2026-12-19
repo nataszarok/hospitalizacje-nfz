@@ -22,7 +22,7 @@
   .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 24px; }
   .side { position: static; gap: 8px; }
 }
-.negative { color: #b42318; }
+.negative { color: var(--color-error); }
 .muted { color: var(--color-text-tertiary); font-size: var(--fs-sm); }
 
 /* Wiersze z paskami. */
@@ -74,10 +74,10 @@
 .bar { fill: var(--color-data-soft); }
 .barOn { fill: var(--color-data); }
 .barValue { fill: var(--color-text-secondary); font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-anchor: middle; font-variant-numeric: tabular-nums; }
-.barValue.negative { fill: #b42318; }
+.barValue.negative { fill: var(--color-error); }
 .reference { stroke: var(--color-text-secondary); stroke-width: 1.2; stroke-dasharray: 5 4; }
 /* Obwódka w kolorze tła: podpis czytelny nad punktami. */
-.referenceLabel { fill: var(--color-text-secondary); font-size: var(--fs-xs); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.referenceLabel { fill: var(--color-text-secondary); font-size: var(--fs-xs); paint-order: stroke; stroke: var(--color-background); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .referenceLabelStrong { fill: var(--color-text); font-weight: var(--fw-semibold); }
 /* Tło skrajnej grupy na wykresie punktowym (np. najtańsza i najdroższa ćwiartka): obszar, nie tylko linia. */
 .scatterBand { fill: var(--color-data-neutral-faint); opacity: 0.4; }
@@ -86,7 +86,7 @@
 .point:hover, .point:focus-visible { stroke: var(--color-text); stroke-width: 2; }
 
 /* Mapa płynności: regiony bez wyboru, kropki jak na mapie katalogu. */
-.mapRegion { fill: var(--color-background-muted); stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
+.mapRegion { fill: var(--color-background-muted); stroke: var(--color-background); stroke-width: 2; stroke-linejoin: round; }
 .mapDot { cursor: pointer; outline: none; transition: r 0.6s ease, cx 0.6s ease, cy 0.6s ease, fill 0.6s ease; }
 .mapDot:hover, .mapDot:focus-visible { stroke: var(--color-text); stroke-width: 2; }
 .mapDotOff { opacity: .7; }
@@ -119,7 +119,7 @@
 .treemapCell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .treemapCell span { font-size: var(--fs-sm); line-height: 1.3; }
 .treemapCell small { font-size: var(--fs-xs); opacity: .85; }
-.treemapDark { color: #fff; }
+.treemapDark { color: var(--color-on-data); }
 
 /* Wodospad: pasek od skumulowanej sumy; linia zera; wiersz „razem” oddzielony. */
 .waterfallBar { position: absolute; top: 3px; height: 12px; border-radius: var(--radius-badge); }
@@ -209,7 +209,7 @@
 /* Tempo kosztów i przychodów: przychody jaśniej, koszty w kolorze danych. */
 .paceRevenue { fill: var(--color-data-soft); }
 .paceCost { fill: var(--color-data); }
-.tick.negative { fill: #b42318; }
+.tick.negative { fill: var(--color-error); }
 
 /* Cel linku wewnątrz karty (np. sama mapa): pod przyklejonym nagłówkiem strony, jak karty. */
 .anchorTarget { scroll-margin-top: 92px; }

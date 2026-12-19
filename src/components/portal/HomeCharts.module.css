@@ -9,7 +9,7 @@
 .urgent { fill: var(--color-data); }
 .planned { fill: var(--color-data-muted); }
 .other { fill: var(--color-data-faint); }
-.inBar { fill: #fff; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
+.inBar { fill: var(--color-on-data); font-size: var(--fs-sm); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
 
 .groupList { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .groupRow { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 4px 12px; padding: 6px 8px; margin-inline: -8px; border-radius: var(--radius-control); color: var(--color-text); text-decoration: none; }
@@ -28,15 +28,15 @@
 .changeName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .changeUp, .changeDown { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
 .changeUp { color: var(--color-positive); }
-.changeDown { color: #A23B16; }
+.changeDown { color: var(--color-deviation-up); }
 
 .map { display: block; width: 100%; max-width: 360px; height: auto; margin-inline: auto; }
 .mapLink { cursor: pointer; }
-.mapShape { stroke: #fff; stroke-width: 2; stroke-linejoin: round; transition: filter .15s; }
+.mapShape { stroke: var(--color-background); stroke-width: 2; stroke-linejoin: round; transition: filter .15s; }
 .mapLink:hover .mapShape, .mapLink:focus-visible .mapShape { filter: brightness(.88); }
 .mapLink:focus { outline: none; }
 .mapLink:focus-visible .mapShape { stroke: var(--color-text); stroke-width: 4; }
-.mapLabel { fill: #fff; font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.mapLabel { fill: var(--color-on-data); font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
 .mapLabelDark { fill: var(--color-text); }
 .mapLegend { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-sm); color: var(--color-text-tertiary); margin-top: 8px; }
 .mapScale { width: 120px; height: 8px; border-radius: var(--radius-badge); }
@@ -50,15 +50,15 @@
 .peerName { min-width: 0; font-size: var(--fs-md); line-height: 1.3; }
 .peerName span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .peerName small { display: block; font-size: var(--fs-sm); color: var(--color-text-tertiary); }
-.peerTrack { position: relative; height: 8px; border-radius: var(--radius-badge); background: linear-gradient(90deg, rgba(40,86,163,.4) 0%, rgba(40,86,163,.08) 100%); }
-.peerDot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--color-data-strong); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--color-data-strong); }
+.peerTrack { position: relative; height: 8px; border-radius: var(--radius-badge); background: linear-gradient(90deg, color-mix(in srgb, var(--color-data) 40%, transparent) 0%, color-mix(in srgb, var(--color-data) 8%, transparent) 100%); }
+.peerDot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--color-data-strong); border: 2px solid var(--color-background); box-shadow: 0 0 0 1px var(--color-data-strong); }
 .peerValue { text-align: right; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-size: var(--fs-md); }
 
 /* Mapa szpitali: te same kolory co mapa katalogu /szpitale (sieć PSZ — błękit danych, poza siecią — jasny błękit). */
 .hospitalMap { display: block; width: 100%; max-width: 440px; height: auto; aspect-ratio: 1000 / 946; margin-inline: auto; }
 /* Duża mapa: szerokość kolumny, ale cała wysokość mapy mieści się w oknie pod nagłówkiem portalu. */
 .hospitalMapLarge { max-width: min(100%, calc((100svh - var(--atlas-header-height, 76px) - 32px) * 1000 / 946)); }
-.hospitalMapRegion { fill: var(--color-background-muted); stroke: #fff; stroke-width: 2; stroke-linejoin: round; }
-.hospitalDot, .hospitalDotPsz { stroke: #fff; stroke-width: 1; fill-opacity: .85; }
+.hospitalMapRegion { fill: var(--color-background-muted); stroke: var(--color-background); stroke-width: 2; stroke-linejoin: round; }
+.hospitalDot, .hospitalDotPsz { stroke: var(--color-background); stroke-width: 1; fill-opacity: .85; }
 .hospitalDot { fill: var(--color-data-soft); }
 .hospitalDotPsz { fill: var(--color-data); }

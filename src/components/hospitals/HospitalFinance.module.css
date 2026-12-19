@@ -47,7 +47,7 @@
   pointer-events: none;
 }
 
-.segmentDark { fill: #fff; }
+.segmentDark { fill: var(--color-on-data); }
 .segmentLight { fill: var(--color-data-strong); }
 
 .yearHit {
@@ -63,7 +63,7 @@
 /* Kreskowanie w legendzie: pozycje szpitalne bez grup JGP (sam plan umowy). */
 .hatch {
   border: 1px solid var(--color-data-soft);
-  background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 2px, #fff 2px 5px);
+  background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 2px, var(--color-background) 2px 5px);
 }
 
 .faint {

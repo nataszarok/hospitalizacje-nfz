@@ -10,6 +10,7 @@ import {
 } from "@/lib/dashboardNavigation";
 import { PortalIcon } from "@/components/portal/PortalIcon";
 import { SearchBox } from "@/components/search/SearchBox";
+import { ThemeToggle } from "@/components/portal/ThemeToggle";
 import { SITE_NAME, SITE_SOCIAL } from "@/lib/site";
 import styles from "./SiteHeader.module.css";
 
@@ -175,6 +176,7 @@ export function SiteHeader() {
           aria-controls="header-search"
           onClick={() => { setSearchOpen((open) => !open); setIsOpen(false); }}
         ><PortalIcon name={searchOpen ? "close" : "search"} size={20} /></button> : null}
+        <ThemeToggle />
         <button type="button" className={styles.menuButton} aria-label={isOpen ? "Zamknij menu" : "Otwórz menu"} aria-expanded={isOpen} aria-controls="portal-navigation" onClick={() => setIsOpen((open) => !open)}><PortalIcon name={isOpen ? "close" : "menu"} size={22} /></button>
       </div>
     </div>

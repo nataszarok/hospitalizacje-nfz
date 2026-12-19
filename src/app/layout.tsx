@@ -39,17 +39,18 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // `data-scroll-behavior`: płynne przewijanie tylko do kotwic na stronie, zmiana strony bez animacji.
     <html lang="pl" data-scroll-behavior="smooth" {...mantineHtmlProps}>
-      <head><ColorSchemeScript defaultColorScheme="light" /></head>
+      <head><ColorSchemeScript defaultColorScheme="auto" /></head>
       <body className={`${inter.className} ${inter.variable} ${interTight.variable}`} suppressHydrationWarning>
         <MantineProvider
-          defaultColorScheme="light"
+          defaultColorScheme="auto"
           theme={{
             fontFamily: inter.style.fontFamily,
             headings: { fontFamily: interTight.style.fontFamily, fontWeight: "400" },
             // Kolor interfejsu = zieleń portalu (--color-primary); niebieski zostaje dla danych na wykresach.
-            colors: { atlas: ["#E9F6F2", "#D3EDE6", "#A6DBCD", "#75C8B3", "#4DB79E", "#2AA58A", "#0F937F", "#087F75", "#076B63", "#055850"] },
+            colors: { dark: ["#D5E2DF", "#A3B7B3", "#879D99", "#5E7470", "#3D524F", "#2A3B39", "#1E2C2A", "#172322", "#111A19", "#0B1312"], atlas: ["#E9F6F2", "#D3EDE6", "#A6DBCD", "#75C8B3", "#4DB79E", "#2AA58A", "#0F937F", "#087F75", "#076B63", "#055850"] },
             primaryColor: "atlas",
             primaryShade: 7,
+            // Tryb nocny Mantine (kontrolki): szarości z rodziny „grafit z zielenią”, jak tokeny nocne w globals.css.
           }}
         >
           <div className="atlas-portal">

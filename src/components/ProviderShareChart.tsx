@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { CHART_COLORS, plotlyReact } from "@/lib/chartPalette";
 
 import { useEffect, useMemo, useRef } from "react";
 import { usePlotResize } from "@/lib/usePlotResize";
@@ -74,6 +76,8 @@ export function ProviderShareChart({
   const regionByCode = useMemo(() => new Map(regions.map((r) => [r.owNfz, r.name])), [regions]);
   const detailKey = detailLabels.join("|");
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled = false;
 
@@ -134,7 +138,7 @@ export function ProviderShareChart({
             ? "circle"
             : PRODUCT_SYMBOLS[productIndex % PRODUCT_SYMBOLS.length],
           color,
-          line: { width: emphasized ? 0.8 : 0.4, color: "#FFFFFF" },
+          line: { width: emphasized ? 0.8 : 0.4, color: CHART_COLORS.background },
         },
         // Kolejność dymka: nazwa, kontekst, oś Y (udział), oś X (hospitalizacje), liczby części, NIP na końcu.
         hovertemplate: hoverTemplate({
@@ -184,7 +188,7 @@ export function ProviderShareChart({
       traces.push(makeHoverTrace());
       const meanPct = shareMeanPct(rows);
 
-      await Plotly.react(chartRef.current, traces, {
+      await plotlyReact(Plotly, chartRef.current, traces, {
         // Przełączniki są w wierszu nad wykresem (`ChartToolbar`), więc wykres ma zwykły górny margines.
         ...getCommonPlotLayout(showLegend),
         // Ten sam margines na obu osiach (−6% / +10%); zero rysuje podstawa pod danymi.
@@ -212,7 +216,7 @@ export function ProviderShareChart({
     return () => {
       cancelled = true;
     };
-  }, [rows, axisMode, displayMode, highlightAreas, products, productByCode, regionByCode, shareLabel, detailKey]);
+  }, [rows, axisMode, displayMode, highlightAreas, products, productByCode, regionByCode, shareLabel, detailKey, colorScheme]);
 
   return <div className="plot-shell"><div ref={chartRef} className="plot" /></div>;
 }

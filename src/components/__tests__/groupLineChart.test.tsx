@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CHART_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS_LIGHT } from "@/lib/chartPalette";
 import { GroupLineChart, bandFill, markerLabelOnLeft, markerLabelRows, type ChartBand, type ChartLine, type ChartMarker } from "@/components/jgp/GroupLineChart";
 
 // Po narysowaniu wykres podpina zdarzenia Plotly do elementu: zapamiętujemy obsługę zdarzeń.
@@ -144,7 +144,7 @@ describe("GroupLineChart — wybrany ośrodek", () => {
     const overlay = () => restyle.mock.calls.at(-1)![1] as { y: unknown[][]; "line.color": string[] };
     hoverAt(30, 96);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Inny ośrodek");
-    expect(overlay()["line.color"][0]).toBe("#2856A3");
+    expect(overlay()["line.color"][0]).toBe(CHART_COLORS_LIGHT.data);
     expect(overlay().y[0]).toHaveLength(months.length);
     expect(overlay().y[1]).toEqual([null]);
     hoverAt(30, 196);
@@ -218,7 +218,7 @@ describe("GroupLineChart — pasma i znaczniki", () => {
   it("pasmo okresu: prostokąt od połowy miesiąca przed `from` do połowy `to`, pod danymi, z podpisem", async () => {
     const { layout } = await draw([{ key: "pl", name: "Polska", values }], { bands: [{ from: "2024-01", to: "2024-06", label: "okres objęty kontrolą" }] });
     const band = layout.shapes.find((shape) => shape.type === "rect")!;
-    expect(band).toMatchObject({ x0: "2023-12-16", x1: "2024-06-16", fillcolor: CHART_COLORS.dataFaint });
+    expect(band).toMatchObject({ x0: "2023-12-16", x1: "2024-06-16", fillcolor: CHART_COLORS_LIGHT.dataFaint });
     expect(layout.annotations.map((item) => item.text)).toContain("okres objęty kontrolą");
   });
 

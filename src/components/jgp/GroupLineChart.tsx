@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { plotlyReact, plotlyRelayout, plotlyRestyle, resolveChartColors } from "@/lib/chartPalette";
 
 import { useEffect, useRef, useState } from "react";
 import { usePlotResize } from "@/lib/usePlotResize";
@@ -40,7 +42,8 @@ export interface ChartBand {
 }
 
 /** Przezroczyste wypełnienie pasma w kolorze serii („#RRGGBB” → rgba). */
-export const bandFill = (color: string, opacity = 0.10) => {
+export const bandFill = (input: string, opacity = 0.10) => {
+  const color = resolveChartColors(input);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
@@ -269,6 +272,8 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
   const phone = useMediaQuery(PHONE_QUERY) === true;
   const selectedLine = selectedLabel ? lines.find((line) => line.tone === "selected") : undefined;
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled = false;
     const render = async () => {
@@ -304,7 +309,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           {
             type: "scattergl", mode: "markers", name: line.name, legendgroup: line.key, showlegend: legend,
             x, y: points,
-            marker: { color: color(line), size: reference(line) ? 0 : markerSize(line), line: { color: "#FFFFFF", width: reference(line) ? 0 : 1 } },
+            marker: { color: color(line), size: reference(line) ? 0 : markerSize(line), line: { color: CHART_COLORS.background, width: reference(line) ? 0 : 1 } },
             opacity: opacity(line),
             hoverinfo: "none",
           },
@@ -336,7 +341,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
       const empty = { x: [null], y: [null] };
       traces.push(
         { type: "scattergl", mode: "lines", ...empty, showlegend: false, hoverinfo: "skip", line: { color: PRIMARY, width: 3.5 } } as never,
-        { type: "scattergl", mode: "markers", ...empty, showlegend: false, hoverinfo: "skip", marker: { color: PRIMARY, size: 8, line: { color: "#FFFFFF", width: 1 } } } as never,
+        { type: "scattergl", mode: "markers", ...empty, showlegend: false, hoverinfo: "skip", marker: { color: PRIMARY, size: 8, line: { color: CHART_COLORS.background, width: 1 } } } as never,
         makeHoverTrace() as never,
       );
       const plot = chartRef.current as PlotElement;
@@ -367,7 +372,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
       const aboveTriangle = (TRIANGLE_HOVER_PX + 2) / Math.max(1, height - margin.t - margin.b);
       let labelsBefore = 0;
       const shapesBefore = (highlightYear && months.some((month) => month.startsWith(highlightYear)) ? 1 : 0) + bands.length;
-      await Plotly.react(plot, traces, {
+      await plotlyReact(Plotly, plot, traces, {
         ...chartLayout(),
         // Najechanie liczy `nearestLine` (prawdziwa odległość od kropek i odcinków); hover Plotly wyłączony.
         hovermode: false,
@@ -399,7 +404,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           let lastAt = average.length - 1;
           while (lastAt >= 0 && (average[lastAt] === null || average[lastAt] === undefined)) lastAt -= 1;
           const last = lastAt >= 0 ? average[lastAt] : null;
-          const label = line && last !== null && last !== undefined ? [{ x: x[lastAt], y: last, text: wrapChartLabel(selectedLabel!), xanchor: "right", yanchor: "bottom", align: "right", showarrow: false, font: { size: 12, color: selectedColor }, bgcolor: "rgba(255,255,255,0.85)" }] : [];
+          const label = line && last !== null && last !== undefined ? [{ x: x[lastAt], y: last, text: wrapChartLabel(selectedLabel!), xanchor: "right", yanchor: "bottom", align: "right", showarrow: false, font: { size: 12, color: selectedColor }, bgcolor: "var(--color-background)" }] : [];
           const explain = noteText ? [{ xref: "paper", yref: "paper", x: 0, y: 0, yshift: -40, xanchor: "left", yanchor: "top", align: "left", showarrow: false, text: noteText, font: { size: 12, color: CHART_COLORS.textTertiary } }] : [];
           // Podpisy u góry wykresu: pasma przy lewej krawędzi w pierwszym wierszu, znaczniki obok linii w kolejnych wierszach;
           // podpisy, które nie zachodzą na siebie, w jednym wierszu (`markerLabelRows`).
@@ -409,7 +414,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           const plotWidth = Math.max(0, (plot.clientWidth || 0) - MARGIN_LEFT - MARGIN_RIGHT);
           const labelOnLeft = (marker: ChartMarker) => markerLabelOnLeft(marker, monthRange(months), plotWidth);
           const labelRows = markerLabelRows(lineMarkers, monthRange(months), plotWidth);
-          const markerLabels = lineMarkers.map((marker, i) => ({ xref: "x", yref: "paper", x: marker.date, y: 1, xanchor: labelOnLeft(marker) ? "right" : "left", yanchor: "top", xshift: labelOnLeft(marker) ? -3 : 3, yshift: -18 * (labelRows[i] + (bands.some((band) => band.label) ? 1 : 0)), showarrow: false, text: marker.label, font: { size: 12, color: CHART_COLORS.textSecondary }, bgcolor: "rgba(255,255,255,0.85)" }));
+          const markerLabels = lineMarkers.map((marker, i) => ({ xref: "x", yref: "paper", x: marker.date, y: 1, xanchor: labelOnLeft(marker) ? "right" : "left", yanchor: "top", xshift: labelOnLeft(marker) ? -3 : 3, yshift: -18 * (labelRows[i] + (bands.some((band) => band.label) ? 1 : 0)), showarrow: false, text: marker.label, font: { size: 12, color: CHART_COLORS.textSecondary }, bgcolor: "var(--color-background)" }));
           // Trójkąt stoi na osi czasu (nad podpisami osi), bez podpisu.
           const triangles = triangleMarkers.map((marker) => ({ xref: "x", yref: "paper", x: marker.date, y: 0, xanchor: "center", yanchor: "bottom", showarrow: false, text: "▲", font: { size: TRIANGLE_PX, color: CHART_COLORS.textSecondary } }));
           labelsBefore = label.length + explain.length + bandLabels.length;
@@ -459,7 +464,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         if (!hovered) return;
         hovered = null;
         hoverRef.current?.(null);
-        void Plotly.restyle(plot, { x: [[null], [null], [null]], y: [[null], [null], [null]] }, overlay);
+        void plotlyRestyle(Plotly, plot, { x: [[null], [null], [null]], y: [[null], [null], [null]] }, overlay);
       };
       const showHover = (line: ChartLine, index: number) => {
         if (hovered?.line === line && hovered.index === index) return;
@@ -476,13 +481,13 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         const lineOnly = hasSelected && line.tone !== "selected";
         // Ta sama linia, inny miesiąc: przesuwamy tylko znacznik (jedna seria zamiast trzech).
         if (sameLine) {
-          void Plotly.restyle(plot, { x: [[x[index]]], y: [[y]] }, [overlay[2]]);
+          void plotlyRestyle(Plotly, plot, { x: [[x[index]]], y: [[y]] }, [overlay[2]]);
           return;
         }
-        void Plotly.restyle(plot, {
+        void plotlyRestyle(Plotly, plot, {
           x: [x, lineOnly ? [null] : x, [x[index]]],
           y: [average, lineOnly ? [null] : points, [y]],
-          "line.color": [highlight, highlight, "#FFFFFF"],
+          "line.color": [highlight, highlight, CHART_COLORS.background],
           "marker.color": [highlight, highlight, CHART_COLORS.text],
         }, overlay);
       };
@@ -521,7 +526,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         }
         const line = lineMarkers.indexOf(marker);
         if (line >= 0) update[`shapes[${shapesBefore + line}].line.color`] = on ? CHART_COLORS.text : CHART_COLORS.textSecondary;
-        if (Object.keys(update).length) void Plotly.relayout(plot, update);
+        if (Object.keys(update).length) void plotlyRelayout(Plotly, plot, update);
       };
       const showMarker = (marker: ChartMarker, event: MouseEvent) => {
         if (hoveredMarker === marker) return;
@@ -597,7 +602,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
     };
     void render();
     return () => { cancelled = true; };
-  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, missing, phone]);
+  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, missing, phone, colorScheme]);
 
   // Wysokość zarezerwowana od razu: wykres rysuje się asynchronicznie i nie przesuwa treści pod nim.
   return <div ref={shellRef} style={{ position: "relative" }}>

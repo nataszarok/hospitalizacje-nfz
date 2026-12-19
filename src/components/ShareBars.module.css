@@ -17,7 +17,7 @@
 
 /* Odcinek w ciemnym kolorze danych: biały tekst. */
 .onDark {
-  color: #fff;
+  color: var(--color-on-data);
 }
 
 /* Odcinek wyróżniony ramką (np. ta grupa JGP wśród wariantów rodziny). */

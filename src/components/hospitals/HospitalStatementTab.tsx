@@ -346,7 +346,7 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
     <SectionHead id="s-tlo-rdf" question="Jak wypada na tle innych szpitali?" context={`Sieć PSZ, ${year}`}
       helpLabel="Jak czytać porównanie" help={[
         ["Góra", "— ile szpitali sieci PSZ ma daną wartość: im wyżej, tym więcej szpitali. Ciemniejszy pas: środkowa połowa szpitali (od 1. do 3. kwartyla)."],
-        ["Kropki pod górą", `— pojedyncze szpitale${level ? `; ciemniejsze: ten sam poziom sieci (${level})` : ""}. Najedź, żeby zobaczyć szpital; kliknij albo dotknij, żeby przejść do jego karty.`],
+        ["Kropki pod górą", `— pojedyncze szpitale${level ? `; w mocniejszym kolorze: ten sam poziom sieci (${level})` : ""}. Najedź, żeby zobaczyć szpital; kliknij albo dotknij, żeby przejść do jego karty.`],
         ["Linia kropkowana", "— mediana sieci PSZ. Pomarańczowa linia i większa kropka: ten szpital."],
         "Przyciski nad wykresami wybierają parę miar. Oś obejmuje wszystkie szpitale, od najmniejszej do największej wartości. Płynność w skali logarytmicznej.",
         ...COMPARE_METRICS.map((m) => [m.label, `— ${m.sub}.`] as [string, string]),

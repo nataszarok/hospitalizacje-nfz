@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { plotlyReact } from "@/lib/chartPalette";
 
 import { useEffect, useRef, useState } from "react";
 import { usePlotResize } from "@/lib/usePlotResize";
@@ -77,6 +79,8 @@ export function ProviderScatter({ points, xTitle, yTitle, ySuffix, reference, on
   const selectRef = useRef(onSelect);
   useEffect(() => { selectRef.current = onSelect; });
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled = false;
     const render = async () => {
@@ -103,13 +107,13 @@ export function ProviderScatter({ points, xTitle, yTitle, ySuffix, reference, on
           y: group.map(shownY),
           customdata: group.map((p) => [p.key]),
           marker: own
-            ? { color: CHART_COLORS.signal, size: STAR_SIZE, symbol: "star", line: { color: "#FFFFFF", width: 1.5 } }
+            ? { color: CHART_COLORS.signal, size: STAR_SIZE, symbol: "star", line: { color: CHART_COLORS.background, width: 1.5 } }
             : (() => {
               const color = colors[i] || BASE_POINT;
               const size = colors[i] ? POINT_SIZE : 8;
               const base = dense
                 ? { color, size, opacity: 0.85, line: DENSE_OUTLINE }
-                : { color, size, line: { color: "#FFFFFF", width: 1 } };
+                : { color, size, line: { color: CHART_COLORS.background, width: 1 } };
               if (!group.some(above)) return base;
               return {
                 ...base,
@@ -133,7 +137,7 @@ export function ProviderScatter({ points, xTitle, yTitle, ySuffix, reference, on
       const plot = chartRef.current as PlotElement;
       // Linia odniesienia (np. średnia grupy) tylko powyżej zera: na zerze pokrywa się z podstawą.
       const line = reference && reference.y > 0 ? reference : null;
-      await Plotly.react(plot, traces, {
+      await plotlyReact(Plotly, plot, traces, {
         ...chartLayout(),
         height,
         autosize: true,
@@ -170,7 +174,7 @@ export function ProviderScatter({ points, xTitle, yTitle, ySuffix, reference, on
     };
     void render();
     return () => { cancelled = true; };
-  }, [points, xTitle, yTitle, ySuffix, reference, curves, height, yCap, modeBar]);
+  }, [points, xTitle, yTitle, ySuffix, reference, curves, height, yCap, modeBar, colorScheme]);
 
   // Wysokość zarezerwowana od razu (wykres rysuje się asynchronicznie).
   return <div ref={shellRef} style={{ position: "relative" }}>

@@ -23,7 +23,7 @@
 .fill { display: block; height: 100%; background: var(--color-data); border-radius: var(--radius-badge); }
 .up, .down { font-weight: var(--fw-bold); text-align: right; font-variant-numeric: tabular-nums; }
 .up { color: var(--color-positive); }
-.down { color: #A23B16; }
+.down { color: var(--color-deviation-up); }
 .headRow { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border-strong); }
 .headRow span:nth-child(n+3) { text-align: right; }
 
@@ -52,8 +52,8 @@
 .valueAmount { font-size: var(--fs-md); text-align: right; font-variant-numeric: tabular-nums; color: var(--color-text-secondary); }
 .note { font-size: var(--fs-xs); font-weight: var(--fw-bold); text-anchor: middle; font-variant-numeric: tabular-nums; }
 .noteUp { fill: var(--color-positive); }
-.noteDown { fill: #A23B16; }
-.noteNew { fill: #A84B22; }
+.noteDown { fill: var(--color-deviation-up); }
+.noteNew { fill: var(--color-deviation-up); }
 .noteGone { fill: var(--color-text-tertiary); }
 .spark rect { fill: var(--color-data-muted); }
 .spark rect:last-child { fill: var(--color-data); }

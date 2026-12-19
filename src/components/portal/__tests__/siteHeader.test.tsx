@@ -3,7 +3,15 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { SiteHeader } from "@/components/portal/SiteHeader";
+import { MantineProvider } from "@mantine/core";
+import { SiteHeader as Header } from "@/components/portal/SiteHeader";
+
+// Przełącznik motywu (ThemeToggle) czyta motyw z MantineProvider.
+const SiteHeader = () => <MantineProvider><Header /></MantineProvider>;
+// jsdom nie ma matchMedia (Mantine sprawdza nim ustawienie systemu).
+if (typeof window !== "undefined" && !window.matchMedia) {
+  window.matchMedia = (query: string) => ({ matches: false, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList;
+}
 import {
   DASHBOARD_TAB_NAVIGATE_EVENT, HOSPITAL_VIEW_CHANGED_EVENT, HOSPITAL_VIEW_NAVIGATE_EVENT,
 } from "@/lib/dashboardNavigation";

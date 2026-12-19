@@ -103,7 +103,7 @@ describe("motyw wykresów", () => {
     const layout = chartLayout();
     expect(layout.separators).toBe(", ");
     expect(layout.hovermode).toBe("closest");
-    expect(layout.hoverlabel).toMatchObject({ bgcolor: "#FFFFFF", bordercolor: CHART_COLORS.borderStrong, font: { color: CHART_COLORS.text, size: 13 }, align: "left" });
+    expect(layout.hoverlabel).toMatchObject({ bgcolor: CHART_COLORS.background, bordercolor: CHART_COLORS.borderStrong, font: { color: CHART_COLORS.text, size: 13 }, align: "left" });
     expect(chartHoverLabel()).toEqual(layout.hoverlabel);
   });
 
@@ -112,7 +112,7 @@ describe("motyw wykresów", () => {
     const layout = getCommonPlotLayout(true);
     vi.unstubAllGlobals();
     expect(layout.separators).toBe(", ");
-    expect(layout.hoverlabel.bgcolor).toBe("#FFFFFF");
+    expect(layout.hoverlabel.bgcolor).toBe(CHART_COLORS.background);
     expect(layout.showlegend).toBe(true);
   });
 

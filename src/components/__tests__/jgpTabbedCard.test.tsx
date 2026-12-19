@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { OTHER_POINT, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -247,8 +248,8 @@ describe("Karta w zakładkach — Ośrodki", () => {
     open("?widok=osrodki&ow=07");
     renderCard();
     const urgent = screen.getByRole("group", { name: /udział przyjęć nagłych/ });
-    expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-color", "#7B3FA0");
-    expect(within(urgent).getByText("Szpital Beta").getAttribute("data-color")).toMatch(/^rgba\(152/);
+    expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-color", REGION_PICK_COLORS[0]);
+    expect(within(urgent).getByText("Szpital Beta").getAttribute("data-color")).toBe(OTHER_POINT);
     expect(screen.getByRole("list", { name: "Legenda województw" })).toHaveTextContent("mazowieckiepozostali świadczeniodawcy");
   });
 });
@@ -338,7 +339,7 @@ describe("Karta w zakładkach — wybrany ośrodek przy wybranych województwach
     fireEvent.keyDown(document, { key: "Escape" });
     const urgent = screen.getByRole("group", { name: /udział przyjęć nagłych/ });
     expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-label", "");
-    expect(within(urgent).getByText("Szpital Beta")).toHaveAttribute("data-color", "#1A9850");
+    expect(within(urgent).getByText("Szpital Beta")).toHaveAttribute("data-color", REGION_PICK_COLORS[1]);
     const lines = screen.getByRole("list", { name: "Linie wykresu" });
     expect(lines.querySelector('[data-tone="selected"]')).toHaveTextContent("Szpital Alfa");
   });

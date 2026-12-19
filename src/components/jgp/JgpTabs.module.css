@@ -60,7 +60,7 @@
   padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .kpis dt {
@@ -106,13 +106,13 @@
   /* Tło i dolna linia na całą szerokość okna: treść znika pod paskiem równo, a pasek łączy się z nagłówkiem portalu.
      border-image z wysunięciem (outset) maluje poza paskiem, ale nie poszerza strony; 100vw dawało poziomy
      pasek przewijania, bo obejmuje pionowy pasek przewijania. */
-  border-image: linear-gradient(to top, var(--color-border) 1px, rgba(255, 255, 255, 0.97) 1px) fill 0 / 0 / 0 100vmax;
+  border-image: linear-gradient(to top, var(--color-border) 1px, color-mix(in srgb, var(--color-background) 97%, transparent) 1px) fill 0 / 0 / 0 100vmax;
   backdrop-filter: blur(14px);
 }
 
 /* Po przyklejeniu: miękki cień pod linią (8 px pod paskiem), też na całą szerokość. */
 .tabbarStuck {
-  border-image: linear-gradient(to top, rgba(16, 24, 40, 0), rgba(16, 24, 40, 0.08) 8px, var(--color-border) 8px, var(--color-border) 9px, rgba(255, 255, 255, 0.97) 9px) fill 0 / 0 / 0 100vmax 8px;
+  border-image: linear-gradient(to top, rgba(16, 24, 40, 0), rgba(16, 24, 40, 0.08) 8px, var(--color-border) 8px, var(--color-border) 9px, color-mix(in srgb, var(--color-background) 97%, transparent) 9px) fill 0 / 0 / 0 100vmax 8px;
 }
 
 .barTitle {
@@ -208,7 +208,7 @@
   align-items: stretch;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: #fff;
+  background: var(--color-background);
   overflow: hidden;
 }
 .yearStep button {
@@ -243,7 +243,7 @@
   padding: 4px 26px 4px 12px;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--color-on-data);
   font: inherit;
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
@@ -261,8 +261,8 @@
   width: 6px;
   height: 6px;
   margin-top: -3px;
-  border-right: 2px solid #fff;
-  border-bottom: 2px solid #fff;
+  border-right: 2px solid var(--color-background);
+  border-bottom: 2px solid var(--color-background);
   content: "";
   pointer-events: none;
   transform: rotate(45deg);
@@ -308,7 +308,7 @@
   padding: 16px 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
-  background: #fff;
+  background: var(--color-background);
   scroll-margin-top: 140px;
 }
 
@@ -370,7 +370,7 @@
   margin: -6px 0 0 -4px;
   padding: 6px 4px;
   box-sizing: content-box;
-  background: rgba(31, 138, 112, 0.1);
+  background: var(--color-primary-soft);
   pointer-events: none;
 }
 
@@ -797,7 +797,7 @@
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .periodToggle button {
@@ -849,7 +849,7 @@ ul.cornerLegend {
   gap: 3px;
   padding: 6px 8px;
   border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, .9);
+  background: color-mix(in srgb, var(--color-background) 90%, transparent);
   font-size: var(--fs-xs);
   pointer-events: none;
 }

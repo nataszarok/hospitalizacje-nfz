@@ -264,7 +264,7 @@ export function makeDimensionLegendTraces({
     traces.push({
       type: "scattergl", mode: "markers", x: [null], y: [null],
       name: "Pozostałe", hoverinfo: "skip",
-      marker: { size: 9, color: OTHER_POINT, symbol: "circle", line: { width: 0.4, color: "#FFFFFF" } },
+      marker: { size: 9, color: OTHER_POINT, symbol: "circle", line: { width: 0.4, color: CHART_COLORS.background } },
       legendgroup: "geography",
       legendgrouptitle: { text: geoTitle },
     });
@@ -272,7 +272,7 @@ export function makeDimensionLegendTraces({
       traces.push({
         type: "scattergl", mode: "markers", x: [null], y: [null],
         name: geoLabel(key), hoverinfo: "skip",
-        marker: { size: 9, color: HIGHLIGHT_COLORS[index % HIGHLIGHT_COLORS.length], symbol: "circle", line: { width: 0.4, color: "#FFFFFF" } },
+        marker: { size: 9, color: HIGHLIGHT_COLORS[index % HIGHLIGHT_COLORS.length], symbol: "circle", line: { width: 0.4, color: CHART_COLORS.background } },
         legendgroup: "geography",
       });
     });
@@ -283,7 +283,7 @@ export function makeDimensionLegendTraces({
       traces.push({
         type: "scattergl", mode: "markers", x: [null], y: [null],
         name: productLabel(code), hoverinfo: "skip",
-        marker: { size: 9, color: CHART_COLORS.textTertiary, symbol: PRODUCT_SYMBOLS[index % PRODUCT_SYMBOLS.length], line: { width: 0.4, color: "#FFFFFF" } },
+        marker: { size: 9, color: CHART_COLORS.textTertiary, symbol: PRODUCT_SYMBOLS[index % PRODUCT_SYMBOLS.length], line: { width: 0.4, color: CHART_COLORS.background } },
         legendgroup: "products",
         ...(index === 0 ? { legendgrouptitle: { text: "Kod JGP" } } : {}),
       });
@@ -307,7 +307,7 @@ export function makeHoverTrace() {
       opacity: 1,
       color: CHART_COLORS.text,
       symbol: "circle",
-      line: { width: 1.4, color: "#FFFFFF" },
+      line: { width: 1.4, color: CHART_COLORS.background },
     },
   };
 }

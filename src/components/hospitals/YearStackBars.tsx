@@ -75,7 +75,7 @@ export function YearStackBars({ years, parts, selected, onYear, marker, percentL
     <div ref={measureRef}><svg className={styles.chart} viewBox={`0 0 ${WIDTH} ${height}`} role="group" aria-label={ariaLabel}>
       <defs>
         <pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="#fff" />
+          <rect width="6" height="6" fill={CHART_COLORS.background} />
           <rect width="2.5" height="6" fill={CHART_COLORS.dataSoft} />
         </pattern>
       </defs>

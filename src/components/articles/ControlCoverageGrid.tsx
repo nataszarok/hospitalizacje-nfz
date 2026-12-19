@@ -72,7 +72,7 @@ export function ControlCoverageGrid({ months, groups, ariaLabel, controlled = tr
     <ul className={styles.legend} aria-label="Legenda">
       {controlled ? legendRow("studied", "miesiąc w okresie objętym kontrolą") : null}
       {legendRow("outside", controlled ? "miesiąc poza okresem kontroli" : "miesiąc z H55, placówka bez kontroli")}
-      <li className={styles.scale}>od jaśniejszego: {SHADE_LABELS.join(", ")} hospitalizacji w miesiącu</li>
+      <li className={styles.scale}>od najsłabszego koloru: {SHADE_LABELS.join(", ")} hospitalizacji w miesiącu</li>
     </ul>
     <div className={`${styles.row} ${styles.axisRow}`} aria-hidden="true">
       <span />

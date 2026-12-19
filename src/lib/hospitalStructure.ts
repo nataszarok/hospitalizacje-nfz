@@ -3,6 +3,7 @@
  * i poradni, sposób zapłaty NFZ. Funkcje bez Reacta: dane liczy build (`buildHospitalStructure`), układ i wyszukiwanie —
  * przeglądarka (te same funkcje, testy w `__tests__/hospitalStructure.test.ts`).
  */
+import { LIGHT_TOKENS } from "@/lib/chartPalette";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { isLumpSumProduct, type HospitalContractsFile } from "@/lib/hospitalFinance";
 
@@ -413,8 +414,14 @@ export function roomLabel(rect: Rect, name: string, beds: number, measure: (text
   return null;
 }
 
-/** Jasny kolor (luminancja > 150): podpis grafitem zamiast bieli. */
-export const isLightColor = (hex: string) => {
+/**
+ * Jasny kolor (luminancja > 150): podpis grafitem zamiast bieli. Token (`var(--color-…)`) liczony z wartości jasnej:
+ * w trybie nocnym skale są odwrócone (jasne pole w dzień = ciemne w nocy), a klasy podpisów (`--color-heading`,
+ * `--color-on-data`) odwracają się razem z nimi.
+ */
+const resolveLightColor = (color: string) => color.replace(/^var\((--[a-z0-9-]+)\)$/, (match, name: string) => (LIGHT_TOKENS as Record<string, string>)[name] ?? match);
+export const isLightColor = (color: string) => {
+  const hex = resolveLightColor(color);
   if (!hex.startsWith("#")) return true;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;

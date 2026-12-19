@@ -27,9 +27,11 @@
   --color-data-neutral-strong:#8FA6A1; --color-data-neutral:#A9BCB7; --color-data-neutral-faint:#CFDCD8;
   --color-signal:#C65D2E; --color-signal-soft:#FBEEE7; --color-positive:#1D6B3A;
   /* Skala odchylenia: ciepły = powyżej (lejek, różnica wobec podobnych), błękit = poniżej (--color-data). */
-  --color-deviation-up:#B4441B;
+  --color-deviation-up:#B4441B; --color-deviation-up-soft:#E3A27F; --color-deviation-down-soft:#8FB0DD;
   --color-estimate-bg:#FFF4E0; --color-estimate-fg:#8A5300;
   --color-chart-grid:#E6EFEC; --color-chart-secondary:#A0B4AF;
+  /* Skala map (odchylenie od średniej, `scaleColor`): jasny błękit → błękit → granat; `ink` przyciemnia barwę obszaru. */
+  --color-scale-low:#E1E9F5; --color-scale-mid:#6E91CC; --color-scale-high:#102A5C; --color-scale-ink:#000000;
   /* Kształt: plakietka, kontrolka, karta, chip. */
   --radius-badge:4px; --radius-control:9px; --radius-card:12px; --radius-pill:999px;
   /* Cień karty nad tłem i elementu unoszącego się (menu, dymek, arkusz). */
@@ -37,13 +39,52 @@
   --shadow-float:0 12px 32px rgba(22,58,52,.14), 0 2px 6px rgba(22,58,52,.06);
   /* Układ stron (strona główna to wzorzec szerokości). */
   --atlas-page-gutter:40px; --atlas-page-max:1240px; --atlas-sidebar-width:300px; --atlas-workspace-gap:24px;
+  /* Tekst na pełnym kolorze: znak marki na zieleni, liczby na słupkach i obszarach mapy. */
+  --color-on-primary:#FFFFFF; --color-on-data:#FFFFFF;
+  /* Kolory wybranych obszarów (DESIGN.md 2.3; REGION_PICK_COLORS w chartPalette.ts). */
+  --color-pick-1:#7B3FA0; --color-pick-2:#1A9850; --color-pick-3:#D6338A; --color-pick-4:#B88A00; --color-pick-5:#0097A7; --color-pick-6:#9A5B13;
+  /* Zasłona pod oknem modalnym i arkuszem. */
+  --color-backdrop:rgba(22,58,52,.38);
+  /* Punkty świadczeniodawców na wykresach punktowych: bez wyróżnienia i spoza wybranych obszarów. */
+  --color-point-base:rgba(40, 86, 163, 0.55); --color-point-other:rgba(152, 162, 179, 0.5);
+  /* Zdjęcia w tle (hero): w trybie nocnym przyciemnione, żeby nie świeciły obok ciemnych kart. */
+  --photo-filter:none;
+  color-scheme:light;
+}
+/* Tryb nocny (DESIGN.md 2.5): ta sama lista tokenów, wartości dla ciemnego tła. Paleta „grafit z zielenią”:
+   tło i szarości z tej samej rodziny co w dzień, zieleń, błękity i sygnał rozjaśnione. Skale sekwencyjne odwrócone:
+   „więcej” = jaśniej (kontrast z ciemnym tłem). Atrybut ustawia Mantine (`data-mantine-color-scheme`, skrypt w <head>):
+   bez wyboru użytkownika według ustawienia systemu (`prefers-color-scheme`), po kliknięciu przełącznika według wyboru. */
+:root[data-mantine-color-scheme="dark"] {
+  --color-primary:#3DB5A6; --color-primary-hover:#5CC9BA; --color-primary-active:#83D9CD;
+  --color-primary-soft:#163734; --color-primary-outline:#2B625B; --color-focus-ring:rgba(61,181,166,.35);
+  --color-background:#111A19; --color-background-soft:#172322; --color-background-muted:#1E2C2A;
+  --color-sidebar:#152120; --color-surface:#172322;
+  --color-text:#D5E2DF; --color-heading:#E9F1EF; --color-text-secondary:#A3B7B3; --color-text-tertiary:#879D99;
+  --color-border:#2A3B39; --color-border-strong:#3D524F; --color-border-subtle:#213230;
+  --color-error:#F08478; --color-error-soft:#36191A; --color-error-border:#6A2D29;
+  --color-data-strong:#B4CBF0; --color-data:#7FA6E6; --color-data-soft:#41639E; --color-data-muted:#35527F; --color-data-mid:#5B80C2; --color-data-faint:#1F2C42;
+  --color-data-neutral-strong:#7C928E; --color-data-neutral:#5F7470; --color-data-neutral-faint:#3D4E4B;
+  --color-signal:#EC8A57; --color-signal-soft:#3A251A; --color-positive:#63C98F;
+  --color-deviation-up:#F29A6A; --color-deviation-up-soft:#94583B; --color-deviation-down-soft:#3F5E92;
+  --color-estimate-bg:#3A2D14; --color-estimate-fg:#F0C674;
+  --color-chart-grid:#213230; --color-chart-secondary:#5E7470;
+  --color-scale-low:#1D2A3E; --color-scale-mid:#4C70AE; --color-scale-high:#C2D5F4; --color-scale-ink:#FFFFFF;
+  --color-on-primary:#0B1413; --color-on-data:#0B1413;
+  --color-pick-1:#B48AD8; --color-pick-2:#4DC484; --color-pick-3:#EE74B3; --color-pick-4:#DDB43E; --color-pick-5:#3FC3D3; --color-pick-6:#D69553;
+  --color-backdrop:rgba(0,0,0,.55);
+  --color-point-base:rgba(127, 166, 230, 0.6); --color-point-other:rgba(135, 157, 153, 0.4);
+  --photo-filter:brightness(.6) saturate(.85);
+  --shadow-soft:0 2px 8px rgba(0,0,0,.28);
+  --shadow-float:0 12px 32px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3);
+  color-scheme:dark;
 }
 @media (max-width: 1100px) { :root { --atlas-page-gutter:26px; --atlas-sidebar-width:280px; } }
 @media (max-width: 550px) { :root { --atlas-page-gutter:16px; } }
 * { box-sizing:border-box; }
 /* Płynne przewijanie do kotwic (np. spis treści karty), wyłączone przy ograniczeniu animacji w systemie. */
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior:smooth; } }
-html, body { margin:0; min-height:100%; background:#fff; color:var(--color-text); font-family:var(--font-body), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+html, body { margin:0; min-height:100%; background:var(--color-background); color:var(--color-text); font-family:var(--font-body), ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 button, input, select { font:inherit; }
 /* Link (DESIGN.md 7.0): zieleń operacyjna, ten sam kolor po odwiedzeniu. `:where` = zerowa specyficzność,
    więc linki nawigacji (menu, spis treści, chipy) nadpisują wygląd klasą komponentu. */
@@ -60,7 +101,7 @@ button { cursor:pointer; }
 .sidebar-eyebrow { font-size:var(--fs-2xs); text-transform:uppercase; letter-spacing:.09em; color:var(--color-text-tertiary); font-weight:var(--fw-bold); margin-bottom:2px; }
 .sidebar-title { font-size:var(--fs-xl); font-weight:var(--fw-bold); letter-spacing:-.015em; }
 
-.filter-section { padding:15px; margin:0 0 12px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:rgba(255,255,255,.88); box-shadow:var(--shadow-soft); }
+.filter-section { padding:15px; margin:0 0 12px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:color-mix(in srgb, var(--color-background) 88%, transparent); box-shadow:var(--shadow-soft); }
 .filter-section.last { margin-bottom:12px; }
 .sidebar-kicker { font-size:var(--fs-2xs); text-transform:uppercase; letter-spacing:.085em; font-weight:var(--fw-bold); color:var(--color-text-tertiary); margin-bottom:10px; }
 .field-label { display:flex; justify-content:space-between; gap:8px; font-size:var(--fs-sm); font-weight:var(--fw-semibold); margin-bottom:7px; }
@@ -74,11 +115,11 @@ button { cursor:pointer; }
 
 .chart-section { margin-top:2px; }
 
-.plot-shell { min-width:0; background:#fff; border:1px solid var(--color-border); border-radius:var(--radius-card); padding:3px; overflow:hidden; box-shadow:var(--shadow-soft); }
+.plot-shell { min-width:0; background:var(--color-background); border:1px solid var(--color-border); border-radius:var(--radius-card); padding:3px; overflow:hidden; box-shadow:var(--shadow-soft); }
 .plot { width:100%; height:540px; }
-.empty-chart { height:540px; display:grid; place-items:center; border:1px solid var(--color-border); border-radius:var(--radius-card); color:var(--color-text-tertiary); background:#fff; }
+.empty-chart { height:540px; display:grid; place-items:center; border:1px solid var(--color-border); border-radius:var(--radius-card); color:var(--color-text-tertiary); background:var(--color-background); }
 .content.loading { opacity:.62; pointer-events:none; transition:opacity .15s; }
-.alert { padding:10px 12px; background:#FFF4F3; border:1px solid #FECDCA; color:#B42318; border-radius:var(--radius-control); margin-bottom:12px; font-size:var(--fs-md); }
+.alert { padding:10px 12px; background:var(--color-error-soft); border:1px solid var(--color-error-border); color:var(--color-error); border-radius:var(--radius-control); margin-bottom:12px; font-size:var(--fs-md); }
 .data-details { min-width:0; margin-top:14px; border:1px solid var(--color-border); border-radius:var(--radius-control); padding:11px 13px; }
 .data-details summary { cursor:pointer; font-weight:var(--fw-semibold); font-size:var(--fs-md); }
 .table-wrap { overflow-y:auto; overflow-x:hidden; margin-top:12px; max-height:420px; }
@@ -91,12 +132,12 @@ th, td {
   overflow-wrap:anywhere;
   line-height:1.25;
 }
-th { position:sticky; top:0; background:#fff; color:var(--color-text-secondary); }
+th { position:sticky; top:0; background:var(--color-background); color:var(--color-text-secondary); }
 /* Przyklejony nagłówek tabeli na stronie (DESIGN.md 7.1): nazwy kolumn zostają pod nagłówkiem portalu przy przewijaniu strony.
    Karta z paskiem zakładek ustawia `--sticky-head-top` (nagłówek + pasek). Tabela w pudełku z własnym przewijaniem
    (`.table-wrap`, `.scrollTable`) ma nagłówek u góry pudełka (`top: 0`) i tej klasy nie potrzebuje.
    Przodek tabeli nie może mieć `overflow: hidden/auto` (kontener przewijania) — do zaokrągleń `overflow: clip`. */
-.sticky-head thead th:nth-child(n) { position:sticky; top:var(--sticky-head-top, var(--atlas-header-height, 75px)); z-index:1; background:#fff; box-shadow:inset 0 -1px 0 var(--color-border); }
+.sticky-head thead th:nth-child(n) { position:sticky; top:var(--sticky-head-top, var(--atlas-header-height, 75px)); z-index:1; background:var(--color-background); box-shadow:inset 0 -1px 0 var(--color-border); }
 th:nth-child(1) { width:24%; }
 th:nth-child(2) { width:11%; }
 th:nth-child(3) { width:8%; }
@@ -122,7 +163,7 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
 @container (max-width: 639px) { .priority-table .col-p2-fallback { display:inline; } }
 /* Niższa niż ekran: strona w trakcie ładowania nie przewija się, więc po załadowaniu przeglądarka nie przesuwa jej w dół (scroll anchoring). */
 .center-state { min-height:60vh; display:grid; place-items:center; color:var(--color-text-tertiary); }
-.center-state.error { color:#B42318; }
+.center-state.error { color:var(--color-error); }
 @media (max-width:1250px) {  .area-stats-panel { height:auto; max-height:430px; } }
 @media (max-width:1000px) { .app-shell { grid-template-columns:1fr; } .sidebar { position:relative; height:auto; border-right:0; border-bottom:1px solid var(--color-border); }   }
 @media (max-width:640px) { .main { padding:12px; } .sidebar { padding:16px 12px; }  }
@@ -132,7 +173,7 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
 .mantine-filter .mantine-Input-input {
   border-color:var(--color-border);
   border-radius:var(--radius-control);
-  background:#FFFFFF;
+  background:var(--color-background);
   font-size:var(--fs-sm);
   color:var(--color-text);
   box-shadow:var(--shadow-soft);
@@ -173,10 +214,10 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
 .area-stats-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:1px 2px 9px; border-bottom:1px solid var(--color-border-subtle); }
 .area-stats-kicker { font-size:var(--fs-2xs); text-transform:uppercase; letter-spacing:.08em; color:var(--color-text-tertiary); font-weight:var(--fw-bold); margin-bottom:2px; }
 .area-stats-heading h3 { margin:0; font-size:var(--fs-lg); }
-.count-badge { min-width:24px; height:24px; display:grid; place-items:center; border-radius:var(--radius-pill); background:#E9F6F2; color:var(--color-primary); font-size:var(--fs-xs); font-weight:var(--fw-bold); }
+.count-badge { min-width:24px; height:24px; display:grid; place-items:center; border-radius:var(--radius-pill); background:var(--color-primary-soft); color:var(--color-primary); font-size:var(--fs-xs); font-weight:var(--fw-bold); }
 .area-stats-empty { padding:18px 10px; color:var(--color-text-tertiary); font-size:var(--fs-sm); line-height:1.5; text-align:center; }
 .area-stat-cards { display:grid; gap:8px; }
-.area-stat-card { height:auto; min-height:0; max-height:none; overflow:visible; border:1px solid var(--color-border); border-radius:var(--radius-control); background:#FFFFFF; padding:8px; }
+.area-stat-card { height:auto; min-height:0; max-height:none; overflow:visible; border:1px solid var(--color-border); border-radius:var(--radius-control); background:var(--color-background); padding:8px; }
 .area-stat-title { font-weight:var(--fw-bold); font-size:var(--fs-md); margin-bottom:5px; color:var(--color-text); }
 .area-stat-row { height:auto; min-height:0; max-height:none; overflow:visible; border-top:1px solid var(--color-border-subtle); padding-top:8px; margin-top:0; font-size:inherit; line-height:1.4; color:var(--color-text-secondary); }
 .area-stat-row.primary, .area-stat-row:first-child { border-top:0; padding-top:0; margin-top:0; }
@@ -253,7 +294,7 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
   padding:0;
   border:1px solid var(--color-border);
   border-radius:var(--radius-control);
-  background:#FFFFFF;
+  background:var(--color-background);
   color:var(--color-text-secondary);
   font:inherit;
   line-height:1;
@@ -306,9 +347,9 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
   width:min(410px, calc(100vw - 32px));
   max-height:min(620px, calc(100vh - 150px));
   overflow:hidden;
-  border:1px solid rgba(218,224,233,.95);
+  border:1px solid var(--color-border);
   border-radius:var(--radius-card);
-  background:rgba(255,255,255,.98);
+  background:color-mix(in srgb, var(--color-background) 98%, transparent);
   box-shadow:var(--shadow-float);
   backdrop-filter:blur(14px);
   -webkit-backdrop-filter:blur(14px);
@@ -341,7 +382,7 @@ td:nth-child(6), td:nth-child(7), td:nth-child(8) { white-space:nowrap; }
     height:100%;
     border:0;
     padding:0;
-    background:rgba(15,23,42,.22);
+    background:var(--color-backdrop);
     backdrop-filter:blur(1.5px);
     -webkit-backdrop-filter:blur(1.5px);
     cursor:default;

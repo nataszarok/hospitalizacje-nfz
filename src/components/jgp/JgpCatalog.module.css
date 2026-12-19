@@ -55,7 +55,7 @@
   padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
   font: inherit;
 }
 
@@ -110,7 +110,7 @@
   overflow: clip;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .table {
@@ -155,7 +155,7 @@
 }
 
 .table thead th {
-  background: #fff;
+  background: var(--color-background);
 }
 
 /* Cień zamiast obramowania: przy `border-collapse` obramowanie nie zostaje z przypiętym nagłówkiem. */
@@ -249,7 +249,7 @@ a.code {
 
 .badgeArchived {
   border: 1px dashed var(--color-border-strong);
-  background: #fff;
+  background: var(--color-background);
   color: var(--color-text-tertiary);
 }
 
@@ -267,11 +267,11 @@ a.code {
 }
 
 .down {
-  color: #b42318;
+  color: var(--color-error);
 }
 
 .up {
-  color: #067647;
+  color: var(--color-positive);
 }
 
 .footer {
@@ -312,7 +312,7 @@ a.code {
   padding: 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .changeCard h2 {
