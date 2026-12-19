@@ -100,10 +100,18 @@ def _street_words(address: dict[str, Any]) -> set[str]:
     return {word for word in _norm(address.get("street")).split() if word not in STREET_PREFIXES and word not in STREET_TITLES}
 
 
+def _building_numbers(building: Any) -> set[str]:
+    """Numery budynku z zapisu numeru: „11-13” → {11, 13}, „3/5/7” → {3, 5, 7}, „38-38 B” → {38, 38b}, „24 A” → {24a}."""
+    parts = re.split(r"[-–/,]", "" if building is None else str(building))
+    return {part for part in (_norm(raw).replace(" ", "") for raw in parts) if part}
+
+
 def _same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    """Ten sam adres zapisany inaczej: to samo miasto i numer (bez spacji: „24 A” = „24A”), a słowa jednej ulicy zawierają się
-    w drugiej (z pominięciem tytułów): „Kopernika 13” = „Mikołaja Kopernika 13”, „Skłodowskiej 26” = „Marii Skłodowskiej-Curie 26”."""
-    if _norm(a.get("city")) != _norm(b.get("city")) or _norm(a.get("building")).replace(" ", "") != _norm(b.get("building")).replace(" ", ""):
+    """Ten sam adres zapisany inaczej: to samo miasto, numery jednego zapisu zawierają się w drugim („13” = „11-13”,
+    „24 A” = „24A”, „38 B” = „38-38B”), a słowa jednej ulicy zawierają się w drugiej (z pominięciem tytułów):
+    „Kopernika 13” = „Mikołaja Kopernika 13”, „Skłodowskiej 26” = „Marii Skłodowskiej-Curie 26”."""
+    na, nb = _building_numbers(a.get("building")), _building_numbers(b.get("building"))
+    if _norm(a.get("city")) != _norm(b.get("city")) or not na or not nb or not (na <= nb or nb <= na):
         return False
     wa, wb = _street_words(a), _street_words(b)
     return bool(wa and wb) and (wa <= wb or wb <= wa)

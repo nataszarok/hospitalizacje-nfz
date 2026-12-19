@@ -251,7 +251,7 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
 }
 
 // Adres do porównania zapisów (jak `_norm` i `_street_words` w build_rpwdl_summary_profiles.py): bez polskich znaków,
-// przedrostków ulic i tytułów; numer = ostatnie słowo z cyfrą, bez spacji.
+// przedrostków ulic i tytułów; numery = ostatnie słowo z cyfrą, bez spacji, podzielone na „-” i „/” („11-13” → 11, 13).
 const STREET_SKIP = new Set(["al", "aleja", "aleje", "ul", "ulica", "pl", "plac", "os", "osiedle", "dr", "doktora", "ks", "ksiedza", "gen", "generala",
   "kard", "kardynala", "prof", "profesora", "sw", "swietego", "im", "imienia", "go"]);
 const normAddress = (text) => text.toLowerCase().replaceAll("ł", "l").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -259,7 +259,8 @@ function splitStreet(label) {
   // Etykieta karty: „ulica numer”; numer to ostatnie słowo od cyfry, z literą po spacji („24 A”); „3 Maja 41” → „3 Maja” + „41”.
   const match = label.match(/^(.*\D)\s+(\d\S*(?:\s+[A-Za-z])?)$/u);
   const words = normAddress(match ? match[1] : label).split(" ").filter((word) => word && !STREET_SKIP.has(word));
-  return { words, number: match ? normAddress(match[2]).replaceAll(" ", "") : "" };
+  const numbers = match ? match[2].split(/[-–/,]/).map((part) => normAddress(part).replaceAll(" ", "")).filter(Boolean) : [];
+  return { words, numbers };
 }
 
 // Struktura kart szpitali (scripts/build_hospital_structure.py, zakładka „Struktura”): łóżka miejsc = łóżka podmiotu
@@ -275,11 +276,12 @@ function splitStreet(label) {
     if (beds !== (profile.registry?.total_beds ?? 0)) throw new Error(`structure.json.gz: ${key} has ${beds} beds, profile has ${profile.registry?.total_beds}.`);
     if (hospital.clinics.length !== (profile.outpatient?.cell_count ?? 0)) throw new Error(`structure.json.gz: ${key} has ${hospital.clinics.length} clinics, profile has ${profile.outpatient?.cell_count}.`);
     for (const row of hospital.beds) if (!hospital.addr[row[0]] || row[1] >= structure.sites.length) throw new Error(`structure.json.gz: ${key} bed row points to a missing address or site.`);
-    // Jeden adres = jedna ramka: zapisy „Kopernika 13” i „Mikołaja Kopernika 13” scala `_same_place` (build_rpwdl_summary_profiles.py).
+    // Jeden adres = jedna ramka: zapisy „Kopernika 13” i „Mikołaja Kopernika 13” (albo „Lęborska 13” i „Lęborska 11-13”) scala `_same_place` (build_rpwdl_summary_profiles.py).
     const seen = hospital.addr.map(([street, city]) => ({ city: normAddress(city), ...splitStreet(street) }));
     for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
       const [a, b] = [seen[i], seen[j]];
-      if (a.city === b.city && a.number && a.number === b.number && a.words.length && b.words.length
+      const within = (x, y) => x.length && x.every((n) => y.includes(n));
+      if (a.city === b.city && (within(a.numbers, b.numbers) || within(b.numbers, a.numbers)) && a.words.length && b.words.length
         && (a.words.every((word) => b.words.includes(word)) || b.words.every((word) => a.words.includes(word)))) {
         throw new Error(`structure.json.gz: ${key} has one address written twice: ${hospital.addr[i][0]} / ${hospital.addr[j][0]}.`);
       }
