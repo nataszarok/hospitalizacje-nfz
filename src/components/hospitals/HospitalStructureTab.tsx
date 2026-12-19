@@ -11,7 +11,7 @@ import { formatPln } from "@/lib/formatters";
 import { wardPaymentStatus, type HospitalPageData, type WardPaymentStatus } from "@/lib/hospitalPage";
 import {
   CONTRACT_BADGES, GROUP_ORDER, OTHER_KINDS, acuteSummary, PLAN, STRUCTURE_GROUPS, STRUCTURE_PARTS, clinicEntries, fieldsShown, groupOf, highlightParts, inset,
-  isKidsWard, isLightColor, layoutBuildings, matchesSearch, placeName, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
+  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
   otherEntries, placeOnlyNames, splitByComplex, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
 } from "@/lib/hospitalStructure";
 import type { Box } from "@/lib/tooltipPosition";
@@ -223,19 +223,19 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
   };
   const header = (addr: number, names: string[], beds: number | null, w: number) => {
     const [street, city] = structure.addresses[addr];
-    // Budynek w kompleksie: nazwa placówki i miasto są w nagłówku kompleksu. Budynek z łóżkami nazywa ulica; budynek bez łóżek
-    // zostaje przy swojej nazwie (np. punkt pobrań), pod nią sama ulica.
+    // Budynek w kompleksie: nazwa i miasto są w nagłówku kompleksu, budynek (z łóżkami albo bez) nazywa sama ulica.
     const inComplex = complexOf.has(addr);
-    const full = inComplex && beds !== null ? street : placeName(names, city);
+    const full = inComplex ? street : buildingName(names, city, data.name);
+    const lead = beds !== null ? `${integer(beds)} łóżek` : inComplex ? "" : city;
     return <h3>
       <span className={styles.place} title={phone && full !== nameOf(full) ? full : undefined}>{nameOf(full) || street}</span>
       {/* Telefon (DESIGN.md 7.1b): łóżka w drugiej linii, ulica tylko w szerokim budynku; pełny adres w `title`. */}
       {/* Miejsca bez łóżek: szeroki ekran — trzecia linia; telefon — w drugiej linii zamiast ulicy (najwyżej 2 linie). */}
       {phone ? <small className={styles.phoneLine} title={`${street}, ${city}`}>
-        <span>{beds !== null ? `${integer(beds)} łóżek` : city}{beds !== null && w >= 200 && !hasPlaces(addr) && !inComplex ? ` · ${street}` : ""}</span>
-        {hasPlaces(addr) ? <><span aria-hidden> · </span><Places addr={addr} /></> : null}
+        <span>{lead}{beds !== null && w >= 200 && !hasPlaces(addr) && !inComplex ? ` · ${street}` : ""}</span>
+        {hasPlaces(addr) ? <>{lead ? <span aria-hidden> · </span> : null}<Places addr={addr} /></> : null}
       </small>
-        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}{inComplex ? beds === null ? <small>{street}</small> : null : <small>{street}, {city}</small>}<Places addr={addr} /></>}
+        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}{inComplex ? null : <small>{street}, {city}</small>}<Places addr={addr} /></>}
     </h3>;
   };
   const placeFrame = (addr: number) => <div key={`p${addr}`} className={`${styles.building} ${styles.small}`}>

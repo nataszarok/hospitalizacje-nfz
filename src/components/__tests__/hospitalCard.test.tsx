@@ -241,7 +241,7 @@ describe("Karta szpitala", () => {
     expect(screen.getByRole("tab", { name: /Poradnie/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("„Struktura”: kompleks — budynki pod różnymi adresami w jednej ramce z nazwą i łóżkami razem", async () => {
+  it("„Struktura”: kompleks — budynki pod różnymi adresami w jednej ramce z nazwą i łóżkami razem, budynki tylko z ulicą", async () => {
     window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
     // Rzut rysuje przeglądarka po pomiarze szerokości: jsdom ma 0, więc szerokość ustawiamy na czas testu.
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
@@ -252,8 +252,10 @@ describe("Karta szpitala", () => {
       // Budynki kompleksu nazywa ulica (bez powtórzonej nazwy placówki i miasta); budynek spoza kompleksu — jak dotąd.
       expect(within(complex).getByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżek" })).toBeInTheDocument();
       expect(within(complex).getByRole("heading", { name: /^Szpitalna 1 · 73 łóżek/ })).not.toHaveTextContent("Katowice");
-      // Budynek bez łóżek w kompleksie: nazwa placówki, pod nią sama ulica.
-      expect(within(complex).getByRole("heading", { name: /^Szpital AlfaPolna 3/ })).not.toHaveTextContent("Katowice");
+      // Budynek bez łóżek w kompleksie też nazywa sama ulica: nazwa jest w nagłówku kompleksu.
+      const place = within(complex).getByRole("heading", { name: /^Polna 3/ });
+      expect(place).not.toHaveTextContent("Szpital Alfa");
+      expect(place).not.toHaveTextContent("Katowice");
       expect(within(complex).queryByRole("img", { name: /Leśna 2/ })).not.toBeInTheDocument();
       expect(screen.getByRole("img", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
     } finally {

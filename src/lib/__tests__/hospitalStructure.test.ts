@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  matchesSearch, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -30,11 +30,38 @@ describe("nazwy placówek", () => {
     expect(placeName(["Zakład Opiekuńczo-Leczniczy w Nowej Rudzie"], "Nowa Ruda")).toBe("Zakład Opiekuńczo-Leczniczy");
     expect(placeName(["Szpital Uzdrowiskowo-Rehabilitacyjny w Kudowie-Zdroju"], "Kudowa-Zdrój")).toBe("Szpital Uzdrowiskowo-Rehabilitacyjny");
     expect(placeName(["Przychodnia w Kłodzku"], "Stronie Śląskie")).toBe("Przychodnia w Kłodzku");
+    expect(placeName(["Szpital Specjalistyczny w Łodzi"], "Łódź")).toBe("Szpital Specjalistyczny");
   });
 
   it("wspólny człon przed „ – ” raz; inne nazwy przez „ · ”", () => {
     expect(placeName(["Uniwersyteckie Centrum Kliniczne – ZOL", "Uniwersyteckie Centrum Kliniczne – Szpital"], "Gdańsk")).toBe("Uniwersyteckie Centrum Kliniczne – ZOL, Szpital");
     expect(placeName(["Przychodnia", "Szpital w Kłodzku"], "Kłodzko")).toBe("Przychodnia · Szpital");
+  });
+
+  it("budynek z 3 i więcej placówkami: nazwa ogólna zamiast sklejonej listy", () => {
+    const clinics = ["Klinika Kardiologii", "Klinika Neurologii", "Klinika Pediatrii"];
+    // Nazwa ogólna „Szpital…” / „Instytut…” wśród placówek (bez części po „ – ” i formy prawnej, wielkie litery jak tytuł).
+    expect(buildingName([...clinics, "Szpital Pediatryczny"], "Warszawa", "UCK WUM")).toBe("Szpital Pediatryczny");
+    expect(buildingName([...clinics, "Szpital – oddziały i zakłady"], "Wrocław", "4 WSK")).toBe("Szpital");
+    expect(buildingName([...clinics, "SANUS Szpital Specjalistyczny Sp. z o. o. – Leczenie Szpitalne"], "Stalowa Wola", "SANUS")).toBe("SANUS Szpital Specjalistyczny");
+    expect(buildingName([...clinics, "KRAKOWSKI SZPITAL SPECJALISTYCZNY IM. ŚW. JANA PAWŁA II – ODDZIAŁY"], "Kraków", "X")).toBe("Krakowski Szpital Specjalistyczny");
+    expect(buildingName([...clinics, "Szpital Specjalistyczny w Łodzi"], "Łódź", "X")).toBe("Szpital Specjalistyczny");
+    // Kilka różnych „Instytutów” to części szpitala: nazwa szpitala z karty.
+    expect(buildingName(["Instytut Chorób Serca", "Instytut Chorób Wewnętrznych – Klinika X", ...clinics],
+      "Wrocław", "UNIWERSYTECKI SZPITAL KLINICZNY IM. JANA MIKULICZA-RADECKIEGO WE WROCŁAWIU")).toBe("Uniwersytecki Szpital Kliniczny");
+    // Bez nazwy ogólnej i bez nazwy szpitala z karty: „Szpital”.
+    expect(buildingName(["Zakład Opiekuńczo-Leczniczy", "Hospicjum Stacjonarne", "ZOL Psychiatryczny"], "Siedlce", "SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ W SIEDLCACH")).toBe("Szpital");
+    // Do 2 placówek — jak dotąd.
+    expect(buildingName(["Przychodnia", "Szpital w Kłodzku"], "Kłodzko", "X")).toBe("Przychodnia · Szpital");
+  });
+
+  it("krótka nazwa szpitala z karty: bez formy prawnej, patrona i miasta", () => {
+    expect(hospitalShortName("SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ UNIWERSYTECKI SZPITAL KLINICZNY NR 1 IM. NORBERTA BARLICKIEGO")).toBe("Uniwersytecki Szpital Kliniczny nr 1");
+    expect(hospitalShortName("NARODOWY INSTYTUT ONKOLOGII IM.MARII SKŁODOWSKIEJ-CURIE-PAŃSTWOWY INSTYTUT BADAWCZY")).toBe("Narodowy Instytut Onkologii");
+    expect(hospitalShortName("CENTRUM MEDYCZNE HCP SPÓŁKA Z O.O. NZOZ CENTRUM MEDYCZNE HCP")).toBe("Centrum Medyczne HCP");
+    expect(hospitalShortName("INSTYTUT \"POMNIK - CENTRUM ZDROWIA DZIECKA\"")).toBe("Instytut Pomnik – Centrum Zdrowia Dziecka");
+    expect(hospitalShortName("WIELOSPECJALISTYCZNY SZPITAL WOJEWÓDZKI W GORZOWIE WIELKOPOLSKIM")).toBe("Wielospecjalistyczny Szpital Wojewódzki");
+    expect(hospitalShortName("SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ W SIEDLCACH")).toBe("");
   });
 
   it("telefon: bez nazwy szpitala z tytułu karty i ze skrótami", () => {
