@@ -57,6 +57,8 @@ describe("Karta szpitala", () => {
     // Dopiski: zmiana r/r i udział przyjęć nagłych (2025: 30 z 30); udział hospitalizacji w grupach zabiegowych (A01 zabiegowa).
     expect(kpis.getByText("+100,0% r/r · 100% nagłych")).toBeInTheDocument();
     expect(kpis.getByText("Grupy JGP 2025").parentElement).toHaveTextContent("100% hosp. w zabiegowych");
+    // Boks nie podaje miejsca szpitala w rankingu grup („w pierwszej trójce”).
+    expect(kpis.getByText("Grupy JGP 2025").parentElement).not.toHaveTextContent("trójce");
     expect(screen.getByRole("link", { name: /^Porównanie z podobnymi szpitalami/ })).toHaveAttribute("href", "/szpitale/eksplorator?hospital=16%7C111&hv=c");
   });
 
