@@ -410,7 +410,18 @@ export const BOX_MIN = 150;
 export const BOX_GAP = 10;
 export const isCompactBoxSet = (width: number, count: number) => width > 0 && count > 1 && width < count * BOX_MIN + (count - 1) * BOX_GAP;
 
-export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10 } as const;
+export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10, buildingHead: 69, placeCard: 78 } as const;
+
+/**
+ * Czy budynki bez łóżek (`count`) mieszczą się w wolnym miejscu ostatniego wiersza: kolumny po `minBuilding`, rzędy kart
+ * wysokości `placeCard` w wysokości wiersza (rzut `height` + nagłówek budynku `buildingHead`). Wiersz może urosnąć o jeden
+ * rząd kart: to mniej pustego miejsca niż osobny wiersz kart na całą szerokość.
+ */
+export function placesFit(count: number, free: number, height: number): boolean {
+  const columns = Math.floor((free + PLAN.buildingGap) / (PLAN.minBuilding + PLAN.buildingGap));
+  const rows = Math.floor((height + PLAN.buildingHead + PLAN.buildingGap) / (PLAN.placeCard + PLAN.buildingGap)) + 1;
+  return count > 0 && columns > 0 && Math.ceil(count / columns) <= rows;
+}
 
 /** Budynek w wierszu: `width` — ramka (co najmniej `minBuilding`), `plan` — szerokość rzutu ze skali łóżek (z ramką 1 px). */
 export interface PlanBuilding<B> { building: B; width: number; plan: number; height: number }

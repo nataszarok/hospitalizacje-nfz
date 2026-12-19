@@ -11,7 +11,7 @@ import { formatPln } from "@/lib/formatters";
 import { wardPaymentStatus, type HospitalPageData, type WardPaymentStatus } from "@/lib/hospitalPage";
 import {
   CONTRACT_BADGES, GROUP_ORDER, OTHER_KINDS, acuteSummary, PLAN, STRUCTURE_GROUPS, STRUCTURE_PARTS, clinicEntries, fieldsShown, groupOf, highlightParts, inset,
-  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
+  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, placesFit, planName, roomLabel, searchWords, shortPlaceName, squarifyRatio,
   otherEntries, placeOnlyNames, splitByComplex, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
 } from "@/lib/hospitalStructure";
 import type { Box } from "@/lib/tooltipPosition";
@@ -228,14 +228,14 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
     const full = inComplex ? street : buildingName(names, city, data.name);
     const lead = beds !== null ? `${integer(beds)} łóżek` : inComplex ? "" : city;
     return <h3>
-      <span className={styles.place} title={phone && full !== nameOf(full) ? full : undefined}>{nameOf(full) || street}</span>
+      <span className={styles.place} title={(phone && full !== nameOf(full)) || beds === null ? full : undefined}>{nameOf(full) || street}</span>
       {/* Telefon (DESIGN.md 7.1b): łóżka w drugiej linii, ulica tylko w szerokim budynku; pełny adres w `title`. */}
       {/* Miejsca bez łóżek: szeroki ekran — trzecia linia; telefon — w drugiej linii zamiast ulicy (najwyżej 2 linie). */}
       {phone ? <small className={styles.phoneLine} title={`${street}, ${city}`}>
         <span>{lead}{beds !== null && w >= 200 && !hasPlaces(addr) && !inComplex ? ` · ${street}` : ""}</span>
         {hasPlaces(addr) ? <>{lead ? <span aria-hidden> · </span> : null}<Places addr={addr} /></> : null}
       </small>
-        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}{inComplex ? null : <small>{street}, {city}</small>}<Places addr={addr} /></>}
+        : <>{beds !== null ? <> <span className={styles.beds}>· {integer(beds)} łóżek</span></> : null}{inComplex ? null : <small title={`${street}, ${city}`}>{street}, {city}</small>}<Places addr={addr} /></>}
     </h3>;
   };
   const placeFrame = (addr: number) => <div key={`p${addr}`} className={`${styles.building} ${styles.small}`}>
@@ -243,12 +243,13 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
   </div>;
   /** Wiersze budynków i budynki bez łóżek (rzut całego szpitala albo jednego kompleksu; `rowWidth` — szerokość kontenera). */
   const renderPlan = (rows: typeof lines, places: number[], rowWidth: number) => {
-    // Wolne miejsce w ostatnim wierszu (krótsza resztka w skali łóżek) zajmują budynki bez łóżek, gdy każdy dostaje 140 px.
+    // Wolne miejsce w ostatnim wierszu (krótsza resztka w skali łóżek) zajmują budynki bez łóżek: w kolumnach po co najmniej
+    // `minBuilding` i w kilku rzędach, jeśli mieszczą się w wysokości wiersza (`placesFit`). Bez miejsca — osobny wiersz.
     const last = rows.at(-1) ?? [];
     const free = rowWidth - 1 - last.reduce((sum, item) => sum + item.width + PLAN.buildingGap, 0);
-    const placeInLast = places.length > 0 && last.length > 0 && free >= places.length * (140 + PLAN.buildingGap);
+    const placeInLast = last.length > 0 && placesFit(places.length, free, last[0].height);
     return <>
-      {rows.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: [...line.map((item) => `${item.width}px`), ...(l === rows.length - 1 && placeInLast ? places.map(() => "minmax(140px, 1fr)") : [])].join(" ") }}>
+      {rows.map((line, l) => <div key={l} className={styles.row} style={{ gridTemplateColumns: [...line.map((item) => `${item.width}px`), ...(l === rows.length - 1 && placeInLast ? [`minmax(${PLAN.minBuilding}px, 1fr)`] : [])].join(" ") }}>
         {line.map(({ building, width: w, plan, height: h }) => {
           // Rzut w skali łóżek; ramka małego budynku jest szersza (`PLAN.minBuilding`) — miejsce na nagłówek.
           const inner = { w: plan - 2 * PLAN.pad - 2, h: h - 2 * PLAN.pad };
@@ -280,7 +281,7 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
             </svg>
           </div>;
         })}
-        {l === rows.length - 1 && placeInLast ? places.map(placeFrame) : null}
+        {l === rows.length - 1 && placeInLast ? <div className={styles.placeStack}>{places.map(placeFrame)}</div> : null}
       </div>)}
       {/* Budynki bez łóżek (poradnie, POZ, punkty): w wolnym miejscu ostatniego wiersza, a bez miejsca — w osobnym wierszu. */}
       {places.length && !placeInLast ? <div className={styles.placeRow}>{places.map(placeFrame)}</div> : null}

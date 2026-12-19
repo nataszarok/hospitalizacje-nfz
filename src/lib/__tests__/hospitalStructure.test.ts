@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  buildingName, hospitalShortName, matchesSearch, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, placesFit, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -284,5 +284,17 @@ describe("miejsca bez łóżek: nazwy", () => {
     // POZ albo poradnia w budynku: nazwa placówki zostaje.
     expect(placeOnlyNames(structure, 1)).toEqual(["Przychodnia Rejonowa"]);
     expect(placeOnlyNames(structure, 2)).toEqual(["UCK – Poradnie"]);
+  });
+});
+
+describe("budynki bez łóżek w wolnym miejscu ostatniego wiersza", () => {
+  it("kolumny po 140 px i rzędy w wysokości wiersza; wiersz może urosnąć o jeden rząd kart", () => {
+    // 363 px wolnego miejsca = 2 kolumny; wiersz 76 px rzutu = 1 rząd + 1 rząd zapasu → 4 karty, nie 5.
+    expect(placesFit(3, 363, 76)).toBe(true);
+    expect(placesFit(4, 363, 76)).toBe(true);
+    expect(placesFit(5, 363, 76)).toBe(false);
+    // Za wąsko na jedną kolumnę albo brak kart.
+    expect(placesFit(1, 139, 200)).toBe(false);
+    expect(placesFit(0, 600, 200)).toBe(false);
   });
 });
