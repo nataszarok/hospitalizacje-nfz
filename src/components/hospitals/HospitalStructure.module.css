@@ -232,6 +232,38 @@
   margin: 0 0 4px;
 }
 
+/* Kompleks: budynki pod różnymi adresami na jednym terenie. Ramka przerywana na tle kafla (teren), w środku zwykłe ramki
+   budynków; odstęp wewnętrzny = `PLAN.complexPad` (hospitalStructure.ts) — od niego zależy szerokość rzutu w kompleksie. */
+.complex {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: var(--color-background-soft);
+}
+
+.complexHead {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+
+.complexHead .beds {
+  color: var(--color-text-tertiary);
+  font-weight: var(--fw-regular);
+}
+
+.complexHead small {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-regular);
+}
+
 /* Budynki bez łóżek: małe ramki w jednym wierszu, razem na całą szerokość. */
 .placeRow {
   display: flex;
@@ -241,6 +273,30 @@
 
 .building.small {
   flex: 1 1 150px;
+}
+
+/* Budynki bez łóżek w wolnym miejscu ostatniego wiersza: kolumny po co najmniej 140 px, kilka rzędów, od góry. */
+.placeStack {
+  display: grid;
+  grid-row: span 2;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.placeStack > .building {
+  grid-row: auto;
+  grid-template-rows: auto;
+}
+
+/* Wąska kolumna: każda linia karty w jednej linii z „…” (pełny tekst w `title`), żeby karty nie podnosiły wiersza. */
+.placeStack h3 > span,
+.placeStack h3 > small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .building.small h3 {

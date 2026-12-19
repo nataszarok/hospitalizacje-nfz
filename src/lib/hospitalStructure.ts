@@ -23,6 +23,8 @@ export interface HospitalStructureFile {
     other: StructureOther[];
     /** Budynek (indeks adresu) → placówki (najwyżej 2, od najczęstszej), także budynków bez łóżek. */
     sites: Record<string, number[]>;
+    /** Kompleksy (`scripts/rpwdl_kompleksy.csv`): nazwa i indeksy adresów; tylko szpitale z listy. */
+    complexes?: [name: string, addresses: number[]][];
   }>;
 }
 
@@ -67,6 +69,8 @@ export interface HospitalStructure {
   other: StructureOther[];
   /** Budynek (indeks adresu) → placówki (indeksy `sites`). */
   buildingSites: Record<string, number[]>;
+  /** Kompleksy: budynki pod różnymi adresami na jednym terenie (np. wejścia od innych ulic). */
+  complexes: StructureComplex[];
   /** Kod → sposób zapłaty w latach karty (`null` = brak umów w roku). */
   pay: Record<string, (ContractPay | null)[]>;
   /** Poradnie AOS z profilu RPWDL (dziedziny, lokalizacje). */
@@ -74,6 +78,9 @@ export interface HospitalStructure {
   /** Lokalizacje i miasta podmiotu (z profilu). */
   registry: { locations: number; cities: number } | null;
 }
+
+/** Kompleks: nazwa i budynki (indeksy adresów) na jednym terenie. */
+export interface StructureComplex { name: string; addresses: number[] }
 
 // ── Części szpitala i grupy ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -153,10 +160,11 @@ export function acuteSummary(structure: Pick<HospitalStructure, "beds">): { beds
 
 // ── Nazwy placówek (budynków) ────────────────────────────────────────────────────────────────────────────────────
 
-/** Odmiana miasta: pierwsze 3 litery każdego słowa (Kłodzku/Kłodzko, Kudowie-Zdroju/Kudowa-Zdrój). */
+/** Odmiana miasta: pierwsze 3 litery każdego słowa bez znaków diakrytycznych (Kłodzku/Kłodzko, Łodzi/Łódź, Kudowie-Zdroju/Kudowa-Zdrój). */
+const plainWord = (word: string) => word.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").slice(0, 3);
 const sameCity = (located: string, city: string) => {
   const a = located.split(/[\s-]+/), b = city.split(/[\s-]+/);
-  return a.length === b.length && a.every((word, i) => word.slice(0, 3).toLowerCase() === b[i].slice(0, 3).toLowerCase());
+  return a.length === b.length && a.every((word, i) => plainWord(word) === plainWord(b[i]));
 };
 
 /**
@@ -171,6 +179,57 @@ export function placeName(names: string[], city: string): string {
   const split = list.map((name) => name.split(" – "));
   if (list.length > 1 && split.every((parts) => parts.length === 2 && parts[0] === split[0][0])) return `${split[0][0]} – ${split.map((parts) => parts[1]).join(", ")}`;
   return list.join(" · ");
+}
+
+const SMALL_WORDS = new Set(["i", "w", "we", "z", "na", "dla", "do", "nr", "od"]);
+const LEGAL_FORM = /\s+(?:SPÓŁKA|SP\.)\s*Z\s*O.*$|\s+S\.A\..*$/iu;
+
+/** Nazwa pisana wielkimi literami jako tytuł („SZPITAL KAROWA” → „Szpital Karowa”); nazwy w innym zapisie bez zmian. */
+function titleCase(text: string): string {
+  if (text !== text.toUpperCase()) return text;
+  return text.split(" ").map((word, i) => {
+    const lower = word.toLowerCase();
+    if (i && SMALL_WORDS.has(lower)) return lower;
+    // Liczba rzymska („II”) i skrót bez samogłosek („HCP”) zostają wielkimi literami.
+    if (/^[IVX]+$/.test(word) || !/[AEIOUYĄĘÓ]/u.test(word)) return word;
+    return lower.split("-").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("-");
+  }).join(" ");
+}
+
+/**
+ * Krótka nazwa szpitala z karty: bez formy prawnej (SPZOZ, „Sp. z o.o.”), patrona („im. …”), miasta („w Łodzi”) i dopisku
+ * „– Państwowy Instytut Badawczy”; nazwę pisaną wielkimi literami zapisujemy jak tytuł („Narodowy Instytut Onkologii”).
+ * Nazwa bez słowa szpital / instytut / centrum / klinika (np. „SPZOZ w Siedlcach”) daje pusty tekst.
+ */
+export function hospitalShortName(name: string): string {
+  let text = name.replace(/["„”]/g, "").trim();
+  text = text.replace(LEGAL_FORM, "");
+  text = text.replace(/SAMODZIELNY\s+PUBLICZNY\s+(?:ZAKŁAD|ZESPÓŁ)\s+OPIEKI\s+ZDROWOTNEJ|SAMODZIELNY\s+PUBLICZNY|\bN?ZOZ\b|\bSP\s*ZOZ\b|\bSPZOZ\b/giu, " ");
+  text = text.split(/\s+IM\.?\s*(?=\p{Lu})|\s+IMIENIA\s|\s+WE?\s+(?=\p{Lu})|\s+[-–]\s*PAŃSTWOWY/u)[0];
+  text = text.replace(/\s+/g, " ").replace(/\s-\s/g, " – ").replace(/^[\s,–-]+|[\s,–-]+$/g, "");
+  return /szpital|instytut|centrum|klinik/iu.test(text) ? titleCase(text) : "";
+}
+
+/**
+ * Nazwa budynku. Do 2 nazw placówek — `placeName`. Przy 3 i więcej (np. każda klinika osobną placówką rejestru) nie sklejamy
+ * listy: bierzemy nazwę ogólną „Szpital…” / „Instytut…” (od największej liczby łóżek, bez części po „ – ”; kilka różnych
+ * „Instytutów” to części szpitala, nie nazwa budynku; bez formy prawnej, wielkie litery jak tytuł), potem krótką nazwę
+ * szpitala z karty, na końcu „Szpital”.
+ */
+export function buildingName(names: string[], city: string, hospitalName: string): string {
+  const list = [...new Set(names.filter(Boolean))];
+  if (list.length < 3) return placeName(list, city);
+  const heads = [...new Set(list.map((name) => name.split(" – ")[0].trim()))].filter((head) => /(^|[^\p{L}])(szpital|instytut)(?!\p{L})/iu.test(head));
+  const institutes = heads.filter((head) => /^instytut/iu.test(head));
+  const general = heads.find((head) => institutes.length < 2 || !institutes.includes(head));
+  if (general) {
+    // Nazwa wielkimi literami: bez patrona („KRAKOWSKI SZPITAL SPECJALISTYCZNY IM. ŚW. JANA PAWŁA II” → „Krakowski Szpital
+    // Specjalistyczny”); w zwykłym zapisie patron zostaje („Szpital im. lek. Włodzimierza Mantiuka”).
+    let cut = general.replace(LEGAL_FORM, "");
+    if (cut === cut.toUpperCase()) cut = cut.split(/\s+IM\.?\s*(?=\p{Lu})/u)[0];
+    return placeName([titleCase(cut)], city);
+  }
+  return hospitalShortName(hospitalName) || "Szpital";
 }
 
 /**
@@ -298,7 +357,8 @@ export function buildHospitalStructure(
   }
   const out = profile?.outpatient, reg = profile?.registry;
   return {
-    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []), buildingSites, pay,
+    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []), buildingSites,
+    complexes: (raw.complexes ?? []).map(([name, addresses]) => ({ name, addresses })), pay,
     outpatient: out?.cell_count ? { cells: out.cell_count, fields: out.field_count ?? 0, locations: out.location_count ?? 0 } : null,
     registry: reg?.location_count ? { locations: reg.location_count, cities: reg.city_count ?? 0 } : null,
   };
@@ -351,7 +411,28 @@ export const BOX_MIN = 150;
 export const BOX_GAP = 10;
 export const isCompactBoxSet = (width: number, count: number) => width > 0 && count > 1 && width < count * BOX_MIN + (count - 1) * BOX_GAP;
 
-export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6 } as const;
+export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10, buildingHead: 69, placeCard: 78 } as const;
+
+/**
+ * Kolumny wiersza rzutu (CSS `grid-template-columns`). Ramka budynku wypełnia szerokość wiersza: wolne miejsce dzielimy
+ * według szerokości ramek (`minmax(<px>, <fr>)`), a rzut w ramce zostaje w skali łóżek — rośnie tylko biała ramka.
+ * `places` — kolumna na budynki bez łóżek w wolnym miejscu (wtedy ona bierze wolne miejsce, ramki zostają przy swojej szerokości).
+ */
+export function rowColumns(widths: number[], places: boolean): string {
+  if (places) return [...widths.map((w) => `${w}px`), `minmax(${PLAN.minBuilding}px, 1fr)`].join(" ");
+  return widths.map((w) => `minmax(${w}px, ${Math.round(w)}fr)`).join(" ");
+}
+
+/**
+ * Czy budynki bez łóżek (`count`) mieszczą się w wolnym miejscu ostatniego wiersza: kolumny po `minBuilding`, rzędy kart
+ * wysokości `placeCard` w wysokości wiersza (rzut `height` + nagłówek budynku `buildingHead`). Wiersz może urosnąć o jeden
+ * rząd kart: to mniej pustego miejsca niż osobny wiersz kart na całą szerokość.
+ */
+export function placesFit(count: number, free: number, height: number): boolean {
+  const columns = Math.floor((free + PLAN.buildingGap) / (PLAN.minBuilding + PLAN.buildingGap));
+  const rows = Math.floor((height + PLAN.buildingHead + PLAN.buildingGap) / (PLAN.placeCard + PLAN.buildingGap)) + 1;
+  return count > 0 && columns > 0 && Math.ceil(count / columns) <= rows;
+}
 
 /** Budynek w wierszu: `width` — ramka (co najmniej `minBuilding`), `plan` — szerokość rzutu ze skali łóżek (z ramką 1 px). */
 export interface PlanBuilding<B> { building: B; width: number; plan: number; height: number }
@@ -363,8 +444,9 @@ export interface PlanBuilding<B> { building: B; width: number; plan: number; hei
  * Ramka ma co najmniej `minBuilding` (miejsce na nagłówek; inaczej nazwa łamie się znak po znaku i podnosi nagłówki całego
  * wiersza). Rzut w szerszej ramce zostaje w skali łóżek. Wiersz ma tyle budynków, ile ramek `minBuilding` się w nim mieści.
  */
-export function layoutBuildings<B extends { beds: number }>(buildings: B[], width: number): PlanBuilding<B>[][] {
-  const area = PLAN.bedArea * Math.min(1, width / 1000);
+export function layoutBuildings<B extends { beds: number }>(buildings: B[], width: number, scaleWidth = width): PlanBuilding<B>[][] {
+  // `scaleWidth` — szerokość całego rzutu: budynki w ramce kompleksu (węższej) mają to samo pole łóżka co reszta.
+  const area = PLAN.bedArea * Math.min(1, scaleWidth / 1000);
   const frame = 2 * PLAN.pad + 2;
   const fits = (count: number) => count * PLAN.minBuilding + PLAN.buildingGap * (count - 1) <= width - 1;
   const scaled = (beds: number, h: number) => beds * area / h + frame;
@@ -399,6 +481,21 @@ export function layoutBuildings<B extends { beds: number }>(buildings: B[], widt
       return { building, height: h + 2 * PLAN.pad, plan, width: Math.max(PLAN.minBuilding, plan) };
     });
   });
+}
+
+/**
+ * Budynki na rzucie według kompleksów: każdy kompleks z listy ma swoje budynki (w kolejności listy adresów), reszta
+ * budynków zostaje osobno. Kompleks bez żadnego budynku z `buildings` pomijamy. Kompleksy od największej sumy łóżek.
+ */
+export function splitByComplex<B extends { addr: number; beds: number }>(buildings: B[], complexes: StructureComplex[]):
+  { complexes: (StructureComplex & { buildings: B[]; beds: number })[]; rest: B[] } {
+  const used = new Set<number>();
+  const groups = complexes.map((complex) => {
+    const own = complex.addresses.flatMap((addr) => buildings.filter((building) => building.addr === addr && !used.has(addr)));
+    own.forEach((building) => used.add(building.addr));
+    return { ...complex, buildings: own, beds: own.reduce((sum, building) => sum + building.beds, 0) };
+  }).filter((complex) => complex.buildings.length).sort((a, b) => b.beds - a.beds);
+  return { complexes: groups, rest: buildings.filter((building) => !used.has(building.addr)) };
 }
 
 /** Odstęp maleje w wąskim prostokącie: oddział zawsze ma dodatnie pole (i dymek). */

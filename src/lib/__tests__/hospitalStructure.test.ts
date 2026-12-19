@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  matchesSearch, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, placesFit, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -30,11 +30,38 @@ describe("nazwy placówek", () => {
     expect(placeName(["Zakład Opiekuńczo-Leczniczy w Nowej Rudzie"], "Nowa Ruda")).toBe("Zakład Opiekuńczo-Leczniczy");
     expect(placeName(["Szpital Uzdrowiskowo-Rehabilitacyjny w Kudowie-Zdroju"], "Kudowa-Zdrój")).toBe("Szpital Uzdrowiskowo-Rehabilitacyjny");
     expect(placeName(["Przychodnia w Kłodzku"], "Stronie Śląskie")).toBe("Przychodnia w Kłodzku");
+    expect(placeName(["Szpital Specjalistyczny w Łodzi"], "Łódź")).toBe("Szpital Specjalistyczny");
   });
 
   it("wspólny człon przed „ – ” raz; inne nazwy przez „ · ”", () => {
     expect(placeName(["Uniwersyteckie Centrum Kliniczne – ZOL", "Uniwersyteckie Centrum Kliniczne – Szpital"], "Gdańsk")).toBe("Uniwersyteckie Centrum Kliniczne – ZOL, Szpital");
     expect(placeName(["Przychodnia", "Szpital w Kłodzku"], "Kłodzko")).toBe("Przychodnia · Szpital");
+  });
+
+  it("budynek z 3 i więcej placówkami: nazwa ogólna zamiast sklejonej listy", () => {
+    const clinics = ["Klinika Kardiologii", "Klinika Neurologii", "Klinika Pediatrii"];
+    // Nazwa ogólna „Szpital…” / „Instytut…” wśród placówek (bez części po „ – ” i formy prawnej, wielkie litery jak tytuł).
+    expect(buildingName([...clinics, "Szpital Pediatryczny"], "Warszawa", "UCK WUM")).toBe("Szpital Pediatryczny");
+    expect(buildingName([...clinics, "Szpital – oddziały i zakłady"], "Wrocław", "4 WSK")).toBe("Szpital");
+    expect(buildingName([...clinics, "SANUS Szpital Specjalistyczny Sp. z o. o. – Leczenie Szpitalne"], "Stalowa Wola", "SANUS")).toBe("SANUS Szpital Specjalistyczny");
+    expect(buildingName([...clinics, "KRAKOWSKI SZPITAL SPECJALISTYCZNY IM. ŚW. JANA PAWŁA II – ODDZIAŁY"], "Kraków", "X")).toBe("Krakowski Szpital Specjalistyczny");
+    expect(buildingName([...clinics, "Szpital Specjalistyczny w Łodzi"], "Łódź", "X")).toBe("Szpital Specjalistyczny");
+    // Kilka różnych „Instytutów” to części szpitala: nazwa szpitala z karty.
+    expect(buildingName(["Instytut Chorób Serca", "Instytut Chorób Wewnętrznych – Klinika X", ...clinics],
+      "Wrocław", "UNIWERSYTECKI SZPITAL KLINICZNY IM. JANA MIKULICZA-RADECKIEGO WE WROCŁAWIU")).toBe("Uniwersytecki Szpital Kliniczny");
+    // Bez nazwy ogólnej i bez nazwy szpitala z karty: „Szpital”.
+    expect(buildingName(["Zakład Opiekuńczo-Leczniczy", "Hospicjum Stacjonarne", "ZOL Psychiatryczny"], "Siedlce", "SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ W SIEDLCACH")).toBe("Szpital");
+    // Do 2 placówek — jak dotąd.
+    expect(buildingName(["Przychodnia", "Szpital w Kłodzku"], "Kłodzko", "X")).toBe("Przychodnia · Szpital");
+  });
+
+  it("krótka nazwa szpitala z karty: bez formy prawnej, patrona i miasta", () => {
+    expect(hospitalShortName("SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ UNIWERSYTECKI SZPITAL KLINICZNY NR 1 IM. NORBERTA BARLICKIEGO")).toBe("Uniwersytecki Szpital Kliniczny nr 1");
+    expect(hospitalShortName("NARODOWY INSTYTUT ONKOLOGII IM.MARII SKŁODOWSKIEJ-CURIE-PAŃSTWOWY INSTYTUT BADAWCZY")).toBe("Narodowy Instytut Onkologii");
+    expect(hospitalShortName("CENTRUM MEDYCZNE HCP SPÓŁKA Z O.O. NZOZ CENTRUM MEDYCZNE HCP")).toBe("Centrum Medyczne HCP");
+    expect(hospitalShortName("INSTYTUT \"POMNIK - CENTRUM ZDROWIA DZIECKA\"")).toBe("Instytut Pomnik – Centrum Zdrowia Dziecka");
+    expect(hospitalShortName("WIELOSPECJALISTYCZNY SZPITAL WOJEWÓDZKI W GORZOWIE WIELKOPOLSKIM")).toBe("Wielospecjalistyczny Szpital Wojewódzki");
+    expect(hospitalShortName("SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ W SIEDLCACH")).toBe("");
   });
 
   it("telefon: bez nazwy szpitala z tytułu karty i ze skrótami", () => {
@@ -92,6 +119,12 @@ describe("dane zakładki z pliku buildu", () => {
     expect(structure.pay["4902"][1]?.[0]).toBe("separate");
     expect(structure.pay["1100"][1]?.[0]).toBe("advice");
     expect(structure.pay["4000"][0]?.[0]).toBe("none");
+  });
+
+  it("kompleksy z pliku buildu: nazwa i adresy; szpital bez listy — pusta lista", () => {
+    const file = { ...structureFixture, hospitals: { "16|111": { ...structureFixture.hospitals["16|111"], complexes: [["Szpital Alfa", [0, 2]]] as [string, number[]][] } } };
+    expect(buildHospitalStructure("16|111", file, null, [], null)!.complexes).toEqual([{ name: "Szpital Alfa", addresses: [0, 2] }]);
+    expect(structure.complexes).toEqual([]);
   });
 
   it("lista oddziałów: wiersz na kod w częściach, miejsca spoza oddziałów na końcu części", () => {
@@ -193,6 +226,29 @@ describe("rzut", () => {
   });
 });
 
+describe("kompleksy na rzucie", () => {
+  const buildings = [{ addr: 0, beds: 135 }, { addr: 1, beds: 50 }, { addr: 2, beds: 980 }, { addr: 3, beds: 95 }];
+
+  it("budynki kompleksu w kolejności listy adresów, reszta osobno; kompleks bez budynków pomijamy", () => {
+    const split = splitByComplex(buildings, [{ name: "Inny", addresses: [7, 8] }, { name: "UCK – Szpital", addresses: [2, 0, 3] }]);
+    expect(split.complexes.map((complex) => [complex.name, complex.buildings.map((b) => b.addr), complex.beds])).toEqual([["UCK – Szpital", [2, 0, 3], 1210]]);
+    expect(split.rest.map((b) => b.addr)).toEqual([1]);
+  });
+
+  it("budynek należy najwyżej do jednego kompleksu; kompleksy od największego", () => {
+    const split = splitByComplex(buildings, [{ name: "A", addresses: [1, 0] }, { name: "B", addresses: [0, 2] }]);
+    expect(split.complexes.map((complex) => [complex.name, complex.buildings.map((b) => b.addr)])).toEqual([["B", [2]], ["A", [1, 0]]]);
+    expect(split.rest.map((b) => b.addr)).toEqual([3]);
+  });
+
+  it("rzut kompleksu (węższa ramka) ma to samo pole łóżka co cały rzut", () => {
+    const area = (line: ReturnType<typeof layoutBuildings>[number]) => line.map((item) => (item.plan - 2 * PLAN.pad - 2) * (item.height - 2 * PLAN.pad) / item.building.beds);
+    const inside = layoutBuildings([{ beds: 300 }, { beds: 200 }], 800 - 2 * (PLAN.complexPad + 1), 800)[0];
+    const outside = layoutBuildings([{ beds: 300 }, { beds: 200 }], 800)[0];
+    for (const value of [...area(inside), ...area(outside)]) expect(value).toBeCloseTo(PLAN.bedArea * 0.8, 6);
+  });
+});
+
 describe("wyszukiwarka", () => {
   it("bez polskich znaków i wielkości liter, z rdzeniem dłuższych słów", () => {
     expect(searchWords("Diabetologiczna")).toEqual(["diabetologi"]);
@@ -228,5 +284,24 @@ describe("miejsca bez łóżek: nazwy", () => {
     // POZ albo poradnia w budynku: nazwa placówki zostaje.
     expect(placeOnlyNames(structure, 1)).toEqual(["Przychodnia Rejonowa"]);
     expect(placeOnlyNames(structure, 2)).toEqual(["UCK – Poradnie"]);
+  });
+});
+
+describe("budynki bez łóżek w wolnym miejscu ostatniego wiersza", () => {
+  it("kolumny po 140 px i rzędy w wysokości wiersza; wiersz może urosnąć o jeden rząd kart", () => {
+    // 363 px wolnego miejsca = 2 kolumny; wiersz 76 px rzutu = 1 rząd + 1 rząd zapasu → 4 karty, nie 5.
+    expect(placesFit(3, 363, 76)).toBe(true);
+    expect(placesFit(4, 363, 76)).toBe(true);
+    expect(placesFit(5, 363, 76)).toBe(false);
+    // Za wąsko na jedną kolumnę albo brak kart.
+    expect(placesFit(1, 139, 200)).toBe(false);
+    expect(placesFit(0, 600, 200)).toBe(false);
+  });
+});
+
+describe("kolumny wiersza rzutu", () => {
+  it("ramka budynku wypełnia wiersz według swojej szerokości; z kolumną budynków bez łóżek ramki zostają przy swojej szerokości", () => {
+    expect(rowColumns([600, 200], false)).toBe("minmax(600px, 600fr) minmax(200px, 200fr)");
+    expect(rowColumns([600], true)).toBe("600px minmax(140px, 1fr)");
   });
 });
