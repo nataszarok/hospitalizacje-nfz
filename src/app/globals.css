@@ -1,7 +1,7 @@
 /* Typografia: jedna skala rozmiarów i grubości dla całego portalu (test: typographyTokens.test.ts).
    Kroje: --font-body (Inter, tekst, tabele, wykresy), --font-display (Inter Tight, marka, menu, tytuły) — zmienne z next/font w layout.tsx. */
 :root {
-  --fs-2xs:10px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-base:14px; --fs-lg:16px;
+  --fs-2xs:10px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-base:14px; --fs-nav:15px; --fs-lg:16px;
   --fs-xl:18px; --fs-2xl:22px; --fs-3xl:28px;
   /* Tytuły krojem display: sekcja strony, nagłówek modułu (PageHeader), hero strony głównej. */
   --fs-title:clamp(28px, 2.6vw, 36px);

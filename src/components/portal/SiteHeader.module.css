@@ -10,8 +10,7 @@
 .brandSymbol { width: 39px; height: 39px; display: grid; place-items: center; color: var(--color-on-data); background: var(--color-primary); border-radius: var(--radius-control); flex: none; }
 .brandText { font-size: var(--fs-xl); font-weight: var(--fw-regular); letter-spacing: -.045em; line-height: 1.12; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 2px; align-self: stretch; }
-/* 15 px: między tekstem interfejsu (14) a tekstem czytanym (16). */
-.link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-secondary); text-decoration: none; font-size: 15px; font-weight: var(--fw-medium); white-space: nowrap; padding: 7px 10px; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
+.link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-secondary); text-decoration: none; font-size: var(--fs-nav); font-weight: var(--fw-medium); white-space: nowrap; padding: 7px 10px; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
 .link:hover { color: var(--color-primary); }
 .linkActive { color: var(--color-primary); border-bottom-color: var(--color-primary); }
 /* Rozwijana pozycja menu („Przegląd”): przycisk jak link, lista pod nim (cień jak elementy unoszące się). */
