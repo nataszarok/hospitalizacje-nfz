@@ -152,13 +152,19 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("button", { name: "Zamknij menu" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("na podstronach pokazuje wyszukiwarkę, na stronie głównej nie (jest w hero)", () => {
+  it("ma ten sam układ na stronie głównej i na podstronach (wyszukiwarka, przełącznik motywu, menu)", () => {
+    const layout = () => ({
+      search: screen.getAllByRole("search").length,
+      links: screen.getByRole("navigation", { name: "Nawigacja portalu" }).textContent,
+      theme: screen.getAllByRole("button", { name: "Tryb nocny" }).length,
+    });
     render(<SiteHeader />);
-    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    const home = layout();
     cleanup();
     openPage("/szpitale/eksplorator");
     render(<SiteHeader />);
-    expect(screen.getByRole("search")).toBeInTheDocument();
+    expect(layout()).toEqual(home);
+    expect(home.search).toBe(1);
     fireEvent.click(screen.getByRole("button", { name: "Szukaj" }));
     expect(screen.getByRole("button", { name: "Zamknij wyszukiwarkę" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("search")).toHaveLength(2);

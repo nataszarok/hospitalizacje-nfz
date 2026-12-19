@@ -127,8 +127,6 @@ export function SiteHeader() {
 
   const section = currentSection || sectionForPath(pathname);
   const current = HIDDEN_SECTIONS[section] ?? section;
-  // Strona główna ma duże pole wyszukiwania w hero, więc nagłówek go nie powtarza.
-  const showSearch = pathname !== "/";
 
   return <header ref={headerRef} className={styles.header}>
     <div className={styles.inner}>
@@ -167,19 +165,20 @@ export function SiteHeader() {
         >{label}</Link>)}
       </nav>
       <div className={styles.end}>
-        {showSearch ? <div className={styles.searchInline}><SearchBox variant="header" /></div> : null}
-        {showSearch ? <button
+        {/* Ten sam nagłówek na każdej stronie: pole wyszukiwania także na głównej (obok pola w hero). */}
+        <div className={styles.searchInline}><SearchBox variant="header" /></div>
+        <button
           type="button"
           className={styles.searchButton}
           aria-label={searchOpen ? "Zamknij wyszukiwarkę" : "Szukaj"}
           aria-expanded={searchOpen}
           aria-controls="header-search"
           onClick={() => { setSearchOpen((open) => !open); setIsOpen(false); }}
-        ><PortalIcon name={searchOpen ? "close" : "search"} size={20} /></button> : null}
+        ><PortalIcon name={searchOpen ? "close" : "search"} size={20} /></button>
         <ThemeToggle />
         <button type="button" className={styles.menuButton} aria-label={isOpen ? "Zamknij menu" : "Otwórz menu"} aria-expanded={isOpen} aria-controls="portal-navigation" onClick={() => setIsOpen((open) => !open)}><PortalIcon name={isOpen ? "close" : "menu"} size={22} /></button>
       </div>
     </div>
-    {showSearch && searchOpen ? <div id="header-search" className={styles.searchPanel}><SearchBox variant="header" autoFocus onNavigate={() => setSearchOpen(false)} /></div> : null}
+    {searchOpen ? <div id="header-search" className={styles.searchPanel}><SearchBox variant="header" autoFocus onNavigate={() => setSearchOpen(false)} /></div> : null}
   </header>;
 }

@@ -4,12 +4,14 @@
    najechanie albo fokus wysuwa go nad treść (bez przesuwania strony). */
 :global(html[data-explorer-focus]) .header { margin-bottom: calc(-1 * var(--atlas-header-height, 75px)); transform: translateY(calc(-100% + 8px)); border-bottom: 3px solid var(--color-primary-outline); }
 :global(html[data-explorer-focus]) .header:hover, :global(html[data-explorer-focus]) .header:focus-within { transform: none; box-shadow: var(--shadow-float); }
-.inner { width: min(calc(100% - var(--atlas-page-gutter) - var(--atlas-page-gutter)), var(--atlas-page-max)); min-height: 74px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+/* Ten sam nagłówek na każdej stronie: menu stoi zaraz za znakiem marki, a pole wyszukiwania i przełącznik dosuwa do prawej
+   `.end` (margin-left: auto). Zawartość `.end` nie przesuwa więc pozycji menu. */
+.inner { width: min(calc(100% - var(--atlas-page-gutter) - var(--atlas-page-gutter)), var(--atlas-page-max)); min-height: 74px; margin: 0 auto; display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; gap: 10px; align-items: center; text-decoration: none; color: var(--color-text); }
 .brandSymbol { width: 39px; height: 39px; display: grid; place-items: center; color: var(--color-on-data); background: var(--color-primary); border-radius: var(--radius-control); flex: none; }
 .brandText { font-size: var(--fs-xl); font-weight: var(--fw-regular); letter-spacing: -.045em; line-height: 1.12; white-space: nowrap; }
-.nav { display: flex; align-items: center; gap: 9px; align-self: stretch; }
-.link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-secondary); text-decoration: none; font-size: var(--fs-lg); font-weight: var(--fw-medium); letter-spacing: -.01em; white-space: nowrap; padding: 7px 12px; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
+.nav { display: flex; align-items: center; gap: 2px; align-self: stretch; }
+.link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--color-text-secondary); text-decoration: none; font-size: var(--fs-base); font-weight: var(--fw-medium); letter-spacing: -.005em; white-space: nowrap; padding: 7px 10px; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s; }
 .link:hover { color: var(--color-primary); }
 .linkActive { color: var(--color-primary); border-bottom-color: var(--color-primary); }
 /* Rozwijana pozycja menu („Przegląd”): przycisk jak link, lista pod nim (cień jak elementy unoszące się). */
@@ -23,35 +25,32 @@
 .groupLink small { font-family: var(--font-body), sans-serif; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--color-text-tertiary); }
 .groupLink:hover { background: var(--color-primary-soft); color: var(--color-primary); }
 .groupLinkActive { color: var(--color-primary); background: var(--color-primary-soft); }
-.end { display: flex; align-items: center; justify-content: flex-end; min-width: 115px; }
-.searchInline { width: 250px; }
+.end { display: flex; align-items: center; justify-content: flex-end; margin-left: auto; flex-shrink: 0; }
+.searchInline { width: 220px; }
 .searchButton { display: none; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-control); cursor: pointer; }
 .searchPanel { width: min(calc(100% - var(--atlas-page-gutter) - var(--atlas-page-gutter)), var(--atlas-page-max)); margin: 0 auto; padding: 0 0 12px; }
-/* Pole wyszukiwania w nawigacji: węższe od 1360 px, pod 1280 px zamiast pola ikona lupy (obok jest przełącznik trybu nocnego).
+/* Dwa progi, bez stanów pośrednich: pod 1200 px zamiast pola ikona lupy, pod 1000 px menu chowa się pod przyciskiem.
    `.end` się nie kurczy: pole nie może wyjść w lewo na pozycje menu. */
-.end { flex-shrink: 0; }
-@media(max-width: 1360px) { .searchInline { width: 200px; } }
-@media(max-width: 1280px) { .searchInline { display: none; } .searchButton { display: inline-flex; } .end { gap: 10px; } }
+@media(max-width: 1200px) { .searchInline { display: none; } .searchButton { display: inline-flex; } .end { gap: 10px; } }
 .menuButton { display: none; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius-control); }
-@media(max-width: 1220px) { .inner { gap: 12px; } .nav { gap: 0; } .link { padding: 7px 9px; } .end { min-width: 0; } }
-/* Siedem pozycji menu: od 1060 px menu chowa się pod przyciskiem. */
-@media(max-width: 1060px) {
+/* Siedem pozycji menu: od 1000 px menu chowa się pod przyciskiem. */
+@media(max-width: 1000px) {
  .inner { min-height: 66px; }
  .brand { min-width: 0; }
  .brandText { font-size: var(--fs-xl); }
  .brandSymbol { width: 36px; height: 36px; }
- .end { gap: 10px; }
+ .inner { gap: 12px; }
  .menuButton { display: inline-flex; }
  .nav { display: none; position: absolute; left: 0; right: 0; top: 100%; background: var(--color-background); border-bottom: 1px solid var(--color-border); padding: 12px 16px 18px; box-shadow: var(--shadow-float); }
  .navOpen { display: flex; flex-direction: column; align-items: stretch; }
- .link { justify-content: flex-start; padding: 14px; border-bottom: 0; border-left: 3px solid transparent; border-radius: var(--radius-badge); }
+ .link { justify-content: flex-start; padding: 14px; font-size: var(--fs-lg); border-bottom: 0; border-left: 3px solid transparent; border-radius: var(--radius-badge); }
  .linkActive { background: var(--color-primary-soft); border-left-color: var(--color-primary); }
  .group { flex-direction: column; }
  .groupMenu { position: static; min-width: 0; border: 0; box-shadow: none; padding: 0 0 4px 16px; }
 }
 
 /* Szerokie menu: nazwa portalu w jednej linii. */
-@media(min-width: 1061px) { .brand { flex-shrink: 0; } }
+@media(min-width: 1001px) { .brand { flex-shrink: 0; } }
 
 /* Przełącznik trybu nocnego: ikona księżyca w dzień, słońca w nocy (według atrybutu motywu na <html>). */
 .themeToggle { display: inline-flex; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); align-items: center; justify-content: center; width: 40px; height: 40px; margin-left: 10px; border-radius: var(--radius-control); cursor: pointer; flex: none; }
