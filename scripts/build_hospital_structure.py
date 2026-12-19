@@ -132,7 +132,7 @@ def main() -> None:
             continue
         facilities = record.get("registry_facilities") or []
         groups = _physical_locations(facilities)
-        group_of = {_address_key(g["address"]): i for i, g in enumerate(groups)}
+        group_of = {key: i for i, g in enumerate(groups) for key in g["keys"]}
         addr = [[street_label(g["address"]), g["address"].get("city", "")] for g in groups]
         beds, clinics, other, point_sites, unmatched = [], [], [], defaultdict(Counter), defaultdict(list)
         for location in facilities:

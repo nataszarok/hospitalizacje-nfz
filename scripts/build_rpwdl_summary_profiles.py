@@ -90,14 +90,52 @@ def _address_key(address: dict[str, Any] | None) -> str:
     return "|".join((_norm(address.get("city")), street, _norm(address.get("building"))))
 
 
-def _physical_locations(registry_facilities: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Lokalizacje rejestru złączone po adresie: kategorie komórek i łóżka sumowane."""
-    groups: dict[str, dict[str, Any]] = {}
+# Słowa w nazwie ulicy pomijane przy porównaniu zapisów jednego adresu: tytuły i końcówki liczebników
+# („dr. Janusza Petera 1” = „Petera 1”, „3-go Maja 41” = „3 Maja 41”).
+STREET_TITLES = {"dr", "doktora", "ks", "ksiedza", "gen", "generala", "kard", "kardynala", "prof", "profesora", "sw", "swietego",
+                 "im", "imienia", "go"}
+
+
+def _street_words(address: dict[str, Any]) -> set[str]:
+    return {word for word in _norm(address.get("street")).split() if word not in STREET_PREFIXES and word not in STREET_TITLES}
+
+
+def _same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Ten sam adres zapisany inaczej: to samo miasto i numer (bez spacji: „24 A” = „24A”), a słowa jednej ulicy zawierają się
+    w drugiej (z pominięciem tytułów): „Kopernika 13” = „Mikołaja Kopernika 13”, „Skłodowskiej 26” = „Marii Skłodowskiej-Curie 26”."""
+    if _norm(a.get("city")) != _norm(b.get("city")) or _norm(a.get("building")).replace(" ", "") != _norm(b.get("building")).replace(" ", ""):
+        return False
+    wa, wb = _street_words(a), _street_words(b)
+    return bool(wa and wb) and (wa <= wb or wb <= wa)
+
+
+def _address_aliases(registry_facilities: list[dict[str, Any]]) -> dict[str, str]:
+    """Klucz adresu (`_address_key`) → klucz grupy: zapisy jednego adresu (`_same_place`) dostają klucz pierwszego zapisu."""
+    canonical: dict[str, str] = {}
+    seen: list[tuple[str, dict[str, Any]]] = []
     for location in registry_facilities:
         address = location.get("primary_address") or {}
-        group = groups.setdefault(_address_key(address), {
-            "address": _compact_address(address), "counts": Counter(), "beds": 0, "other": [],
+        key = _address_key(address)
+        if key in canonical:
+            continue
+        canonical[key] = next((known for known, other in seen if _same_place(address, other)), key)
+        seen.append((canonical[key], address))
+    return canonical
+
+
+def _physical_locations(registry_facilities: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Lokalizacje rejestru złączone po adresie (także zapisanym inaczej, `_same_place`): kategorie komórek i łóżka sumowane.
+    Grupa ma `keys` — klucze `_address_key` wszystkich zapisów adresu."""
+    groups: dict[str, dict[str, Any]] = {}
+    aliases = _address_aliases(registry_facilities)
+    for location in registry_facilities:
+        address = location.get("primary_address") or {}
+        key = _address_key(address)
+        group = groups.setdefault(aliases[key], {
+            "address": _compact_address(address), "counts": Counter(), "beds": 0, "other": [], "keys": [],
         })
+        if key not in group["keys"]:
+            group["keys"].append(key)
         # Pełniejszy zapis adresu (z ulicą) wygrywa.
         if len(" ".join(_compact_address(address).values())) > len(" ".join(group["address"].values())):
             group["address"] = _compact_address(address)
