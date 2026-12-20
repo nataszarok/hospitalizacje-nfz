@@ -29,6 +29,12 @@ export const articleHref = (slug: string) => `${ARTICLES_PATH}/${slug}`;
 /** Lista artykułów od najnowszego. Nowy artykuł: wpis tutaj + trasa `src/app/artykuly/<slug>/page.tsx` z `articleMetadata(slug)` (podgląd linku). */
 export const ARTICLES: readonly Article[] = [
   {
+    slug: "kontrole-nfz-grudzien-2026",
+    title: "Nowe kontrole NFZ: grudzień 2026",
+    description: "41 kontroli dodanych do rejestru NFZ, 39 z oceną negatywną. Najczęstsze zarzuty: zła grupa JGP w szpitalach PSZ, powtórne pobyty przed 14 dniami i recepty na leki GLP-1 poza wskazaniami.",
+    kicker: "Zestawienie",
+  },
+  {
     slug: "film-koszalin-h52-h53",
     title: "Koszalin: H52 i H53 miesiąc po miesiącu",
     description: "Film o rozliczeniach zabiegów kręgosłupa w Szpitalu Wojewódzkim w Koszalinie. Po pierwszej kontroli NFZ H52 spada ze 109 do 19 hospitalizacji w miesiącu, a H53 rośnie z 9 do 79.",

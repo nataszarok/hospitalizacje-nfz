@@ -1,5 +1,5 @@
 import { formatCityName } from "@/lib/formatters";
-import { hospitalComparisonHref, hospitalHref, jgpHref } from "@/lib/portalLinks";
+import { hospitalComparisonHref, hospitalHref, jgpHref, jgpProviderHref } from "@/lib/portalLinks";
 import { productTrend, type StaticDataset, type TrendsDataset } from "@/lib/staticData";
 
 /** Adres indeksu wyszukiwarki (plik budowany statycznie przez `src/app/szukaj.json/route.ts`). */
@@ -307,7 +307,7 @@ export function interpretQuery(parsed: ParsedQuery): Interpretation[] {
   if (group && hospitals.length) {
     return hospitals.map((hospital) => ({
       href: group.hasPage
-        ? `/jgp/${encodeURIComponent(group.code)}?osrodek=${encodeURIComponent(hospital.key)}`
+        ? jgpProviderHref(group.code, hospital.key)
         : explorerHref(group.code, { tab: "k", year }),
       parts: [group.code, `${hospital.name} (${hospital.city})`, PERSPECTIVE_LABEL.compare],
     }));

@@ -19,7 +19,7 @@ import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
 import { kindsByYear, sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
 import type { ChartPeriod } from "@/lib/jgpCard";
 import { plural } from "@/lib/jgpDescription";
-import { hospitalComparisonHref } from "@/lib/portalLinks";
+import { hospitalComparisonHref, jgpProviderHref } from "@/lib/portalLinks";
 import { TREND_METRICS, type TrendMetric } from "@/lib/trendMetrics";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
@@ -272,7 +272,7 @@ function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yea
   const [measure, setMeasure] = useState<"pln" | "hosp">("pln");
   const shown = hasPln ? measure : "hosp";
   const items = data.groups.map(([code, name, hosp, , , pln]) => ({
-    key: code, label: name, value: shown === "pln" ? pln[yearIndex] : hosp[yearIndex], href: `/jgp/${encodeURIComponent(code)}?osrodek=${encodeURIComponent(data.key)}`,
+    key: code, label: name, value: shown === "pln" ? pln[yearIndex] : hosp[yearIndex], href: jgpProviderHref(code, data.key),
   }));
   const year = data.years[yearIndex];
   return <section className={tabs.sec} aria-labelledby="s-koncentracja">
