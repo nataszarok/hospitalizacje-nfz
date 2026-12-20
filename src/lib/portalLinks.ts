@@ -19,6 +19,16 @@ export function jgpHref(jgpCode: string | null | undefined) {
   return jgpCode ? `/jgp/${encodeURIComponent(jgpCode)}` : null;
 }
 
+/**
+ * Karta grupy JGP z wybranym świadczeniodawcą (`?osrodek=OW|NIP`, zakładka Ośrodki) i opcjonalnie rokiem rankingu (`?rok=`):
+ * ranking pokazuje hospitalizacje i rozliczenia NFZ ośrodka w tym roku.
+ */
+export function jgpProviderHref(jgpCode: string, providerKey: string, year?: string) {
+  const params = new URLSearchParams({ osrodek: providerKey });
+  if (year) params.set("rok", year);
+  return `/jgp/${encodeURIComponent(jgpCode)}?${params}`;
+}
+
 /** Widoki eksploratora `/analizy` (parametr `t`; bez parametru: W czasie). */
 const EXPLORER_TABS = { trend: null, mortality: "k", admissions: "a", stay: "p", regions: "g" } as const;
 

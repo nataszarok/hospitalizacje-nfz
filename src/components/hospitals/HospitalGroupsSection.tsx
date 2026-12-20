@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { jgpProviderHref } from "@/lib/portalLinks";
 import { useMemo, useState } from "react";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { Sparkline } from "@/components/jgp/JgpCatalog";
@@ -157,7 +158,7 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         <tbody>
           {shown.map((line) => <tr key={line.code}>
             <td>
-              <Link href={`/jgp/${encodeURIComponent(line.code)}?osrodek=${encodeURIComponent(data.key)}`} className={base.code}>{line.code}</Link> {line.name}{line.procedural ? <ProceduralBadge /> : null}
+              <Link href={jgpProviderHref(line.code, data.key)} className={base.code}>{line.code}</Link> {line.name}{line.procedural ? <ProceduralBadge /> : null}
               <span className={styles.groupName}>
                 {[
                   line.nationalMortality === null ? null : `Polska: ${pct(line.nationalMortality)} śmiertelności`,

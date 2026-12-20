@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { jgpProviderHref } from "@/lib/portalLinks";
 import { Fragment, useMemo, useState } from "react";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { Sparkline } from "@/components/jgp/JgpCatalog";
@@ -291,7 +292,7 @@ function GroupChips({ data, chips, count }: { data: HospitalPageData; chips: Fin
   return <>
     {chips.map(([code, thousands, both]) => <Link
       key={code}
-      href={`/jgp/${encodeURIComponent(code)}?osrodek=${encodeURIComponent(data.key)}`}
+      href={jgpProviderHref(code, data.key)}
       className={`${styles.chip} ${both ? styles.chipBoth : ""}`}
       title={`${code}: ${formatPln(thousands * 1000)}${both ? " · grupa także w drugiej części oddziału" : ""}`}
     >{code}</Link>)}

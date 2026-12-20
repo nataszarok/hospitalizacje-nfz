@@ -27,7 +27,7 @@
 /* Grupa podobnych kontroli: trzecia linia komórki nazwy. */
 .group { display: block; margin-top: 2px; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--color-text-secondary); line-height: 1.4; }
 
-/* Kwoty według grup: słupki w wierszach (błękit danych), jedna jednostka nad wykresem (DESIGN.md 3.1). */
+/* Kwoty według grup: słupki w wierszach (błękit danych); kwota z jednostką przy każdym słupku, jak w tabeli. */
 .bars { margin: 8px 0 4px; padding: 0; list-style: none; }
 .article .bars li + li { margin-top: 0; }
 .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--color-border-subtle); font-size: var(--fs-base); line-height: 1.4; }
@@ -36,7 +36,6 @@
 .barTrack { grid-column: 1 / -1; height: 8px; border-radius: var(--radius-badge); background: var(--color-data-faint); }
 .barFill { display: block; height: 100%; min-width: 2px; border-radius: var(--radius-badge); background: var(--color-data); }
 .barCount { color: var(--color-text-tertiary); }
-.barUnit { font-size: var(--fs-sm); color: var(--color-text-tertiary); }
 
 /* Podsumowania: lista oddzielona linią, nie karty (DESIGN.md 4). Wybrane z tabeli (`:target`) — tło sygnału. */
 .summaries { margin: 0; padding: 0; list-style: none; }
@@ -49,12 +48,13 @@
 .meta { margin: 4px 0 10px; font-size: var(--fs-md); color: var(--color-text-tertiary); }
 .article .findings { font-size: var(--fs-base); line-height: 1.55; }
 .label { margin: 12px 0 4px; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-transform: uppercase; letter-spacing: .10em; color: var(--color-text-tertiary); }
-.similar { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--color-primary-outline); background: var(--color-background-soft); font-size: var(--fs-base); line-height: 1.55; }
-.article .similar p { margin: 0 0 4px; }
-.article .similar p:last-child { margin-bottom: 0; }
-.ids { margin-top: 10px; font-size: var(--fs-sm); color: var(--color-text-tertiary); overflow-wrap: anywhere; }
 .back { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-base); }
 
 @media (max-width: 550px) {
   .summary { padding: 16px 8px; margin: 0 -8px; }
 }
+
+/* Rozliczenia JGP szpitala w okresie objętym kontrolą: pod powodem w tabeli i w podsumowaniu. */
+.jgp { display: block; margin-top: 2px; font-size: var(--fs-sm); color: var(--color-text-secondary); line-height: 1.4; }
+.settlements { margin-top: 4px; }
+.settlements > p:last-child { margin: 4px 0 0; font-size: var(--fs-base); color: var(--color-text-secondary); }

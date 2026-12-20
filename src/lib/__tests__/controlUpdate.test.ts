@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { CONTROL_GROUPS, CONTROL_TEXTS, CONTROL_UPDATE_FILE } from "@/components/articles/controlUpdateText";
-import { buildControlUpdate, controlAnchor, controlDays, controlsText, decodeControls, formatDay, PRESCRIBER_NAME, type ControlUpdateFile } from "@/lib/controlUpdate";
+import { buildControlUpdate, controlAnchor, controlDays, controlsText, decodeControls, formatDay, formatStudyPeriod, jgpTotals, PRESCRIBER_NAME, type ControlUpdateFile } from "@/lib/controlUpdate";
 
-const COLUMNS = ["id", "name", "city", "regon", "unit", "start", "end", "grade", "topic", "findings", "amount", "historyCount", "historyAmount", "historyLast"];
+const COLUMNS = ["id", "name", "city", "regon", "unit", "start", "end", "grade", "topic", "findings", "amount", "historyCount", "historyAmount", "historyLast", "studyFrom", "studyTo", "jgp", "providers"];
 const row = (id: string, amount: number, name: string | null = "Szpital") =>
-  [id, name, name ? "Koszalin" : null, name ? "123456789" : null, "Terenowy Wydział Kontroli X", "2026-01-10", "2026-03-11", "negatywna", "Temat", ["Nieprawidłowość"], amount, 0, 0, null];
+  [id, name, name ? "Koszalin" : null, name ? "123456789" : null, "Terenowy Wydział Kontroli X", "2026-01-10", "2026-03-11", "negatywna", "Temat", ["Nieprawidłowość"], amount, 0, 0, null, "2023-01-01", "2023-12-31", null, []];
 
 const fixture = (rows: unknown[][]): ControlUpdateFile => ({
   editions: { before: 10, after: 10 + rows.length, amountAfter: 1_000_000 },
@@ -28,6 +28,20 @@ describe("pomocnicze", () => {
   it("odmiana „kontrola”", () => {
     expect([1, 3, 5, 12, 22, 41].map(controlsText)).toEqual(["1 kontrola", "3 kontrole", "5 kontroli", "12 kontroli", "22 kontrole", "41 kontroli"]);
   });
+  it("okres objęty kontrolą: rok, lata, miesiące, dni, brak dat", () => {
+    expect(formatStudyPeriod("2023-01-01", "2023-12-31")).toBe("2023 r.");
+    expect(formatStudyPeriod("2023-01-01", "2024-12-31")).toBe("2023–2024");
+    expect(formatStudyPeriod("2022-04-01", "2023-12-31")).toBe("4.2022 – 12.2023");
+    expect(formatStudyPeriod("2024-02-01", "2024-02-29")).toBe("2.2024 – 2.2024");
+    expect(formatStudyPeriod("2022-10-01", "2023-03-15")).toBe("1.10.2022 – 15.03.2023");
+    expect(formatStudyPeriod(null, null)).toBeNull();
+  });
+  it("suma rozliczeń JGP kontroli", () => {
+    expect(jgpTotals({ provider: "12|1", estimated: false, groups: [
+      { code: "N22", valuePln: 100, hospitalizations: 2, years: [["2023", 100]] },
+      { code: "N24", valuePln: 50, hospitalizations: 5, years: [["2023", 50]] },
+    ] })).toEqual({ valuePln: 150, hospitalizations: 7 });
+  });
   it("dekoduje krotki według kolumn, nie według kolejności", () => {
     const file = fixture([row("K1", 5)]);
     file.controls.columns = [...COLUMNS].reverse();
@@ -44,6 +58,12 @@ describe("buildControlUpdate", () => {
     expect(data.groups.map((group) => [group.id, group.amount, group.controls.length])).toEqual([["a", 400, 2], ["b", 50, 1]]);
     expect(data.groups[0].history).toEqual({ count: 3, amount: 900, negative: 2 });
     expect(data.groups[1].history.count).toBe(0);
+  });
+
+  it("hospitalLink: false usuwa świadczeniodawców (nazwa bez linku do karty)", () => {
+    const withProvider = row("K1", 1); withProvider[withProvider.length - 1] = ["09|5272523080"];
+    expect(buildControlUpdate(fixture([withProvider]), groups, { K1: text("a") }).controls[0].providers).toEqual(["09|5272523080"]);
+    expect(buildControlUpdate(fixture([withProvider]), groups, { K1: { ...text("a"), hospitalLink: false } }).controls[0].providers).toEqual([]);
   });
 
   it("osoba uprawniona bez nazwiska", () => {
@@ -67,6 +87,33 @@ describe("plik artykułu z build-data", () => {
     expect(data.controls.length).toBe(file.editions.after - file.editions.before);
   });
 
+  it("okres badany: początek przed końcem (kontrole bez dat w opisie mają oba pola puste)", () => {
+    for (const control of decodeControls(file)) {
+      expect(control.studyFrom === null).toBe(control.studyTo === null);
+      if (control.studyFrom && control.studyTo) expect(control.studyFrom <= control.studyTo).toBe(true);
+    }
+  });
+
+  it("rozliczenia JGP zgadzają się z plikami grup, które pokazuje karta grupy (link w artykule)", () => {
+    const withJgp = decodeControls(file).filter((control) => control.jgp);
+    expect(withJgp.length).toBeGreaterThan(0);
+    for (const control of withJgp) {
+      for (const group of control.jgp!.groups) {
+        const jgpFile = JSON.parse(gunzipSync(readFileSync(join(process.cwd(), "build-data", "jgp", `${group.code}.json.gz`))).toString("utf8")) as
+          { valuePln: { providers: Record<string, [string, number][]> } };
+        for (const [year, value] of group.years) {
+          const card = new Map(jgpFile.valuePln.providers[year]).get(control.jgp!.provider);
+          expect(card === undefined ? undefined : Math.round(card)).toBe(value);
+          expect(year >= control.studyFrom!.slice(0, 4) && year <= control.studyTo!.slice(0, 4)).toBe(true);
+        }
+        // Pełne lata: kwota za okres = suma kwot lat z karty; część roku: nie więcej niż ta suma.
+        const years = group.years.reduce((total, [, value]) => total + value, 0);
+        if (control.jgp!.estimated) expect(group.valuePln).toBeLessThanOrEqual(years);
+        else expect(group.valuePln).toBe(years);
+      }
+    }
+  });
+
   it("kontrola bez REGON (osoba uprawniona) nie ma nazwy ani adresu w pliku", () => {
     for (const control of decodeControls(file)) {
       if (control.regon === null) expect([control.name, control.city]).toEqual([null, null]);
@@ -74,9 +121,11 @@ describe("plik artykułu z build-data", () => {
   });
 });
 
-describe("historyAmount", () => {
-  it("małe kwoty słowami, większe według formatPln", async () => {
-    const { historyAmount } = await import("@/components/articles/ControlUpdateArticle");
-    expect([0, 186.67, 166_828.61].map(historyAmount)).toEqual(["brak", "poniżej 1 tys. zł", "167 tys. zł"]);
+describe("controlHospitalHref", () => {
+  it("karta pierwszego świadczeniodawcy o tym REGON, który ma kartę; bez karty brak linku", async () => {
+    const { controlHospitalHref } = await import("@/components/articles/ControlUpdateArticle");
+    expect(controlHospitalHref(["99|0000000000", "12|6331045778"])).toBe("/szpitale/6331045778-12");
+    expect(controlHospitalHref(["99|0000000000"])).toBeNull();
+    expect(controlHospitalHref([])).toBeNull();
   });
 });

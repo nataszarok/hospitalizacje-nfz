@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { ARTICLES_PATH } from "@/lib/articles";
-import { controlDays, controlsText, formatDay, type ControlItem, type ControlUpdateData } from "@/lib/controlUpdate";
-import { formatPln, plnScale } from "@/lib/formatters";
+import { controlDays, controlsText, formatDay, formatStudyPeriod, jgpTotals, type ControlItem, type ControlJgp, type ControlUpdateData } from "@/lib/controlUpdate";
+import { formatPln } from "@/lib/formatters";
+import { plural } from "@/lib/jgpDescription";
+import { hospitalHref, jgpProviderHref } from "@/lib/portalLinks";
 import { ArticleToc } from "./ArticleToc";
 import { ControlUpdateTable, type ControlRow } from "./ControlUpdateTable";
 import styles from "./Article.module.css";
@@ -19,30 +21,59 @@ const TOC = [
 const count = (value: number) => value.toLocaleString("pl-PL");
 const NO_ADDRESS = "adres niejawny";
 
-/** Mediana kwot: wybiera wspólną jednostkę kolumny tabeli (DESIGN.md 3.1, punkt 3 — liczba ≥ 1 dla większości wierszy). */
-function medianAmount(controls: readonly ControlItem[]): number {
-  const sorted = controls.map((control) => control.amount).sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+/** Tabela zestawienia startuje zwinięta: kontrole z kwotą powyżej progu (zł). */
+export const TABLE_THRESHOLD_PLN = 300_000;
+
+const hospitalizationsText = (n: number) => `${count(n)} ${plural(n, "hospitalizacja", "hospitalizacje", "hospitalizacji")}`;
+
+/** Link do karty grupy JGP z kontrolowanym szpitalem i rokiem rankingu (ostatni rok okresu objętego kontrolą). */
+const jgpLink = (jgp: ControlJgp, code: string, year: string) => jgpProviderHref(code, jgp.provider, year);
+
+/**
+ * Rozliczenia JGP w podsumowaniu kontroli: kwota i hospitalizacje za okres objęty kontrolą w każdej grupie, linki do kart grup
+ * w latach okresu (karta pokazuje kwotę całego roku) i udział skutków finansowych kontroli w tej kwocie.
+ */
+function JgpSettlements({ control, jgp }: { control: ControlItem; jgp: ControlJgp }) {
+  const totals = jgpTotals(jgp);
+  const share = totals.valuePln > 0 ? Math.round((control.amount / totals.valuePln) * 100) : null;
+  return <div className={own.settlements}>
+    <p className={own.label}>Rozliczenia szpitala w okresie objętym kontrolą</p>
+    <ul className={own.findings}>
+      {jgp.groups.map((group) => <li key={group.code}>
+        <b>{group.code}</b>: {formatPln(group.valuePln)}, {hospitalizationsText(group.hospitalizations)}. Karta grupy:{" "}
+        {group.years.map(([year, value], i) => <span key={year}>{i > 0 ? ", " : null}<Link href={jgpLink(jgp, group.code, year)}>{year}</Link>{group.years.length > 1 || jgp.estimated ? ` (${formatPln(value)})` : null}</span>)}.
+      </li>)}
+    </ul>
+    <p>
+      {jgp.groups.length > 1 ? <>Razem {formatPln(totals.valuePln)}, {hospitalizationsText(totals.hospitalizations)}. </> : null}
+      {share !== null ? <>Skutki finansowe kontroli to {share < 1 ? "mniej niż 1" : count(share)}% tej kwoty.</> : null}
+      {jgp.estimated ? " Okres obejmuje część roku: kwotę tego roku dzielimy według liczby hospitalizacji w miesiącach okresu." : null}
+    </p>
+  </div>;
 }
 
-/** Suma wcześniejszych skutków: kwoty poniżej 1 tys. zł słowami, bo „0 tys. zł” wygląda jak brak skutków (DESIGN.md 3.1). */
-export const historyAmount = (value: number) => value <= 0 ? "brak" : value < 1000 ? "poniżej 1 tys. zł" : formatPln(value);
+/** Karta szpitala kontrolowanego podmiotu: pierwszy świadczeniodawca o tym REGON, który ma kartę; bez karty → null. */
+export function controlHospitalHref(providers: readonly string[]): string | null {
+  for (const key of providers) {
+    const [ow, nip] = key.split("|");
+    const href = hospitalHref(ow, nip);
+    if (href) return href;
+  }
+  return null;
+}
 
 /** „pozytywna z nieprawidłowościami” pod powodem; ocena negatywna jest domyślna i nie ma dopisku. */
 const gradeNote = (grade: string) => grade === "negatywna" ? undefined : `ocena: ${grade}`;
 
 /**
  * Artykuł-zestawienie nowych kontroli NFZ: wstęp, kwoty według rodzaju nieprawidłowości, tabela (nazwa, czas, powód, kwota)
- * i podsumowania. Wiersz tabeli prowadzi do podsumowania; podsumowanie wskazuje podobne kontrole w zestawieniu,
- * wcześniejsze kontrole o podobnym temacie i wcześniejsze kontrole tego samego podmiotu.
+ * i podsumowania. Wiersz tabeli prowadzi do podsumowania; podobne kontrole wskazuje grupa w tabeli i filtr nad nią.
  */
 export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpdateData; title: string; kicker: string }) {
   const { controls, groups, editions } = data;
   const top = controls[0];
   const positive = controls.length - data.negative;
   const groupOf = new Map(groups.map((group) => [group.id, group]));
-  const tableScale = plnScale([medianAmount(controls)]);
-  const barScale = plnScale(groups.map((group) => group.amount));
   const maxGroup = groups[0]?.amount ?? 1;
   const largest = (id: string) => groupOf.get(id)?.controls.length ?? 0;
 
@@ -52,7 +83,12 @@ export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpd
       anchor: control.anchor, label: control.label, city: control.city ?? NO_ADDRESS,
       group: group.id, groupName: group.name, groupSize: group.controls.length,
       period: `${formatDay(control.start)} – ${formatDay(control.end)}`, days: `${count(controlDays(control.start, control.end))} dni`,
-      reason: control.reason, note: gradeNote(control.grade), amount: tableScale.format(control.amount),
+      study: formatStudyPeriod(control.studyFrom, control.studyTo) ?? undefined,
+      reason: control.reason, note: gradeNote(control.grade), amountPln: control.amount, amount: formatPln(control.amount),
+      jgp: control.jgp ? {
+        amount: formatPln(jgpTotals(control.jgp).valuePln),
+        links: control.jgp.groups.map((group) => ({ code: group.code, href: jgpLink(control.jgp!, group.code, group.years.at(-1)![0]) })),
+      } : undefined,
     };
   });
 
@@ -95,12 +131,11 @@ export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpd
 
         <section id="rodzaje" aria-labelledby="rodzaje-h">
           <h2 id="rodzaje-h">Rodzaje nieprawidłowości</h2>
-          <p>Podobne kontrole tworzą jedną grupę. Grupa jest też w tabeli i w każdym podsumowaniu.</p>
-          <span className={own.barUnit}>Skutki finansowe ({barScale.unit})</span>
+          <p>Podobne kontrole tworzą jedną grupę. Grupa jest też w tabeli, a filtr nad tabelą pokazuje tylko jej kontrole.</p>
           <ul className={own.bars} aria-label="Skutki finansowe nowych kontroli według rodzaju nieprawidłowości">
             {groups.map((group) => <li key={group.id}>
               <span>{group.name} <span className={own.barCount}>· {controlsText(group.controls.length)}</span></span>
-              <span className={own.barValue}>{barScale.format(group.amount)}</span>
+              <span className={own.barValue}>{formatPln(group.amount)}</span>
               <span className={own.barTrack} aria-hidden><span className={own.barFill} style={{ width: `${(group.amount / maxGroup) * 100}%` }} /></span>
             </li>)}
           </ul>
@@ -108,8 +143,13 @@ export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpd
 
         <section id="zestawienie" aria-labelledby="zestawienie-h">
           <h2 id="zestawienie-h">Zestawienie kontroli</h2>
-          <p>Kliknij wiersz, żeby przejść do podsumowania kontroli. Filtr nad tabelą pokazuje tylko kontrole podobne do siebie.</p>
-          <ControlUpdateTable rows={rows} unit={tableScale.unit}
+          <p>
+            Tabela pokazuje najpierw kontrole z kwotą powyżej {formatPln(TABLE_THRESHOLD_PLN)}; pozostałe są pod przyciskiem „Pokaż wszystkie”.
+            Kliknij wiersz, żeby przejść do podsumowania kontroli. Filtr nad tabelą pokazuje tylko kontrole podobne do siebie.
+            Pod czasem kontroli jest okres, który NFZ badał. Przy kontrolach rozliczeń JGP podajemy kwotę, którą szpital rozliczył
+            w tych grupach w badanym okresie; link prowadzi do karty grupy z tym szpitalem.
+          </p>
+          <ControlUpdateTable rows={rows} threshold={TABLE_THRESHOLD_PLN} thresholdLabel={formatPln(TABLE_THRESHOLD_PLN)}
             filters={groups.map((group) => ({ id: group.id, name: group.name, count: group.controls.length }))} />
         </section>
 
@@ -117,38 +157,23 @@ export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpd
           <h2 id="podsumowania-h">Podsumowania kontroli</h2>
           <ol className={own.summaries}>
             {controls.map((control) => {
-              const group = groupOf.get(control.group)!;
-              const similar = group.controls.filter((other) => other !== control);
+              const hospital = controlHospitalHref(control.providers);
               return <li key={control.id} id={control.anchor} className={own.summary}>
                 <div className={own.summaryHead}>
-                  <h3>{control.label}</h3>
+                  {/* Nazwa placówki z kartą szpitala jest linkiem do karty; pozostałe podmioty bez linku. */}
+                  <h3>{hospital ? <Link href={hospital} title="Karta szpitala">{control.label}</Link> : control.label}</h3>
                   <span className={own.amount}>{formatPln(control.amount)}</span>
                 </div>
                 <p className={own.meta}>
-                  {control.city ?? NO_ADDRESS} · {formatDay(control.start)} – {formatDay(control.end)} ({count(controlDays(control.start, control.end))} dni) · ocena {control.grade}
+                  {control.city ?? NO_ADDRESS} · {formatDay(control.start)} – {formatDay(control.end)} ({count(controlDays(control.start, control.end))} dni)
+                  {formatStudyPeriod(control.studyFrom, control.studyTo) ? <> · okres badany: {formatStudyPeriod(control.studyFrom, control.studyTo)}</> : null} · ocena {control.grade}
                 </p>
                 <p>{control.summary}</p>
                 <p className={own.label}>Temat kontroli</p>
                 <p className={own.findings}>{control.topic}.</p>
                 <p className={own.label}>Stwierdzone nieprawidłowości</p>
                 <ul className={own.findings}>{control.findings.map((finding) => <li key={finding}>{finding}</li>)}</ul>
-                <div className={own.similar}>
-                  <p>
-                    <b>{group.name}.</b>{" "}
-                    {similar.length
-                      ? <>Podobne w zestawieniu: {similar.map((other, i) => <span key={other.id}>{i > 0 ? ", " : null}<a href={`#${other.anchor}`}>{other.label}</a> ({formatPln(other.amount)})</span>)}.</>
-                      : "Jedyna taka kontrola w zestawieniu."}
-                  </p>
-                  <p>
-                    Wcześniej w rejestrze: {controlsText(group.history.count)} o podobnym temacie
-                    {group.history.count ? <>, razem {formatPln(group.history.amount)}, {count(group.history.negative)} z oceną negatywną</> : null}.
-                  </p>
-                  {control.historyCount && control.historyLast ? <p>
-                    Ten podmiot (ten sam REGON) miał wcześniej {controlsText(control.historyCount)}; ostatnia zakończyła się {formatDay(control.historyLast)}.
-                    Skutki finansowe razem: {historyAmount(control.historyAmount)}.
-                  </p> : null}
-                </div>
-                <p className={own.ids}>{control.fullName} · {control.id} · {control.unit}</p>
+                {control.jgp ? <JgpSettlements control={control} jgp={control.jgp} /> : null}
                 <a className={own.back} href="#zestawienie">↑ Wróć do zestawienia</a>
               </li>;
             })}
@@ -162,9 +187,11 @@ export function ControlUpdateArticle({ data, title, kicker }: { data: ControlUpd
               arkusz w układzie z zarządzenia 122/2022/DK. Porównanie wydania z listopada i grudnia 2026 r. po numerze postępowania kontrolnego.</li>
             <li>Grupy podobnych kontroli, krótkie nazwy, powody i podsumowania: opracowanie funduszdanych.pl na podstawie tematu, zakresu,
               stwierdzonych nieprawidłowości i zaleceń pokontrolnych.</li>
-            <li>Wcześniejsze kontrole o podobnym temacie: dopasowanie słów w temacie i zakresie kontroli w całym rejestrze ({count(editions.after)} kontroli,
-              skutki razem {formatPln(editions.amountAfter)}). To liczby przybliżone: mogą obejmować kontrole o szerszym zakresie.
-              Wcześniejsze kontrole podmiotu: ten sam numer REGON.</li>
+            <li>Okres badany: okres objęty kontrolą z opisu zakresu przedmiotowego kontroli. Gdy obszary kontroli mają różne okresy,
+              podajemy okres od najwcześniejszej do najpóźniejszej daty.</li>
+            <li>Rozliczenia JGP: kwoty rozliczone przez NFZ kontrolowanemu szpitalowi w grupach JGP wymienionych w zakresie kontroli,
+              w okresie objętym kontrolą (NFZ, zestawienie świadczeń; te same kwoty są na kartach grup JGP). Szpital ustalamy po REGON
+              z wykazu świadczeniodawców NFZ. Kontrola obejmuje próbę hospitalizacji, więc kwota to górna granica tego, co kontrola mogła sprawdzić.</li>
             <li>Kontrole osób uprawnionych do wystawiania recept podajemy bez imienia i nazwiska.</li>
           </ul>
         </footer>

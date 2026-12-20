@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hospitalCardHref, hospitalPageKey, hospitalSlug } from "@/lib/hospitalPages";
-import { explorerHref, hospitalComparisonHref, hospitalHref, jgpHref } from "@/lib/portalLinks";
+import { explorerHref, hospitalComparisonHref, hospitalHref, jgpHref, jgpProviderHref } from "@/lib/portalLinks";
 
 describe("linki portalu", () => {
   it("szpital bez karty nie ma adresu (nie ma strony, widoki pokazują nazwę bez linku)", () => {
@@ -25,6 +25,11 @@ describe("linki portalu", () => {
     expect(jgpHref("F04")).toBe("/jgp/F04");
     expect(jgpHref(null)).toBeNull();
     expect(jgpHref("")).toBeNull();
+  });
+
+  it("karta grupy JGP z wybranym ośrodkiem i rokiem rankingu", () => {
+    expect(jgpProviderHref("D50", "12|6331045778")).toBe("/jgp/D50?osrodek=12%7C6331045778");
+    expect(jgpProviderHref("D50", "12|6331045778", "2023")).toBe("/jgp/D50?osrodek=12%7C6331045778&rok=2023");
   });
 });
 
