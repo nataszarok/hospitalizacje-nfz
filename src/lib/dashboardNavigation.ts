@@ -18,6 +18,7 @@ export const ARTICLES_PATH = "/artykuly";
 export const DASHBOARD_HREFS = {
   summary: "/hospitalizacje",
   finance: "/finanse",
+  controls: "/kontrole",
   trend: "/analizy",
   mortality: "/analizy?t=k",
   admissions: "/analizy?t=a",

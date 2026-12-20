@@ -1,0 +1,16 @@
+/* Zakładki tabel raportu: przyciski w stylu zakładek katalogu JGP. */
+.tabs { margin-top: 0; flex-wrap: wrap; }
+.tabs button { border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: var(--fw-semibold); cursor: pointer; }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--color-primary); }
+.tabs button:hover { color: var(--color-primary); }
+
+/* Opis nad tabelą (kolejność, przewijanie) i „Jak czytać”. */
+.tableHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--color-border-subtle); font-size: var(--fs-sm); color: var(--color-text-secondary); }
+
+/* Tabela w pudełku z własnym przewijaniem: nagłówek u góry pudełka. */
+.scroll { margin-top: 0; max-height: 440px; }
+.scroll table thead { top: 0; }
+
+/* Wykres z listą przewijaną w kolumnie wykresu (karta `fitChart`): lista ma wysokość kolumny tekstu. */
+.scrollRows { height: 100%; min-height: 0; overflow-y: auto; padding-right: 4px; }
+@media (max-width: 900px) { .scrollRows { max-height: 420px; } }

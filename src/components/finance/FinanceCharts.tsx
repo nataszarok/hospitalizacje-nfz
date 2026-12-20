@@ -38,7 +38,8 @@ export interface FinanceBarRow {
   color: string;
   valueText: ReactNode;
   valueSub?: ReactNode;
-  tooltip: { title: ReactNode; context?: ReactNode; lines: ReactNode[] };
+  /** Dymek; `extra` idzie pod wartościami (np. tabela obiektów wiersza, `TooltipCompareTable`). */
+  tooltip: { title: ReactNode; context?: ReactNode; lines: ReactNode[]; extra?: ReactNode };
 }
 
 /**
@@ -74,6 +75,7 @@ export function FinanceBarRows({ rows, label, onOpen, openable, openLabel, hint 
     {hover && active ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close} sheetTitle="Szczegóły">
       <TooltipHead title={active.tooltip.title} context={active.tooltip.context} />
       <TooltipLines lines={active.tooltip.lines} />
+      {active.tooltip.extra}
       {hint && onOpen ? <TooltipNote>{hint}</TooltipNote> : null}
     </ChartTooltip> : null}
   </div>;

@@ -58,4 +58,22 @@ describe("FinanceStackBars", () => {
     expect(onOpen).toHaveBeenCalledWith("2024", expect.any(HTMLElement));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
+
+  it("legenda z wyborem: jedna część od zera, pozostałe pozycje przygaszone, dymek z udziałem w roku", () => {
+    const onFocus = vi.fn();
+    const { container, rerender } = render(<FinanceStackBars rows={rows} parts={parts} selected="2025" format={formatPln} label="Zobowiązania" onFocus={onFocus} />);
+    fireEvent.click(screen.getByRole("button", { name: "Kredyty" }));
+    expect(onFocus).toHaveBeenCalledWith("a");
+    rerender(<FinanceStackBars rows={rows} parts={parts} selected="2025" format={formatPln} label="Zobowiązania" onFocus={onFocus} focus="a" />);
+    expect(container.querySelectorAll("rect[fill]")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Kredyty" })).toHaveAttribute("aria-pressed", "true");
+    // Oś z wartości wybranej części (10 mln), nie z sumy (60 mln).
+    const ticks = [...container.querySelectorAll("svg text")].map((t) => t.textContent ?? "");
+    expect(ticks).not.toContain("60");
+    fireEvent.mouseEnter(screen.getAllByRole("listitem").find((li) => li.textContent?.includes("2025"))!);
+    expect(document.body).toHaveTextContent("Udział w roku: 17% z 60,0 mln zł");
+    fireEvent.click(screen.getByRole("button", { name: "Kredyty" }));
+    expect(onFocus).toHaveBeenLastCalledWith(null);
+  });
 });
+

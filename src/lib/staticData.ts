@@ -1,5 +1,6 @@
 import type { AdmissionPayload, AdmissionRow, EstimationMethod, MortalityPayload, MortalityRow, ReferencePayload } from "@/lib/types";
 import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
+import { decodeControlsReport, type ControlsReport, type ControlsReportFile } from "@/lib/controlsReport";
 import { areasMatcher, type AnalysisArea } from "@/lib/area";
 import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap, DurationYearsSection, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
@@ -157,6 +158,14 @@ export function loadFinanceReport(): Promise<FinanceReport> {
   financeReportPromise ??= fetchGzipJson<FinanceReportFile>("/data/finance/hospitals.json.gz").then(decodeFinanceReport);
   financeReportPromise.catch(() => { financeReportPromise = null; });
   return financeReportPromise;
+}
+
+let controlsReportPromise: Promise<ControlsReport> | null = null;
+/** Raport kontroli NFZ (`scripts/build_controls.py`): kontrole Departamentu Kontroli NFZ z rejestru wyników kontroli. */
+export function loadControlsReport(): Promise<ControlsReport> {
+  controlsReportPromise ??= fetchGzipJson<ControlsReportFile>("/data/controls/controls.json.gz").then(decodeControlsReport);
+  controlsReportPromise.catch(() => { controlsReportPromise = null; });
+  return controlsReportPromise;
 }
 
 let facilityYearsIndexPromise: Promise<FacilityYearsIndex> | null = null;

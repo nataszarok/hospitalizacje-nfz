@@ -42,10 +42,15 @@ export interface DataCardProps {
    * tyle wierszy, ile się mieści — `useFitList`). Do 900 px (tekst nad wykresem) bez przycięcia.
    */
   fitText?: boolean;
+  /**
+   * Tylko `aside`, odwrotnie niż `fitText`: wysokość karty wyznacza kolumna tekstu, a wykres jest do niej przycięty
+   * (np. długa lista wierszy przewijana w swoim pudełku). Do 900 px bez przycięcia — wykres sam ogranicza wysokość.
+   */
+  fitChart?: boolean;
 }
 
 /** Karta z wykresem: pytanie, liczba, wykres, opis i stopka ze źródłem oraz linkiem do pełnego widoku. */
-export function DataCard({ id, kicker, title, lead, children, description, note, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack", fitText = false }: DataCardProps) {
+export function DataCard({ id, kicker, title, lead, children, description, note, href, cta, source = HOSPITALIZATION_SOURCE, help, estimate = true, wide = false, chartAlign = "center", headingLevel = 3, layout = "stack", fitText = false, fitChart = false }: DataCardProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const heading = <Heading id={id} className={styles.title}>{title}{help?.length ? <> <InfoTip ariaLabel={`Jak czytać: ${title}`} label={<HelpLines lines={help} />} /></> : null}</Heading>;
   const footer = estimate || source || (href && cta) ? <footer className={`${styles.footer} ${layout === "aside" ? styles.asideFooter : ""}`}>
@@ -60,7 +65,7 @@ export function DataCard({ id, kicker, title, lead, children, description, note,
       {lead ? <p className={styles.lead}>{lead}</p> : null}
       {description ? <div className={styles.description}>{description}</div> : null}
     </div>
-    <div className={`${styles.chart} ${styles.asideChart}`}>{children}</div>
+    <div className={`${styles.chart} ${styles.asideChart} ${fitChart ? styles.asideChartFit : ""}`}>{children}</div>
     {note ? <p className={`${styles.note} ${styles.asideNote}`}>{note}</p> : null}
     {footer}
   </article>;

@@ -30,9 +30,11 @@
 /* Tekst przycięty do wysokości wykresu: `contain: size` — kolumna nie wpływa na wysokość wiersza, a rozciąga się do niej. */
 .asideTextFit { contain: size; overflow: hidden; display: flex; flex-direction: column; }
 .asideTextFit > .description { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Wykres przycięty do wysokości tekstu (`fitChart`): treść przewija się we własnym pudełku. */
+.asideChartFit { contain: size; overflow: hidden; justify-content: stretch; }
 .asideFooter { grid-column: 1 / -1; }
 /* Instrukcja czytania wykresu: kursywa pod wykresem, w `aside` na całej szerokości karty. */
 .note { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--color-border-subtle); font-size: var(--fs-md); font-style: italic; line-height: 1.55; color: var(--color-text-secondary); }
 .asideNote { grid-column: 1 / -1; }
-@media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } .asideTextFit { contain: none; overflow: visible; } }
+@media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } .asideTextFit, .asideChartFit { contain: none; overflow: visible; } }
 @media (max-width: 550px) { .card { padding: 18px 16px 14px; } .link { margin-left: 0; } }

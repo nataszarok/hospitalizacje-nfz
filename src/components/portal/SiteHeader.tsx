@@ -25,10 +25,11 @@ export function groupPage(children: readonly { href: string }[], pathname: strin
 
 const links: readonly (MenuLink | MenuGroup)[] = [
   // Bez pozycji „Start”: na stronę główną prowadzi znak marki (miejsce dla przełącznika trybu nocnego).
-  // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji i finansów szpitali).
+  // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji, finansów szpitali i kontroli NFZ).
   { label: "Przegląd", active: "summary", children: [
     { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary, note: "Liczby, grupy JGP, zgony, kwoty NFZ" },
     { label: "Finanse szpitali", href: DASHBOARD_HREFS.finance, note: "Wynik, koszty, zobowiązania, płynność" },
+    { label: "Kontrole NFZ", href: DASHBOARD_HREFS.controls, note: "Wyniki kontroli, skutki finansowe" },
   ] },
   { label: "Grupy JGP", href: "/jgp", active: "groups" },
   { label: "Eksplorator JGP", href: DASHBOARD_HREFS.trend, active: "analyses" },
@@ -47,7 +48,7 @@ const HIDDEN_SECTIONS: Record<string, string> = { compare: "hospitals" };
 
 function sectionForPath(pathname: string) {
   if (pathname === "/") return "start";
-  if (pathname.startsWith("/hospitalizacje") || pathname.startsWith(DASHBOARD_HREFS.finance)) return "summary";
+  if (pathname.startsWith("/hospitalizacje") || pathname.startsWith(DASHBOARD_HREFS.finance) || pathname.startsWith(DASHBOARD_HREFS.controls)) return "summary";
   if (pathname.startsWith("/jgp")) return "groups";
   if (pathname.startsWith("/analizy")) return "analyses";
   // Strona porównania szpitali (dawny eksplorator szpitali: został sam widok Porównanie).

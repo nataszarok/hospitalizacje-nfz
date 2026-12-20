@@ -27,7 +27,7 @@ const SIDE_ROWS = 30;
  * Ukrywa (`visibility: hidden`) wiersze listy, które nie mieszczą się w całości w jej wysokości. Wiersze zostają w układzie,
  * więc pomiar nie zmienia położenia pozostałych. Bez ResizeObserver (testy) — wszystkie wiersze widoczne.
  */
-function useFitList() {
+export function useFitList() {
   const ref = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
     const list = ref.current;

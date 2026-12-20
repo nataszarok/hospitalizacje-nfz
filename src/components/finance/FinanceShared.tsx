@@ -192,7 +192,7 @@ export function useFinanceReport() {
  * Przewijanie czytelnika (kółko, dotyk, klawisz) kończy to od razu.
  */
 const HASH_SETTLE_MS = 3000;
-function useScrollToHashAfterLoad(ready: boolean) {
+export function useScrollToHashAfterLoad(ready: boolean) {
   useEffect(() => {
     if (!ready) return;
     const id = decodeURIComponent(window.location.hash.slice(1));

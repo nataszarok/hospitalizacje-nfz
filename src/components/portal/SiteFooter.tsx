@@ -10,6 +10,7 @@ export const FOOTER_COLUMNS: readonly { title: string; links: readonly FooterLin
   { title: "Serwis", links: [
     { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary },
     { label: "Finanse szpitali", href: DASHBOARD_HREFS.finance },
+    { label: "Kontrole NFZ", href: DASHBOARD_HREFS.controls },
     { label: "Grupy JGP", href: "/jgp" },
     { label: "Eksplorator JGP", href: DASHBOARD_HREFS.trend },
     { label: "Szpitale", href: DASHBOARD_HREFS.hospitals },

@@ -10,6 +10,7 @@ import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from 
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import type { StatementFile } from "@/lib/hospitalStatement";
+import type { HospitalControlsFile } from "@/lib/hospitalControls";
 import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
 import { readJgpProse } from "@/lib/jgpProse";
 import { decodeJgpShifts, decodeValuationCatalog, decodeValuationChanges, decodeValuations, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationsFile } from "@/lib/valuations";
@@ -201,6 +202,16 @@ export async function readHospitalStatementFileFromDisk(file = join(BUILD_DATA_D
     statementCache = { mtime, promise: mtime < 0 ? Promise.resolve(null) : readGzipJson<StatementFile>(file) };
   }
   return statementCache.promise;
+}
+
+let controlsCache: { mtime: number; promise: Promise<HospitalControlsFile | null> } | null = null;
+/** Kontrole NFZ szpitali z kartą (`scripts/build_controls.py`) albo `null` bez pliku. */
+export async function readHospitalControlsFileFromDisk(file = join(BUILD_DATA_DIR, "hospitals", "controls.json.gz")): Promise<HospitalControlsFile | null> {
+  const mtime = await stat(file).then((info) => info.mtimeMs, () => -1);
+  if (controlsCache?.mtime !== mtime) {
+    controlsCache = { mtime, promise: mtime < 0 ? Promise.resolve(null) : readGzipJson<HospitalControlsFile>(file) };
+  }
+  return controlsCache.promise;
 }
 
 /** Pełny profil RPWDL jednego świadczeniodawcy („OW|NIP”, z oddziałami) albo `null`. */

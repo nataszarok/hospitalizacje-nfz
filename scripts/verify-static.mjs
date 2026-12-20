@@ -435,3 +435,36 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const latest = data.hospitals.filter(([, , , , , , years]) => years[data.latest]).length;
   console.log(`Finance OK: ${data.hospitals.length} PSZ hospitals, ${latest} with ${data.latest}, ${(size / 1024).toFixed(1)} KiB.`);
 }
+
+// Raport kontroli NFZ (scripts/build_controls.py): słowniki i krotki zgodne; szpitale: cała sieć PSZ z jej poziomem,
+// szpitale spoza sieci z poziomem „poza siecią PSZ” (ostatni) i hospitalizacjami; punkty miast poradni w rzucie mapy.
+{
+  const { data: psz } = await readGzipJson("public/data/psz.json.gz");
+  const pszNips = new Set(psz.rows.map(([nip]) => nip));
+  const { size, data } = await readGzipJson("public/data/controls/controls.json.gz");
+  if (data.version !== 3 || data.rows.length < 1000 || data.columns.length !== 13 || !/^\d{4}$/.test(data.hospYear)) throw new Error("controls/controls.json.gz is not version 3 or has too few rows.");
+  const outside = data.levels.length - 1;
+  for (const [key, name, , level, , hosp] of data.hospitals.rows) {
+    const inPsz = pszNips.has(key.split("|")[1]);
+    if (!name || !data.levels[level] || !Number.isInteger(hosp) || hosp < 0 || (inPsz ? level === outside : level !== outside || hosp === 0))
+      throw new Error(`controls/controls.json.gz: ${key} has no name, a wrong level or no hospitalizations.`);
+  }
+  const { data: cities } = await readGzipJson("public/data/cities-map.json.gz");
+  const [width, height] = cities.viewBox;
+  for (const [name, x, y] of data.places ?? []) {
+    if (!name || name !== name.toUpperCase() || !(x >= 0 && x <= width && y >= 0 && y <= height)) throw new Error(`controls/controls.json.gz: invalid place ${name}.`);
+  }
+  for (const [row, basis, value, , from, to, partial] of data.checks ?? []) {
+    const control = data.rows[row];
+    if (!control || control[11] === null || control[12] !== 0 || ![0, 1].includes(basis) || !(value > 0) || from > to || ![0, 1].includes(partial))
+      throw new Error(`controls/controls.json.gz: invalid check for row ${row}.`);
+  }
+  for (const row of data.rows) {
+    const [id, unit, , end, , , subject, grade, amount, kind, , hospital, layout] = row;
+    if (row.length !== 13 || !id || !data.units[unit] || !/^\d{4}-\d{2}-\d{2}$/.test(end) || !data.subjects[subject] || !data.kinds[kind]
+      || (grade !== null && !data.grades[grade]) || (hospital !== null && !data.hospitals.rows[hospital])
+      || (layout === 0 && (amount === null || amount < 0)) || (layout === 1 && amount !== null)) throw new Error(`controls/controls.json.gz: invalid row ${id}.`);
+  }
+  if (new Set(data.rows.map(([id]) => id)).size !== data.rows.length) throw new Error("controls/controls.json.gz has duplicate control numbers.");
+  console.log(`Controls OK: ${data.rows.length} controls, ${data.hospitals.rows.length} hospitals (${data.hospitals.rows.filter(([, , , level]) => level === outside).length} outside PSZ), ${(data.places ?? []).length} places, ${(data.checks ?? []).length} checks, ${(size / 1024).toFixed(1)} KiB.`);
+}
