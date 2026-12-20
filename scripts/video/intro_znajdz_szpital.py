@@ -167,7 +167,7 @@ def asset_css(fmt: str) -> str:
 
 async def render_assets(browser, tmp: Path, texts: list[str], fmt: str) -> tuple[Image.Image, Image.Image, dict[str, Image.Image]]:
     lay = rec_mod.L
-    page = await browser.new_page(viewport={"width": lay.out_w, "height": lay.out_h}, device_scale_factor=1)
+    page = await browser.new_page(viewport={"width": lay.out_w, "height": lay.out_h}, device_scale_factor=1, color_scheme="light")
     await page.goto(f"{BASE}/o-danych")
     await page.wait_for_load_state("networkidle")
     mark = await page.evaluate("document.querySelector('header a[href=\"/\"] svg')?.outerHTML || ''")
@@ -376,8 +376,10 @@ async def main() -> None:
     async with async_playwright() as p:
         # Bez tej flagi screencast oddaje klatki w px CSS, mimo `device_scale_factor`.
         browser = await p.chromium.launch(args=[f"--force-device-scale-factor={lay.dsf}"])
+        # Jasny motyw niezależnie od ustawień systemu (strona ma też tryb ciemny).
         # Szerokość okna daje mobilny układ strony; zdarzenia myszy zostają (dymki wykresów i mapy działają).
-        context = await browser.new_context(viewport={"width": lay.view_w, "height": lay.view_h}, device_scale_factor=lay.dsf, locale="pl-PL")
+        context = await browser.new_context(viewport={"width": lay.view_w, "height": lay.view_h}, device_scale_factor=lay.dsf,
+                                            locale="pl-PL", color_scheme="light")
         await context.add_init_script(rec_mod.cursor_js())
         page = await context.new_page()
         r = Recorder(page=page, frame_dir=frame_dir)
