@@ -39,16 +39,17 @@ class Layout:
     out_w: int
     out_h: int
     stage: tuple[int, int, int, int]  # x, y, szerokość, wysokość obrazu strony w filmie
-    caption_y: int  # środek pasa napisów
+    caption_bottom: int  # odstęp dolnej krawędzi napisu od dołu klatki (napis rośnie w górę: 1–3 wiersze)
     caption_font: int
     caption_max_w: int
     touch: bool  # kursor jako dotyk palca (telefon) zamiast strzałki
 
 
 # Poziomy (YouTube, prezentacja): okno 1600×900, klatki 2400×1350.
-DESKTOP = Layout("desktop", 1600, 900, 1.5, 1920, 1080, (128, 20, 1664, 936), 1018, 32, 1560, False)
+# Napisy duże (film idzie też na X, gdzie odtwarzacz jest mały): obraz strony mniejszy, żeby dwa wiersze napisu zmieściły się pod nim.
+DESKTOP = Layout("desktop", 1600, 900, 1.5, 1920, 1080, (168, 16, 1584, 891), 16, 44, 1720, False)
 # Pionowy (telefon: Reels, Shorts, TikTok): mobilny układ strony 400×640, klatki 1200×1920.
-PHONE = Layout("phone", 400, 640, 3.0, 1080, 1920, (40, 48, 1000, 1600), 1784, 46, 980, True)
+PHONE = Layout("phone", 400, 640, 3.0, 1080, 1920, (40, 48, 1000, 1600), 22, 54, 1010, True)
 L = DESKTOP
 
 

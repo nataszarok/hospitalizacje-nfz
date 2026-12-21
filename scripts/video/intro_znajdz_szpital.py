@@ -134,7 +134,7 @@ body > * { display: none !important; }
   color: var(--color-primary); font-weight: 600; }
 .fd-url { font-family: var(--font-display), sans-serif; color: var(--color-primary); letter-spacing: -.02em; }
 .fd-credit { position: absolute; color: var(--color-text-tertiary); }
-.fd-sub-line { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; background: rgba(28,53,52,.94);
+.fd-sub-line { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; text-wrap: balance; background: rgba(28,53,52,.94);
   color: #fff; text-align: center; font-family: var(--font-body), sans-serif; font-weight: 500; line-height: 1.3; letter-spacing: -.005em; }
 """
 # Rozmiary plansz dla filmu poziomego (1920×1080) i pionowego (1080×1920).
@@ -178,7 +178,14 @@ def asset_css(fmt: str) -> str:
     """Plansze i napisy rysuje przeglądarka na stronie portalu: kroje i kolory strony (zmienne CSS z globals.css)."""
     lay = rec_mod.L
     return ASSET_BASE_CSS + ASSET_SIZE_CSS[fmt] + (
-        f".fd-sub-line {{ top: {lay.caption_y}px; max-width: {lay.caption_max_w}px; font-size: {lay.caption_font}px; }}\n")
+        f".fd-sub-line {{ bottom: {lay.caption_bottom}px; max-width: {lay.caption_max_w}px; font-size: {lay.caption_font}px; }}\n")
+
+
+def caption_html(text: str) -> str:
+    """Napis: liczba z jednostką i skrót roku bez łamania wiersza („17 mln zł”, „2025 r.”)."""
+    out = html.escape(text)
+    out = re.sub(r"(\d) (?=mln|tys\.|zł|r\.)", "\\1&nbsp;", out)
+    return re.sub(r"(mln|tys\.) zł", "\\1&nbsp;zł", out)
 
 
 async def render_assets(browser, tmp: Path, texts: list[str], fmt: str) -> tuple[Image.Image, Image.Image, dict[str, Image.Image]]:
@@ -213,7 +220,7 @@ async def render_assets(browser, tmp: Path, texts: list[str], fmt: str) -> tuple
         '<div class="fd-url">funduszdanych.pl/szpitale</div></div>', False)
     captions = {}
     for text in dict.fromkeys(texts):
-        captions[text] = await shot(f'<div class="fd-sub-line">{html.escape(text)}</div>', True)
+        captions[text] = await shot(f'<div class="fd-sub-line">{caption_html(text)}</div>', True)
     await page.close()
     return intro, outro, captions
 
