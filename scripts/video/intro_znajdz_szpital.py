@@ -13,7 +13,7 @@ z `imageio-ffmpeg`. Skrypt sam uruchamia lokalny serwer `dist/`.
     python3 scripts/video/intro_znajdz_szpital.py --format telefon   # → …/jak-znalezc-swoj-szpital-telefon.mp4
     python3 scripts/video/intro_znajdz_szpital.py --voice marta --keep-frames
 
-Scenariusz: strona główna → menu „Szpitale” → wyszukiwarka katalogu („Lesko”; desktop: kropka na mapie) → karta szpitala → krótki przegląd
+Scenariusz: strona główna → menu „Szpitale” → wyszukiwarka katalogu („Lesko”; desktop: klik w kropkę na mapie) → karta szpitala → krótki przegląd
 zakładek Działalność, Struktura, Finanse, Umowa NFZ (w każdej: szybkie przewinięcie bez stopki i jedna liczba).
 Tempo wyznacza lektor: scena trwa tyle co kwestia. Mechanika nagrania: `recorder.py`.
 Liczby w tekście lektora (Lesko, 2025) pochodzą z karty szpitala; po zmianie danych sprawdź je na karcie.
@@ -55,16 +55,18 @@ def px(v: float) -> float:
 VOICE_CREDIT = "Głos lektora: Wilga (lion-ai), licencja CC BY-NC 4.0"
 
 # Kwestie lektora: zdanie albo para (napis, wymowa). Wymowa słowna tam, gdzie model czytałby inaczej (adres, lata, kwoty).
+# „NFZ” model czyta literami z przerwami („en ef zet”); wymowa jednym słowem, odmieniona: „enefzet”.
 SITE = ("funduszdanych.pl", "fundusz danych kropka pe el")
 NARRATION: dict[str, list[str | tuple[str, str]]] = {
     "intro": [TITLE],
-    "home": [(f"Na {SITE[0]} każdy szpital z umową z NFZ ma swoją kartę.", f"Na {SITE[1]} każdy szpital z umową z NFZ ma swoją kartę.")],
+    "home": [(f"Na {SITE[0]} każdy szpital z umową z NFZ ma swoją kartę.", f"Na {SITE[1]} każdy szpital z umową z enefzetem ma swoją kartę.")],
     # Klucz z sufiksem formatu: tekst zależy od układu strony (na telefonie menu jest za przyciskiem).
     "step1:desktop": [("Kliknij „Szpitale” w menu.", "Kliknij Szpitale w menu.")],
     "step1:telefon": [("Otwórz menu i wybierz „Szpitale”.", "Otwórz menu i wybierz Szpitale.")],
-    "catalog": ["Tu są wszystkie szpitale z umową z NFZ.", "Wpisz swoje miasto. Na przykład Lesko."],
+    "catalog": [("Tu są wszystkie szpitale z umową z NFZ.", "Tu są wszystkie szpitale z umową z enefzetem."), "Wpisz swoje miasto. Na przykład Lesko."],
     "found": ["Jest! Szpital w Lesku, w Bieszczadach."],
-    "step3": ["Kliknij nazwę i gotowe."],
+    "step3:desktop": ["Kliknij kropkę i gotowe."],
+    "step3:telefon": ["Kliknij nazwę i gotowe."],
     "card": ["To karta szpitala.", "Na górze są najważniejsze liczby: hospitalizacje, zgony i łóżka."],
     "tabs": ["Niżej są cztery zakładki. Przejrzyjmy je krótko."],
     "dzial": [
@@ -80,10 +82,13 @@ NARRATION: dict[str, list[str | tuple[str, str]]] = {
         "Finanse pochodzą ze sprawozdań finansowych szpitala.",
         ("W 2025 r. koszty przekroczyły przychody, a strata netto wyniosła prawie 17 mln zł.",
          "W dwa tysiące dwudziestym piątym roku koszty przekroczyły przychody, a strata netto wyniosła prawie siedemnaście milionów złotych."),
+        ("A zobowiązania pod koniec 2025 r. wyniosły 121 mln zł.",
+         "A zobowiązania pod koniec dwa tysiące dwudziestego piątego roku wyniosły sto dwadzieścia jeden milionów złotych."),
     ],
     "umowa": [
-        "Umowa NFZ pokazuje, ile i za co płaci Fundusz.",
-        ("W 2025 r. umowy z NFZ były warte prawie 58 mln zł.", "W dwa tysiące dwudziestym piątym roku umowy z NFZ były warte prawie pięćdziesiąt osiem milionów złotych."),
+        ("Umowa NFZ pokazuje, ile i za co płaci Fundusz.", "Umowa z enefzetem pokazuje, ile i za co płaci Fundusz."),
+        ("W 2025 r. umowy z NFZ były warte prawie 58 mln zł.",
+         "W dwa tysiące dwudziestym piątym roku umowy z enefzetem były warte prawie pięćdziesiąt osiem milionów złotych."),
     ],
     "end": ["Tak wygląda karta każdego szpitala z sieci szpitali."],
     "outro": [(f"Znajdź swój szpital na {SITE[0]}/szpitale.", f"Znajdź swój szpital na {SITE[1]}, ukośnik szpitale.")],
@@ -193,7 +198,7 @@ async def render_assets(browser, tmp: Path, texts: list[str], fmt: str) -> tuple
         '<div class="fd-steps">'
         f'<div class="fd-step"><b>Krok 1</b>{"Menu → „Szpitale”" if rec_mod.L.touch else "Otwórz „Szpitale” w menu"}</div>'
         '<div class="fd-step"><b>Krok 2</b>Wpisz miasto, nazwę albo NIP</div>'
-        '<div class="fd-step"><b>Krok 3</b>Kliknij nazwę i przejrzyj zakładki</div></div>'
+        f'<div class="fd-step"><b>Krok 3</b>{"Kliknij nazwę" if rec_mod.L.touch else "Kliknij kropkę albo nazwę"} i przejrzyj zakładki</div></div>'
         '<div class="fd-url">funduszdanych.pl/szpitale</div></div>', False)
     captions = {}
     for text in dict.fromkeys(texts):
@@ -208,8 +213,11 @@ async def scroll_through(r: Recorder, target: float, dur: float) -> None:
     await r.scroll_to(min(target, limit), dur=dur)
 
 
-async def tab_overview(r: Recorder, name: str, line: Line, scroll_end: float, focus, heading, pad: float = 16) -> None:
-    """Zakładka karty w skrócie: dotyk zakładki, szybkie przewinięcie przy pierwszym zdaniu, jedna liczba w powiększeniu przy drugim."""
+async def tab_overview(r: Recorder, name: str, line: Line, scroll_end: float, focus, heading, pad: float = 16,
+                       more: tuple = ()) -> None:
+    """Zakładka karty w skrócie: dotyk zakładki, szybkie przewinięcie przy pierwszym zdaniu, jedna liczba w powiększeniu przy drugim.
+    `more`: pary (nagłówek, element albo funkcja async zwracająca prostokąt) dla kolejnych zdań kwestii — przy każdym
+    przewinięcie do sekcji i powiększenie liczby."""
     lay = rec_mod.L
     await r.zoom_out(dur=0.5, wait=False)
     await r.click(r.page.get_by_role("tab", name=name, exact=True), dur=0.6)
@@ -221,12 +229,28 @@ async def tab_overview(r: Recorder, name: str, line: Line, scroll_end: float, fo
     await r.scroll_into_view(heading, top=card_top(), dur=0.9)
     # Powiększenie samo wskazuje liczbę: palec zasłaniałby tekst.
     await r.zoom_element(focus, pad=px(pad), dur=0.8, max_scale=1.45, wait=False)
+    for i, (more_heading, more_focus) in enumerate(more, start=2):
+        await r.at(i)
+        await r.zoom_out(dur=0.4, wait=False)
+        await r.scroll_into_view(more_heading, top=card_top(), dur=0.8)
+        if callable(more_focus):
+            await r.zoom_box(await more_focus(), pad=px(pad), dur=0.8, max_scale=1.45, wait=False)
+        else:
+            await r.zoom_element(more_focus, pad=px(pad), dur=0.8, max_scale=1.45, wait=False)
     await r.hold(0.4)
 
 
 async def scenario(r: Recorder, lines: dict[str, Line]) -> None:
     page = r.page
     lay = rec_mod.L
+
+    async def debt_box() -> dict:
+        """Finanse: kafel „Zobowiązania <rok>” i wykres zobowiązań w latach pod nim (lewa kolumna sekcji)."""
+        tile = await page.get_by_text(re.compile(r"^Zobowiązania 20\d\d$")).first.locator("xpath=..").bounding_box()
+        chart = await page.get_by_role("heading", name="Zobowiązania razem w latach").first.locator("xpath=..").bounding_box()
+        x, y = min(tile["x"], chart["x"]), tile["y"]
+        return {"x": x, "y": y, "width": max(tile["x"] + tile["width"], chart["x"] + chart["width"]) - x,
+                "height": chart["y"] + chart["height"] - y}
 
     # --- Strona główna → menu → „Szpitale” ---------------------------------------------
     # Jedno zdanie o portalu przy nagłówku strony (bez skakania po elementach), potem menu w rytm polecenia.
@@ -287,14 +311,14 @@ async def scenario(r: Recorder, lines: dict[str, Line]) -> None:
         await r.move(dbox["x"] + dbox["width"] / 2, dbox["y"] + dbox["height"] / 2, dur=0.8)
     await r.hold(0.1)
     r.say(lines["step3"])
-    if not lay.touch:
-        rbox = await result.bounding_box()
-        await r.zoom_box((rbox["x"] - 30, rbox["y"] - 80, rbox["width"] + 330, rbox["height"] + 130), pad=20, dur=0.8, max_scale=1.44, wait=False)
-    await r.click(result, dx=0.4, dy=0.4, dur=0.6, pause=0.15)
+    # Telefon: dotyk nazwy na liście; desktop: klik w kropkę na mapie — kropka szpitala z kartą od razu otwiera kartę.
+    target = result if lay.touch else page.locator('main svg circle[role="button"]:not([class*="mapDotOff"])').first
+    await r.click(target, dx=0.5 if not lay.touch else 0.4, dy=0.5 if not lay.touch else 0.4, dur=0.6, pause=0.15)
     await page.wait_for_url(f"**{HOSPITAL}")
+    # Oddalenie od razu po otwarciu karty: powiększenie miejsca kropki nie ma sensu na nowej stronie.
+    await r.zoom_out(dur=0.7, wait=False)
     await page.wait_for_load_state("networkidle")
     await r.hold(0.0)
-    await r.zoom_out(dur=0.7)
 
     # --- Karta szpitala: liczby i zakładki ---------------------------------------------
     r.say(lines["card"])
@@ -335,7 +359,8 @@ async def scenario(r: Recorder, lines: dict[str, Line]) -> None:
                        page.locator("h2", has_text="Z czego składa się szpital?").first)
     await tab_overview(r, "Finanse", lines["finanse"], 3600,
                        page.get_by_text("Koszty przekroczyły przychody", exact=False).first,
-                       page.locator("h2", has_text="Czy szpital pokrywa koszty?").first)
+                       page.locator("h2", has_text="Czy szpital pokrywa koszty?").first,
+                       more=((page.locator("h2", has_text="Ile szpital jest winien?").first, debt_box),))
     await tab_overview(r, "Umowa NFZ", lines["umowa"], 3600,
                        page.get_by_text("Umowy z NFZ 2025", exact=True).first.locator("xpath=../.."),
                        page.locator("h2", has_text="Ile NFZ płaci szpitalowi?").first, pad=24)
