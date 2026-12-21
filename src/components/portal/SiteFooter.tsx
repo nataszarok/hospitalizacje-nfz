@@ -19,12 +19,12 @@ export const FOOTER_COLUMNS: readonly { title: string; links: readonly FooterLin
     { label: "O danych", href: DASHBOARD_HREFS.methodology },
     SITE_SOCIAL.github,
   ] },
-  { title: "Społeczność", links: [SITE_SOCIAL.x, SITE_SOCIAL.suppi] },
+  { title: "Społeczność", links: [SITE_SOCIAL.x, SITE_SOCIAL.youtube, SITE_SOCIAL.suppi] },
 ];
 
 const isExternal = (href: string) => /^https?:\/\//.test(href);
 
-/** Stopka portalu (w `layout.tsx`, na każdej stronie): opis, kolumny linków, profile projektu (X, GitHub, Suppi). */
+/** Stopka portalu (w `layout.tsx`, na każdej stronie): opis, kolumny linków, profile projektu (X, YouTube, GitHub, Suppi). */
 export function SiteFooter() {
   return <footer className={styles.footer}>
     <div className={styles.inner}>
