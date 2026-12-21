@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wyceny JGP — projekt strony (POC)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&display=swap">
+<style>
+/* Dokument projektowy z klikalną makietą. Kolory i rozmiary z DESIGN.md (tokeny portalu). */
+:root {
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-soft: #E9F6F2; --color-primary-outline: #B9DDD4;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7; --color-background-muted: #EDF4F1;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data-strong: #1B3D78; --color-data: #2856A3; --color-data-mid: #6F8FC9; --color-data-soft: #9DB4DB; --color-data-faint: #E4EAF4;
+  --color-data-neutral: #A9BCB7; --color-signal: #C65D2E; --color-signal-soft: #FBEEE7; --color-deviation-up: #B4441B;
+  --color-estimate-bg: #FFF4E0; --color-estimate-fg: #8A5300; --color-positive: #1D6B3A;
+  --radius-badge: 4px; --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 2px 8px rgba(22,58,52,.055); --shadow-float: 0 12px 32px rgba(22,58,52,.14), 0 2px 6px rgba(22,58,52,.06);
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.doc { width: min(calc(100% - 32px), 1240px); margin: 0 auto; padding: 40px 0 96px; display: grid; gap: 48px; }
+.doc > section, .doc > header { max-width: 1040px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; color: var(--color-heading); margin: 0; letter-spacing: -.035em; line-height: 1.08; }
+h1 { font-size: clamp(28px, 4vw, 36px); }
+h2 { font-size: clamp(22px, 3vw, 28px); }
+h3 { font-size: 18px; letter-spacing: -.02em; }
+p { margin: 0; max-width: 72ch; }
+section { display: grid; gap: 16px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-primary-hover); }
+.lead { font-size: 16px; color: var(--color-text-secondary); }
+code { font-size: .88em; background: var(--color-background-soft); border: 1px solid var(--color-border); border-radius: var(--radius-badge); padding: 0 4px; }
+table.spec { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.spec th, table.spec td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--color-border); vertical-align: top; }
+table.spec th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-tertiary); font-weight: 700; }
+ul, ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 80ch; }
+.note { border-left: 3px solid var(--color-signal); background: var(--color-signal-soft); padding: 12px 16px; border-radius: 0 var(--radius-control) var(--radius-control) 0; font-size: 14px; }
+.note b { color: var(--color-deviation-up); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-badge); background: var(--color-estimate-bg); color: var(--color-estimate-fg); vertical-align: middle; }
+
+/* ---------- Makieta ---------- */
+.frame { border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); background: var(--color-background); }
+.frame .bar { background: var(--color-background-soft); border-bottom: 1px solid var(--color-border); padding: 8px 14px; font-size: 12px; color: var(--color-text-tertiary); border-radius: var(--radius-card) var(--radius-card) 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nav { display: flex; gap: 18px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--color-border); font-family: var(--font-display); font-size: 14px; flex-wrap: wrap; }
+.nav .logo { font-size: 17px; letter-spacing: -.045em; margin-right: 12px; }
+.nav a { color: var(--color-text); text-decoration: none; }
+.nav a.active { color: var(--color-primary); box-shadow: inset 0 -2px 0 var(--color-primary); padding-bottom: 4px; }
+.page { padding: 28px 24px 36px; display: grid; gap: 28px; }
+.pagehead { display: grid; gap: 10px; }
+.pagehead .lead { max-width: 680px; }
+.famrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--color-text-secondary); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0; }
+.fact { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 14px 16px; background: var(--color-background); }
+.fact dd { margin: 0; font-size: 22px; font-weight: 700; color: var(--color-data-strong); font-variant-numeric: tabular-nums; }
+.fact dt { font-size: 13px; color: var(--color-text-secondary); line-height: 1.35; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; }
+.seg button { border: 0; border-left: 1px solid var(--color-border); background: var(--color-background); padding: 6px 12px; font: inherit; color: var(--color-text-secondary); cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--color-primary-hover); font-weight: 600; }
+.chip { border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); padding: 4px 10px; background: var(--color-background); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--color-text); }
+.chip:hover { background: var(--color-primary-soft); }
+.chip[aria-pressed="true"] { background: var(--color-primary-soft); border-color: var(--color-primary-outline); font-weight: 600; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.card { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 18px 20px; display: grid; gap: 12px; background: var(--color-background); min-width: 0; }
+.card .q { font-family: var(--font-display); font-size: 20px; letter-spacing: -.03em; color: var(--color-heading); display: flex; align-items: center; }
+.card .answer { font-size: 14px; color: var(--color-text-secondary); max-width: 760px; }
+.card .answer b { color: var(--color-data-strong); }
+.card .src { font-size: 11px; color: var(--color-text-tertiary); border-top: 1px solid var(--color-border-subtle); padding-top: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+svg { display: block; overflow: visible; }
+svg text { font-family: var(--font-body); font-size: 11px; fill: var(--color-text-tertiary); }
+svg .lbl { fill: var(--color-text-secondary); }
+svg .hit { cursor: pointer; }
+svg .row:hover .rowbg { fill: var(--color-background-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--color-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tablewrap { max-height: 560px; overflow-y: auto; border-top: 1px solid var(--color-border-strong); }
+table.groups { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.groups th { position: sticky; top: 0; background: var(--color-background); text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-tertiary); padding: 6px 8px; border-bottom: 1px solid var(--color-border-strong); cursor: pointer; user-select: none; white-space: nowrap; }
+table.groups th[aria-sort]::after { content: " ↓"; } table.groups th[aria-sort="ascending"]::after { content: " ↑"; }
+table.groups td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-subtle); font-variant-numeric: tabular-nums; vertical-align: top; }
+table.groups .num { text-align: right; white-space: nowrap; }
+table.groups tbody tr { cursor: pointer; }
+table.groups tbody tr:hover td { background: var(--color-background-soft); }
+table.groups tbody tr.sel td { background: var(--color-signal-soft); }
+table.groups tbody tr.gone td:not(:first-child) { color: var(--color-text-tertiary); }
+table.groups .code { font-weight: 700; color: var(--color-primary-hover); white-space: nowrap; }
+table.groups tbody tr.sel .code { color: var(--color-signal); }
+table.groups .name { color: var(--color-text-secondary); display: block; font-size: 12px; line-height: 1.35; }
+.up { color: var(--color-deviation-up); } .down { color: var(--color-data); } .zero { color: var(--color-text-tertiary); }
+.annot { font-size: 12px; color: var(--color-text-tertiary); }
+.pin { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-heading); color: #fff; font-family: var(--font-body); font-size: 11px; font-weight: 700; margin-right: 8px; flex: none; letter-spacing: 0; }
+.legendlist { display: grid; gap: 8px; }
+.legendlist div { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.panel { border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background-soft); padding: 12px 14px; display: grid; gap: 8px; }
+.panel h4 { margin: 0; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; }
+.panel button.close { border: 0; background: none; font: inherit; color: var(--color-primary-hover); cursor: pointer; }
+.changes { display: flex; flex-wrap: wrap; gap: 6px; }
+.changes button { border: 1px solid var(--color-border); background: var(--color-background); border-radius: var(--radius-badge); padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.changes button:hover { border-color: var(--color-primary-outline); background: var(--color-primary-soft); }
+.changes button b { margin-right: 4px; }
+input.search, select.sel { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); }
+input.search { min-width: 220px; }
+input.search:focus, select.sel:focus, .seg button:focus-visible, .chip:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(8,127,117,.22); }
+.detail { display: grid; gap: 10px; align-content: start; position: sticky; top: 12px; }
+.detail .title { font-weight: 700; font-size: 15px; } .detail .title span { font-weight: 400; color: var(--color-text-secondary); }
+.detail a { color: var(--color-primary-hover); font-size: 13px; }
+table.hist { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.hist td, table.hist th { padding: 4px 6px; border-bottom: 1px solid var(--color-border-subtle); text-align: right; }
+table.hist th { color: var(--color-text-tertiary); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+table.hist td:first-child, table.hist th:first-child { text-align: left; }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--color-background); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); box-shadow: var(--shadow-float); padding: 8px 10px; font-size: 13px; line-height: 1.45; max-width: 320px; display: none; font-variant-numeric: tabular-nums; }
+#tip b { color: var(--color-heading); } #tip .t { color: var(--color-text-tertiary); font-size: 12px; }
+#tip .row { display: flex; justify-content: space-between; gap: 14px; } #tip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+</style>
+</head>
+<body>
+<main class="doc">
+
+<header style="display:grid;gap:12px">
+  <span class="eyebrow">Projekt · moduł „Wyceny JGP” · branch <code>feature/jgp-valuations</code></span>
+  <h1>Wyceny JGP: jak zmieniał się system od 2010 roku</h1>
+  <p class="lead">Nowa strona <code>/wyceny</code> w menu „Wyceny JGP”. Pokazuje, jak często i jak mocno NFZ zmieniał punktację grup JGP,
+    które części katalogu były stabilne i jak wygląda historia jednej grupy. Dane: uproszczony odczyt cennika z każdej wersji
+    parametryzacji CGM „Szpital” (55 wersji, XI 2010 – 2026). Makieta niżej działa na <b>prawdziwych danych</b> dla wszystkich 18 rodzin grup; każda rodzina ma podział na części z nazwami.
+    Zmiany liczymy od początku danych (XI 2010), od 2019 i od 2022 roku.</p>
+</header>
+
+<!-- ===================================================== -->
+<section style="max-width:none">
+  <span class="eyebrow">1 · Makieta (klikalna)</span>
+  <h2>Strona <code>/wyceny</code></h2>
+  <p>Kliknij słupek wersji, rodzinę na mapie ciepła, wiersz tabeli albo nagłówek kolumny. Stan widoku jest w adresie (<code>#rodzina=H&amp;od=2022&amp;kod=H52</code>).</p>
+
+  <div class="frame">
+    <div class="bar" id="urlbar">funduszdanych.pl/wyceny</div>
+    <nav class="nav">
+      <span class="logo">funduszdanych.pl</span>
+      <a href="#">Start</a><a href="#">Przegląd</a><a href="#">Grupy JGP</a><a href="#">Eksplorator JGP</a>
+      <a href="#" class="active">Wyceny JGP</a><a href="#">Szpitale</a><a href="#">Artykuły</a><a href="#">O danych</a>
+    </nav>
+    <div class="page">
+      <div class="pagehead">
+        <span class="eyebrow">Wyceny JGP</span>
+        <h1 id="pageTitle">Jak zmieniały się wyceny grup JGP</h1>
+        <p class="lead">Punkty za grupy JGP w każdej wersji katalogu, od listopada 2010 r. do dziś. Sprawdź, jak często NFZ zmienia wyceny,
+          które części katalogu są stabilne i jak zmieniała się wycena jednej grupy.</p>
+        <div class="famrow" id="famRow"></div>
+        <div class="famrow" id="periodRow"></div>
+      </div>
+
+      <dl class="facts" id="facts"></dl>
+
+      <!-- A -->
+      <div class="card">
+        <div class="q"><span class="pin">A</span><span>Jak często NFZ zmienia wyceny?</span></div>
+        <div class="answer" id="answerA"></div>
+        <div class="controls">
+          <span class="seg" id="scopeA"><button data-v="fam" aria-pressed="true">Rodzina H</button><button data-v="all" aria-pressed="false">Cały katalog</button></span>
+          <span class="seg" id="measureA"><button data-v="share" aria-pressed="true">Odsetek grup</button><button data-v="count" aria-pressed="false">Liczba grup</button></span>
+        </div>
+        <svg id="chartA" width="100%" role="img" aria-label="Zmiany wycen w wersjach"></svg>
+        <div class="legend">
+          <span><i style="background:var(--color-deviation-up)"></i>wzrost</span>
+          <span><i style="background:var(--color-data)"></i>spadek</span>
+          <span><i style="background:var(--color-data-soft)"></i>nowa grupa</span>
+          <span><i style="background:var(--color-data-neutral)"></i>usunięta grupa</span>
+          <span><i style="background:var(--color-background-muted);border:1px dashed var(--color-text-tertiary)"></i><span id="breakLegend">zmiana skali punktu: bez porównania</span></span>
+        </div>
+        <div class="panel" id="versionPanel" hidden></div>
+        <div class="src">Słupek = wersja katalogu w dniu wejścia w życie. Zmiana = różnica punktów co najmniej 0,5% wobec poprzedniej wersji. Wykres zaczyna się od wybranego okresu.
+          Kliknij słupek: lista grup z tej wersji. Źródło: parametryzacja CGM „Szpital”, wersje 25.5–105.5.</div>
+      </div>
+
+      <!-- B -->
+      <div class="card">
+        <div class="q"><span class="pin">B</span><span>Jak zmieniał się poziom wycen?</span></div>
+        <div class="answer" id="answerB"></div>
+        <div class="controls">
+          <span class="seg" id="aggB"><button data-v="mean" aria-pressed="true">Średnia zmian</button><button data-v="median" aria-pressed="false">Mediana zmian</button></span>
+        </div>
+        <div class="controls" id="subChips"></div>
+        <svg id="chartB" width="100%" role="img" aria-label="Indeks wycen"></svg>
+        <div class="legend" id="legendB"></div>
+        <div class="src"><span id="srcB">Indeks łańcuchowy, XI 2010 = 100.</span> W każdej wersji: średnia geometryczna (albo mediana) ilorazów punktów grup obecnych w tej i poprzedniej wersji;
+          ilorazy poza 0,5–2 (zmiana definicji grupy) pominięte. Zmiana skali punktu (X 2017, wersja 56.5) to krok bez porównania: indeks w tym kroku się nie zmienia. Do 6 części rodziny naraz; wybrana grupa z tabeli D w kolorze wyróżnienia.</div>
+      </div>
+
+      <!-- C -->
+      <div class="card">
+        <div class="q"><span class="pin">C</span><span id="qC">Które części rodziny były stabilne?</span></div>
+        <div class="answer" id="answerC"></div>
+        <div class="controls">
+          <span class="seg" id="measureC"><button data-v="change" aria-pressed="true">Zmiana w roku</button><button data-v="share" aria-pressed="false">Odsetek grup ze zmianą</button></span>
+        </div>
+        <svg id="chartC" width="100%" role="img" aria-label="Mapa ciepła część rodziny × rok"></svg>
+        <div class="legend" id="legendC"></div>
+        <div class="src">Wiersz = część rodziny (grupy o podobnym numerze kodu), kolumna = rok wejścia wersji w życie (od początku wybranego okresu). Kliknij wiersz: część trafia do wykresu B i filtruje tabelę D.
+          Kolumny po prawej: lata ze zmianą (≥ 0,5%) i zmiana łączna w wybranym okresie.</div>
+      </div>
+
+      <!-- D -->
+      <div class="card" id="cardD">
+        <div class="q"><span class="pin">D</span><span>Wyceny grup</span></div>
+        <div class="controls">
+          <input class="search" id="searchD" type="search" placeholder="Szukaj kodu lub nazwy grupy" aria-label="Szukaj grupy">
+          <select class="sel" id="subD" aria-label="Część rodziny"></select>
+          <span class="seg" id="statusD"><button data-v="now" aria-pressed="true">Obecne</button><button data-v="all" aria-pressed="false">Wszystkie</button><button data-v="gone" aria-pressed="false">Usunięte</button><button data-v="stable" aria-pressed="false" title="Bez zmian poza ogólnymi podwyżkami od początku okresu (dla „od XI 2010”: od 2019)">Stabilne od 2019</button></span>
+          <span class="annot" id="countD"></span>
+        </div>
+        <div class="split">
+          <div class="tablewrap"><table class="groups" id="tableD"></table></div>
+          <div class="detail" id="detailD"></div>
+        </div>
+        <div class="src">Wycena = punkty w ostatniej wersji, w której grupa była (stawka główna, hospitalizacja). „Od pocz.” = od pierwszej wersji z grupą (po przeliczeniu skali). „Od 2019” i „od 2022” = od wersji obowiązującej w grudniu poprzedniego roku; „–”: grupy wtedy nie było. „Zmian” = liczba zmian w wybranym okresie.
+          Kliknij nagłówek, żeby sortować. Wykres po prawej: ten sam komponent trafi na kartę grupy <code>/jgp/[kod]</code>.</div>
+      </div>
+
+      <!-- E -->
+      <div class="card" id="cardE">
+        <div class="q"><span class="pin">E</span><span id="qE">Czy warianty wyceny zmieniają się razem?</span></div>
+        <div class="answer" id="answerE"></div>
+        <svg id="chartE" width="100%" role="img" aria-label="Indeks wariantów wyceny"></svg>
+        <div class="legend" id="legendE"></div>
+        <div class="tablewrap" style="max-height:none"><table class="groups" id="tableE"></table></div>
+        <div class="src">Źródło: zarządzenia Prezesa NFZ o leczeniu szpitalnym, załącznik 1a „Katalog grup” (29 wersji, XII 2018 – IX 2026; brak plików z 2025 r.).
+          CGM w indeksie pokazuje tylko stawkę „zwykła” (= kolumna „hospitalizacja” NFZ, zgodność 1:1 w sprawdzonych wersjach). Indeks: średnia geometryczna ilorazów grup rodziny,
+          pierwsza wersja okresu = 100 (od 2022: wersja obowiązująca w XII 2021); wariant, który pojawia się później (pobyt 0/1/2 dni od II 2023), startuje z poziomu stawki zwykłej. „Razem ze zwykłą” = iloraz wariantu różni się od ilorazu stawki zwykłej o mniej niż 0,3 pp.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================== -->
+<section>
+  <span class="eyebrow">2 · Dane POC</span>
+  <h2>Uproszczony odczyt: jedna strona na wersję</h2>
+  <p>Repozytorium <code>jgp_diff</code> pobiera każdą podstronę grupy, procedury i listy (ok. 263 MB na wersję). Dla tej strony wystarczy
+    cennik. Strona indeksu grup CGM (<code>/doc/&lt;wersja&gt;/jgp/index.html</code>) ma w jednej tabeli wszystkie grupy z punktami.
+    POC pobiera <b>jedną stronę na wersję</b>: 55 stron, ok. 2 minuty z przerwą 1,5 s.</p>
+
+  <table class="spec">
+    <tr><th>Element</th><th>Ustalenie (pobrane 6.12.2026)</th></tr>
+    <tr><td>Lista wersji</td><td><code>https://jgp.cgmpolska.pl/doc/index.html</code>, sekcja „Szpital” (SZP): wersja, data publikacji, miesiące obowiązywania, linki do zarządzeń NFZ. 64 wersje od 8.5 do 105.5.</td></tr>
+    <tr><td>Najstarsza działająca wersja</td><td><b>25.5</b> (publikacja 22.09.2010, obowiązuje od XI 2010). Wersje 8.5–24.5 są na liście, ale ich strony zwracają 404. Wynik: <b>55 wersji, 1 078 kodów grup</b>, plik 45 KB (z podstronami 56.5: 582 strony w cache).</td></tr>
+    <tr><td>Pola w tabeli indeksu</td><td>kod grupy, punkty (stawka główna, hospitalizacja), punkty za osobodzień, próg dni („po 30 dniach”), nazwa; kod produktu <code>5.51.01.…</code> od ok. wersji 44.5.</td></tr>
+    <tr><td>Dwa układy HTML</td><td>25.5–26.5: prosta tabela; komórka punktów ma kilka liczb (warianty wyceny), pierwsza to stawka główna. Od 27.5: wiersz z <code>&lt;NOBR&gt;… pkt.</code>, osobodzień i próg, nazwa w wierszu pod spodem. Parser obsługuje oba.</td></tr>
+    <tr><td>Wersja bez stawek w indeksie</td><td><b>56.5</b> (X–XII 2017) ma w indeksie tylko „* ...pkt.” bez liczby. Skrypt czyta wtedy stawkę z podstrony każdej grupy („7517 * pkt. dla hosp. zwykłej”, cache <code>data/wyceny/cgm/56.5/</code>). 56.5 jest już w nowej skali punktu.</td></tr>
+    <tr><td>„0 pkt.”</td><td>N09 i N11 w 105.5 mają „0 * pkt.”: skrypt traktuje to jako brak wyceny (flaga 4), a nie spadek o 100%.</td></tr>
+    <tr><td>Znaczniki przy punktach</td><td><code>…pkt.</code> = grupa ma więcej wariantów wyceny na swojej podstronie; <code>*</code> = współczynnik korygujący. POC zapisuje oba jako flagi.</td></tr>
+  </table>
+
+  <div class="note"><b>Zmiana skali punktu (X 2017, wersja 56.5).</b> A01 ma 141 pkt w 53.5 (VII 2017) i 7 517 pkt w 56.5 (X 2017); wartość punktu spadła z ok. 53 zł do 1 zł.
+    Jeden przelicznik dla wszystkich (mediana 53,41) tworzy pozorne zmiany: stare punkty to małe liczby całkowite (139 pkt: 1 pkt = 0,7%), tylko 31% grup ma iloraz w ±0,5% od mediany.
+    <b>Rozwiązanie:</b> łączenie łańcuchowe. Każda z 559 grup obecnych w 53.5 i 56.5 ma własny przelicznik (punkty X 2017 ÷ punkty VII 2017); jej punkty sprzed X 2017 są mnożone przez ten przelicznik.
+    Krok zmiany skali nie jest zmianą wyceny (wykres A: szary słupek, indeks B bez zmiany). Grupy bez obu wartości: mediana 53,41 (przybliżenie, opis przy grupie).
+    Stawki 56.5 z podstron oddzielają krok zmiany skali (VII → X 2017) od zmian wycen z X 2017 → I 2018 (np. H84), które są teraz zwykłymi zmianami.
+    14 grup ma przelicznik dalej niż 10% od mediany (np. E50 ×125, E37 ×80, H22 ×37). To prawdziwe zmiany wyceny w X 2017, nie zaokrąglenia: te grupy dostają medianę, a zmiana jest widoczna w 56.5.
+    Zostaje ograniczenie: mniejszych zmian wycen między VII a X 2017 nie da się oddzielić od przeliczenia.</div>
+
+  <h3>Które punkty liczymy: warianty wyceny</h3>
+  <p>Grupa ma kilka stawek (np. H55: 3 955 pkt hosp. zwykła, 3 639 planowa, 3 362 jednego dnia, 3 639 / 3 744 / 3 850 za pobyt 0 / 1 / 2 dni, osobodzień).
+    Indeks CGM pokazuje tylko <b>stawkę zwykłą</b>: w wersjach 67.5, 86.5, 96.5 i 105.5 zgadza się 1:1 z kolumną „hospitalizacja” zarządzeń NFZ (wszystkie grupy).
+    Pozostałe warianty są na podstronach grup CGM i w zarządzeniach NFZ (29 wersji od XII 2018 w <code>data/wyceny/zrodla</code>, odczyt: <code>build_valuation_history.py</code> z brancha <code>feature/below5-calibration</code>).</p>
+  <table class="spec">
+    <tr><th>Wariant</th><th>Czy rośnie jak stawka zwykła? (cały katalog, XII 2018 – IX 2026)</th></tr>
+    <tr><td>planowa, pobyt 0 / 1 / 2 dni</td><td>Tak. Stała proporcja do stawki zwykłej (H55: 92%, 92%, 95%, 97%); w krokach zmiany zgodne w 98–99%. Indeks: zwykła +14,2%, planowa +14,0% (średnia geometryczna).</td></tr>
+    <tr><td>jednego dnia</td><td>Prawie zawsze tak, z wyjątkiem <b>III 2026</b>: stawka zwykła +1,1% (473 grupy), a stawka jednego dnia bez zmiany w 121 grupach. Indeks +15,0%.</td></tr>
+    <tr><td>osobodzień</td><td><b>Nie.</b> Ma własne podwyżki (2021, X 2022, I 2023, VII 2024: mediana +95% w 47 grupach, III 2026: +3,3% przy +1,1% stawki zwykłej). Indeks +20,5%.</td></tr>
+  </table>
+  <p>Wniosek: indeks ze stawki zwykłej dobrze opisuje stawkę planową i pobyty krótkie, gorzej stawkę jednego dnia (od 2026 r.), a osobodnia nie opisuje. Strona pokazuje to w sekcji E dla każdej rodziny; przed 2019 r. warianty wymagają podstron CGM.</p>
+
+  <h3>Skrypt i plik</h3>
+  <ul>
+    <li><code>scripts/build_valuation_versions.py</code> (jest na branchu): czyta listę wersji, pobiera indeksy do cache <code>data/wyceny/cgm/</code>
+      (<code>--fetch</code> pobiera ponownie), parsuje oba układy, wykrywa zmianę skali, <code>--report</code> wypisuje liczby grup i zmian w wersjach.</li>
+    <li><code>public/data/valuations/history.json.gz</code> (v1): <code>versions</code> = [wersja, publikacja, pierwszy miesiąc, skala, czy są stawki],
+      <code>groups</code> = [kod, nazwa, kod produktu], <code>points</code> / <code>daily</code> / <code>afterDays</code> / <code>flags</code> = macierz grupa × wersja, <code>scaleLink</code> = przelicznik skali grupy.</li>
+    <li>Do zrobienia: kontrola w <code>verify-static.mjs</code> (liczba wersji, A01 w wersjach kontrolnych, zgodność z katalogiem NFZ 2025), logika miar w <code>src/lib/valuationHistory.ts</code> z testami.</li>
+    <li>Makieta czyta kopie danych: <code>docs/wyceny-jgp-dane.js</code> (CGM) i <code>docs/wyceny-jgp-warianty.js</code> (warianty wszystkich grup z zarządzeń NFZ, 790 kodów).</li>
+  </ul>
+</section>
+
+<!-- ===================================================== -->
+<section>
+  <span class="eyebrow">3 · Miary</span>
+  <h2>Definicje</h2>
+  <table class="spec">
+    <tr><th>Miara</th><th>Definicja</th><th>Uwagi</th></tr>
+    <tr><td>Zmiana w wersji</td><td>punkty ÷ punkty w poprzedniej wersji ze stawkami − 1, dla grupy obecnej w obu</td><td>stawka zwykła; krok zmiany skali (56.5) nie jest zmianą; nowa i usunięta grupa liczone osobno</td></tr>
+    <tr><td>Zmiana istotna</td><td>|zmiana| ≥ 0,5%</td><td>do decyzji</td></tr>
+    <tr><td>Indeks łańcuchowy</td><td>iloczyn (agregat ilorazów w wersji), start 100</td><td>agregat: średnia geometryczna (domyślnie) albo mediana; ilorazy poza 0,5–2 pominięte</td></tr>
+    <tr><td>Zmiana w roku (mapa)</td><td>iloczyn agregatów wersji, które weszły w życie w roku − 1</td><td>dla grup części rodziny</td></tr>
+    <tr><td>Zmiana łączna grupy</td><td>punkty w ostatniej wersji ÷ punkty w wersji bazowej − 1</td><td>„od pocz.”: baza = pierwsza wersja z grupą; „od 2019” / „od 2022”: baza = wersja obowiązująca w XII 2018 / XII 2021 (59.5 / 78.5)</td></tr>
+    <tr><td>Okres</td><td>od XI 2010, od 2019, od 2022 (przełącznik pod tytułem, <code>od=</code> w adresie)</td><td>indeksy B i E startują z 100 w wersji bazowej; A i C pokazują wersje i lata okresu</td></tr>
+  </table>
+  <p>Krok zmiany skali (56.5) jest pominięty w miarach: punkty sprzed X 2017 są połączone z nową skalą przelicznikiem każdej grupy. Runda ogólna = wersja, w której wycenę zmieniło ponad 50% grup katalogu (od 2019 r.: VII 2019 i I 2026); „stabilna grupa” nie ma zmian poza rundami ogólnymi.</p>
+  <p>Wniosek z prawdziwych danych: <b>mediana</b> pokazuje tylko ogólne podwyżki (VII 2017, VII 2019, I 2026), bo w zwykłej wersji zmienia się mniej niż połowa grup.
+    <b>Średnia</b> pokazuje też zmiany części grup. Przełącznik w B pokazuje różnicę.</p>
+</section>
+
+<!-- ===================================================== -->
+<section>
+  <span class="eyebrow">4 · Architektura</span>
+  <h2>Komponenty i adres</h2>
+  <ul>
+    <li>Strona: <code>src/app/wyceny/page.tsx</code> (tylko strona i metadane), widok <code>src/components/valuations/ValuationHistoryPage</code>.</li>
+    <li>Menu: wpis „Wyceny JGP” w <code>SiteHeader</code> po „Eksplorator JGP”, adres w <code>DASHBOARD_HREFS.valuations</code>. Kafel na stronie głównej dostaje link.</li>
+    <li>Komponenty niezależne od strony: <code>ValuationVersionsChart</code> (A), <code>ValuationIndexChart</code> (B),
+      <code>ValuationHeatmap</code> (C), <code>ValuationGroupTable</code> + <code>ValuationStepChart</code> (D). <code>ValuationStepChart</code> trafia też na kartę <code>/jgp/[kod]</code>.</li>
+    <li>Stan w URL (<code>valuationUrlState.ts</code>): <code>rodzina</code>, <code>od</code> (2019 / 2022), <code>czesc</code> (powtarzalny, do 6), <code>kod</code>, <code>wersja</code>, <code>miara</code>.</li>
+    <li>Podział rodziny na części: nazwy ręczne dla 18 rodzin (np. H0 endoprotezy H01–H19, PZC „Dzieci: laryngologia, szczęka”); grupy -AE od 2026 (<code>XU…</code>) to osobna część na końcu listy. Słownik trafi do <code>src/lib/valuationParts.ts</code> z testem, że każdy kod ma część z nazwą.</li>
+  </ul>
+</section>
+
+<!-- ===================================================== -->
+<section>
+  <span class="eyebrow">5 · Etapy</span>
+  <h2>Kolejność pracy</h2>
+  <ol>
+    <li><b>Dane:</b> skrypt z łączeniem skali (zrobione), kontrola w <code>verify-static.mjs</code>, warianty z zarządzeń NFZ do pliku strony (przenieść odczyt z <code>build_valuation_history.py</code>), stawki wersji 56.5 z podstron (zrobione).</li>
+    <li><b>Strona:</b> sekcje A–D, menu, testy funkcji miar i komponentów.</li>
+    <li><b>Karta grupy:</b> <code>ValuationStepChart</code> w „Za ile?” na <code>/jgp/[kod]</code>.</li>
+    <li><b>Później:</b> warianty wyceny (planowa, 1 dzień); indeks ważony liczbą hospitalizacji 2017–2025;
+      linia inflacji CPI; zmiany kodów (H52 → HK02A/HK03) jako kandydaci łączenia historii.</li>
+  </ol>
+</section>
+
+<!-- ===================================================== -->
+<section>
+  <span class="eyebrow">6 · Do decyzji</span>
+  <h2>Otwarte pytania</h2>
+  <ol>
+    <li>Adres strony: <code>/wyceny</code> czy <code>/jgp/wyceny</code> (obok katalogu grup)?</li>
+        <li>Daty zmian: CGM ma podwyżkę I 2026 już w wersji 102.5 (wartości z tekstu ujednoliconego z III 2026), a zarządzenia NFZ pokazują ją w III 2026. Na stronie: data wejścia w życie według CGM (propozycja) czy według zarządzenia?</li>
+    <li>Warianty: sekcja E tylko od 2019 r. (zarządzenia NFZ) czy także podstrony CGM 2010–2018 (ok. 25 tys. stron)?</li>
+    <li>Próg zmiany istotnej: 0,5% czy każda zmiana?</li>
+    <li>Indeks: średnia geometryczna (propozycja po danych) czy mediana?</li>
+    <li>Grupy ze zmienionym kodem: osobne historie (propozycja) czy łączenie od razu z mapą z <code>jgp_diff</code>?</li>
+  </ol>
+</section>
+
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script src="wyceny-jgp-dane.js"></script>
+<script src="wyceny-jgp-warianty.js"></script>
+<script>
+"use strict";
+/* ============ Słowniki ============ */
+const RAW = window.VALUATIONS;
+const VV = window.VALUATION_VARIANTS || { variants: [], versions: [], groups: {} };
+const SCALE = RAW.scaleFactor;
+const SIGNIFICANT = 0.005;
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const PICK = ["#7B3FA0", "#1A9850", "#D6338A", "#B88A00", "#0097A7", "#9A5B13"];
+const PERIODS = [2010, 2019, 2022];
+// Nazwy rodzin i części (grupy o tym samym początku kodu). Ułożone ręcznie z nazw grup w katalogu CGM.
+const FAMILY_NAMES = { A: "Układ nerwowy", B: "Oko", C: "Laryngologia, chirurgia szczękowo-twarzowa", D: "Układ oddechowy", E: "Układ krążenia",
+  F: "Układ pokarmowy", G: "Wątroba, drogi żółciowe, trzustka", H: "Układ mięśniowo-szkieletowy", J: "Skóra, piersi, oparzenia",
+  K: "Układ hormonalny, cukrzyca", L: "Nerki, drogi moczowe, męskie narządy płciowe", M: "Ginekologia", N: "Położnictwo i noworodki",
+  P: "Pediatria i zabiegi u dzieci", Q: "Naczynia", S: "Krew, odporność, zatrucia, choroby zakaźne", T: "Urazy wielonarządowe", Z: "Diagnostyka onkologiczna" };
+const AE = "Grupy -AE od 2026";
+const PART_NAMES = {
+  A0: "Urazy mózgu, stymulatory", A1: "Zabiegi wewnątrzczaszkowe", A2: "Rdzeń kręgowy, nerwy obwodowe", A3: "Nerwy, mięśnie, choroby zwyrodnieniowe",
+  A4: "Udary i niedokrwienie mózgu", A5: "Udary, nerwy czaszkowe, zapalenia", A6: "Padaczka", A7: "Urazy głowy", A8: "Inne choroby układu nerwowego", AU: AE,
+  B0: "AMD, przeszczep rogówki", B1: "Zaćma, witrektomia", B2: "Soczewka", B3: "Aparat ochronny oka", B4: "Oczodół, aparat łzowy", B5: "Rogówka, twardówka",
+  B6: "Mięśnie okoruchowe", B7: "Jaskra, naczyniówka", B8: "Siatkówka, ciało szkliste", B9: "Leczenie zachowawcze oka", BU: AE,
+  C0: "Nowotwory, implanty słuchowe", C1: "Jama ustna, gardło, krtań", C2: "Chirurgia szczękowo-twarzowa", C3: "Uszy", C4: "Nos, zatoki",
+  C5: "Choroby gardła, uszu i nosa", C6: "Inne procedury", CU: AE,
+  D0: "Zabiegi klatki piersiowej", D1: "Astma, zator, zapalenia", D2: "Gruźlica, nowotwory płuc", D3: "Inne choroby, zaburzenia snu",
+  D4: "POChP, zapalenie płuc", D5: "Niewydolność oddechowa, odma", DD: "Diagnostyka pulmonologiczna", DL: "Infekcje dróg oddechowych", DU: AE,
+  E0: "Kardiochirurgia", E1: "OZW: leczenie inwazyjne", E2: "Angioplastyka, zabiegi przezskórne", E3: "Rozruszniki, kardiowertery", E4: "Ablacje",
+  E5: "Niewydolność krążenia, zakrzepica", E6: "Zaburzenia rytmu", E7: "Omdlenia, zastawki, wady", E8: "Nadciśnienie, diagnostyka", EU: AE,
+  F0: "Przełyk, górny odcinek", F1: "Żołądek, otyłość", F2: "Jelito cienkie", F3: "Jelito grube", F4: "Jama brzuszna", F5: "Choroby zapalne jelit",
+  F6: "Krwawienia z przewodu pokarmowego", F7: "Przepukliny", F8: "Wyrostek robaczkowy", F9: "Odbyt", FU: AE,
+  G0: "Rozległe zabiegi wątroby", G1: "Wątroba", G2: "Drogi żółciowe, pęcherzyk", G3: "Trzustka", G4: "Śledziona", GU: AE,
+  J0: "Piersi: zabiegi i rekonstrukcje", J1: "Biopsja piersi, oparzenia", J2: "Oparzenia", J3: "Przeszczepy skóry, zabiegi skórne", J4: "Choroby skóry", JU: AE,
+  K0: "Tarczyca, nadnercza", K1: "Przysadka", K2: "Zaburzenia metaboliczne", K3: "Cukrzyca", K4: "Choroby tarczycy", K5: "Gruczoły dokrewne, nowotwory",
+  K6: "Leczenie radioizotopowe", KU: AE,
+  L0: "Nerki: zabiegi", L1: "Moczowód", L2: "Pęcherz moczowy", L3: "Prostatektomia", L4: "Gruczoł krokowy", L5: "Cewka moczowa", L6: "Prącie",
+  L7: "Moszna, jądra", L8: "Choroby nerek, kamica", L9: "Przeszczepienie nerki, ESWL", LU: AE,
+  M0: "Dolna część układu rozrodczego", M1: "Górna część, poronienia", M2: "Górna część, nowotwory, endometrioza", M3: "Niepłodność, inne", MU: AE,
+  N0: "Poród, patologia ciąży", N1: "Ciężka patologia ciąży", N2: "Noworodki", N3: "Chirurgia noworodka",
+  P0: "Drogi oddechowe, infekcje", P1: "Przewód pokarmowy, inne", P2: "Krążenie, padaczka, nowotwory", P3: "Infekcje, alergie, cukrzyca, urazy",
+  P4: "Choroby przewlekłe, oparzenia", P5: "Wady metaboliczne, posocznica", P9: "Inne choroby dzieci", PD: "Pulmonologia dziecięca", PU: AE,
+  PZ: "Inne zabiegi u dzieci", PZA: "Dzieci: zabiegi wewnątrzczaszkowe", PZB: "Dzieci: oko", PZC: "Dzieci: laryngologia, szczęka", PZCU: "Dzieci: laryngologia -AE",
+  PZD: "Dzieci: klatka piersiowa", PZE: "Dzieci: serce", PZF: "Dzieci: przewód pokarmowy", PZG: "Dzieci: pęcherzyk, śledziona", PZH: "Dzieci: ortopedia",
+  PZJ: "Dzieci: skóra, oparzenia", PZJU: "Dzieci: skóra -AE", PZK: "Dzieci: tarczyca", PZKU: "Dzieci: tarczyca -AE", PZL: "Dzieci: urologia",
+  PZN: "Dzieci: chirurgia noworodka", PZQ: "Dzieci: naczynia", PZS: "Dzieci: przeszczep komórek",
+  Q0: "Aorta, naczynia brzuszne", Q1: "Tętnice obwodowe, pozaczaszkowe", Q2: "Żylaki, układ chłonny", Q3: "Krwotoki mózgowe", Q4: "Zabiegi endowaskularne",
+  Q5: "Dostęp naczyniowy (dializy)", Q6: "Choroby naczyń", QU: AE,
+  S0: "Białaczki, choroby krwi", S1: "Skazy krwotoczne", S2: "Przeszczep komórek krwiotwórczych", S3: "Alergie", S4: "Zatrucia",
+  S5: "AIDS, posocznica, gorączka", S6: "Choroby zakaźne", SU: AE,
+  T0: "Obrażenia mnogie", T1: "Urazy wielonarządowe", Z0: "Diagnostyka onkologiczna",
+};
+
+// Rodzina H: część H0 łączy endoprotezy H01–H19 (inny podział niż według dziesiątek).
+const H_PARTS = [
+  ["H0", "Endoprotezy, rewizje (H01–H19)", (c) => /^H(0\d|1\d)/.test(c)],
+  ["H2", "Artroskopia", (c) => /^H2\d/.test(c)],
+  ["H3", "Kończyna dolna", (c) => /^H3\d/.test(c)],
+  ["H4", "Kończyna górna", (c) => /^H4\d/.test(c)],
+  ["H5", "Kręgosłup do 2025 (H51–H56)", (c) => /^H5\d/.test(c)],
+  ["HK", "Kręgosłup od 2026 (HK)", (c) => /^HK/.test(c)],
+  ["H6", "Złamania, miednica", (c) => /^H6\d/.test(c)],
+  ["H7", "Amputacje", (c) => /^H7\d/.test(c)],
+  ["H8", "Tkanki miękkie, infekcje kości", (c) => /^H8\d/.test(c)],
+  ["H9", "Reumatologia", (c) => /^H9\d/.test(c)],
+  ["HU", AE, (c) => /^HU/.test(c)],
+];
+function partOf(code) {
+  if (code[0] === "H") return (H_PARTS.find(([, , test]) => test(code)) || ["H?"])[0];
+  const m = code.match(/^([A-Z]+)(\d)/);
+  return m ? (m[1].length > 1 ? m[1] : m[1] + m[2]) : code.slice(0, 2);
+}
+function partName(part) {
+  const h = H_PARTS.find(([k]) => k === part);
+  if (h) return h[1];
+  return PART_NAMES[part] || (/\d$/.test(part) ? `${part}0–${part}9` : `${part}…`);
+}
+const partLabel = (part) => `${part} · ${partName(part)}`;
+
+/* ============ Dane CGM ============ */
+const VERS = RAW.versions.map(([v, published, start, scale, has], j) => {
+  const ym = start || published.slice(0, 7);
+  const [y, m] = ym.split("-").map(Number);
+  return { v, j, published, start, ym, scale, has: !!has, t: y + (m - 1) / 12, year: y, label: `${ROMAN[m - 1]} ${y}` };
+});
+const PV = VERS.filter((v) => v.has); // wersje ze stawkami
+const T_FIRST = PV[0].t - 0.15, T1 = 2027.0;
+const BREAK_K = PV.findIndex((v) => v.scale === 2); // pierwsza wersja nowej skali: krok bez porównania
+const GROUPS = RAW.groups.map(([code, name, product], i) => {
+  const link = RAW.scaleLink[i] ?? SCALE; // własny przelicznik grupy (łączenie łańcuchowe) albo mediana
+  const pts = PV.map((v) => { const p = RAW.points[i][v.j]; return p == null ? null : v.scale === 1 ? p * link : p; });
+  const first = pts.findIndex((p) => p != null);
+  let last = -1; pts.forEach((p, k) => { if (p != null) last = k; });
+  return { i, code, name, product, family: code[0], part: partOf(code), pts, first, last, alive: last === PV.length - 1, link, ownLink: RAW.scaleLink[i] != null,
+    daily: RAW.daily[i], afterDays: RAW.afterDays[i], raw: RAW.points[i] };
+});
+const BY_CODE = Object.fromEntries(GROUPS.map((g) => [g.code, g]));
+const FAMILIES = [...new Set(GROUPS.map((g) => g.family))].sort();
+/** Pierwsza wersja okresu „od roku” i wersja bazowa (obowiązująca na koniec poprzedniego roku). */
+const kFrom = (year) => (year === 2010 ? 1 : PV.findIndex((v) => v.ym >= `${year}-01`));
+const kBase = (year) => kFrom(year) - 1;
+/** Krok zmiany skali bez porównania: grupa z własnym przelicznikiem (grupa z medianą ma w tym kroku zwykłą zmianę). */
+const rescaled = (g, k) => k === BREAK_K && g.ownLink;
+
+/* ============ Miary ============ */
+/** Statystyki wersji k (indeks w PV) dla listy grup. */
+function versionStats(groups, k) {
+  const s = { n: 0, prevN: 0, up: [], down: [], same: 0, rescaled: 0, added: [], removed: [], ratios: [] };
+  for (const g of groups) {
+    const cur = g.pts[k], prev = k ? g.pts[k - 1] : null;
+    if (cur != null) s.n++;
+    if (prev != null) s.prevN++;
+    if (!k) continue;
+    if (cur != null && prev != null) {
+      if (rescaled(g, k)) { s.rescaled++; s.ratios.push(1); continue; } // zmiana skali: w indeksie iloraz 1, nie zmiana wyceny
+      const r = cur / prev; s.ratios.push(r);
+      if (r - 1 >= SIGNIFICANT) s.up.push([g, prev, cur]); else if (1 - r >= SIGNIFICANT) s.down.push([g, prev, cur]); else s.same++;
+    } else if (cur != null) s.added.push(g); else if (prev != null) s.removed.push(g);
+  }
+  return s;
+}
+function aggregate(ratios, how) {
+  const r = ratios.filter((x) => x >= 0.5 && x <= 2);
+  if (!r.length) return 1;
+  if (how === "median") { const s = [...r].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  return Math.exp(r.reduce((a, x) => a + Math.log(x), 0) / r.length);
+}
+/** Indeks łańcuchowy od wersji bazowej kb (= 100). Seria, która zaczyna się później, startuje z poziomu serii odniesienia `ref`. */
+function chainIndex(groups, how, kb = 0, ref = null) {
+  let value = null; const out = [];
+  PV.forEach((_, k) => {
+    if (k < kb) { out.push(null); return; }
+    const s = versionStats(groups, k);
+    if (value == null) { if (s.n) value = k === kb || !ref ? 100 : ref[k]; out.push(value); return; }
+    value *= aggregate(s.ratios, how); out.push(s.n ? value : null);
+  });
+  return out;
+}
+const lastValue = (arr) => { for (let k = arr.length - 1; k >= 0; k--) if (arr[k] != null) return arr[k]; return null; };
+function changesSince(g, kb) {
+  let n = 0; for (let k = Math.max(1, kb + 1); k < PV.length; k++) { if (rescaled(g, k)) continue; const a = g.pts[k - 1], b = g.pts[k]; if (a != null && b != null && Math.abs(b / a - 1) >= SIGNIFICANT) n++; }
+  return n;
+}
+/** Zmiana wyceny grupy od wersji bazowej okresu do ostatniej wersji z grupą (null: grupy nie było w bazie). */
+function changeFrom(g, year) {
+  if (year === 2010) return g.first === g.last ? null : g.pts[g.last] / g.pts[g.first] - 1;
+  const b = g.pts[kBase(year)]; return b == null ? null : g.pts[g.last] / b - 1;
+}
+/** Runda ogólna: wersja, w której wycenę zmieniło ponad 50% grup katalogu (podwyżka dla wszystkich). */
+const GENERAL = new Set(PV.map((_, k) => k).filter((k) => { if (!k) return false; const s = versionStats(GROUPS, k); return (s.up.length + s.down.length) / Math.max(1, s.prevN) > 0.5; }));
+const generalLabels = (year) => [...GENERAL].filter((k) => k >= kFrom(year)).map((k) => PV[k].label).join(", ") || "brak";
+function individualChanges(g, kb) {
+  let n = 0; for (let k = kb + 1; k < PV.length; k++) { if (GENERAL.has(k) || rescaled(g, k)) continue; const a = g.pts[k - 1], b = g.pts[k]; if (a != null && b != null && Math.abs(b / a - 1) >= SIGNIFICANT) n++; }
+  return n;
+}
+const stableSince = (g, year) => { const kb = kBase(year); return g.alive && g.pts[kb] != null && g.pts.slice(kb).every((p) => p != null) && individualChanges(g, kb) === 0; };
+
+/* ============ Formatowanie ============ */
+const grp = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const fmtInt = (n) => (n < 0 ? "−" : "") + grp(String(Math.round(Math.abs(n))));
+const fmtDec = (n, d = 1) => { const [a, b] = Math.abs(n).toFixed(d).split("."); return (n < 0 ? "−" : "") + grp(a) + (d ? "," + b : ""); };
+const pct = (x, d = 1) => (x > 0 ? "+" : x < 0 ? "−" : "") + fmtDec(Math.abs(x * 100), d) + "%";
+const pctCls = (x) => (x == null ? "zero" : x >= SIGNIFICANT ? "up" : x <= -SIGNIFICANT ? "down" : "zero");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const $ = (id) => document.getElementById(id);
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const fromLabel = (year) => (year === 2010 ? "od XI 2010" : `od ${year}`);
+const pointsLabel = (g, k) => { const v = PV[k], p = g.raw[v.j]; return v.scale === 1 ? `${fmtInt(p)} pkt (stara skala) × ${fmtDec(g.link, 2)}${g.ownLink ? "" : " (mediana)"} = ${fmtInt(g.pts[k])}` : `${fmtInt(p)} pkt`; };
+
+/* ============ Stan (w adresie) ============ */
+const state = { family: "H", parts: [], code: null, version: null, period: 2010, scopeA: "fam", measureA: "share", agg: "mean", measureC: "change",
+  search: "", partD: "", status: "now", sort: ["code", 1] };
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get("rodzina") && FAMILIES.includes(p.get("rodzina"))) state.family = p.get("rodzina");
+  if (p.getAll("czesc").length) state.parts = p.getAll("czesc").slice(0, 6);
+  if (p.get("kod") && BY_CODE[p.get("kod")]) state.code = p.get("kod");
+  if (p.get("wersja") && PV.some((v) => v.v === p.get("wersja"))) state.version = p.get("wersja");
+  if (p.get("miara") === "mediana") state.agg = "median";
+  if (PERIODS.includes(Number(p.get("od")))) state.period = Number(p.get("od"));
+}
+function writeHash() {
+  const p = new URLSearchParams(); p.set("rodzina", state.family);
+  if (state.period !== 2010) p.set("od", state.period);
+  state.parts.forEach((x) => p.append("czesc", x));
+  if (state.code) p.set("kod", state.code);
+  if (state.version) p.set("wersja", state.version);
+  if (state.agg === "median") p.set("miara", "mediana");
+  $("urlbar").textContent = "funduszdanych.pl/wyceny?" + p.toString();
+  try { history.replaceState(null, "", "#" + p.toString()); } catch { /* file:// w niektórych przeglądarkach */ }
+}
+const famGroups = () => GROUPS.filter((g) => g.family === state.family);
+const partsOf = (groups) => {
+  const keys = [...new Set(groups.map((g) => g.part))];
+  if (state.family === "H") return H_PARTS.map(([k]) => k).filter((k) => keys.includes(k));
+  const isAE = (k) => /U$/.test(k) && k.length > 1 && !/\d/.test(k);
+  return keys.sort((a, b) => (isAE(a) - isAE(b)) || a.localeCompare(b, "pl", { numeric: true }));
+};
+function defaultParts() {
+  const groups = famGroups(), parts = partsOf(groups);
+  if (state.family === "H") return ["H0", "H5", "H6"].filter((k) => parts.includes(k));
+  return parts.filter((p) => !/U$/.test(p)).map((p) => [p, groups.filter((g) => g.part === p && g.alive).length]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p]) => p);
+}
+function defaultCode() {
+  if (state.family === "H") return "H15";
+  const g = famGroups().filter((x) => x.alive && x.first < kFrom(2019)).sort((a, b) => changesSince(b, 0) - changesSince(a, 0))[0];
+  return g ? g.code : famGroups()[0].code;
+}
+const tStart = () => (state.period === 2010 ? T_FIRST : state.period - 0.15);
+
+/* ============ Dymek ============ */
+const tip = $("tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function bindTips(root) {
+  root.querySelectorAll("[data-tip]").forEach((el) => {
+    el.addEventListener("mousemove", (e) => showTip(el.dataset.tip, e));
+    el.addEventListener("mouseleave", hideTip);
+  });
+}
+function svgSize(svg, height) {
+  const W = Math.max(320, svg.clientWidth || svg.parentNode.clientWidth || 900);
+  svg.setAttribute("viewBox", `0 0 ${W} ${height}`); svg.setAttribute("height", height);
+  return W;
+}
+function yearAxis(x, y0, W, from) {
+  let s = ""; const span = 2027 - from, step = W < 600 || span > 12 && W < 800 ? (span > 8 ? 4 : 2) : span > 12 && W < 1000 ? 2 : 1;
+  for (let yr = Math.ceil(from); yr <= 2026; yr += step) s += `<text x="${x(yr)}" y="${y0 + 16}" text-anchor="middle">${yr}</text>`;
+  return s;
+}
+const BREAK_T = PV[BREAK_K].t;
+/** Linie schodkowe: wartość obowiązuje do następnej wersji. */
+function stepPath(vals, x, y, ts, tEnd) {
+  let d = "", on = false;
+  vals.forEach((v, k) => { const xe = k + 1 < ts.length ? x(ts[k + 1]) : x(tEnd); if (v == null) { on = false; return; } d += on ? `V${y(v)}H${xe}` : `M${x(ts[k])},${y(v)}H${xe}`; on = true; });
+  return d;
+}
+
+/* ============ Nagłówek: rodzina, okres, fakty ============ */
+function renderHeader() {
+  $("famRow").innerHTML = `<span>Rodzina grup:</span>` + FAMILIES.map((f) =>
+    `<button class="chip" data-f="${f}" aria-pressed="${f === state.family}" title="${esc(FAMILY_NAMES[f] || f)}">${f}${f === state.family && FAMILY_NAMES[f] ? " · " + FAMILY_NAMES[f] : ""}</button>`).join("");
+  $("famRow").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    state.family = b.dataset.f; state.search = ""; $("searchD").value = ""; state.parts = defaultParts(); state.code = defaultCode(); state.version = null; state.partD = ""; renderAll();
+  });
+  $("periodRow").innerHTML = `<span>Zmiany:</span><span class="seg">` + PERIODS.map((y) => `<button data-y="${y}" aria-pressed="${y === state.period}">${fromLabel(y)}</button>`).join("") + `</span>`;
+  $("periodRow").querySelectorAll("button").forEach((b) => b.onclick = () => { state.period = Number(b.dataset.y); state.version = null; renderAll(); });
+  $("pageTitle").textContent = `Jak zmieniały się wyceny grup JGP: ${FAMILY_NAMES[state.family] || "rodzina " + state.family}`;
+  $("scopeA").querySelector('[data-v="fam"]').textContent = `Rodzina ${state.family}`;
+  $("breakLegend").textContent = `zmiana skali punktu (${PV[BREAK_K].label}): bez porównania`;
+}
+function renderFacts() {
+  const groups = famGroups(), alive = groups.filter((g) => g.alive), P = state.period;
+  const idx = (gs, y) => { const kb = kBase(y); const v = lastValue(chainIndex(gs, state.agg, kb)); return v / 100 - 1; };
+  let versionsWithChange = 0, versionsTotal = 0;
+  for (let k = kFrom(P); k < PV.length; k++) { versionsTotal++; const s = versionStats(groups, k); if (s.up.length + s.down.length + s.added.length + s.removed.length) versionsWithChange++; }
+  const stab = (y) => { const base = groups.filter((g) => g.alive && g.pts[kBase(y)] != null); return [base.filter((g) => stableSince(g, y)).length, base.length]; };
+  const [s19, n19] = stab(2019), [s22, n22] = stab(2022);
+  const facts = [
+    [fmtInt(alive.length), `grup w rodzinie ${state.family} teraz (${groups.length} kodów od 2010 r.)`],
+    [`${versionsWithChange} z ${versionsTotal}`, `wersji ${fromLabel(P)} zmieniło wycenę albo listę grup ${state.family}`],
+    [pct(idx(groups, P), 1), `indeks wycen ${state.family} ${fromLabel(P)} (katalog ${pct(idx(GROUPS, P), 1)}). ` +
+      PERIODS.filter((y) => y !== P).map((y) => `${fromLabel(y)}: ${pct(idx(groups, y), 1)}`).join(" · ")],
+    [n19 ? Math.round(s19 / n19 * 100) + "%" : "–", `grup ${state.family} bez zmian poza rundami ogólnymi od 2019 (${s19} z ${n19}); od 2022: ${n22 ? Math.round(s22 / n22 * 100) : 0}% (${s22} z ${n22})`],
+  ];
+  $("facts").innerHTML = facts.map(([dd, dt]) => `<div class="fact"><dd>${dd}</dd><dt>${esc(dt)}</dt></div>`).join("");
+}
+
+/* ============ A: wersje ============ */
+function renderA() {
+  const groups = state.scopeA === "fam" ? famGroups() : GROUPS;
+  const svg = $("chartA"), H = 240, W = svgSize(svg, H), L = 46, R = 12, Tm = 16, B = 28, T0 = tStart();
+  const x = (t) => L + (t - T0) / (T1 - T0) * (W - L - R);
+  const k0 = kFrom(state.period);
+  const stats = PV.map((_, k) => (k >= k0 ? versionStats(groups, k) : null));
+  const val = (s, arr) => state.measureA === "share" ? arr.length / Math.max(1, s.n, s.prevN) : arr.length;
+  const totals = stats.map((s) => s ? val(s, s.up) + val(s, s.down) + val(s, s.added) + val(s, s.removed) : 0);
+  const ymax = state.measureA === "share" ? 1 : Math.max(5, Math.ceil(Math.max(...totals) / 10) * 10);
+  const y = (v) => H - B - v / ymax * (H - B - Tm);
+  let s = "";
+  const ticks = [0, .25, .5, .75, 1].map((f) => f * ymax);
+  for (const g of ticks) s += `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="${css("--color-border-subtle")}"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end">${state.measureA === "share" ? Math.round(g * 100) + "%" : fmtInt(g)}</text>`;
+  s += yearAxis(x, H - B, W, T0);
+  if (BREAK_T > T0) {
+    const bx = x(BREAK_T);
+    s += `<line x1="${bx}" x2="${bx}" y1="${Tm - 6}" y2="${H - B}" stroke="${css("--color-text-tertiary")}" stroke-dasharray="3 3"/><text x="${bx + 4}" y="${Tm}" class="lbl">nowa skala punktu: krok bez porównania</text>`;
+  }
+  const bw = Math.max(4, Math.min(12, (W - L - R) / (PV.length - k0 + 6) * 0.8));
+  stats.forEach((st, k) => {
+    if (!st || !k) return;
+    const v = PV[k], cx = x(v.t); let acc = 0;
+    if (k === BREAK_K) s += `<rect x="${cx - bw / 2}" y="${Tm + 14}" width="${bw}" height="${H - B - Tm - 14}" fill="${css("--color-background-muted")}" stroke="${css("--color-text-tertiary")}" stroke-dasharray="2 2"/>`;
+    const sel = state.version === v.v;
+    for (const [arr, c] of [[st.up, "--color-deviation-up"], [st.down, "--color-data"], [st.added, "--color-data-soft"], [st.removed, "--color-data-neutral"]]) {
+      const h = val(st, arr); if (!h) continue;
+      s += `<rect x="${cx - bw / 2}" y="${y(acc + h)}" width="${bw}" height="${Math.max(1, y(acc) - y(acc + h))}" fill="${css(c)}"/>`; acc += h;
+    }
+    const top = [...st.up, ...st.down].sort((a, b) => Math.abs(b[2] / b[1] - 1) - Math.abs(a[2] / a[1] - 1)).slice(0, 4);
+    const tipHtml = `<b>Wersja ${v.v}</b> · od ${v.label}<br><span class="t">publikacja ${v.published.split("-").reverse().join(".")}</span>` +
+      `<div class="row"><span>wzrost</span><b>${st.up.length}</b></div><div class="row"><span>spadek</span><b>${st.down.length}</b></div>` +
+      `<div class="row"><span>nowe / usunięte</span><b>${st.added.length} / ${st.removed.length}</b></div>` +
+      (k === BREAK_K ? `<div class="row"><span>przeliczone na nową skalę</span><b>${st.rescaled}</b></div><span class="t">Zmiana skali punktu (ok. 53 zł → 1 zł). Grupa ma własny przelicznik (nowe ÷ stare punkty), więc jej zmiany wyceny z tej wersji nie da się oddzielić od przeliczenia. Wyjątek: grupy z przelicznikiem dalej niż 10% od mediany mają medianę i zwykłą zmianę.</span>` : `<div class="row"><span>bez zmiany</span><b>${st.same}</b></div>`) +
+      (top.length ? `<span class="t">Największe zmiany:</span>` + top.map(([g, a, b]) => `<div class="row"><span>${g.code}</span><span class="${pctCls(b / a - 1)}">${pct(b / a - 1)}</span></div>`).join("") : "") +
+      `<span class="t">Kliknij: lista grup</span>`;
+    if (sel) s += `<rect x="${cx - bw / 2 - 3}" y="${Tm + 10}" width="${bw + 6}" height="${H - B - Tm - 10}" fill="none" stroke="${css("--color-signal")}" stroke-width="1.5" rx="2"/>`;
+    s += `<rect class="hit" data-v="${v.v}" x="${cx - bw / 2 - 2}" y="${Tm}" width="${bw + 4}" height="${H - B - Tm}" fill="transparent" data-tip="${esc(tipHtml)}"/>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="${css("--color-border-strong")}" stroke-width="1.5"/>`;
+  svg.innerHTML = s; bindTips(svg);
+  svg.querySelectorAll(".hit").forEach((r) => r.onclick = () => { state.version = state.version === r.dataset.v ? null : r.dataset.v; hideTip(); renderA(); writeHash(); });
+
+  const ks = stats.map((st, k) => (st && k && k !== BREAK_K ? k : -1)).filter((k) => k > 0);
+  const share = (k) => (stats[k].up.length + stats[k].down.length) / Math.max(1, stats[k].prevN);
+  const big = ks.filter((k) => share(k) > .3), quiet = ks.filter((k) => share(k) < .02).length;
+  const scopeName = state.scopeA === "fam" ? `grup ${state.family}` : "grup katalogu";
+  $("answerA").innerHTML = `${fromLabel(state.period).replace(/^od/, "Od")} w <b>${quiet} z ${ks.length} wersji</b> wycenę zmieniło mniej niż 2% ${scopeName}. Duże rundy (ponad 30% ${scopeName} naraz): ` +
+    (big.length ? big.map((k) => `<b>${PV[k].label}</b>`).join(", ") : "brak") + ".";
+
+  const panel = $("versionPanel");
+  const k = PV.findIndex((v) => v.v === state.version);
+  if (k < 1 || !stats[k]) { panel.hidden = true; return; }
+  const st = stats[k], v = PV[k];
+  const list = (arr, cls) => arr.sort((a, b) => Math.abs(b[2] / b[1] - 1) - Math.abs(a[2] / a[1] - 1))
+    .map(([g, a, b]) => `<button data-code="${g.code}" title="${esc(g.name)}"><b>${g.code}</b>${fmtInt(a)} → ${fmtInt(b)} <span class="${cls}">${pct(b / a - 1)}</span></button>`).join("");
+  const plain = (arr) => arr.map((g) => `<button data-code="${g.code}" title="${esc(g.name)}"><b>${g.code}</b>${esc(short(g.name, 34))}</button>`).join("");
+  panel.hidden = false;
+  panel.innerHTML = `<h4><span>Wersja ${v.v} · od ${v.label} · ${state.scopeA === "fam" ? "rodzina " + state.family : "cały katalog"}</span><button class="close">Zamknij ×</button></h4>` +
+    (k === BREAK_K ? `<div class="annot">Zmiana skali punktu: ${st.rescaled} grup przeliczonych, bez porównania wycen.</div>` : "") +
+    (st.up.length ? `<div class="annot">Wzrost (${st.up.length})</div><div class="changes">${list(st.up, "up")}</div>` : "") +
+    (st.down.length ? `<div class="annot">Spadek (${st.down.length})</div><div class="changes">${list(st.down, "down")}</div>` : "") +
+    (st.added.length ? `<div class="annot">Nowe grupy (${st.added.length})</div><div class="changes">${plain(st.added)}</div>` : "") +
+    (st.removed.length ? `<div class="annot">Usunięte grupy (${st.removed.length})</div><div class="changes">${plain(st.removed)}</div>` : "") +
+    (st.up.length + st.down.length + st.added.length + st.removed.length || k === BREAK_K ? "" : `<div class="annot">Bez zmian w tej wersji.</div>`);
+  panel.querySelector(".close").onclick = () => { state.version = null; renderA(); writeHash(); };
+  panel.querySelectorAll("[data-code]").forEach((b) => b.onclick = () => selectGroup(b.dataset.code, true));
+}
+
+/* ============ B: indeks ============ */
+function renderB() {
+  const groups = famGroups(), parts = partsOf(groups), kb = kBase(state.period);
+  $("subChips").innerHTML = `<span class="annot">Części rodziny (do 6):</span>` + parts.map((p) => {
+    const on = state.parts.includes(p), c = on ? PICK[state.parts.indexOf(p)] : "transparent";
+    return `<button class="chip" data-p="${p}" aria-pressed="${on}" ${!on && state.parts.length >= 6 ? "disabled" : ""} title="${esc(partLabel(p))}"><i style="background:${c};border:1px solid ${on ? c : css("--color-border-strong")}"></i>${esc(p)} ${esc(short(partName(p), 22))}</button>`;
+  }).join("");
+  $("subChips").querySelectorAll("button").forEach((b) => b.onclick = () => { togglePart(b.dataset.p); });
+
+  const catalog = chainIndex(GROUPS, state.agg, kb);
+  const series = [
+    { key: "all", name: "Cały katalog", color: css("--color-data-strong"), width: 2.5, values: catalog },
+    { key: "fam", name: `Rodzina ${state.family}`, color: css("--color-data-mid"), width: 2, dash: "6 3", values: chainIndex(groups, state.agg, kb, catalog) },
+    ...state.parts.map((p, i) => ({ key: p, name: partLabel(p), color: PICK[i], width: 1.6, values: chainIndex(groups.filter((g) => g.part === p), state.agg, kb, catalog) })),
+  ];
+  const g = state.code && BY_CODE[state.code];
+  if (g && g.family === state.family) {
+    const startK = g.pts[kb] != null ? kb : g.first >= kb ? g.first : null;
+    if (startK != null) series.push({ key: "code", name: `${g.code} (wybrana grupa)`, color: css("--color-signal"), width: 2.25,
+      values: g.pts.map((p, k) => (p == null || k < startK ? null : p / g.pts[startK] * catalog[startK])) });
+  }
+  const svg = $("chartB"), H = 300, W = svgSize(svg, H), L = 46, R = 96, Tm = 12, B = 28, T0 = tStart();
+  const all = series.flatMap((se) => se.values.filter((v) => v != null));
+  const span = Math.max(...all) - Math.min(...all), stepV = span > 300 ? 100 : span > 120 ? 50 : span > 40 ? 10 : 5;
+  const lo = Math.floor(Math.min(...all) / stepV) * stepV, hi = Math.ceil(Math.max(...all) / stepV) * stepV;
+  const x = (t) => L + (t - T0) / (T1 - T0) * (W - L - R), y = (v) => H - B - (v - lo) / (hi - lo || 1) * (H - B - Tm);
+  let s = "";
+  for (let v = lo; v <= hi; v += stepV) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--color-border-subtle")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  if (lo <= 100 && hi >= 100) s += `<line x1="${L}" x2="${W - R}" y1="${y(100)}" y2="${y(100)}" stroke="${css("--color-text-secondary")}" stroke-dasharray="1 3"/>`;
+  s += yearAxis(x, H - B, W, T0);
+  if (BREAK_T > T0) s += `<line x1="${x(BREAK_T)}" x2="${x(BREAK_T)}" y1="${Tm}" y2="${H - B}" stroke="${css("--color-text-tertiary")}" stroke-dasharray="3 3"/>`;
+  const ts = PV.map((v) => Math.max(v.t, T0));
+  const labels = [];
+  for (const se of series) {
+    s += `<path d="${stepPath(se.values, x, y, ts, T1 - 0.1)}" fill="none" stroke="${se.color}" stroke-width="${se.width}" ${se.dash ? `stroke-dasharray="${se.dash}"` : ""} stroke-linejoin="round"/>`;
+    const lastK = se.values.map((v, k) => (v != null ? k : -1)).filter((k) => k >= 0).at(-1);
+    if (lastK != null) labels.push({ y: y(se.values[lastK]), x: lastK === PV.length - 1 ? W - R + 6 : x(ts[lastK + 1] ?? T1) + 4,
+      text: `${se.key === "all" ? "katalog" : se.key === "fam" ? state.family : se.key === "code" ? g.code : se.key} ${fmtInt(se.values[lastK])}`, color: se.color });
+  }
+  labels.sort((a, b) => a.y - b.y).forEach((l, i, arr) => { if (i && l.y - arr[i - 1].y < 13 && Math.abs(l.x - arr[i - 1].x) < 60) l.y = arr[i - 1].y + 13; });
+  for (const l of labels) s += `<text x="${l.x}" y="${l.y + 4}" style="fill:${l.color};font-weight:600">${esc(l.text)}</text>`;
+  s += `<line id="crossB" x1="0" x2="0" y1="${Tm}" y2="${H - B}" stroke="${css("--color-text-tertiary")}" visibility="hidden"/><rect id="hitB" x="${L}" y="${Tm}" width="${W - L - R}" height="${H - B - Tm}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  $("hitB").onmousemove = (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const t = T0 + (loc.x - L) / (W - L - R) * (T1 - T0);
+    let k = kb; PV.forEach((v, i) => { if (i >= kb && v.t <= t) k = i; });
+    $("crossB").setAttribute("x1", x(ts[k])); $("crossB").setAttribute("x2", x(ts[k])); $("crossB").setAttribute("visibility", "visible");
+    showTip(`<b>Wersja ${PV[k].v}</b> · od ${PV[k].label}` + series.map((se) => `<div class="row"><span><i style="background:${se.color}"></i>${esc(short(se.name, 30))}</span><b>${se.values[k] == null ? "–" : fmtDec(se.values[k], 1)}</b></div>`).join(""), e);
+  };
+  $("hitB").onmouseleave = () => { $("crossB").setAttribute("visibility", "hidden"); hideTip(); };
+  $("legendB").innerHTML = series.map((se) => `<span><i style="background:${se.color}"></i>${esc(se.name)}</span>`).join("");
+  $("srcB").textContent = state.period === 2010 ? `Indeks łańcuchowy, ${PV[0].label} = 100.` : `Indeks łańcuchowy: wersja ${PV[kb].v} (${PV[kb].label}, obowiązująca na koniec ${state.period - 1} r.) = 100.`;
+
+  const idx = (gs, y) => lastValue(chainIndex(gs, state.agg, kBase(y))) / 100 - 1;
+  const partsRank = parts.map((p) => { const pg = groups.filter((x) => x.part === p), v = chainIndex(pg, state.agg, kb);
+    return [p, v[kb] != null && pg.some((x) => x.alive) ? lastValue(v) / 100 - 1 : null]; }).filter(([, c]) => c != null).sort((a, b) => b[1] - a[1]);
+  $("answerB").innerHTML = `${fromLabel(state.period).replace(/^od/, "Od")} indeks wycen rodziny ${state.family} zmienił się o <b>${pct(idx(groups, state.period))}</b>, katalogu o <b>${pct(idx(GROUPS, state.period))}</b>. ` +
+    "Dla porównania: " + PERIODS.filter((y0) => y0 !== state.period).map((y0) => `${fromLabel(y0)} ${pct(idx(groups, y0))} (katalog ${pct(idx(GROUPS, y0))})`).join(", ") + "." +
+    (partsRank.length > 1 ? ` Najwięcej zyskała część <b>${esc(partLabel(partsRank[0][0]))}</b> (${pct(partsRank[0][1])}), najmniej <b>${esc(partLabel(partsRank.at(-1)[0]))}</b> (${pct(partsRank.at(-1)[1])}).` : "");
+}
+
+/* ============ C: mapa ciepła ============ */
+function renderC() {
+  const groups = famGroups(), parts = partsOf(groups);
+  const years = []; for (let yr = Math.max(2010, state.period === 2010 ? 2010 : state.period); yr <= 2026; yr++) years.push(yr);
+  const svg = $("chartC"), rowH = 26, Tm = 22;
+  const H = Tm + parts.length * rowH + 6, W = svgSize(svg, H);
+  const narrow = W < 700;
+  const L = narrow ? 70 : 260, R = narrow ? 70 : 130, cw = (W - L - R) / years.length;
+  const divergent = (v) => { if (v == null) return "transparent"; const a = Math.abs(v); if (a < SIGNIFICANT) return css("--color-background-muted");
+    const steps = v > 0 ? ["#F6D9CB", "#E9A684", "#D47A4F", "#B4441B"] : ["#DCE5F3", "#9DB4DB", "#6F8FC9", "#2856A3"];
+    return steps[a < .02 ? 0 : a < .05 ? 1 : a < .1 ? 2 : 3]; };
+  const seq = (v) => v == null ? "transparent" : v < .01 ? css("--color-background-muted") : ["#DCE5F3", "#9DB4DB", "#6F8FC9", "#2856A3"][v < .25 ? 0 : v < .5 ? 1 : v < .75 ? 2 : 3];
+  let s = "";
+  years.forEach((yr, j) => { if (!narrow || yr % 4 === 2 || years.length < 8) s += `<text x="${L + j * cw + cw / 2}" y="${Tm - 8}" text-anchor="middle">${narrow ? yr : "’" + String(yr).slice(2)}</text>`; });
+  s += `<text x="${W - R + 28}" y="${Tm - 8}" text-anchor="middle">lat ze zm.</text><text x="${W - 4}" y="${Tm - 8}" text-anchor="end">łącznie</text>`;
+  const rowsInfo = [];
+  parts.forEach((p, i) => {
+    const pg = groups.filter((g) => g.part === p), yy = Tm + i * rowH, on = state.parts.includes(p) || state.partD === p;
+    let yearsChanged = 0, total = 1, yearsAlive = 0;
+    s += `<g class="row hit" data-p="${p}"><rect class="rowbg" x="0" y="${yy}" width="${W}" height="${rowH}" fill="${on ? css("--color-primary-soft") : "transparent"}"/>`;
+    s += `<text x="${L - 8}" y="${yy + 17}" text-anchor="end" class="lbl" style="${on ? "font-weight:600;fill:" + css("--color-heading") : ""}">${esc(narrow ? p : short(partLabel(p), 40))}</text>`;
+    years.forEach((yr, j) => {
+      const ks = PV.map((v, k) => (v.year === yr && k > 0 ? k : -1)).filter((k) => k > 0);
+      const present = pg.filter((g) => ks.some((k) => g.pts[k] != null || g.pts[k - 1] != null));
+      let change = null, share = null, changedGroups = [];
+      const first2010 = yr === 2010;
+      if (present.length && ks.length) {
+        yearsAlive++;
+        change = ks.reduce((acc, k) => acc * aggregate(versionStats(pg, k).ratios, state.agg), 1) - 1;
+        changedGroups = present.filter((g) => ks.some((k) => !rescaled(g, k) && g.pts[k] != null && g.pts[k - 1] != null && Math.abs(g.pts[k] / g.pts[k - 1] - 1) >= SIGNIFICANT));
+        share = changedGroups.length / present.length;
+        if (Math.abs(change) >= SIGNIFICANT) yearsChanged++;
+        total *= 1 + change;
+      } else if (first2010 && pg.some((g) => g.pts[0] != null)) { change = 0; share = 0; }
+      const v = state.measureC === "change" ? change : share;
+      const fill = state.measureC === "change" ? divergent(change) : seq(share);
+      const tipHtml = `<b>${esc(partLabel(p))}</b> · ${yr}<br>` + (change == null ? `<span class="t">brak grup w tym roku</span>` : first2010 ? `<span class="t">pierwsza wersja w danych (XI 2010): punkt odniesienia</span>` :
+        `<div class="row"><span>zmiana wycen</span><b class="${pctCls(change)}">${pct(change)}</b></div><div class="row"><span>grupy ze zmianą</span><b>${changedGroups.length} z ${present.length}</b></div>` +
+        (ks.includes(BREAK_K) ? `<span class="t">w tym roku zmiana skali punktu: ten krok bez porównania</span><br>` : "") +
+        (changedGroups.length ? `<span class="t">${changedGroups.slice(0, 8).map((g) => g.code).join(", ")}${changedGroups.length > 8 ? "…" : ""}</span>` : ""));
+      s += `<rect x="${L + j * cw + 1}" y="${yy + 3}" width="${Math.max(1, cw - 2)}" height="${rowH - 6}" rx="3" fill="${fill}" ${v == null ? `stroke="${css("--color-border-subtle")}" stroke-dasharray="2 2"` : ""} data-tip="${esc(tipHtml)}"/>`;
+    });
+    rowsInfo.push([p, yearsChanged, total - 1, yearsAlive]);
+    s += `<text x="${W - R + 28}" y="${yy + 17}" text-anchor="middle" style="fill:${css("--color-text")}">${yearsChanged}</text>`;
+    s += `<text x="${W - 4}" y="${yy + 17}" text-anchor="end" class="${pctCls(total - 1)}" style="font-weight:600;fill:currentColor">${pct(total - 1, 0)}</text></g>`;
+  });
+  svg.innerHTML = s; bindTips(svg);
+  svg.querySelectorAll("g.row").forEach((r) => r.onclick = () => { togglePart(r.dataset.p, true); });
+  $("legendC").innerHTML = (state.measureC === "change"
+    ? [["#2856A3", "spadek ≥ 10%"], ["#9DB4DB", "spadek 2–5%"], [css("--color-background-muted"), "bez zmiany (< 0,5%)"], ["#E9A684", "wzrost 2–5%"], ["#B4441B", "wzrost ≥ 10%"]]
+    : [[css("--color-background-muted"), "żadna"], ["#DCE5F3", "do 25%"], ["#9DB4DB", "25–50%"], ["#6F8FC9", "50–75%"], ["#2856A3", "ponad 75% grup"]])
+    .map(([c, l]) => `<span><i style="background:${c}"></i>${l}</span>`).join("") + `<span><i style="border:1px dashed var(--color-border-strong)"></i>brak grup</span>`;
+  $("qC").textContent = `Które części rodziny ${state.family} były stabilne ${fromLabel(state.period)}?`;
+  const minYears = Math.min(5, Math.ceil(years.length / 2));
+  const longLived = rowsInfo.filter(([, , , ya]) => ya >= minYears).sort((a, b) => a[1] - b[1] || Math.abs(a[2]) - Math.abs(b[2]));
+  if (longLived.length > 1) {
+    const [a, b] = [longLived[0], longLived.at(-1)];
+    $("answerC").innerHTML = `Najstabilniejsza część: <b>${esc(partLabel(a[0]))}</b> (zmiana w ${a[1]} z ${a[3]} lat, łącznie ${pct(a[2], 0)}). Najczęściej zmieniana: <b>${esc(partLabel(b[0]))}</b> (${b[1]} z ${b[3]} lat, łącznie ${pct(b[2], 0)}).`;
+  } else $("answerC").textContent = "";
+}
+
+/* ============ D: tabela i historia grupy ============ */
+function renderD() {
+  const groups = famGroups(), parts = partsOf(groups), P = state.period;
+  $("subD").innerHTML = `<option value="">Wszystkie części</option>` + parts.map((p) => `<option value="${p}" ${p === state.partD ? "selected" : ""}>${esc(partLabel(p))}</option>`).join("");
+  $("statusD").querySelector('[data-v="stable"]').textContent = `Stabilne od ${P === 2010 ? 2019 : P}`;
+  const q = state.search.trim().toLowerCase();
+  let rows = groups.filter((g) => (!state.partD || g.part === state.partD) && (!q || g.code.toLowerCase().includes(q) || g.name.toLowerCase().includes(q)));
+  rows = rows.filter((g) => state.status === "all" ? true : state.status === "now" ? g.alive : state.status === "gone" ? !g.alive : stableSince(g, P === 2010 ? 2019 : P));
+  const kb = kBase(P);
+  const info = (g) => ({ last: g.pts[g.last], c0: changeFrom(g, 2010), c19: changeFrom(g, 2019), c22: changeFrom(g, 2022), changes: changesSince(g, kb) });
+  const [key, dir] = state.sort;
+  const num = (v) => (v == null ? -Infinity : v);
+  const cmp = { code: (a, b) => a.code.localeCompare(b.code), last: (a, b) => info(a).last - info(b).last, c0: (a, b) => num(info(a).c0) - num(info(b).c0),
+    c19: (a, b) => num(info(a).c19) - num(info(b).c19), c22: (a, b) => num(info(a).c22) - num(info(b).c22), changes: (a, b) => info(a).changes - info(b).changes, since: (a, b) => a.first - b.first }[key];
+  rows.sort((a, b) => cmp(a, b) * dir || a.code.localeCompare(b.code));
+  $("countD").textContent = `${rows.length} grup`;
+  const th = (k, label, cls = "", title = "") => `<th data-k="${k}" class="${cls}" title="${title}" ${key === k ? `aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}>${label}</th>`;
+  const spark = (g) => { const vals = g.pts.filter((p) => p != null), mn = Math.min(...vals), mx = Math.max(...vals); let d = "", on = false;
+    g.pts.forEach((p, k) => { if (p == null) { on = false; return; } const xx = (PV[k].t - T_FIRST) / (T1 - T_FIRST) * 70, yy = 16 - (p - mn) / (mx - mn || 1) * 14; d += (on ? "L" : "M") + xx.toFixed(1) + "," + yy.toFixed(1); on = true; });
+    return `<svg width="70" height="18"><path d="${d}" fill="none" stroke="${g.code === state.code ? css("--color-signal") : css("--color-data")}" stroke-width="1.25"/></svg>`; };
+  const cell = (v) => `<td class="num ${pctCls(v)}">${v == null ? "–" : pct(v, 0)}</td>`;
+  $("tableD").innerHTML = `<thead><tr>${th("code", "Grupa")}${th("last", "Wycena", "num")}${th("c0", "Od pocz.", "num", "od pierwszej wersji z grupą")}${th("c19", "Od 2019", "num", "od wersji obowiązującej w XII 2018")}${th("c22", "Od 2022", "num", "od wersji obowiązującej w XII 2021")}${th("changes", "Zmian", "num", "liczba zmian wyceny " + fromLabel(P))}${th("since", "Historia")}</tr></thead><tbody>` +
+    rows.map((g) => { const f = info(g); return `<tr data-code="${g.code}" class="${g.code === state.code ? "sel" : ""} ${g.alive ? "" : "gone"}">
+      <td><span class="code">${g.code}</span><span class="name">${esc(short(g.name, 64))}</span></td>
+      <td class="num">${fmtInt(f.last)}${g.alive ? "" : `<span class="name">do ${PV[g.last].label}</span>`}</td>
+      ${cell(f.c0).replace("</td>", `<span class="name">od ${PV[g.first].year}</span></td>`)}${cell(f.c19)}${cell(f.c22)}
+      <td class="num">${f.changes}</td><td>${spark(g)}</td></tr>`; }).join("") + `</tbody>`;
+  $("tableD").querySelectorAll("th").forEach((h) => h.onclick = () => { const k = h.dataset.k; state.sort = [k, state.sort[0] === k ? -state.sort[1] : (k === "code" ? 1 : -1)]; renderD(); });
+  $("tableD").querySelectorAll("tbody tr").forEach((r) => r.onclick = () => selectGroup(r.dataset.code, false));
+  renderDetail();
+}
+function renderDetail() {
+  const box = $("detailD"), g = state.code && BY_CODE[state.code];
+  if (!g || g.family !== state.family) { box.innerHTML = `<div class="annot">Wybierz grupę w tabeli.</div>`; return; }
+  const ks = g.pts.map((p, k) => (p != null ? k : -1)).filter((k) => k >= 0);
+  const W = 460, H = 240, L = 54, R = 12, Tm = 14, B = 26;
+  const tStartG = Math.min(PV[ks[0]].t, BREAK_T) - 0.3, tEnd = T1;
+  const vals = ks.map((k) => g.pts[k]), ymax = Math.max(...vals) * 1.12;
+  const niceStep = [500, 1000, 2000, 2500, 5000, 10000, 20000].find((st) => ymax / st <= 5) || 50000;
+  const x = (t) => L + (t - tStartG) / (tEnd - tStartG) * (W - L - R), y = (v) => H - B - v / ymax * (H - B - Tm);
+  let s = "";
+  for (let v = 0; v <= ymax; v += niceStep) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css(v ? "--color-border-subtle" : "--color-border-strong")}" stroke-width="${v ? 1 : 1.5}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmtInt(v)}</text>`;
+  for (let yr = Math.ceil(tStartG); yr <= 2026; yr += (tEnd - tStartG > 8 ? 2 : 1)) s += `<text x="${x(yr)}" y="${H - 8}" text-anchor="middle">${yr}</text>`;
+  if (PV[ks[0]].scale === 1) {
+    const bx = x(BREAK_T);
+    s += `<rect x="${L}" y="${Tm}" width="${bx - L}" height="${H - B - Tm}" fill="${css("--color-estimate-bg")}" opacity=".6"/><text x="${L + 6}" y="${Tm + 12}" style="fill:${css("--color-estimate-fg")};font-weight:600">stara skala, przeliczona (× ${fmtDec(g.link, 2)})</text>`;
+    s += `<line x1="${bx}" x2="${bx}" y1="${Tm}" y2="${H - B}" stroke="${css("--color-text-tertiary")}" stroke-dasharray="3 3"/>`;
+  }
+  if (state.period !== 2010) { const px = x(PV[kFrom(state.period)].t); s += `<line x1="${px}" x2="${px}" y1="${Tm}" y2="${H - B}" stroke="${css("--color-text-secondary")}" stroke-dasharray="1 3"/><text x="${px + 3}" y="${H - B - 4}" class="lbl">${state.period}</text>`; }
+  s += `<path d="${stepPath(g.pts, x, y, PV.map((v) => v.t), tEnd - 0.1)}" fill="none" stroke="${css("--color-signal")}" stroke-width="2.25" stroke-linejoin="round"/>`;
+  const hist = [];
+  ks.forEach((k, i) => {
+    const p = g.pts[k], prev = k ? g.pts[k - 1] : null;
+    const isFirst = i === 0, changed = prev != null && Math.abs(p / prev - 1) >= SIGNIFICANT;
+    const isBreak = rescaled(g, k) && prev != null;
+    if (isFirst || changed || prev == null || isBreak) {
+      hist.push([k, prev, p]);
+      const t = `<b>${g.code}</b> · wersja ${PV[k].v} · od ${PV[k].label}<br>${pointsLabel(g, k)}${isBreak ? `<br><span class="t">zmiana skali punktu: ${fmtInt(g.raw[PV[k - 1].j])} pkt starej skali = ${fmtInt(p)} pkt; przelicznik grupy ${fmtDec(g.link, 2)}</span>` : prev != null ? `<br><span class="${pctCls(p / prev - 1)}">${pct(p / prev - 1)}</span> wobec ${fmtInt(prev)}` : isFirst ? "<br><span class='t'>pierwsza wersja z grupą</span>" : ""}` +
+        (g.daily[PV[k].j] != null ? `<br><span class="t">osobodzień ${fmtInt(g.daily[PV[k].j])} pkt${PV[k].scale === 1 ? " (stara skala)" : ""} po ${g.afterDays[PV[k].j]} dniach</span>` : "");
+      s += `<circle cx="${x(PV[k].t)}" cy="${y(p)}" r="4" fill="${css("--color-signal")}" stroke="#fff" stroke-width="1.5" data-tip="${esc(t)}"/>`;
+    }
+  });
+  if (!g.alive) { const xe = g.last + 1 < PV.length ? x(PV[g.last + 1].t) : x(tEnd); s += `<text x="${xe + 4}" y="${y(g.pts[g.last]) + 4}" class="lbl">usunięta</text>`; }
+  const ch = [2010, 2019, 2022].map((y0) => [y0, changeFrom(g, y0)]).filter(([, c]) => c != null).map(([y0, c]) => `${y0 === 2010 ? "od pocz." : "od " + y0}: <span class="${pctCls(c)}">${pct(c)}</span>`).join(" · ");
+  box.innerHTML = `<div class="title">${g.code} <span>· ${esc(g.name)}</span></div>
+    <div class="annot">${esc(partLabel(g.part))} · ${g.product ? `kod produktu ${g.product} · ` : ""}w katalogu: ${PV[g.first].label} – ${g.alive ? "dziś" : PV[g.last].label} · <a href="https://funduszdanych.pl/jgp/${g.code}" target="_blank" rel="noopener">karta grupy ↗</a></div>
+    <div class="annot">Zmiana wyceny: ${ch || "–"}</div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Historia wyceny ${g.code}">${s}</svg>
+    <table class="hist"><thead><tr><th>Wersja</th><th>Od</th><th>Było</th><th>Jest</th><th>Zmiana</th></tr></thead><tbody>` +
+    hist.slice().reverse().map(([k, a, b]) => rescaled(g, k) && a != null
+      ? `<tr><td>${PV[k].v}</td><td>${PV[k].label}</td><td>${fmtInt(g.raw[PV[k - 1].j])} <span class="zero">st. skala</span></td><td>${fmtInt(b)}</td><td class="zero">zmiana skali</td></tr>`
+      : `<tr><td>${PV[k].v}</td><td>${PV[k].label}</td><td>${a == null ? "–" : fmtInt(a)}</td><td>${fmtInt(b)}</td><td class="${a == null ? "zero" : pctCls(b / a - 1)}">${a == null ? (k === g.first ? "nowa" : "wraca") : pct(b / a - 1)}</td></tr>`).join("") +
+    `</tbody></table><div class="annot">${PV[g.first].scale === 1 ? (g.ownLink ? `Punkty sprzed ${PV[BREAK_K].label} połączone z nową skalą przelicznikiem tej grupy (${fmtDec(g.link, 2)} = punkty ${PV[BREAK_K].label} ÷ punkty ${PV[BREAK_K - 1].label}).` : (g.pts[BREAK_K] != null && g.pts[BREAK_K - 1] != null ? `Przelicznik tej grupy (nowe ÷ stare punkty) różni się od mediany o ponad 10%: to zmiana wyceny, a nie zaokrąglenie. Punkty sprzed ${PV[BREAK_K].label} × mediana ${fmtDec(SCALE, 2)}, zmiana widoczna w ${PV[BREAK_K].label}.` : `Grupy nie było w obu wersjach przy zmianie skali: punkty sprzed ${PV[BREAK_K].label} × mediana ${fmtDec(SCALE, 2)} (przybliżenie).`)) : ""}</div>` + variantsBlock(g);
+  bindTips(box);
+}
+
+/* ============ Warianty wyceny (zarządzenia NFZ, od XII 2018) ============ */
+const VV_T = VV.versions.map(([date]) => { const [y, m, d] = date.split("-").map(Number); return y + (m - 1) / 12 + (d - 1) / 365; });
+const VV_LABEL = VV.versions.map(([date]) => { const [y, m] = date.split("-").map(Number); return `${ROMAN[m - 1]} ${y}`; });
+const VAR_COLORS = [css("--color-signal"), PICK[0], PICK[1], PICK[4], PICK[2], PICK[3], PICK[5]];
+/** Wersja bazowa okresu w zarządzeniach: ostatnia przed 1 I roku (dla 2010 i 2019: pierwsza, XII 2018). */
+const vvBase = (year) => { if (year <= 2019) return 0; let k = 0; VV.versions.forEach(([date], i) => { if (date < `${year}-01-01`) k = i; }); return k; };
+const variantSeries = (code, v) => (VV.groups[code] || []).map((row) => (row ? row[v] : null));
+function stepRelation(code, v, k) {
+  const rows = VV.groups[code]; if (!rows || !rows[k] || !rows[k - 1]) return null;
+  const [ha, va, hb, vb] = [rows[k - 1][0], rows[k - 1][v], rows[k][0], rows[k][v]];
+  if (!ha || !hb || !va || !vb) return null;
+  const rh = hb / ha, rv = vb / va;
+  if (Math.abs(rh - 1) < SIGNIFICANT && Math.abs(rv - 1) < SIGNIFICANT) return null;
+  if (Math.abs(rv - rh) < 0.003) return "together";
+  return Math.abs(rh - 1) < SIGNIFICANT ? "alone" : "apart";
+}
+function variantsBlock(g) {
+  const rows = VV.groups[g.code];
+  if (!rows) return `<div class="annot">Grupy nie ma w zarządzeniach NFZ z lat 2018–2026: warianty wyceny niedostępne.</div>`;
+  const vb = vvBase(state.period);
+  const W = 460, H = 170, L = 40, R = 12, Tm = 10, B = 22;
+  const t0 = VV_T[vb] - 0.1, t1 = T1;
+  const x = (t) => L + (t - t0) / (t1 - t0) * (W - L - R);
+  const zw = variantSeries(g.code, 0);
+  const lines = VV.variants.map((name, v) => {
+    const vals = variantSeries(g.code, v).map((p, k) => (k < vb ? null : p));
+    const first = vals.findIndex((p) => p != null);
+    if (first < 0) return null;
+    const zFirst = zw.findIndex((p, k) => k >= vb && p != null);
+    const start = v && zFirst >= 0 && zFirst < first && zw[first] ? 100 * zw[first] / zw[zFirst] : 100;
+    return { name, v, vals, idx: vals.map((p) => (p == null ? null : p / vals[first] * start)) };
+  }).filter(Boolean);
+  const all = lines.flatMap((l) => l.idx.filter((p) => p != null)), lo = Math.floor(Math.min(...all) / 5) * 5 - 5, hi = Math.ceil(Math.max(...all) / 5) * 5 + 5;
+  const y = (v) => H - B - (v - lo) / (hi - lo) * (H - B - Tm);
+  let s = "";
+  const st = hi - lo > 60 ? 20 : 10;
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--color-border-subtle")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let yr = Math.ceil(t0); yr <= 2026; yr += 1) s += `<text x="${x(yr)}" y="${H - 6}" text-anchor="middle">${(yr % 2) || t1 - t0 < 6 ? yr : ""}</text>`;
+  for (const l of lines.slice().reverse()) s += `<path d="${stepPath(l.idx, x, y, VV_T, t1 - 0.1)}" fill="none" stroke="${VAR_COLORS[l.v]}" stroke-width="${l.v ? 1.5 : 2.25}" ${l.v ? 'stroke-dasharray="4 2"' : ""}/>`;
+  const tbl = lines.map((l) => {
+    const f = l.vals.findIndex((p) => p != null); let lk = f; l.vals.forEach((p, k) => { if (p != null) lk = k; });
+    let together = 0, apart = 0;
+    if (l.v) for (let k = Math.max(1, vb + 1); k < VV_T.length; k++) { const r = stepRelation(g.code, l.v, k); if (r === "together") together++; else if (r) apart++; }
+    return `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${VAR_COLORS[l.v]};margin-right:5px"></i>${l.name}</td><td>${fmtInt(l.vals[f])} <span class="zero">${VV_LABEL[f]}</span></td><td>${fmtInt(l.vals[lk])}</td><td class="${pctCls(l.vals[lk] / l.vals[f] - 1)}">${pct(l.vals[lk] / l.vals[f] - 1)}</td><td>${l.v ? `${together} / ${apart}` : "–"}</td></tr>`;
+  }).join("");
+  return `<div class="title" style="font-size:14px;margin-top:6px">Warianty wyceny ${g.code} <span>(zarządzenia NFZ, ${VV_LABEL[vb]} – ${VV_LABEL.at(-1)})</span></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Warianty wyceny ${g.code}">${s}</svg>
+    <table class="hist"><thead><tr><th>Wariant</th><th>Pierwsza</th><th>Teraz</th><th>Zmiana</th><th title="kroki zmiany: razem ze zwykłą / inaczej">Razem / osobno</th></tr></thead><tbody>${tbl}</tbody></table>
+    <div class="annot">Indeks wariantów: pierwsza wartość = 100 (wariant późniejszy startuje z poziomu stawki zwykłej). „Razem / osobno”: w ilu krokach wariant zmienił się w tym samym tempie co stawka zwykła, a w ilu inaczej.</div>`;
+}
+function renderE() {
+  const codes = famGroups().map((g) => g.code).filter((c) => VV.groups[c]);
+  $("qE").textContent = `Czy warianty wyceny grup ${state.family} zmieniają się razem?`;
+  if (!codes.length) { $("answerE").textContent = `Brak grup rodziny ${state.family} w zarządzeniach NFZ.`; $("chartE").innerHTML = ""; $("tableE").innerHTML = ""; $("legendE").innerHTML = ""; return; }
+  const vb = vvBase(state.period);
+  let zwykla = [];
+  const series = VV.variants.map((name, v) => {
+    let value = null; const out = [];
+    VV_T.forEach((_, k) => {
+      if (k < vb) { out.push(null); return; }
+      const ratios = [], present = codes.filter((c) => { const r = VV.groups[c][k]; return r && r[v] != null; });
+      if (value == null) { if (present.length) value = v && k > vb ? zwykla[k] : 100; out.push(value); return; }
+      for (const c of present) { const a = VV.groups[c][k - 1], b = VV.groups[c][k]; if (a && a[v] && b[v]) ratios.push(b[v] / a[v]); }
+      value *= aggregate(ratios, "mean"); out.push(present.length ? value : null);
+    });
+    if (!v) zwykla = out;
+    return { name, v, values: out };
+  }).filter((se) => se.values.some((p) => p != null));
+  const svg = $("chartE"), H = 240, W = svgSize(svg, H), L = 46, R = 120, Tm = 12, B = 28;
+  const t0 = VV_T[vb] - 0.15, t1 = T1;
+  const all = series.flatMap((se) => se.values.filter((p) => p != null));
+  const stepV = Math.max(...all) - Math.min(...all) > 40 ? 10 : 5;
+  const lo = Math.floor(Math.min(...all) / stepV) * stepV, hi = Math.ceil(Math.max(...all) / stepV) * stepV;
+  const x = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), y = (v) => H - B - (v - lo) / (hi - lo || 1) * (H - B - Tm);
+  let s = "";
+  for (let v = lo; v <= hi; v += stepV) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--color-border-subtle")}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let yr = Math.ceil(t0); yr <= 2026; yr++) s += `<text x="${x(yr)}" y="${H - 10}" text-anchor="middle">${yr}</text>`;
+  const ts = VV_T.map((t) => Math.max(t, t0));
+  const labels = [];
+  for (const se of series.slice().reverse()) {
+    const color = se.v ? VAR_COLORS[se.v] : css("--color-data-strong");
+    s += `<path d="${stepPath(se.values, x, y, ts, t1 - 0.1)}" fill="none" stroke="${color}" stroke-width="${se.v ? 1.6 : 2.5}" ${se.v ? 'stroke-dasharray="5 2"' : ""}/>`;
+    labels.push({ y: y(lastValue(se.values)), text: `${se.name} ${fmtInt(lastValue(se.values))}`, color });
+  }
+  labels.sort((a, b) => a.y - b.y).forEach((l, i, arr) => { if (i && l.y - arr[i - 1].y < 12) l.y = arr[i - 1].y + 12; });
+  for (const l of labels) s += `<text x="${W - R + 6}" y="${l.y + 4}" style="fill:${l.color};font-weight:600">${esc(l.text)}</text>`;
+  s += `<line id="crossE" x1="0" x2="0" y1="${Tm}" y2="${H - B}" stroke="${css("--color-text-tertiary")}" visibility="hidden"/><rect id="hitE" x="${L}" y="${Tm}" width="${W - L - R}" height="${H - B - Tm}" fill="transparent"/>`;
+  svg.innerHTML = s;
+  $("hitE").onmousemove = (e) => {
+    const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+    const t = t0 + (loc.x - L) / (W - L - R) * (t1 - t0); let k = vb; VV_T.forEach((tt, i) => { if (i >= vb && tt <= t) k = i; });
+    $("crossE").setAttribute("x1", x(ts[k])); $("crossE").setAttribute("x2", x(ts[k])); $("crossE").setAttribute("visibility", "visible");
+    showTip(`<b>Zarządzenie ${VV.versions[k][1]}</b> · od ${VV.versions[k][0].split("-").reverse().join(".")}` + series.map((se) => `<div class="row"><span><i style="background:${se.v ? VAR_COLORS[se.v] : css("--color-data-strong")}"></i>${se.name}</span><b>${se.values[k] == null ? "–" : fmtDec(se.values[k], 1)}</b></div>`).join(""), e);
+  };
+  $("hitE").onmouseleave = () => { $("crossE").setAttribute("visibility", "hidden"); hideTip(); };
+  $("legendE").innerHTML = series.map((se) => `<span><i style="background:${se.v ? VAR_COLORS[se.v] : css("--color-data-strong")}"></i>${se.name}</span>`).join("");
+  const rowsE = series.filter((se) => se.v).map((se) => {
+    let together = 0, apart = 0, alone = 0; const apartAt = {};
+    for (let k = Math.max(1, vb + 1); k < VV_T.length; k++) for (const c of codes) { const r = stepRelation(c, se.v, k); if (r === "together") together++; else if (r) { r === "alone" ? alone++ : apart++; apartAt[k] = (apartAt[k] || 0) + 1; } }
+    const groupsWith = codes.filter((c) => variantSeries(c, se.v).some((p) => p != null)).length;
+    const top = Object.entries(apartAt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${VV_LABEL[k]} (${n})`).join(", ");
+    return { se, together, apart, alone, groupsWith, top, tot: together + apart + alone };
+  });
+  $("tableE").innerHTML = `<thead><tr><th>Wariant</th><th class="num">Grup</th><th class="num">Indeks teraz</th><th class="num">Razem ze zwykłą</th><th class="num">Osobno</th><th>Gdzie osobno (liczba grup)</th></tr></thead><tbody>` +
+    `<tr><td><b>zwykła</b> <span class="name">stawka z indeksu CGM</span></td><td class="num">${codes.length}</td><td class="num">${fmtDec(lastValue(series[0].values), 1)}</td><td class="num">–</td><td class="num">–</td><td></td></tr>` +
+    rowsE.map((r) => `<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${VAR_COLORS[r.se.v]};margin-right:5px"></i>${r.se.name}</td><td class="num">${r.groupsWith}</td><td class="num">${fmtDec(lastValue(r.se.values), 1)}</td>
+      <td class="num">${r.tot ? Math.round(r.together / r.tot * 100) + "%" : "–"}</td><td class="num">${r.apart + r.alone}${r.alone ? ` <span class="name">w tym ${r.alone} bez zmiany zwykłej</span>` : ""}</td><td class="name">${r.top || "–"}</td></tr>`).join("") + `</tbody>`;
+  const share = (v) => { const r = rowsE.find((x) => x.se.v === v); return r && r.tot ? `${Math.round(r.together / r.tot * 100)}%` : null; };
+  const parts = [["planowa", share(1)], ["jednego dnia", share(2)], ["osobodzień", share(6)]].filter(([, v]) => v);
+  $("answerE").innerHTML = `Indeks CGM liczy tylko stawkę <b>zwykłą</b>. W rodzinie ${state.family} ${VV_LABEL[vb]} – ${VV_LABEL.at(-1)} warianty zmieniały się razem ze stawką zwykłą w takim odsetku kroków: ` +
+    (parts.length ? parts.map(([n, v]) => `${n} <b>${v}</b>`).join(", ") : "brak zmian") + `. Stawka zwykła: indeks ${fmtDec(lastValue(series[0].values), 1)}.`;
+}
+
+/* ============ Akcje ============ */
+function togglePart(p, fromHeatmap) {
+  if (state.parts.includes(p)) { state.parts = state.parts.filter((x) => x !== p); if (fromHeatmap && state.partD === p) state.partD = ""; }
+  else if (state.parts.length < 6) { state.parts.push(p); if (fromHeatmap) state.partD = p; }
+  else if (fromHeatmap) state.partD = p;
+  renderB(); renderC(); renderD(); writeHash();
+}
+function selectGroup(code, scroll) {
+  const g = BY_CODE[code]; if (!g) return;
+  state.code = code; if (state.partD && g.part !== state.partD) state.partD = "";
+  if (state.status !== "all" && !(state.status === "now" && g.alive)) state.status = "all";
+  setSeg("statusD", state.status);
+  renderB(); renderD(); writeHash(); hideTip();
+  $("tableD").querySelector(`tr[data-code="${code}"]`)?.scrollIntoView?.({ block: "nearest" });
+  if (scroll) $("cardD").scrollIntoView?.({ behavior: "smooth", block: "start" });
+}
+function setSeg(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
+function bindSeg(id, key, after) {
+  $(id).querySelectorAll("button").forEach((b) => b.onclick = () => { state[key] = b.dataset.v; setSeg(id, b.dataset.v); after(); writeHash(); });
+}
+bindSeg("scopeA", "scopeA", renderA);
+bindSeg("measureA", "measureA", renderA);
+bindSeg("aggB", "agg", () => { renderFacts(); renderB(); renderC(); });
+bindSeg("measureC", "measureC", renderC);
+bindSeg("statusD", "status", renderD);
+$("searchD").oninput = (e) => { state.search = e.target.value; renderD(); };
+$("subD").onchange = (e) => { state.partD = e.target.value; renderC(); renderD(); };
+
+function renderAll() { renderHeader(); renderFacts(); renderA(); renderB(); renderC(); renderD(); renderE(); writeHash(); }
+readHash();
+if (!state.parts.length) state.parts = defaultParts();
+if (!state.code || BY_CODE[state.code].family !== state.family) state.code = defaultCode();
+setSeg("aggB", state.agg);
+renderAll();
+let resizeTimer; addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { renderA(); renderB(); renderC(); renderE(); }, 150); });
+</script>
+</body>
+</html>

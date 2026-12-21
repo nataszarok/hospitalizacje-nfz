@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procedury kręgosłupa w grupach JGP — makieta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&display=swap">
+<style>
+/* Dokument projektowy z klikalną makietą. Kolory i rozmiary z DESIGN.md (tokeny portalu). */
+:root {
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-soft: #E9F6F2; --color-primary-outline: #B9DDD4;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7; --color-background-muted: #EDF4F1;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data-strong: #1B3D78; --color-data: #2856A3; --color-data-mid: #6F8FC9; --color-data-soft: #9DB4DB; --color-data-faint: #E4EAF4;
+  --color-data-neutral: #A9BCB7; --color-signal: #C65D2E; --color-signal-soft: #FBEEE7; --color-deviation-up: #B4441B;
+  --color-estimate-bg: #FFF4E0; --color-estimate-fg: #8A5300; --color-positive: #1D6B3A;
+  --radius-badge: 4px; --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 2px 8px rgba(22,58,52,.055); --shadow-float: 0 12px 32px rgba(22,58,52,.14), 0 2px 6px rgba(22,58,52,.06);
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.doc { width: min(calc(100% - 32px), 1240px); margin: 0 auto; padding: 40px 0 96px; display: grid; gap: 48px; }
+.doc > section, .doc > header { max-width: 1040px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; color: var(--color-heading); margin: 0; letter-spacing: -.035em; line-height: 1.08; }
+h1 { font-size: clamp(28px, 4vw, 36px); }
+h2 { font-size: clamp(22px, 3vw, 28px); }
+h3 { font-size: 18px; letter-spacing: -.02em; }
+p { margin: 0; max-width: 72ch; }
+section { display: grid; gap: 16px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-primary-hover); }
+.lead { font-size: 16px; color: var(--color-text-secondary); }
+code { font-size: .88em; background: var(--color-background-soft); border: 1px solid var(--color-border); border-radius: var(--radius-badge); padding: 0 4px; }
+table.spec { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.spec th, table.spec td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--color-border); vertical-align: top; }
+table.spec th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-tertiary); font-weight: 700; }
+ul, ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; max-width: 80ch; }
+.note { border-left: 3px solid var(--color-signal); background: var(--color-signal-soft); padding: 12px 16px; border-radius: 0 var(--radius-control) var(--radius-control) 0; font-size: 14px; }
+.note b { color: var(--color-deviation-up); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-badge); background: var(--color-estimate-bg); color: var(--color-estimate-fg); vertical-align: middle; }
+
+/* ---------- Makieta ---------- */
+.frame { border: 1px solid var(--color-border-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-soft); background: var(--color-background); }
+.frame .bar { background: var(--color-background-soft); border-bottom: 1px solid var(--color-border); padding: 8px 14px; font-size: 12px; color: var(--color-text-tertiary); border-radius: var(--radius-card) var(--radius-card) 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nav { display: flex; gap: 18px; align-items: center; padding: 12px 24px; border-bottom: 1px solid var(--color-border); font-family: var(--font-display); font-size: 14px; flex-wrap: wrap; }
+.nav .logo { font-size: 17px; letter-spacing: -.045em; margin-right: 12px; }
+.nav a { color: var(--color-text); text-decoration: none; }
+.nav a.active { color: var(--color-primary); box-shadow: inset 0 -2px 0 var(--color-primary); padding-bottom: 4px; }
+.page { padding: 28px 24px 36px; display: grid; gap: 28px; }
+.pagehead { display: grid; gap: 10px; }
+.pagehead .lead { max-width: 680px; }
+.famrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--color-text-secondary); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0; }
+.fact { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 14px 16px; background: var(--color-background); }
+.fact dd { margin: 0; font-size: 22px; font-weight: 700; color: var(--color-data-strong); font-variant-numeric: tabular-nums; }
+.fact dt { font-size: 13px; color: var(--color-text-secondary); line-height: 1.35; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; }
+.seg { display: inline-flex; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; }
+.seg button { border: 0; border-left: 1px solid var(--color-border); background: var(--color-background); padding: 6px 12px; font: inherit; color: var(--color-text-secondary); cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--color-primary-soft); color: var(--color-primary-hover); font-weight: 600; }
+.chip { border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); padding: 4px 10px; background: var(--color-background); font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--color-text); }
+.chip:hover { background: var(--color-primary-soft); }
+.chip[aria-pressed="true"] { background: var(--color-primary-soft); border-color: var(--color-primary-outline); font-weight: 600; }
+.chip:disabled { opacity: .45; cursor: not-allowed; }
+.chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.card { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 18px 20px; display: grid; gap: 12px; background: var(--color-background); min-width: 0; }
+.card .q { font-family: var(--font-display); font-size: 20px; letter-spacing: -.03em; color: var(--color-heading); display: flex; align-items: center; }
+.card .answer { font-size: 14px; color: var(--color-text-secondary); max-width: 760px; }
+.card .answer b { color: var(--color-data-strong); }
+.card .src { font-size: 11px; color: var(--color-text-tertiary); border-top: 1px solid var(--color-border-subtle); padding-top: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+svg { display: block; overflow: visible; }
+svg text { font-family: var(--font-body); font-size: 11px; fill: var(--color-text-tertiary); }
+svg .lbl { fill: var(--color-text-secondary); }
+svg .hit { cursor: pointer; }
+svg .row:hover .rowbg { fill: var(--color-background-soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--color-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tablewrap { max-height: 560px; overflow-y: auto; border-top: 1px solid var(--color-border-strong); }
+table.groups { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.groups th { position: sticky; top: 0; background: var(--color-background); text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--color-text-tertiary); padding: 6px 8px; border-bottom: 1px solid var(--color-border-strong); cursor: pointer; user-select: none; white-space: nowrap; }
+table.groups th[aria-sort]::after { content: " ↓"; } table.groups th[aria-sort="ascending"]::after { content: " ↑"; }
+table.groups td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-subtle); font-variant-numeric: tabular-nums; vertical-align: top; }
+table.groups .num { text-align: right; white-space: nowrap; }
+table.groups tbody tr { cursor: pointer; }
+table.groups tbody tr:hover td { background: var(--color-background-soft); }
+table.groups tbody tr.sel td { background: var(--color-signal-soft); }
+table.groups tbody tr.gone td:not(:first-child) { color: var(--color-text-tertiary); }
+table.groups .code { font-weight: 700; color: var(--color-primary-hover); white-space: nowrap; }
+table.groups tbody tr.sel .code { color: var(--color-signal); }
+table.groups .name { color: var(--color-text-secondary); display: block; font-size: 12px; line-height: 1.35; }
+.up { color: var(--color-deviation-up); } .down { color: var(--color-data); } .zero { color: var(--color-text-tertiary); }
+.annot { font-size: 12px; color: var(--color-text-tertiary); }
+.pin { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--color-heading); color: #fff; font-family: var(--font-body); font-size: 11px; font-weight: 700; margin-right: 8px; flex: none; letter-spacing: 0; }
+.legendlist { display: grid; gap: 8px; }
+.legendlist div { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+.panel { border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-background-soft); padding: 12px 14px; display: grid; gap: 8px; }
+.panel h4 { margin: 0; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; gap: 10px; }
+.panel button.close { border: 0; background: none; font: inherit; color: var(--color-primary-hover); cursor: pointer; }
+.changes { display: flex; flex-wrap: wrap; gap: 6px; }
+.changes button { border: 1px solid var(--color-border); background: var(--color-background); border-radius: var(--radius-badge); padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.changes button:hover { border-color: var(--color-primary-outline); background: var(--color-primary-soft); }
+.changes button b { margin-right: 4px; }
+input.search, select.sel { font: inherit; font-size: 13px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-text); }
+input.search { min-width: 220px; }
+input.search:focus, select.sel:focus, .seg button:focus-visible, .chip:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(8,127,117,.22); }
+.detail { display: grid; gap: 10px; align-content: start; position: sticky; top: 12px; }
+.detail .title { font-weight: 700; font-size: 15px; } .detail .title span { font-weight: 400; color: var(--color-text-secondary); }
+.detail a { color: var(--color-primary-hover); font-size: 13px; }
+table.hist { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+table.hist td, table.hist th { padding: 4px 6px; border-bottom: 1px solid var(--color-border-subtle); text-align: right; }
+table.hist th { color: var(--color-text-tertiary); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: .06em; }
+table.hist td:first-child, table.hist th:first-child { text-align: left; }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--color-background); border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); box-shadow: var(--shadow-float); padding: 8px 10px; font-size: 13px; line-height: 1.45; max-width: 320px; display: none; font-variant-numeric: tabular-nums; }
+#tip b { color: var(--color-heading); } #tip .t { color: var(--color-text-tertiary); font-size: 12px; }
+#tip .row { display: flex; justify-content: space-between; gap: 14px; } #tip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+</style>
+</head>
+<body>
+<style>
+/* Dodatki tej makiety */
+.matrix { overflow-x: auto; }
+.matrix svg text.code { font-weight: 700; fill: var(--color-primary-hover); font-size: 11px; }
+.matrix svg .prow:hover .rowbg { fill: var(--color-background-soft); }
+.matrix svg .prow.sel .rowbg { fill: var(--color-signal-soft); }
+.flows svg text.g { font-weight: 700; fill: var(--color-heading); font-size: 12px; }
+.typechip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: var(--radius-badge); white-space: nowrap; }
+.t-move { background: #FBEEE7; color: #B4441B; } .t-split { background: #F1E6F7; color: #6A2C8C; } .t-merge { background: #E4EAF4; color: #1B3D78; }
+.t-new { background: #E6F3EA; color: #1D6B3A; } .t-gone { background: #EDF4F1; color: #536C68; } .t-other { background: #FFF4E0; color: #8A5300; }
+.periods { display: grid; gap: 8px; }
+.period { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 8px 10px; font-size: 13px; display: grid; gap: 4px; }
+.period .when { font-size: 12px; color: var(--color-text-tertiary); }
+.period .grp { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.period .grp i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.period .cond { font-size: 12px; color: var(--color-text-secondary); }
+</style>
+<main class="doc">
+
+<header style="display:grid;gap:12px">
+  <span class="eyebrow">Makieta · moduł „Wyceny JGP” · analiza kręgosłupa · branch <code>feature/jgp-valuations</code></span>
+  <h1>Procedury kręgosłupa: skąd dokąd przechodziły między grupami JGP</h1>
+  <p class="lead">Każda procedura ICD-9 z list kierunkowych grup kręgosłupa we wszystkich wersjach parametryzacji CGM „Szpital” od XI 2010.
+    Makieta pokazuje, kiedy procedura zmieniła grupę, skąd i dokąd przeszła, oraz kiedy ta sama procedura otwierała dwie albo więcej grup naraz.
+    Grupy: H51–H56 i HK (od 2026), neurochirurgia kanału kręgowego A22–A24 i A27, nerwy obwodowe A25 i leczenie bólu A26 (od 2026 w HK12 i HK14), stymulatory A04 i HK11, PZH08 (dzieci).</p>
+</header>
+
+<section style="max-width:none">
+  <span class="eyebrow">1 · Makieta (klikalna)</span>
+  <div class="frame">
+    <div class="bar" id="urlbar">funduszdanych.pl/wyceny/kregoslup</div>
+    <nav class="nav">
+      <span class="logo">funduszdanych.pl</span>
+      <a href="#">Start</a><a href="#">Przegląd</a><a href="#">Grupy JGP</a><a href="#">Eksplorator JGP</a>
+      <a href="#" class="active">Wyceny JGP</a><a href="#">Szpitale</a><a href="#">O danych</a>
+    </nav>
+    <div class="page">
+      <div class="pagehead">
+        <span class="eyebrow">Wyceny JGP · kręgosłup</span>
+        <h1>Gdzie trafiała ta sama operacja kręgosłupa</h1>
+        <p class="lead">Procedura ICD-9 z listy kierunkowej grupy „otwiera” tę grupę. Gdy NFZ zmienia katalog, procedura może przejść do innej grupy,
+          trafić do dwóch grup naraz (o grupie decydują wtedy inne warunki: wiek, liczba poziomów, implant, nowotwór) albo wypaść z list.</p>
+      </div>
+      <dl class="facts" id="facts"></dl>
+
+      <!-- A -->
+      <div class="card">
+        <div class="q"><span class="pin">A</span><span>Kiedy procedury zmieniały grupę?</span></div>
+        <div class="answer" id="answerA"></div>
+        <svg id="chartA" width="100%" role="img" aria-label="Zmiany przypisania procedur w wersjach"></svg>
+        <div class="legend" id="legendA"></div>
+        <div class="src">Słupek = wersja katalogu: liczba procedur, których zbiór grup (z list kierunkowych) różni się od poprzedniej wersji. Kliknij słupek: przepływy w sekcji B.</div>
+      </div>
+
+      <!-- B -->
+      <div class="card">
+        <div class="q"><span class="pin">B</span><span id="qB">Skąd dokąd?</span></div>
+        <div class="answer" id="answerB"></div>
+        <div class="controls"><span class="seg" id="nodeB"></span></div>
+        <div class="controls" id="stepChips"></div>
+        <div class="flows"><svg id="chartB" width="100%" role="img" aria-label="Przepływ procedur między grupami"></svg></div>
+        <div class="src">Lewa kolumna: zbiór grup procedury w wersji przed zmianą, prawa: po zmianie. Szerokość wstęgi = liczba procedur (każda procedura to jedna wstęga).
+          „brak” = procedury nie ma na listach kierunkowych grup kręgosłupa (nowa na liście albo usunięta z niej). Kliknij wstęgę: tabela C pokaże tylko te procedury.</div>
+      </div>
+
+      <!-- C -->
+      <div class="card" id="cardC">
+        <div class="q"><span class="pin">C</span><span>Historia procedur</span></div>
+        <div class="controls">
+          <input class="search" id="searchC" type="search" placeholder="Szukaj kodu ICD-9 lub nazwy" aria-label="Szukaj procedury">
+          <select class="sel" id="groupC" aria-label="Grupa"></select>
+          <span class="seg" id="filterC"><button data-v="moved" aria-pressed="true">Ze zmianą grupy</button><button data-v="multi" aria-pressed="false">W 2+ grupach</button><button data-v="all" aria-pressed="false">Wszystkie</button></span>
+          <span class="annot" id="countC"></span>
+        </div>
+        <div class="panel" id="flowFilter" hidden></div>
+        <div class="split">
+          <div class="matrix" id="matrixC"></div>
+          <div class="detail" id="detailC"></div>
+        </div>
+        <div class="legend" id="legendC"></div>
+        <div class="src">Wiersz = procedura, kolumna = wersja katalogu (oś czasu). Kolor = grupa, w której procedura jest na liście kierunkowej; komórka podzielona = procedura w dwóch
+          albo więcej grupach naraz. Puste = procedury nie ma na listach. Kliknij wiersz: historia procedury po prawej.</div>
+      </div>
+
+      <!-- D -->
+      <div class="card">
+        <div class="q"><span class="pin">D</span><span>Wszystkie zdarzenia</span></div>
+        <div class="controls"><span class="seg" id="typeD"></span><span class="annot" id="countD"></span></div>
+        <div class="tablewrap"><table class="groups" id="tableD"></table></div>
+        <div class="src">Typy: <b>przeniesiona</b> — inna grupa niż w poprzedniej wersji; <b>rozdzielona</b> — w większej liczbie grup niż wcześniej; <b>połączona</b> — w mniejszej liczbie grup;
+          <b>częściowo</b> — inna zmiana zbioru grup; <b>nowa</b> / <b>usunięta</b> — pojawia się na listach albo z nich znika. Wycena = punkty stawki zwykłej grup przed i po (z makiety wycen).</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">2 · Dane i ograniczenia</span>
+  <h2>Jak liczymy przypisanie procedury</h2>
+  <ul>
+    <li>Źródło: strony grup CGM (<code>/doc/&lt;wersja&gt;/jgp/&lt;KOD&gt;.html</code>, tabela „Parametry dla grup JGP”) i listy procedur (<code>/icd9Lists/&lt;LISTA&gt;.html</code>;
+      w starych wersjach kody list są w atrybucie <code>title</code> linku). Skrypt: <code>docs/kregoslup-procedury/build_spine_procedures.py</code>, cache w <code>data/wyceny/cgm/&lt;wersja&gt;/</code>.</li>
+    <li>Procedura „jest w grupie”, gdy jest na liście kierunkowej ICD-9 jednego z wierszy warunków grupy. Wiersze z listą „Brak” (np. pakiet onkologiczny bez procedury kierunkowej) nie przypisują procedur.</li>
+    <li>Procedura w dwóch grupach nie znaczy, że szpital wybiera grupę. O grupie decydują pozostałe warunki wiersza (wiek, wymagane procedury, np. implant albo liczba poziomów, rozpoznanie)
+      i hierarchia grupera. Panel procedury pokazuje te warunki.</li>
+    <li>Makieta nie uwzględnia procedur z list wymaganych (np. H7 „implanty”) jako przypisania: są warunkiem grupy, nie jej kierunkiem.</li>
+    <li>Lista grup to zakres kręgosłupa ustalony ręcznie. Procedura, która wyszła do grupy spoza zakresu (np. ogólnej ortopedii), wygląda jak „usunięta”.</li>
+    <li>Grupy bez listy kierunkowej ICD-9 (H56, H56C, H56D, HK15 — zespoły bólowe kręgosłupa) otwiera rozpoznanie, nie procedura: makieta ich nie pokazuje.</li>
+    <li>Procedura może być też w grupach spoza zakresu (np. 03.093 w T06, urazy wielonarządowe). Makieta pokazuje tylko grupy kręgosłupa.</li>
+  </ul>
+  <h3>Kontrola</h3>
+  <ul>
+    <li>102.5 i 105.5: przypisania zgodne z indeksem odwrotnym CGM („Grupy JGP dla tej procedury jako kierunkowej”, kopia w <code>jgp_diff</code>) dla wszystkich 158 procedur.</li>
+    <li>Wersje 25.5, 40.5, 56.5, 62.5: próbki (81.65, 03.093, 81.081) zgodne z polem „Listy:” strony procedury.</li>
+    <li>Lista HK11A: link CGM zwraca 404; skład (03.931, 04.921) ze stron procedur, wpisany w skrypcie. „HK11a” to inna lista (HK11).</li>
+    <li>Lista kierunkowa nie jest grupą: w 2026 r. lista HK02A otwiera HK02A, HK02B, HK03, HK05A i HK05B, a lista H51 od 2019 r. otwiera też PZH08.</li>
+  </ul>
+  <div id="quality"></div>
+</section>
+
+</main>
+<div id="tip" role="tooltip"></div>
+<script src="wyceny-jgp-dane.js"></script>
+<script src="wyceny-kregoslup-dane.js"></script>
+<script>
+"use strict";
+/* ============ Dane ============ */
+const SP = window.SPINE, VAL = window.VALUATIONS;
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const VERS = SP.versions.map(([v, ym], k) => { const [y, m] = ym.split("-").map(Number); return { v, k, ym, t: y + (m - 1) / 12, year: y, label: `${ROMAN[m - 1]} ${y}` }; });
+const T0 = VERS[0].t - 0.2, T1 = 2027;
+// Kolory grup: grupy z tej samej „linii” dostają ten sam odcień (np. H52 i HK02A/HK02B/HK03 różnią się jasnością).
+const PALETTE = ["#2856A3", "#C65D2E", "#1A9850", "#7B3FA0", "#B88A00", "#0097A7", "#D6338A", "#6F8FC9", "#9A5B13", "#536C68", "#E9A684", "#1B3D78",
+  "#8FBF6A", "#B4441B", "#5BB5C2", "#A97DC4", "#6C827E", "#D4A82E"];
+const GROUP_ORDER = Object.keys(SP.groups).sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+const COLOR = Object.fromEntries(GROUP_ORDER.map((g, i) => [g, PALETTE[i % PALETTE.length]]));
+const gname = (g) => SP.groups[g] || g;
+const pname = (p) => SP.procNames[p] || "(brak nazwy w CGM)";
+
+/** member[k][p] = posortowana lista grup z procedurą p na liście kierunkowej w wersji k. */
+const MEMBER = VERS.map(({ v }) => {
+  const out = {}, rules = SP.rules[v] || {}, lists = SP.lists[v] || {};
+  for (const [g, rows] of Object.entries(rules)) for (const r of rows) {
+    if (r.dir === "Brak") continue;
+    for (const p of lists[r.dir] || []) { (out[p] ||= new Set()).add(g); }
+  }
+  return Object.fromEntries(Object.entries(out).map(([p, s]) => [p, [...s].sort()]));
+});
+/** Listy kierunkowe (nie grupy), na których jest procedura w wersji k. */
+const LISTMEM = VERS.map(({ v }) => {
+  const out = {}, rules = SP.rules[v] || {}, lists = SP.lists[v] || {};
+  for (const rows of Object.values(rules)) for (const r of rows) { if (r.dir === "Brak") continue; for (const p of lists[r.dir] || []) (out[p] ||= new Set()).add(r.dir); }
+  return Object.fromEntries(Object.entries(out).map(([p, s]) => [p, [...s].sort()]));
+});
+const PROCS = [...new Set(MEMBER.flatMap((m) => Object.keys(m)))].sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+const setOf = (k, p) => (k < 0 ? [] : MEMBER[k][p] || []);
+const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+/** Typ zdarzenia między zbiorami grup a (poprzednia wersja) i b. */
+function eventType(a, b) {
+  if (!a.length) return "new";
+  if (!b.length) return "gone";
+  const common = a.filter((x) => b.includes(x)).length;
+  if (!common) return "move";
+  if (b.length > a.length && common === a.length) return "split";
+  if (b.length < a.length && common === b.length) return "merge";
+  return "other";
+}
+const TYPES = { move: ["przeniesiona", "t-move", "#C65D2E"], split: ["rozdzielona", "t-split", "#7B3FA0"], merge: ["połączona", "t-merge", "#2856A3"],
+  other: ["częściowo", "t-other", "#B88A00"], new: ["nowa", "t-new", "#1A9850"], gone: ["usunięta", "t-gone", "#A9BCB7"] };
+const EVENTS = [];
+VERS.forEach((_, k) => { if (!k) return; for (const p of PROCS) { const a = setOf(k - 1, p), b = setOf(k, p); if (!same(a, b)) EVENTS.push({ k, p, a, b, type: eventType(a, b) }); } });
+const EVENTS_BY_K = VERS.map((_, k) => EVENTS.filter((e) => e.k === k));
+/** Wycena grupy w wersji (stawka zwykła, nowa skala; przed zmianą skali × przelicznik grupy). */
+const VAL_K = (() => {
+  if (!VAL) return () => null;
+  const idx = Object.fromEntries(VAL.groups.map((g, i) => [g[0], i])), vj = Object.fromEntries(VAL.versions.map((v, j) => [v[0], j]));
+  return (g, k) => { const i = idx[g], j = vj[VERS[k].v]; if (i == null || j == null) return null; const p = VAL.points[i][j]; if (p == null) return null;
+    return VAL.versions[j][3] === 1 ? p * (VAL.scaleLink[i] ?? VAL.scaleFactor) : p; };
+})();
+
+/* ============ Formatowanie i pomocnicze ============ */
+const grp = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const fmtInt = (n) => (n < 0 ? "−" : "") + grp(String(Math.round(Math.abs(n))));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const $ = (id) => document.getElementById(id);
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+const cap = (s) => (s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s); // stare wersje: nazwy wielkimi literami
+const groupsLabel = (gs) => (gs.length ? gs.join(" + ") : "brak");
+const tip = $("tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight; let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14; if (y + h > innerHeight - 8) y = ev.clientY - h - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+function bindTips(root) { root.querySelectorAll("[data-tip]").forEach((el) => { el.addEventListener("mousemove", (e) => showTip(el.dataset.tip, e)); el.addEventListener("mouseleave", hideTip); }); }
+function svgSize(svg, height) { const W = Math.max(320, svg.clientWidth || svg.parentNode.clientWidth || 900); svg.setAttribute("viewBox", `0 0 ${W} ${height}`); svg.setAttribute("height", height); return W; }
+const groupDot = (g) => `<i style="background:${COLOR[g] || "#ccc"}"></i>`;
+
+/* ============ Stan ============ */
+const BIG = EVENTS_BY_K.map((e, k) => [k, e.filter((x) => x.type !== "new" && x.type !== "gone").length + e.length * 0.01]).sort((a, b) => b[1] - a[1]);
+const state = { step: BIG[0][0], node: "group", flow: null, search: "", group: "", filter: "moved", proc: null, type: "all" };
+function readHash() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const st = VERS.findIndex((v) => v.v === q.get("wersja")); if (st > 0) state.step = st;
+  if (q.get("procedura") && PROCS.includes(q.get("procedura"))) state.proc = q.get("procedura");
+  if (q.get("grupa") && SP.groups[q.get("grupa")]) state.group = q.get("grupa");
+}
+function writeHash() {
+  const q = new URLSearchParams(); q.set("wersja", VERS[state.step].v); if (state.group) q.set("grupa", state.group); if (state.proc) q.set("procedura", state.proc);
+  $("urlbar").textContent = "funduszdanych.pl/wyceny/kregoslup?" + q.toString();
+  try { history.replaceState(null, "", "#" + q.toString()); } catch { /* file:// */ }
+}
+
+/* ============ Fakty ============ */
+function renderFacts() {
+  const last = VERS.length - 1, now = Object.keys(MEMBER[last]);
+  const moved = new Set(EVENTS.filter((e) => !["new", "gone"].includes(e.type)).map((e) => e.p));
+  const multiNow = now.filter((p) => MEMBER[last][p].length > 1);
+  const everMulti = PROCS.filter((p) => MEMBER.some((m) => (m[p] || []).length > 1));
+  const steps = EVENTS_BY_K.filter((e) => e.some((x) => !["new", "gone"].includes(x.type))).length;
+  const facts = [
+    [fmtInt(PROCS.length), `procedur ICD-9 na listach kierunkowych grup kręgosłupa od XI 2010 (${now.length} teraz)`],
+    [fmtInt(moved.size), `procedur choć raz zmieniło grupę (przeniesienie, rozdzielenie, połączenie)`],
+    [`${steps} z ${VERS.length - 1}`, `wersji zmieniło grupę co najmniej jednej procedury`],
+    [fmtInt(multiNow.length), `procedur jest teraz w 2+ grupach naraz (${everMulti.length} choć raz)`],
+  ];
+  $("facts").innerHTML = facts.map(([dd, dt]) => `<div class="fact"><dd>${dd}</dd><dt>${esc(dt)}</dt></div>`).join("");
+}
+
+/* ============ A: zdarzenia w wersjach ============ */
+function renderA() {
+  const svg = $("chartA"), H = 220, W = svgSize(svg, H), L = 40, R = 12, Tm = 14, B = 26;
+  const x = (t) => L + (t - T0) / (T1 - T0) * (W - L - R);
+  const order = ["move", "split", "merge", "other", "new", "gone"];
+  const totals = EVENTS_BY_K.map((e) => e.length), ymax = Math.max(10, Math.ceil(Math.max(...totals) / 10) * 10);
+  const y = (v) => H - B - v / ymax * (H - B - Tm);
+  let s = "";
+  for (const f of [0, .25, .5, .75, 1]) { const g = Math.round(f * ymax); s += `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="${css("--color-border-subtle")}"/><text x="${L - 6}" y="${y(g) + 4}" text-anchor="end">${g}</text>`; }
+  for (let yr = 2011; yr <= 2026; yr += W < 700 ? 3 : 1) s += `<text x="${x(yr)}" y="${H - 8}" text-anchor="middle">${yr}</text>`;
+  const bw = Math.max(4, Math.min(12, (W - L - R) / VERS.length * 0.7));
+  EVENTS_BY_K.forEach((ev, k) => {
+    if (!k || !ev.length) return;
+    const cx = x(VERS[k].t); let acc = 0;
+    for (const t of order) { const n = ev.filter((e) => e.type === t).length; if (!n) continue; s += `<rect x="${cx - bw / 2}" y="${y(acc + n)}" width="${bw}" height="${Math.max(1, y(acc) - y(acc + n))}" fill="${TYPES[t][2]}"/>`; acc += n; }
+    if (k === state.step) s += `<rect x="${cx - bw / 2 - 3}" y="${Tm - 4}" width="${bw + 6}" height="${H - B - Tm + 4}" fill="none" stroke="${css("--color-signal")}" stroke-width="1.5" rx="2"/>`;
+    const tipHtml = `<b>Wersja ${VERS[k].v}</b> · od ${VERS[k].label}` + order.map((t) => [t, ev.filter((e) => e.type === t).length]).filter(([, n]) => n)
+      .map(([t, n]) => `<div class="row"><span><i style="background:${TYPES[t][2]}"></i>${TYPES[t][0]}</span><b>${n}</b></div>`).join("") + `<span class="t">Kliknij: przepływy w B</span>`;
+    s += `<rect class="hit" data-k="${k}" x="${cx - bw / 2 - 2}" y="${Tm}" width="${bw + 4}" height="${H - B - Tm}" fill="transparent" data-tip="${esc(tipHtml)}"/>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="${css("--color-border-strong")}" stroke-width="1.5"/>`;
+  svg.innerHTML = s; bindTips(svg);
+  svg.querySelectorAll(".hit").forEach((r) => r.onclick = () => { state.step = Number(r.dataset.k); state.flow = null; hideTip(); renderA(); renderB(); renderC(); writeHash(); });
+  $("legendA").innerHTML = order.map((t) => `<span><i style="background:${TYPES[t][2]}"></i>${TYPES[t][0]}</span>`).join("");
+  const top = BIG.slice(0, 3).filter(([, n]) => n >= 1).map(([k]) => `<b>${VERS[k].label}</b> (wersja ${VERS[k].v}: ${EVENTS_BY_K[k].filter((e) => !["new", "gone"].includes(e.type)).length} procedur)`);
+  $("answerA").innerHTML = `Najwięcej procedur zmieniło grupę w: ${top.join(", ")}. W pozostałych wersjach zmiany dotyczą pojedynczych procedur albo dodania nowych kodów do list.`;
+}
+
+/* ============ B: przepływy ============ */
+/** Przepływy wersji k: węzeł = zbiór grup procedury (przed → po), więc każda procedura to jedna wstęga. */
+function flowsOf(k) {
+  const pairs = {}, byList = state.node === "list";
+  for (const e of EVENTS_BY_K[k]) {
+    const la = byList ? LISTMEM[k - 1][e.p] || [] : e.a, lb = byList ? LISTMEM[k][e.p] || [] : e.b;
+    if (byList && same(la, lb)) continue; // ta sama lista, inne grupy (np. nowa grupa z tą samą listą)
+    const from = groupsLabel(la), to = groupsLabel(lb), key = from + "→" + to;
+    (pairs[key] ||= { from, to, fromG: la, toG: lb, procs: [] }).procs.push(e.p);
+  }
+  return Object.values(pairs).sort((p, q) => q.procs.length - p.procs.length);
+}
+function renderB() {
+  const k = state.step, v = VERS[k];
+  const steps = EVENTS_BY_K.map((e, i) => [i, e.length]).filter(([i, n]) => i && n);
+  $("nodeB").innerHTML = [["group", "Grupy"], ["list", "Listy kierunkowe"]].map(([v0, l]) => `<button data-v="${v0}" aria-pressed="${v0 === state.node}">${l}</button>`).join("");
+  $("nodeB").querySelectorAll("button").forEach((b0) => b0.onclick = () => { state.node = b0.dataset.v; state.flow = null; renderB(); renderC(); });
+  $("stepChips").innerHTML = `<span class="annot">Wersja:</span>` + steps.map(([i, n]) => `<button class="chip" data-k="${i}" aria-pressed="${i === k}">${VERS[i].label} <span class="zero">${n}</span></button>`).join("");
+  $("stepChips").querySelectorAll("button").forEach((b) => b.onclick = () => { state.step = Number(b.dataset.k); state.flow = null; renderA(); renderB(); renderC(); writeHash(); });
+  $("qB").textContent = `Skąd dokąd: wersja ${VERS[k - 1].v} (${VERS[k - 1].label}) → ${v.v} (${v.label})`;
+  const flows = flowsOf(k);
+  const svg = $("chartB");
+  if (!flows.length) { svg.innerHTML = ""; svg.setAttribute("height", 20); $("answerB").textContent = state.node === "list" ? "W tej wersji procedury zostały na tych samych listach kierunkowych; zmieniły się tylko grupy, które te listy otwierają." : "W tej wersji żadna procedura nie zmieniła grupy."; return; }
+  const left = [...new Set(flows.map((f) => f.from))], right = [...new Set(flows.map((f) => f.to))];
+  const sum = (side, g) => flows.filter((f) => f[side] === g).reduce((a, f) => a + f.procs.length, 0);
+  const total = flows.reduce((a, f) => a + f.procs.length, 0);
+  const gap = 10, unit = Math.max(2, Math.min(9, 420 / total));
+  const H = Math.max(left.reduce((a, g) => a + sum("from", g) * unit + gap, 0), right.reduce((a, g) => a + sum("to", g) * unit + gap, 0)) + 20;
+  const W = svgSize(svg, H), colW = 14, xl = Math.min(260, W * 0.3), xr = W - Math.min(260, W * 0.3);
+  const pos = (list, side) => { let yy = 10; const o = {}; for (const g of list) { const h = sum(side, g) * unit; o[g] = { y: yy, h, off: 0 }; yy += h + gap; } return o; };
+  const L = pos(left, "from"), R = pos(right, "to");
+  let s = "";
+  flows.forEach((f, i) => {
+    const h = f.procs.length * unit, a = L[f.from], b = R[f.to];
+    const y1 = a.y + a.off, y2 = b.y + b.off; a.off += h; b.off += h;
+    const c = COLOR[(f.fromG.length ? f.fromG : f.toG)[0]] || "#6C827E";
+    const on = state.flow === i;
+    const d = `M${xl + colW},${y1} C${(xl + xr) / 2},${y1} ${(xl + xr) / 2},${y2} ${xr},${y2} L${xr},${y2 + h} C${(xl + xr) / 2},${y2 + h} ${(xl + xr) / 2},${y1 + h} ${xl + colW},${y1 + h} Z`;
+    const t = `<b>${f.from} → ${f.to}</b> · ${f.procs.length} procedur<br><span class="t">${f.procs.slice(0, 10).map((p) => `${p} ${esc(short(cap(pname(p)), 40))}`).join("<br>")}${f.procs.length > 10 ? "<br>…" : ""}</span>`;
+    s += `<path class="hit" data-i="${i}" d="${d}" fill="${c}" fill-opacity="${state.flow == null ? 0.35 : on ? 0.7 : 0.12}" stroke="${on ? css("--color-signal") : "none"}" data-tip="${esc(t)}"/>`;
+  });
+  // Węzeł: zbiór grup. Jedna grupa: kod i nazwa; kilka: kody (z dymkiem z nazwami).
+  const node = (o, x0, anchor, tx) => Object.entries(o).map(([label, { y: yy, h }]) => {
+    const gs = label === "brak" ? [] : label.split(" + "), mid = yy + Math.max(2, h) / 2 + 4, maxCh = W < 700 ? 16 : 34;
+    const isList = state.node === "list";
+    const text = !gs.length ? "spoza list" : gs.length === 1 ? `${isList ? "lista " : ""}${gs[0]} ${isList ? "" : short(gname(gs[0]), maxCh - 6)}` : (isList ? "listy " : "") + short(label, maxCh);
+    const opens = (l) => [...new Set([k - 1, k].flatMap((kk) => Object.entries(SP.rules[VERS[kk].v] || {}).filter(([, rows]) => rows.some((r) => r.dir === l)).map(([g]) => g)))].join(", ");
+    const t = !gs.length ? "procedura spoza list kierunkowych grup kręgosłupa" : isList ? gs.map((l) => `<b>lista ${l}</b> otwiera: ${opens(l)}`).join("<br>")
+      : gs.map((g) => `<div class="row"><span>${groupDot(g)}${g}</span><span class="t">${esc(short(gname(g), 40))}</span></div>`).join("");
+    return `<rect x="${x0}" y="${yy}" width="${colW}" height="${Math.max(2, h)}" fill="${gs.length ? COLOR[gs[0]] : "#D9E6E3"}" rx="2"/>` +
+      `<text class="g" x="${tx}" y="${mid}" text-anchor="${anchor}" data-tip="${esc(t)}">${esc(text)}</text>`;
+  }).join("");
+  s += node(L, xl, "end", xl - 6) + node(R, xr, "start", xr + colW + 6);
+  svg.innerHTML = s; bindTips(svg);
+  svg.querySelectorAll("path.hit").forEach((p) => p.onclick = () => { const i = Number(p.dataset.i); state.flow = state.flow === i ? null : i; hideTip(); renderB(); renderC(); });
+  const ev = EVENTS_BY_K[k], moves = ev.filter((e) => !["new", "gone"].includes(e.type));
+  const main = flows.filter((f) => f.from !== "brak" && f.to !== "brak").slice(0, 3).map((f) => `<b>${esc(short(f.from, 40))} → ${esc(short(f.to, 60))}</b> (${f.procs.length})`).join("; ");
+  const listMoved = flows.filter((f) => f.fromG.length && f.toG.length).reduce((a, f) => a + f.procs.length, 0);
+  $("answerB").innerHTML = (state.node === "list" ? `W wersji ${v.v} listę kierunkową zmieniło <b>${listMoved}</b> procedur` : `W wersji ${v.v} zbiór grup zmieniło <b>${moves.length}</b> procedur`) + (main ? `; główne przepływy: ${main}` : "") +
+    `. Do list doszło ${ev.filter((e) => e.type === "new").length} procedur, z list wypadło ${ev.filter((e) => e.type === "gone").length}.` +
+    (ev.filter((e) => e.type === "split").length ? ` ${ev.filter((e) => e.type === "split").length} procedur trafiło do więcej niż jednej grupy.` : "");
+}
+
+/* ============ C: macierz procedur ============ */
+function filteredProcs() {
+  const q = state.search.trim().toLowerCase();
+  let rows = PROCS;
+  if (state.flow != null) { const f = flowsOf(state.step)[state.flow]; if (f) rows = f.procs; }
+  rows = rows.filter((p) => !q || p.includes(q) || pname(p).toLowerCase().includes(q));
+  if (state.group) rows = rows.filter((p) => MEMBER.some((m) => (m[p] || []).includes(state.group)));
+  if (state.flow == null) {
+    if (state.filter === "moved") rows = rows.filter((p) => EVENTS.some((e) => e.p === p && !["new", "gone"].includes(e.type)));
+    if (state.filter === "multi") rows = rows.filter((p) => MEMBER.some((m) => (m[p] || []).length > 1));
+  }
+  // Kolejność: grupa w pierwszej wersji z procedurą, potem kod.
+  const firstGroup = (p) => { const m = MEMBER.find((mm) => mm[p]); return m ? m[p][0] : "~"; };
+  return [...rows].sort((a, b) => firstGroup(a).localeCompare(firstGroup(b), "pl", { numeric: true }) || a.localeCompare(b, "pl", { numeric: true }));
+}
+function renderC() {
+  const groups = GROUP_ORDER.filter((g) => MEMBER.some((m) => Object.values(m).some((gs) => gs.includes(g))));
+  $("groupC").innerHTML = `<option value="">Wszystkie grupy</option>` + groups.map((g) => `<option value="${g}" ${g === state.group ? "selected" : ""}>${g} · ${esc(short(gname(g), 50))}</option>`).join("");
+  const ff = $("flowFilter");
+  if (state.flow != null && flowsOf(state.step)[state.flow]) {
+    const f = flowsOf(state.step)[state.flow];
+    ff.hidden = false; ff.innerHTML = `<h4><span>Filtr z B${state.node === "list" ? " (listy)" : ""}: ${f.from} → ${f.to}, wersja ${VERS[state.step].v} (${f.procs.length} procedur)</span><button class="close">Wyczyść ×</button></h4>`;
+    ff.querySelector(".close").onclick = () => { state.flow = null; renderB(); renderC(); };
+  } else ff.hidden = true;
+  const rows = filteredProcs();
+  $("countC").textContent = `${rows.length} procedur`;
+  const box = $("matrixC");
+  const rowH = 18, Tm = 22, L = 64, W = Math.max(420, box.clientWidth || 560), R = 8, H = Tm + rows.length * rowH + 4;
+  const x = (t) => L + (t - T0) / (T1 - T0) * (W - L - R);
+  let s = "";
+  for (let yr = 2011; yr <= 2026; yr += W < 600 ? 3 : 2) s += `<text x="${x(yr)}" y="${Tm - 8}" text-anchor="middle">${yr}</text>`;
+  if (state.step) s += `<line x1="${x(VERS[state.step].t)}" x2="${x(VERS[state.step].t)}" y1="${Tm - 4}" y2="${H}" stroke="${css("--color-signal")}" stroke-dasharray="2 2"/>`;
+  rows.forEach((p, i) => {
+    const yy = Tm + i * rowH;
+    s += `<g class="prow hit ${p === state.proc ? "sel" : ""}" data-p="${p}"><rect class="rowbg" x="0" y="${yy}" width="${W}" height="${rowH}" fill="transparent"/>`;
+    s += `<text class="code" x="4" y="${yy + 13}">${p}</text>`;
+    VERS.forEach((v, k) => {
+      const gs = setOf(k, p); if (!gs.length) return;
+      const x0 = x(v.t), x1 = k + 1 < VERS.length ? x(VERS[k + 1].t) : x(T1 - 0.1), h = (rowH - 4) / gs.length;
+      const t = `<b>${p}</b> · ${esc(short(cap(pname(p)), 50))}<br>wersja ${v.v} · od ${v.label}<br>` + gs.map((g) => `<div class="row"><span>${groupDot(g)}${g}</span><span class="t">${esc(short(gname(g), 36))}</span></div>`).join("");
+      gs.forEach((g, j) => { s += `<rect x="${x0}" y="${yy + 2 + j * h}" width="${Math.max(1, x1 - x0 - 0.5)}" height="${h - (gs.length > 1 ? 0.5 : 0)}" fill="${COLOR[g]}" data-tip="${esc(t)}"/>`; });
+    });
+    s += `</g>`;
+  });
+  box.innerHTML = rows.length ? `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Historia procedur">${s}</svg>` : `<div class="annot">Brak procedur dla tych filtrów.</div>`;
+  bindTips(box);
+  box.querySelectorAll(".prow").forEach((r) => r.onclick = () => { state.proc = r.dataset.p; hideTip(); renderC(); writeHash(); });
+  const used = [...new Set(rows.flatMap((p) => MEMBER.flatMap((m) => m[p] || [])))].sort((a, b) => a.localeCompare(b, "pl", { numeric: true }));
+  $("legendC").innerHTML = used.map((g) => `<span title="${esc(gname(g))}"><i style="background:${COLOR[g]}"></i>${g}</span>`).join("");
+  renderDetail(rows);
+}
+function conditions(k, g, p) {
+  const rows = (SP.rules[VERS[k].v] || {})[g] || [], lists = SP.lists[VERS[k].v] || {};
+  const req = (x) => { const codes = lists[x.proc] || [], ex = codes.slice(0, 2).map((c) => `${c} ${short(cap(pname(c)), 34)}`).join(", ");
+    return `i procedura z listy ${x.proc}${x.count > 1 ? ` (×${x.count})` : ""}${codes.length ? ` (${codes.length} kodów, np. ${ex})` : ""}`; };
+  return rows.filter((r) => r.dir !== "Brak" && (lists[r.dir] || []).includes(p)).map((r) => `lista kierunkowa ${r.dir}` +
+    (r.restrictions.map((x) => x.proc ? req(x) : x.icd10 ? `rozpoznanie z listy ${x.icd10}` : x.text.replace("ogr. wieku: ", "wiek: ")).filter(Boolean).map((t) => "; " + t).join("")));
+}
+function renderDetail(rows) {
+  const box = $("detailC"), p = state.proc && rows.includes(state.proc) ? state.proc : rows[0];
+  if (!p) { box.innerHTML = ""; return; }
+  // Okresy: kolejne wersje z tym samym zbiorem grup.
+  const periods = []; VERS.forEach((v, k) => { const gs = setOf(k, p), lastP = periods.at(-1); if (lastP && same(lastP.gs, gs)) lastP.to = k; else periods.push({ from: k, to: k, gs }); });
+  const html = periods.filter((pr) => pr.gs.length || pr.from > 0).map((pr) => {
+    const until = pr.to + 1 < VERS.length ? `do ${VERS[pr.to + 1].label}` : "do dziś";
+    if (!pr.gs.length) return `<div class="period"><span class="when">${VERS[pr.from].label} ${until} · wersje ${VERS[pr.from].v}–${VERS[pr.to].v}</span><span class="zero">poza listami kierunkowymi grup kręgosłupa</span></div>`;
+    return `<div class="period"><span class="when">${VERS[pr.from].label} ${until} · wersje ${VERS[pr.from].v}–${VERS[pr.to].v}</span>` +
+      pr.gs.map((g) => { const a = VAL_K(g, pr.from), b = VAL_K(g, pr.to);
+        return `<div class="grp">${groupDot(g)}<b>${g}</b><span>${esc(gname(g))}</span><span class="zero">${a == null ? "" : a === b || b == null ? `${fmtInt(a)} pkt` : `${fmtInt(a)} → ${fmtInt(b)} pkt`}</span></div><div class="cond">${esc(conditions(pr.to, g, p).join(" | albo: "))}</div>`; }).join("") + `</div>`;
+  }).join("");
+  const ev = EVENTS.filter((e) => e.p === p && !["new", "gone"].includes(e.type));
+  box.innerHTML = `<div class="title">${p} <span>· ${esc(cap(pname(p)))}</span></div>
+    <div class="annot">${ev.length ? `Zmiany grupy: ${ev.map((e) => `${VERS[e.k].label} (${groupsLabel(e.a)} → ${groupsLabel(e.b)})`).join(", ")}` : "Bez zmiany grupy."}</div>
+    <div class="periods">${html}</div>`;
+}
+
+/* ============ D: tabela zdarzeń ============ */
+function renderD() {
+  const types = ["all", "move", "split", "merge", "other", "new", "gone"];
+  $("typeD").innerHTML = types.map((t) => `<button data-v="${t}" aria-pressed="${t === state.type}">${t === "all" ? "Wszystkie" : TYPES[t][0]} <span class="zero">${t === "all" ? EVENTS.length : EVENTS.filter((e) => e.type === t).length}</span></button>`).join("");
+  $("typeD").querySelectorAll("button").forEach((b) => b.onclick = () => { state.type = b.dataset.v; renderD(); });
+  const rows = EVENTS.filter((e) => state.type === "all" || e.type === state.type).sort((a, b) => b.k - a.k || a.p.localeCompare(b.p, "pl", { numeric: true }));
+  $("countD").textContent = `${rows.length} zdarzeń`;
+  const pts = (gs, k) => gs.map((g) => VAL_K(g, k)).filter((x) => x != null);
+  const val = (gs, k) => { const v = pts(gs, k); return v.length ? (Math.min(...v) === Math.max(...v) ? fmtInt(v[0]) : `${fmtInt(Math.min(...v))}–${fmtInt(Math.max(...v))}`) : "–"; };
+  $("tableD").innerHTML = `<thead><tr><th>Od</th><th>Procedura</th><th>Typ</th><th>Skąd</th><th>Dokąd</th><th class="num">Wycena przed</th><th class="num">Wycena po</th></tr></thead><tbody>` +
+    rows.slice(0, 400).map((e) => `<tr data-p="${e.p}" data-k="${e.k}"><td>${VERS[e.k].label}<span class="name">${VERS[e.k].v}</span></td><td><span class="code">${e.p}</span><span class="name">${esc(short(cap(pname(e.p)), 60))}</span></td>
+      <td><span class="typechip ${TYPES[e.type][1]}">${TYPES[e.type][0]}</span></td><td>${groupsLabel(e.a)}</td><td>${groupsLabel(e.b)}</td>
+      <td class="num">${val(e.a, e.k - 1)}</td><td class="num">${val(e.b, e.k)}</td></tr>`).join("") + `</tbody>` +
+    (rows.length > 400 ? `<caption class="annot">Pokazano 400 z ${rows.length}.</caption>` : "");
+  $("tableD").querySelectorAll("tbody tr").forEach((r) => r.onclick = () => {
+    state.proc = r.dataset.p; state.step = Number(r.dataset.k); state.flow = null; state.filter = "all"; setSeg("filterC", "all");
+    renderA(); renderB(); renderC(); writeHash(); $("cardC").scrollIntoView?.({ behavior: "smooth", block: "start" });
+  });
+}
+
+/* ============ Jakość danych ============ */
+function renderQuality() {
+  const emptyLists = [], noGroups = [];
+  VERS.forEach(({ v }) => {
+    for (const [l, codes] of Object.entries(SP.lists[v] || {})) if (!codes.length) emptyLists.push(`${v}/${l}`);
+    if (!Object.keys(SP.rules[v] || {}).length) noGroups.push(v);
+  });
+  $("quality").innerHTML = `<div class="note"><b>Kontrola danych.</b> Wersji bez grup kręgosłupa: ${noGroups.length ? noGroups.join(", ") : "0"}. Puste listy: ${emptyLists.length ? esc(emptyLists.slice(0, 12).join(", ")) + (emptyLists.length > 12 ? "…" : "") : "0"}.
+    Procedury bez nazwy w CGM: ${(SP.missingNames || []).length}.</div>`;
+}
+
+function setSeg(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
+$("filterC").querySelectorAll("button").forEach((b) => b.onclick = () => { state.filter = b.dataset.v; setSeg("filterC", b.dataset.v); renderC(); });
+$("searchC").oninput = (e) => { state.search = e.target.value; renderC(); };
+$("groupC").onchange = (e) => { state.group = e.target.value; renderC(); writeHash(); };
+readHash();
+renderFacts(); renderA(); renderB(); renderC(); renderD(); renderQuality(); writeHash();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderA(); renderB(); renderC(); }, 150); });
+</script>
+</body>
+</html>
