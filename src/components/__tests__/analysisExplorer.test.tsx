@@ -72,7 +72,12 @@ vi.mock("@/components/MortalityTab", () => ({
 }));
 vi.mock("@/components/AdmissionTab", () => ({ AdmissionTab: () => <div>widok: tryb przyjęcia</div> }));
 vi.mock("@/components/StayTab", () => ({ StayTab: ({ durations }: { durations: string[] }) => <div>widok: czas hospitalizacji/{durations.join(",")}</div> }));
-vi.mock("@/components/explorer/RegionView", () => ({ RegionView: ({ year }: { year: string }) => <div>widok: gdzie/{year}</div> }));
+vi.mock("@/components/explorer/RegionView", () => ({ RegionView: ({ year, mode, onModeChange }: { year: string; mode?: string; onModeChange?: (mode: string) => void }) => <div>
+    <div>widok: gdzie/{year}</div>
+    <div>mapa: {mode}</div>
+    <button onClick={() => onModeChange?.("cities")}>Miasta</button>
+    <button onClick={() => onModeChange?.("regions")}>Województwa</button>
+  </div> }));
 vi.mock("@/components/trends/TrendView", () => ({
   TrendView: ({ productCodes, method, regions, areaLabel, areaNote, durations, displayMode, onDisplayModeChange }: { productCodes: string[]; method: string; regions?: string[]; areaLabel?: string; areaNote?: string | null; durations?: string[]; displayMode?: string; onDisplayModeChange?: (v: string) => void }) => <div>
     <div>trend długość pobytu: {durations?.join(",") || "wszystkie"}</div>
@@ -128,6 +133,30 @@ describe("AnalysisExplorer — start", () => {
     render(<AnalysisExplorer />);
     expect(screen.getByText("Ładowanie analiz…")).toBeInTheDocument();
     expect(await screen.findByText("widok: w czasie/P1/min")).toBeInTheDocument();
+  });
+});
+
+describe("AnalysisExplorer — mapa „Gdzie” w adresie", () => {
+  it("wybór „Miasta” zapisuje g=c, powrót do województw usuwa parametr", async () => {
+    window.history.replaceState(null, "", "/analizy?t=g");
+    render(<AnalysisExplorer />);
+    expect(await screen.findByText("mapa: regions")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Miasta" }));
+    expect(screen.getByText("mapa: cities")).toBeInTheDocument();
+    expect(window.location.search).toBe("?g=c&t=g");
+    fireEvent.click(screen.getByRole("button", { name: "Województwa" }));
+    expect(window.location.search).toBe("?t=g");
+  });
+
+  it.each([false, true])("link z g=c otwiera mapę miast (dane w pamięci: %s)", async (inMemory) => {
+    window.history.replaceState(null, "", "/analizy?g=c&t=g");
+    if (inMemory) {
+      peeked.index = { version: 1, years: ["2024", "2025"], latestYear: "2025", defaultProductCode: "P1" };
+      peeked.dataset = { analysisYear: "2025", facilities: [], facts: [] };
+    }
+    render(<AnalysisExplorer />);
+    expect(await screen.findByText("mapa: cities")).toBeInTheDocument();
+    expect(window.location.search).toBe("?g=c&t=g");
   });
 });
 
