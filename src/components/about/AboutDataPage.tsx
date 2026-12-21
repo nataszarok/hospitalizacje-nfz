@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
+import { CONTENT_LICENSE, LICENSE_ANCHOR, LICENSE_ATTRIBUTION, LICENSE_EXCEPTIONS } from "@/lib/license";
 import { SITE_NAME } from "@/lib/site";
 import styles from "./AboutDataPage.module.css";
 
 const HOSPITALIZATIONS_SOURCE_URL = "https://dane.gov.pl/en/dataset/3009,dane-dotyczace-hospitalizacji-rozliczonych-jgp-w-l/resource/2231001/table";
 
-/** Strona „O danych”: źródła, jednostki i metody liczenia. Zakres lat pochodzi z danych. */
+/** Strona „O danych”: źródła, jednostki, metody liczenia i licencja (`#licencja`, link ze stopki). Zakres lat pochodzi z danych. */
 export function AboutDataPage({ yearFrom, yearTo }: { yearFrom: string; yearTo: string }) {
   const range = yearFrom === yearTo ? yearFrom : `${yearFrom}–${yearTo}`;
   return <main className={styles.page}>
@@ -60,6 +61,28 @@ export function AboutDataPage({ yearFrom, yearTo }: { yearFrom: string; yearTo: 
         <Link href={DASHBOARD_HREFS.trend}>Przejdź do analiz →</Link>
         <Link href={DASHBOARD_HREFS.hospitals}>Szpitale →</Link>
       </p>
+    </section>
+
+    <section className={styles.card} id={LICENSE_ANCHOR} aria-labelledby="licencja-h">
+      <h2 id="licencja-h">Licencja</h2>
+      <p>
+        Opracowane dane, wykresy, mapy, tabele i teksty {SITE_NAME} udostępniamy na licencji{" "}
+        <a href={CONTENT_LICENSE.href} target="_blank" rel="license noopener noreferrer">{CONTENT_LICENSE.fullName} ({CONTENT_LICENSE.name})</a>,
+        chyba że napisano inaczej.
+      </p>
+      <p>Możesz je kopiować, publikować i przerabiać, także komercyjnie. Nie musisz pytać o zgodę. Warunki:</p>
+      <ul>
+        <li><strong>Podaj źródło</strong> i link do strony, z której pochodzą dane. Przykład: „{LICENSE_ATTRIBUTION}”.</li>
+        <li><strong>Podaj link do licencji.</strong></li>
+        <li><strong>Zaznacz zmiany</strong>, jeśli przerabiasz dane, wykres lub tekst.</li>
+      </ul>
+      <h3>Wyjątki</h3>
+      <ul>
+        {LICENSE_EXCEPTIONS.map(({ title, text, link }) => <li key={title}>
+          <strong>{title}:</strong> {text}
+          {link ? <> <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>.</> : null}
+        </li>)}
+      </ul>
     </section>
   </main>;
 }
