@@ -9,7 +9,7 @@ Wymaga zbudowanej strony (`npm run build` → `dist/`), Pythona z `playwright` (
 z `imageio-ffmpeg`. Skrypt sam uruchamia lokalny serwer `dist/`.
 
     pip install wilga
-    python3 scripts/video/intro_znajdz_szpital.py              # → data_exports/wideo/jak-znalezc-swoj-szpital.mp4 + .srt
+    python3 scripts/video/intro_znajdz_szpital.py              # → filmy/jak-znalezc-swoj-szpital.mp4 + .srt
     python3 scripts/video/intro_znajdz_szpital.py --format telefon   # → …/jak-znalezc-swoj-szpital-telefon.mp4
     python3 scripts/video/intro_znajdz_szpital.py --voice marta --keep-frames
 
@@ -26,6 +26,7 @@ import asyncio
 import html
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from PIL import Image
@@ -35,6 +36,16 @@ import recorder as rec_mod
 from recorder import DESKTOP, PHONE, Line, Narrator, Recorder, compose, serve_dist
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def video_dir() -> Path:
+    """Filmy w folderze `filmy/` głównego katalogu repo (w `.gitignore`; także przy pracy w worktree)."""
+    try:
+        common = subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, text=True).strip()
+        main = Path(common).parent
+    except (OSError, subprocess.CalledProcessError):
+        main = ROOT
+    return main / "filmy"
 PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
 HOSPITAL = "/szpitale/6881197430-09"
@@ -378,7 +389,7 @@ async def scenario(r: Recorder, lines: dict[str, Line]) -> None:
 async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--format", choices=sorted(FORMATS), default="desktop", help="desktop: poziomy 1920×1080, telefon: pionowy 1080×1920")
-    parser.add_argument("--out", type=Path, help="plik wyjściowy (domyślnie data_exports/wideo/jak-znalezc-swoj-szpital[-telefon].mp4)")
+    parser.add_argument("--out", type=Path, help="plik wyjściowy (domyślnie filmy/jak-znalezc-swoj-szpital[-telefon].mp4 w głównym katalogu repo)")
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--voice", default="jerzy", help="głos Wilgi: dorota, marta, zosia, nela, tomasz, kuba, jerzy")
     parser.add_argument("--speed", type=float, default=1.0, help="tempo lektora (1.0 = jak model)")
@@ -386,7 +397,7 @@ async def main() -> None:
     args = parser.parse_args()
     if args.out is None:
         suffix = "" if args.format == "desktop" else f"-{args.format}"
-        args.out = ROOT / "data_exports" / "wideo" / f"jak-znalezc-swoj-szpital{suffix}.mp4"
+        args.out = video_dir() / f"jak-znalezc-swoj-szpital{suffix}.mp4"
     if not (args.dist / "szpitale.html").is_file():
         raise SystemExit(f"Brak zbudowanej strony w {args.dist}: uruchom `npm run build`.")
     frame_dir = args.out.with_name(args.out.stem + "-klatki")

@@ -40,3 +40,6 @@ __pycache__/
 # Wygenerowane dane makiet map w docs/ (ok. 185 MB): odtwarzają je skrypty w docs/mapa-oddzialow-skrypty/
 /docs/mapa-oddzialow-dane/
 /docs/mapa-kraj/
+
+# Filmy-przewodniki (scripts/video/), duże pliki mp4
+/filmy/
