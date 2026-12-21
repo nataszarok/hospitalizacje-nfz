@@ -33,6 +33,8 @@ export const metadata: Metadata = {
     description: "Portal o publicznej ochronie zdrowia: hospitalizacje, szpitale publiczne, wyceny JGP i artykuły na podstawie danych NFZ.",
     path: "/",
   }),
+  // Bez adresu kanonicznego w układzie: strona bez własnych metadanych (np. 404) nie może wskazywać strony głównej.
+  alternates: undefined,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

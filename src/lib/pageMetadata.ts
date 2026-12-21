@@ -41,6 +41,8 @@ export function pageMetadata({ title, description, path, image, type = "website"
   return {
     title: fullTitle,
     description,
+    // Adres kanoniczny bez parametrów (`?osrodek=`, `?widok=`, `?y=` to widoki tej samej strony).
+    alternates: { canonical: path },
     openGraph: { type, locale: "pl_PL", siteName: SITE_NAME, url: path, title, description, images, ...(video ? { videos: [video] } : {}) },
     twitter: { card: "summary_large_image", title, description, images },
   };

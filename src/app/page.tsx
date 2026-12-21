@@ -13,7 +13,7 @@ import {
 
 export const metadata: Metadata = pageMetadata({
   title: `${SITE_NAME} | Hospitalizacje, szpitale publiczne, wyceny JGP`,
-  description: "Sprawdź, jak wyglądały hospitalizacje, porównuj publiczne szpitale i poznaj system wycen JGP. Analizy i artykuły o publicznej ochronie zdrowia na podstawie danych NFZ.",
+  description: "Hospitalizacje, szpitale publiczne i wyceny JGP w liczbach. Analizy i artykuły o publicznej ochronie zdrowia na podstawie danych NFZ.",
   path: "/",
 });
 
