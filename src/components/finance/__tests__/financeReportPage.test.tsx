@@ -107,10 +107,10 @@ describe("FinanceReportPage", () => {
     expect(within(card).getByRole("list", { name: "Struktura kosztów operacyjnych, udział w kosztach operacyjnych" })).toBeInTheDocument();
   });
 
-  it("góra kadry: jedna dla wszystkich szpitali, przełącznik miary zmienia medianę", async () => {
+  it("góra kadry: jedna dla wszystkich szpitali, domyślnie od przychodów, przełącznik miary zmienia medianę", async () => {
     render(<FinanceReportPage />);
     // Jedna góra (3 szpitale), bez gór poziomów; kadra i usługi obce: (45 + 9 + 20) / 100 = 74%.
-    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych: 3 szpitale/ });
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w przychodach: 3 szpitale/ });
     expect(screen.queryByRole("list", { name: /Udział:/ })).toBeNull();
     expect(set.querySelectorAll("circle").length).toBeGreaterThanOrEqual(3);
     const card = set.closest("article")!;
@@ -118,16 +118,17 @@ describe("FinanceReportPage", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Same wynagrodzenia" }));
     expect(within(card).getByRole("button", { name: "Same wynagrodzenia" })).toHaveAttribute("aria-pressed", "true");
     expect(card).toHaveTextContent("Mediana: 54%");
-    // Podstawa: od przychodów (Alfa ma przychody 100 mln, tyle co koszty) — zmienia opis i podpis wykresu.
-    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
+    // Podstawa: od kosztów (przychody 100 mln, tyle co koszty) — zmienia opis i podpis wykresu.
     expect(within(card).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(card).getByRole("img", { name: /Udział: wynagrodzenia i składki w przychodach: 3 szpitale/ })).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Od kosztów" }));
+    expect(within(card).getByRole("button", { name: "Od kosztów" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card).getByRole("img", { name: /Udział: wynagrodzenia i składki w kosztach operacyjnych: 3 szpitale/ })).toBeInTheDocument();
     expect(card).toHaveTextContent("Mediana: 54%");
   });
 
   it("góra kadry: oś zmienia się z przełącznikami (zakres z wybranej miary i podstawy), z płynnym przejściem", async () => {
     render(<FinanceReportPage />);
-    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w przychodach/ });
     const card = set.closest("article")!;
     expect(set.closest("div[class*=wrap]")!.className).toMatch(/animate/);
     const ticks = () => [...within(card).getByRole("img", { name: /Udział:/ }).querySelectorAll("text")].map((t) => t.textContent).filter((t) => /^\d+%$/.test(t ?? ""));
@@ -139,13 +140,14 @@ describe("FinanceReportPage", () => {
     expect(ticks()).toEqual(before);
   });
 
-  it("wykres kadra a płynność: przełącznik podstawy zmienia podpis osi", async () => {
+  it("wykres kadra a płynność: domyślnie od przychodów, przełącznik podstawy zmienia podpis osi", async () => {
     render(<FinanceReportPage />);
-    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział: kadra i usługi obce w przychodach/ });
     const card = chart.closest("article")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
-    expect(within(card).getByRole("group", { name: /udział: kadra i usługi obce w przychodach/ })).toBeInTheDocument();
     expect(card).toHaveTextContent("(do 74% przychodów)");
+    fireEvent.click(within(card).getByRole("button", { name: "Od kosztów" }));
+    expect(within(card).getByRole("group", { name: /udział: kadra i usługi obce w kosztach operacyjnych/ })).toBeInTheDocument();
+    expect(card).toHaveTextContent("(do 74% kosztów operacyjnych)");
   });
 
   it("wykres kadra a płynność: szare pola i linie skrajnych ćwiartek szpitali z podpisami", async () => {

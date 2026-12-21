@@ -344,8 +344,8 @@ export const STAFF_BASES = [
 export type StaffBase = (typeof STAFF_BASES)[number];
 
 /**
- * Domyślna podstawa udziału pozycji kosztów w sekcjach „Na co szpital(e) wydaje pieniądze?”: przychody, jak w zwykłej
- * analizie kosztów firmy (koszt jako odsetek przychodów). Przełącznik pozwala liczyć od kosztów operacyjnych.
+ * Domyślna podstawa udziału kosztów (struktura kosztów, karty kadry i usług obcych): przychody, jak w zwykłej analizie
+ * kosztów firmy (koszt jako odsetek przychodów). Przełącznik pozwala liczyć od kosztów operacyjnych.
  */
 export const COST_SHARE_DEFAULT_BASE = STAFF_BASES.findIndex((b) => b.key === "przychody");
 

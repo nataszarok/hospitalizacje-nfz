@@ -279,7 +279,7 @@ const SLIDER_HELP = "Suwak nad wykresem zmienia rok; przycisk odtwarza lata po k
 export function StaffDistributionCard({ levels, ...props }: YearCardProps & { levels: string[] }) {
   const { year, rows, allRows, player } = useYearPick(props);
   const [measureIndex, setMeasure] = useState(0);
-  const [baseIndex, setBase] = useState(0);
+  const [baseIndex, setBase] = useState(COST_SHARE_DEFAULT_BASE);
   const measure = STAFF_MEASURES[measureIndex], by = STAFF_BASES[baseIndex];
   const share = staffShareOf(measure, by);
   const dist = staffDistribution(rows, levels, share);
@@ -379,7 +379,7 @@ export function LiquidityMapCard(props: YearCardProps) {
 /** „Czy szpitale z większym udziałem kadry i usług obcych mają gorszą płynność?”: wykres punktowy z przełącznikiem podstawy. */
 export function StaffLiquidityCard(props: YearCardProps) {
   const { year, rows, allRows, player } = useYearPick(props);
-  const [baseIndex, setBase] = useState(0);
+  const [baseIndex, setBase] = useState(COST_SHARE_DEFAULT_BASE);
   const by = STAFF_BASES[baseIndex];
   const share = staffShareOf(STAFF_MEASURES[0], by);
   const groups = liquidityByStaffShare(rows, share);
