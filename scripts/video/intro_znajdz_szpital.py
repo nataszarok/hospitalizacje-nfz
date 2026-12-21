@@ -219,11 +219,14 @@ async def tab_overview(r: Recorder, name: str, line: Line, scroll_end: float, fo
     `more`: pary (nagłówek, element albo funkcja async zwracająca prostokąt) dla kolejnych zdań kwestii — przy każdym
     przewinięcie do sekcji i powiększenie liczby."""
     lay = rec_mod.L
+    # Najpierw powrót w górę karty (do zakładek), dopiero potem klik: bez skoku w górę po kliknięciu.
     await r.zoom_out(dur=0.5, wait=False)
+    if await r.page.evaluate("window.scrollY") > 300:
+        await r.scroll_to(300, dur=1.0)
+        await r.wait(0.25)
     await r.click(r.page.get_by_role("tab", name=name, exact=True), dur=0.6)
     await r.wait(0.3)
     r.say(line)
-    await r.scroll_to(300, dur=0.5)
     await scroll_through(r, scroll_end, dur=max(1.4, r.sentence_len(0) - 0.9))
     await r.at(1)
     await r.scroll_into_view(heading, top=card_top(), dur=0.9)
