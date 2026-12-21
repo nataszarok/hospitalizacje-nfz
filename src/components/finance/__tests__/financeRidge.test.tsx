@@ -28,4 +28,11 @@ describe("FinanceRidge", () => {
     expect(screen.getByText(/Udział:/)).toHaveTextContent("Udział: 20%");
     expect(screen.getByRole("link", { name: "Karta szpitala →" })).toHaveAttribute("href", "/szpitale/0-07");
   });
+
+  it("szeroka oś: gdy krok daje mniej niż 4 podpisy, podziałka jest gęstsza", () => {
+    render(<FinanceRidge points={points} label="Rozkład" valueLabel="Udział" format={pct} domain={[0.006, 1.45]} />);
+    // Krok 0,5 dałby tylko 50% i 100%; gęstsza podziałka: co 20%.
+    const ticks = [...screen.getByRole("img", { name: "Rozkład" }).querySelectorAll("text")].map((t) => t.textContent).filter((t) => /^\d+%$/.test(t ?? ""));
+    expect(ticks).toEqual(["20%", "40%", "60%", "80%", "100%", "120%", "140%"]);
+  });
 });

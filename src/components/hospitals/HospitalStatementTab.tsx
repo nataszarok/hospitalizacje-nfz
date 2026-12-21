@@ -9,6 +9,7 @@ import { percent, ratio, signedPercent } from "@/components/finance/FinanceChart
 import { FinanceRidge } from "@/components/finance/FinanceRidge";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
+import { StaffBaseSwitch } from "@/components/finance/FinanceShared";
 import { FinanceStackBars } from "@/components/finance/FinanceStackBars";
 import { FinanceYearRows } from "@/components/finance/FinanceYearRows";
 import { FinanceYearLines, YearLines } from "@/components/finance/FinanceYearLines";
@@ -17,7 +18,9 @@ import { Dialog } from "@/components/portal/Dialog";
 import { Skeleton } from "@/components/portal/Skeleton";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
-import { median, ratioOrNull, waterfallSteps, type FinanceReport } from "@/lib/financeReport";
+import {
+  COST_SHARE_DEFAULT_BASE, median, ratioOrNull, STAFF_BASES, STAFF_MEASURES, staffShareOf, waterfallSteps, type FinanceReport, type StaffMeasure,
+} from "@/lib/financeReport";
 import { formatPln } from "@/lib/formatters";
 import type { HospitalPageData } from "@/lib/hospitalPage";
 import {
@@ -139,27 +142,40 @@ function ChangeLead({ what, items, now, prev, prevYear, total }: { what: string;
   </p>;
 }
 
-/** „Na co szpital wydaje pieniądze?”: struktura kosztów według rodzaju w latach i zmiana pozycji. */
+/**
+ * „Na co szpital wydaje pieniądze?”: struktura kosztów według rodzaju i zmiana pozycji. Udział pozycji domyślnie od
+ * przychodów (`COST_SHARE_DEFAULT_BASE`, jak raport `/finanse`); przełącznik w nagłówku sekcji liczy go od kosztów operacyjnych.
+ */
 function CostSection({ year, now, prevYear, prev }: SectionProps) {
+  const [baseIndex, setBase] = useState(COST_SHARE_DEFAULT_BASE);
+  const by = STAFF_BASES[baseIndex];
   const staff = now.staff, costs = now.all.koszty_operacyjne;
   const total = (y: StatementYear) => y.all.koszty_operacyjne;
+  const share = (measure: StaffMeasure) => staffShareOf(measure, by)(now);
+  const revenueBase = by.key === "przychody";
+  const revenue = now.revenue;
+  const split = staff !== null && costs !== null;
   return <section className={tabs.sec} aria-labelledby="s-koszty-rdf">
     <SectionHead id="s-koszty-rdf" question="Na co szpital wydaje pieniądze?" context={`Koszty operacyjne według rodzaju, ${year}`}
+      tools={split ? <StaffBaseSwitch value={baseIndex} onChange={setBase} /> : undefined}
       helpLabel="Jak czytać koszty" help={[
         ["Prostokąt", "— rodzaj kosztów; pole to kwota w kosztach działalności operacyjnej."],
+        ["Udział", `— ${by.in}. Przełącznik w prawym górnym rogu zmienia podstawę: przychody (z leczenia, pozostałe operacyjne i finansowe) albo koszty operacyjne. Od przychodów pola nie sumują się do 100%.`],
         ["Usługi obce", "— zwykle tu są kontrakty lekarzy i pielęgniarek. Część szpitali księguje je w wynagrodzeniach."],
         ["Wodospad", `— o ile każdy rodzaj kosztów urósł od ${prevYear ?? "roku poprzedniego"} r.; ostatni wiersz to przyrost razem.`],
       ]} />
-    {staff === null || costs === null ? <p className={base.lead}>
+    {!split ? <p className={base.lead}>
       Brak podziału kosztów. Szpital ma rachunek zysków i strat w wariancie kalkulacyjnym: koszty według funkcji, bez wynagrodzeń.
       Koszty operacyjne razem: <b>{costs === null ? "—" : formatPln(costs)}</b>.
     </p> : <>
       <p className={base.lead}>
-        Wynagrodzenia i składki to <b>{percent(ratioOrNull(staff, costs))}</b> kosztów. Razem z usługami obcymi (w tym kontrakty): <b>{percent(now.staffShare)}</b>.
+        Wynagrodzenia i składki to <b>{percent(share(STAFF_MEASURES[1]))}</b> {by.of}. Razem z usługami obcymi (w tym kontrakty): <b>{percent(share(STAFF_MEASURES[0]))}</b>.
+        {revenueBase ? <> Koszty operacyjne razem: {percent(ratioOrNull(costs, revenue))} przychodów.</> : null}
         {now.estimated ? " Podział wynagrodzeń i składek to szacunek: nota podaje je jedną kwotą." : ""}
       </p>
       <div className={styles.chartPad}>
-        <FinanceTreemap label={`Struktura kosztów operacyjnych, ${year}`} format={formatPln}
+        <FinanceTreemap label={`Struktura kosztów operacyjnych, ${year}, udział ${by.in}`} format={formatPln}
+          base={revenueBase && revenue ? { total: revenue, label: `Udział ${by.in}` } : undefined}
           items={COST_ITEMS.map((item, i) => ({ key: item.key, label: item.label, value: Math.max(0, item.get(now) ?? 0), color: TREEMAP_COLORS[i], dark: i < 2 }))} />
       </div>
       {prev && prev.staff !== null ? <CostGrowth now={now} prev={prev} year={year} prevYear={prevYear!} total={total} /> : null}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  bucketRows, costGrowth, costRevenuePace, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, LIQUIDITY_BUCKETS,
-  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf, waterfallSteps, liquidityDotRadius, median, previousYear, rowsForYear,
+  bucketRows, COST_SHARE_DEFAULT_BASE, costGrowth, costRevenuePace, costStructure, decodeFinanceReport, deriveFinanceYear, FINANCE_FIELDS, LIQUIDITY_BUCKETS,
+  LIQUIDITY_DOT_RADIUS, liquidityByStaffShare, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf, structureBaseTotal, waterfallSteps, liquidityDotRadius, median, previousYear, rowsForYear,
   type FinanceField, type FinanceReportFile,
 } from "@/lib/financeReport";
 
@@ -106,6 +106,16 @@ describe("zestawienia", () => {
     const s = costStructure(rowsForYear(report.hospitals, "2025"));
     expect(s.count).toBe(2);
     expect(s.parts[0]).toMatchObject({ key: "staff", value: 96 });
+  });
+
+  it("udział pozycji kosztów: domyślnie od przychodów tych samych szpitali, przełącznik — od sumy pozycji", () => {
+    const s = costStructure(rowsForYear(report.hospitals, "2025"));
+    const byRevenue = STAFF_BASES[COST_SHARE_DEFAULT_BASE];
+    expect(byRevenue.key).toBe("przychody");
+    expect(structureBaseTotal(s, byRevenue)).toBe(s.revenue);
+    expect(structureBaseTotal(s, STAFF_BASES.find((b) => b.key === "koszty")!)).toBe(s.total);
+    // Przychody tylko ze szpitali z podziałem kosztów (jak pozycje).
+    expect(s.revenue).toBe(rowsForYear(report.hospitals, "2025").filter((r) => r.year.staff !== null).reduce((a, r) => a + (r.year.revenue ?? 0), 0));
   });
 
   it("wzrost kosztów r/r: te same szpitale z podziałem w obu latach, od największego przyrostu", () => {

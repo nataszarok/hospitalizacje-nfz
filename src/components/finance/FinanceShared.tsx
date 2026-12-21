@@ -9,7 +9,7 @@ import { DataCard } from "@/components/portal/DataCard";
 import { pageContainerClass } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import {
-  bucketRows, total, LIQUIDITY_BUCKETS, liquidityByStaffShare, liquidityRange, rowsForYear, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf,
+  bucketRows, COST_SHARE_DEFAULT_BASE, costStructure, structureBaseTotal, total, LIQUIDITY_BUCKETS, liquidityByStaffShare, liquidityRange, rowsForYear, STAFF_BASES, STAFF_MEASURES, staffDistribution, staffShareOf,
   type FinanceBucket, type FinanceHospital, type FinanceReport, type FinanceRow,
   OUTSIDE_SERVICES_NOTE,
 } from "@/lib/financeReport";
@@ -28,6 +28,7 @@ import { FinanceBarRows, hospitalsText, percent, ratio, type FinanceBarRow } fro
 import { FinanceLiquidityMap, LowestLiquidityList } from "./FinanceLiquidityMap";
 import { FinanceRidge } from "./FinanceRidge";
 import { FinanceScatter } from "./FinanceScatter";
+import { FinanceTreemap } from "./FinanceTreemap";
 import styles from "./FinanceReport.module.css";
 
 /**
@@ -243,8 +244,8 @@ function ridgePoint(row: FinanceRow, value: number) {
   return { key: h.nip, name: h.name, value, context: `${formatCityName(h.city)} · ${h.level}`, href: h.regions[0] ? hospitalHref(h.regions[0], h.nip) : null };
 }
 
-/** Przełącznik podstawy udziału kadry i usług obcych: od kosztów operacyjnych albo od przychodów (`STAFF_BASES`). */
-function StaffBaseSwitch({ value, onChange }: { value: number; onChange: (index: number) => void }) {
+/** Przełącznik podstawy udziału (kadry, pozycji kosztów): od kosztów operacyjnych albo od przychodów (`STAFF_BASES`). */
+export function StaffBaseSwitch({ value, onChange }: { value: number; onChange: (index: number) => void }) {
   return <div className={base.segmented} role="group" aria-label="Udział liczony od">
     {STAFF_BASES.map((b, i) => <button key={b.key} type="button" aria-pressed={i === value} onClick={() => onChange(i)}>{b.label}</button>)}
   </div>;
@@ -274,20 +275,31 @@ function PlayerRow({ player, children }: { player: ReactNode; children: ReactNod
 
 const SLIDER_HELP = "Suwak nad wykresem zmienia rok; przycisk odtwarza lata po kolei. Każdy rok liczy szpitale ze sprawozdaniem za ten rok.";
 
+/**
+ * Zakres osi rozkładu udziału kadry: od najmniejszej do największej wartości ze wszystkich par miara × podstawa
+ * (`STAFF_MEASURES` × `STAFF_BASES`), żeby oś nie zmieniała się z przełącznikami. `undefined` — brak wartości.
+ */
+export function staffShareDomain(rows: FinanceRow[]): [number, number] | undefined {
+  const values = STAFF_MEASURES.flatMap((measure) => STAFF_BASES.flatMap((by) => {
+    const share = staffShareOf(measure, by);
+    return rows.map((r) => share(r.year)).filter((v): v is number => v !== null && Number.isFinite(v));
+  })).sort((a, b) => a - b);
+  return values.length ? ridgeDomain(values) : undefined;
+}
+
 /** „Ile kosztują kadra i usługi obce w poszczególnych szpitalach?”: rozkład udziału z przełącznikami miary i podstawy. */
 export function StaffDistributionCard({ levels, ...props }: YearCardProps & { levels: string[] }) {
   const { year, rows, allRows, player } = useYearPick(props);
   const [measureIndex, setMeasure] = useState(0);
-  const [baseIndex, setBase] = useState(0);
+  const [baseIndex, setBase] = useState(COST_SHARE_DEFAULT_BASE);
   const measure = STAFF_MEASURES[measureIndex], by = STAFF_BASES[baseIndex];
   const share = staffShareOf(measure, by);
   const dist = staffDistribution(rows, levels, share);
-  // Oś z wybranej miary i podstawy: przełącznik zmienia zakres osi tak, żeby rozkład wypełnił wykres. Z suwakiem zakres
-  // jest ze wszystkich lat (oś nie skacze przy odtwarzaniu). Pełny zakres (od najmniejszej do największej wartości),
-  // bez przycinania do percentyli: każdy szpital stoi na osi przy swojej wartości.
-  const shares = (props.slider ? allRows : rows).map((r) => share(r.year))
-    .filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
-  const domain = shares.length ? ridgeDomain(shares) : undefined;
+  // Stała oś: zakres ze wszystkich czterech par miara × podstawa (z suwakiem — także ze wszystkich lat). Przełącznik
+  // nie zmienia osi, tylko przesuwa rozkład w lewo albo w prawo: 80% zostaje w tym samym miejscu. Pełny zakres
+  // (od najmniejszej do największej wartości), bez przycinania do percentyli.
+  const domainRows = props.slider ? allRows : rows;
+  const domain = useMemo(() => staffShareDomain(domainRows), [domainRows]);
   const top = [...dist.groups].sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
   if (!dist.stats) return null;
   return <DataCard id="finanse-kadra-rozklad" {...FINANCE_CARD} kicker={`Koszty · ${year}`} title="Ile kosztują kadra i usługi obce w poszczególnych szpitalach?"
@@ -296,7 +308,7 @@ export function StaffDistributionCard({ levels, ...props }: YearCardProps & { le
       `Udział ${by.in}: ${measure.long}. Przełączniki nad wykresem zmieniają miarę (z usługami obcymi albo same wynagrodzenia) i podstawę (koszty działalności operacyjnej albo przychody).`,
       "Przychody: z leczenia (głównie umowy z NFZ), pozostałe operacyjne i finansowe. Od przychodów udział ponad 100% znaczy, że te koszty są wyższe niż przychody szpitala.",
       "Góra: ile szpitali ma dany udział. Ciemniejszy pas: środkowa połowa szpitali. Linia kropkowana: mediana. Kropka pod górą: jeden szpital.",
-      "Oś obejmuje wszystkie szpitale, od najmniejszego do największego udziału, i zmienia się z przełącznikami: zakres zawsze pasuje do wybranej miary i podstawy. Filtr poziomu po lewej zawęża wykres do jednego poziomu sieci.",
+      "Oś jest stała: obejmuje najmniejszy i największy udział ze wszystkich czterech ustawień przełączników. Przełącznik przesuwa rozkład po osi, więc łatwo porównać ustawienia. Filtr poziomu po lewej zawęża wykres do jednego poziomu sieci.",
       OUTSIDE_SERVICES_NOTE,
       "Same wynagrodzenia dają niższy i bardziej różny udział: część szpitali zatrudnia na etat, część na kontrakt.",
       "Najedź na kropkę, żeby zobaczyć szpital. Kliknij, żeby przypiąć dymek z linkiem do karty szpitala.",
@@ -318,6 +330,35 @@ export function StaffDistributionCard({ levels, ...props }: YearCardProps & { le
       <FinanceRidge label={`Udział: ${measure.noun} ${by.in}: ${hospitalsText(dist.points.length)}, ${year}`} valueLabel={`${capitalize(measure.noun)} ${by.short}`} format={(v) => percent(v)}
         size="tall" animate domain={domain} points={dist.points.map(({ row, value }) => ridgePoint(row, value))} />
     </div>
+  </DataCard>;
+}
+
+/**
+ * „Na co szpitale wydają pieniądze?”: struktura kosztów operacyjnych według rodzaju (mapa drzewa) w roku `year`.
+ * Udział pozycji zawsze od przychodów tych samych szpitali (bez przełącznika): koszty operacyjne są bliskie przychodom,
+ * więc udział od kosztów prawie się nie różni.
+ */
+export function CostStructureCard({ rows, year }: { rows: FinanceRow[]; year: string }) {
+  const by = STAFF_BASES[COST_SHARE_DEFAULT_BASE];
+  const structure = costStructure(rows);
+  const sum = structureBaseTotal(structure, by);
+  const share = (key: string) => sum ? (structure.parts.find((p) => p.key === key)?.value ?? 0) / sum : null;
+  return <DataCard id="finanse-struktura" {...FINANCE_CARD} kicker={`Koszty · ${year}`} title="Na co szpitale wydają pieniądze?"
+    lead={<>W {year} r. kadra i usługi obce (wynagrodzenia, ubezpieczenia, usługi obce) to <strong>{percent((share("staff") ?? 0) + (share("uslugi_obce") ?? 0))}</strong> {by.of}.</>}
+    help={[
+      "Koszty działalności operacyjnej według rodzaju. Kontrakty lekarzy i pielęgniarek są zwykle w usługach obcych, ale część szpitali księguje je w wynagrodzeniach.",
+      "Udział w przychodach: z leczenia, pozostałych operacyjnych i finansowych. Pola nie sumują się do 100%: suma to koszty operacyjne wobec przychodów.",
+      OUTSIDE_SERVICES_NOTE,
+      "Przy rachunku kalkulacyjnym podział pochodzi z noty do sprawozdania; bez noty szpital nie wchodzi do struktury. Przychody liczą te same szpitale.",
+    ]}
+    description={<>
+      <p>Wynagrodzenia i ubezpieczenia: <b>{percent(share("staff"))}</b>. Usługi obce, w tym kontrakty lekarzy: <b>{percent(share("uslugi_obce"))}</b>.</p>
+      <p>Materiały i energia, w tym leki: <b>{percent(share("materialy_energia"))}</b>. Amortyzacja: {percent(share("amortyzacja"))}.</p>
+      <p>Koszty operacyjne razem: <b>{percent(sum ? structure.total / sum : null)}</b> przychodów.</p>
+      <p>Pole prostokąta to kwota.</p>
+    </>}>
+    <FinanceTreemap label={`Struktura kosztów operacyjnych, udział ${by.in}`} format={formatPln} base={{ total: sum, label: `Udział ${by.in}` }}
+      items={structure.parts.map((p, i) => ({ key: p.key, label: p.label, value: p.value, color: COST_COLORS[i], dark: i < 2 }))} />
   </DataCard>;
 }
 
@@ -344,7 +385,7 @@ export function LiquidityMapCard(props: YearCardProps) {
 /** „Czy szpitale z większym udziałem kadry i usług obcych mają gorszą płynność?”: wykres punktowy z przełącznikiem podstawy. */
 export function StaffLiquidityCard(props: YearCardProps) {
   const { year, rows, allRows, player } = useYearPick(props);
-  const [baseIndex, setBase] = useState(0);
+  const [baseIndex, setBase] = useState(COST_SHARE_DEFAULT_BASE);
   const by = STAFF_BASES[baseIndex];
   const share = staffShareOf(STAFF_MEASURES[0], by);
   const groups = liquidityByStaffShare(rows, share);

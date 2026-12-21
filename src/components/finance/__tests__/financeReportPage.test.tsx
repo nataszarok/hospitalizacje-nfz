@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { FINANCE_TOC, FinanceReportPage } from "@/components/finance/FinanceReportPage";
+import { staffShareDomain } from "@/components/finance/FinanceShared";
 import { latestReportRows, sortFinanceRows } from "@/components/finance/FinanceTable";
 import { FinanceBarRows, FinanceYearBars } from "@/components/finance/FinanceCharts";
 import { liquidityAxis, liquidityTickLabel } from "@/components/finance/FinanceScatter";
@@ -89,10 +90,23 @@ describe("FinanceReportPage", () => {
     expect(within(chart).getByText("3 szpitale")).toBeInTheDocument();
   });
 
-  it("góra kadry: jedna dla wszystkich szpitali, przełącznik miary zmienia medianę", async () => {
+  it("struktura kosztów: udział zawsze od przychodów, bez przełącznika", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const card = screen.getByRole("heading", { name: /Na co szpitale wydają pieniądze/ }).closest("article")!;
+    expect(within(card).queryByRole("group", { name: "Udział liczony od" })).not.toBeInTheDocument();
+    // Kadra i usługi obce: (45 + 9 + 20) / 100 = 74% (przychody i koszty fixture są równe).
+    expect(card).toHaveTextContent("W 2025 r. kadra i usługi obce (wynagrodzenia, ubezpieczenia, usługi obce) to 74% przychodów.");
+    expect(card).toHaveTextContent("Koszty operacyjne razem: 100% przychodów.");
+    expect(within(card).getByRole("list", { name: "Struktura kosztów operacyjnych, udział w przychodach" })).toBeInTheDocument();
+    // Wstęp rozdziału liczy tak samo jak karta.
+    expect(screen.getByText(/Najwięcej pochłaniają kadra i usługi obce/)).toHaveTextContent("74% przychodów w 2025 r.");
+  });
+
+  it("góra kadry: jedna dla wszystkich szpitali, domyślnie od przychodów, przełącznik miary zmienia medianę", async () => {
     render(<FinanceReportPage />);
     // Jedna góra (3 szpitale), bez gór poziomów; kadra i usługi obce: (45 + 9 + 20) / 100 = 74%.
-    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych: 3 szpitale/ });
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w przychodach: 3 szpitale/ });
     expect(screen.queryByRole("list", { name: /Udział:/ })).toBeNull();
     expect(set.querySelectorAll("circle").length).toBeGreaterThanOrEqual(3);
     const card = set.closest("article")!;
@@ -100,34 +114,43 @@ describe("FinanceReportPage", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Same wynagrodzenia" }));
     expect(within(card).getByRole("button", { name: "Same wynagrodzenia" })).toHaveAttribute("aria-pressed", "true");
     expect(card).toHaveTextContent("Mediana: 54%");
-    // Podstawa: od przychodów (Alfa ma przychody 100 mln, tyle co koszty) — zmienia opis i podpis wykresu.
-    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
+    // Podstawa: od kosztów (przychody 100 mln, tyle co koszty) — zmienia opis i podpis wykresu.
     expect(within(card).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(card).getByRole("img", { name: /Udział: wynagrodzenia i składki w przychodach: 3 szpitale/ })).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Od kosztów" }));
+    expect(within(card).getByRole("button", { name: "Od kosztów" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(card).getByRole("img", { name: /Udział: wynagrodzenia i składki w kosztach operacyjnych: 3 szpitale/ })).toBeInTheDocument();
     expect(card).toHaveTextContent("Mediana: 54%");
   });
 
-  it("góra kadry: oś zmienia się z przełącznikami (zakres z wybranej miary i podstawy), z płynnym przejściem", async () => {
+  it("góra kadry: stała oś ze wszystkich czterech ustawień, przełączniki przesuwają rozkład z płynnym przejściem", async () => {
     render(<FinanceReportPage />);
-    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const set = await screen.findByRole("img", { name: /Udział: kadra i usługi obce w przychodach/ });
     const card = set.closest("article")!;
     expect(set.closest("div[class*=wrap]")!.className).toMatch(/animate/);
-    const ticks = () => [...within(card).getByRole("img", { name: /Udział:/ }).querySelectorAll("text")].map((t) => t.textContent).filter((t) => /^\d+%$/.test(t ?? ""));
-    const before = ticks();
+    const ridge = () => within(card).getByRole("img", { name: /Udział:/ });
+    const ticks = () => [...ridge().querySelectorAll("text")].map((t) => t.textContent).filter((t) => /^\d+%$/.test(t ?? ""));
+    const medianX = () => ridge().querySelector("g[style*=translateX] line[class*=median]")!.parentElement!.getAttribute("style");
+    const before = ticks(), medianBefore = medianX();
     expect(before.length).toBeGreaterThan(1);
     fireEvent.click(within(card).getByRole("button", { name: "Same wynagrodzenia" }));
-    expect(ticks()).not.toEqual(before);
-    fireEvent.click(within(card).getByRole("button", { name: "Z usługami obcymi" }));
     expect(ticks()).toEqual(before);
+    expect(medianX()).not.toEqual(medianBefore);
+    fireEvent.click(within(card).getByRole("button", { name: "Od kosztów" }));
+    expect(ticks()).toEqual(before);
+    fireEvent.click(within(card).getByRole("button", { name: "Z usługami obcymi" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
+    expect(medianX()).toEqual(medianBefore);
   });
 
-  it("wykres kadra a płynność: przełącznik podstawy zmienia podpis osi", async () => {
+
+  it("wykres kadra a płynność: domyślnie od przychodów, przełącznik podstawy zmienia podpis osi", async () => {
     render(<FinanceReportPage />);
-    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział: kadra i usługi obce w kosztach operacyjnych/ });
+    const chart = await screen.findByRole("group", { name: /płynność bieżąca a udział: kadra i usługi obce w przychodach/ });
     const card = chart.closest("article")!;
-    fireEvent.click(within(card).getByRole("button", { name: "Od przychodów" }));
-    expect(within(card).getByRole("group", { name: /udział: kadra i usługi obce w przychodach/ })).toBeInTheDocument();
     expect(card).toHaveTextContent("(do 74% przychodów)");
+    fireEvent.click(within(card).getByRole("button", { name: "Od kosztów" }));
+    expect(within(card).getByRole("group", { name: /udział: kadra i usługi obce w kosztach operacyjnych/ })).toBeInTheDocument();
+    expect(card).toHaveTextContent("(do 74% kosztów operacyjnych)");
   });
 
   it("wykres kadra a płynność: szare pola i linie skrajnych ćwiartek szpitali z podpisami", async () => {
@@ -395,5 +418,14 @@ describe("wspólne części raportów finansów", () => {
     fireEvent.click(screen.getByRole("button", { name: "a: lista" }));
     expect(onOpen).toHaveBeenCalledWith("a", expect.any(HTMLElement));
     expect(screen.queryByRole("button", { name: "b: lista" })).not.toBeInTheDocument();
+  });
+
+  it("zakres osi udziału kadry: od najmniejszej do największej wartości ze wszystkich par miara × podstawa", () => {
+    const rows = rowsForYear(decodeFinanceReport(file).hospitals, "2025");
+    // Najmniejszy: same wynagrodzenia, 54%; największy: z usługami obcymi, 74% (przychody = koszty). Margines 4% rozpiętości.
+    const [lo, hi] = staffShareDomain(rows)!;
+    expect(lo).toBeCloseTo(0.54 - 0.2 * 0.04);
+    expect(hi).toBeCloseTo(0.74 + 0.2 * 0.04);
+    expect(staffShareDomain([])).toBeUndefined();
   });
 });

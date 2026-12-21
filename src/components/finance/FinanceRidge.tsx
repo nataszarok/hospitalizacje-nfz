@@ -91,7 +91,9 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
     return yOf(density[i] * (1 - f) + density[j] * f);
   };
   const q1 = sorted.length > 3 ? xt(quantile(sorted, 0.25)) : null, q3 = sorted.length > 3 ? xt(quantile(sorted, 0.75)) : null;
-  const tickValues = log ? LOG_TICKS.filter((v) => t(v) >= lo && t(v) <= hi) : niceTicks(lo, hi, w < 420 ? 4 : 7);
+  // Podziałka: krok 1, 2 albo 5 × 10^n. Gdy wypada mniej niż 4 podpisy (np. szeroka stała oś i krok 0,5), podwaja gęstość.
+  const tickCount = w < 420 ? 4 : 7, nice = niceTicks(lo, hi, tickCount);
+  const tickValues = log ? LOG_TICKS.filter((v) => t(v) >= lo && t(v) <= hi) : nice.length < 4 ? niceTicks(lo, hi, tickCount * 2) : nice;
   const dotY = (p: RidgePoint) => stripTop + DOT + jitter(p.key) * (size.strip - 2 * DOT);
 
   const pick = (clientX: number, clientY: number, svg: SVGSVGElement, pinned: boolean) => {

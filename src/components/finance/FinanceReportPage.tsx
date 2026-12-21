@@ -6,9 +6,9 @@ import { DataCard } from "@/components/portal/DataCard";
 import { PageHeader, pageContainerClass } from "@/components/portal/PageHeader";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import { changeBetween, historyByYear, lossShares, lossSharesByLevel, lossYearGroups, panelHospitals } from "@/lib/financeHistory";
-import { bucketRows, OUTSIDE_SERVICES_NOTE } from "@/lib/financeReport";
+import { bucketRows } from "@/lib/financeReport";
 import {
-  costGrowth, costRevenuePace, costStructure, DEBT_BUCKETS, LIQUIDITY_BUCKETS, median, previousYear, rowsForYear, total, waterfallSteps, type FinanceHospital,
+  COST_SHARE_DEFAULT_BASE, costGrowth, costRevenuePace, costStructure, DEBT_BUCKETS, STAFF_BASES, structureBaseTotal, LIQUIDITY_BUCKETS, median, previousYear, rowsForYear, total, waterfallSteps, type FinanceHospital,
 } from "@/lib/financeReport";
 import { formatPln, formatSigned } from "@/lib/formatters";
 import { plural } from "@/lib/jgpDescription";
@@ -16,11 +16,10 @@ import summary from "@/components/summary/HospitalizationSummaryPage.module.css"
 import { FinanceBarRows, FinancePaceBars, FinanceYearBars, percent, pp, ratio, signedPercent } from "./FinanceCharts";
 import { FinanceDumbbell } from "./FinanceDumbbell";
 import { FinanceTable, latestReportRows } from "./FinanceTable";
-import { FinanceTreemap } from "./FinanceTreemap";
 import { FinanceWaffle } from "./FinanceWaffle";
 import { FinanceWaterfall } from "./FinanceWaterfall";
 import {
-  bucketBarRows, COST_COLORS, FINANCE_CARD as card, FinanceLoading, FinanceSide, HospitalListDialog, hospitalsText as hospitals, LiquidityExplainer, LiquidityMapCard, LossYearsChart,
+  bucketBarRows, CostStructureCard, FINANCE_CARD as card, FinanceLoading, FinanceSide, HospitalListDialog, hospitalsText as hospitals, LiquidityExplainer, LiquidityMapCard, LossYearsChart,
   StaffDistributionCard, StaffLiquidityCard, useFinanceReport,
 } from "./FinanceShared";
 import styles from "./FinanceReport.module.css";
@@ -119,7 +118,10 @@ export function FinanceReportPage() {
 
   // Koszty
   const structure = costStructure(rows);
-  const structureShare = (key: string) => structure.total ? (structure.parts.find((p) => p.key === key)?.value ?? 0) / structure.total : null;
+  // Wstęp rozdziału liczy udział tak jak domyślnie karta struktury: od przychodów (`COST_SHARE_DEFAULT_BASE`).
+  const shareBase = STAFF_BASES[COST_SHARE_DEFAULT_BASE];
+  const structureSum = structureBaseTotal(structure, shareBase);
+  const structureShare = (key: string) => structureSum ? (structure.parts.find((p) => p.key === key)?.value ?? 0) / structureSum : null;
   const growthBase = from;
   const growth = costGrowth(list, to, growthBase);
   const growthTop = growth.parts[0];
@@ -195,7 +197,7 @@ export function FinanceReportPage() {
           <p className={styles.sectionLead}>
             {costChange !== null && growth.revenueChange !== null ? <>Od {from} r. koszty operacyjne wzrosły o <strong>{percent(costChange)}</strong>, a przychody z leczenia o <strong>{percent(growth.revenueChange)}</strong>. </> : null}
             {paceFirst && paceLast && pace.length > 1 ? <>Rok do roku: w {paceFirst.year} r. {faster(paceFirst.gap)} o {pp(paceFirst.gap)}, w {paceLast.year} r. {faster(paceLast.gap)} o <strong>{pp(paceLast.gap)}</strong>. </> : null}
-            Najwięcej pochłaniają kadra i usługi obce: <strong>{percent(staffShare)}</strong> kosztów w {to} r.
+            Najwięcej pochłaniają kadra i usługi obce: <strong>{percent(staffShare)}</strong> {shareBase.of} w {to} r.
           </p>
           {paceLast ? <DataCard id="finanse-tempo" {...card} kicker={`Koszty · ${range}`} title="Czy koszty rosną szybciej niż przychody?"
             lead={<>W {paceLast.year} r. koszty operacyjne wzrosły o <strong>{signedPercent(paceLast.cost)}</strong>, a przychody z leczenia o <strong>{signedPercent(paceLast.revenue)}</strong> wobec {paceLast.from} r.</>}
@@ -224,21 +226,7 @@ export function FinanceReportPage() {
               steps={waterfallSteps(growth.parts, growth.costDelta)}
               details={Object.fromEntries(growth.parts.map((p) => [p.key, { before: p.before, now: p.now, change: p.change }]))} />
           </DataCard> : null}
-          <DataCard id="finanse-struktura" {...card} kicker={`Koszty · ${to}`} title="Na co szpitale wydają pieniądze?"
-            lead={<>W {to} r. kadra i usługi obce (wynagrodzenia, ubezpieczenia, usługi obce) to <strong>{percent((structureShare("staff") ?? 0) + (structureShare("uslugi_obce") ?? 0))}</strong> kosztów operacyjnych.</>}
-            help={[
-              "Koszty działalności operacyjnej według rodzaju. Kontrakty lekarzy i pielęgniarek są zwykle w usługach obcych, ale część szpitali księguje je w wynagrodzeniach.",
-              OUTSIDE_SERVICES_NOTE,
-              "Przy rachunku kalkulacyjnym podział pochodzi z noty do sprawozdania; bez noty szpital nie wchodzi do struktury.",
-            ]}
-            description={<>
-              <p>Wynagrodzenia i ubezpieczenia: <b>{percent(structureShare("staff"))}</b>. Usługi obce, w tym kontrakty lekarzy: <b>{percent(structureShare("uslugi_obce"))}</b>.</p>
-              <p>Materiały i energia, w tym leki: <b>{percent(structureShare("materialy_energia"))}</b>. Amortyzacja: {percent(structureShare("amortyzacja"))}.</p>
-              <p>Pole prostokąta to kwota.</p>
-            </>}>
-            <FinanceTreemap label="Struktura kosztów operacyjnych" format={formatPln}
-              items={structure.parts.map((p, i) => ({ key: p.key, label: p.label, value: p.value, color: COST_COLORS[i], dark: i < 2 }))} />
-          </DataCard>
+          <CostStructureCard rows={rows} year={to} />
           <StaffDistributionCard list={list} years={years} levels={levels} slider />
         </section>
 

@@ -397,8 +397,23 @@ describe("Karta szpitala", () => {
       expect(screen.getByRole("img", { name: /^Płynność szybka: ten szpital 0,80, mediana sieci 0,64/ })).toBeInTheDocument();
       expect(screen.queryByRole("img", { name: /^Marża netto: ten szpital/ })).not.toBeInTheDocument();
       // Struktura kosztów jako mapa prostokątów, przyrost kosztów jako wodospad.
-      expect(screen.getByRole("list", { name: "Struktura kosztów operacyjnych, 2025" })).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Struktura kosztów operacyjnych, 2025, udział w przychodach" })).toBeInTheDocument();
       expect(screen.getByRole("list", { name: "Przyrost kosztów według rodzaju, 2024–2025" })).toHaveTextContent("+25,0 mln zł");
+    });
+
+    it("„Na co szpital wydaje pieniądze?”: udział domyślnie od przychodów, przełącznik w nagłówku liczy od kosztów", () => {
+      window.history.replaceState(null, "", "/szpitale/111?widok=finanse");
+      render(<HospitalPage data={withStatement} />);
+      const costs = screen.getByRole("heading", { name: /Na co szpital wydaje pieniądze/ }).closest("section")!;
+      const toggle = within(costs).getByRole("group", { name: "Udział liczony od" });
+      expect(within(toggle).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
+      // 2025: przychody 220 mln zł, koszty operacyjne 210 mln zł, wynagrodzenia i składki 84 mln zł, usługi obce 60 mln zł.
+      expect(costs).toHaveTextContent("Wynagrodzenia i składki to 38% przychodów. Razem z usługami obcymi (w tym kontrakty): 65%. Koszty operacyjne razem: 95% przychodów.");
+      fireEvent.click(within(toggle).getByRole("button", { name: "Od kosztów" }));
+      expect(within(toggle).getByRole("button", { name: "Od kosztów" })).toHaveAttribute("aria-pressed", "true");
+      expect(costs).toHaveTextContent("Wynagrodzenia i składki to 40% kosztów operacyjnych. Razem z usługami obcymi (w tym kontrakty): 69%.");
+      expect(costs).not.toHaveTextContent("Koszty operacyjne razem: 95% przychodów");
+      expect(within(costs).getByRole("list", { name: "Struktura kosztów operacyjnych, 2025, udział w kosztach operacyjnych" })).toBeInTheDocument();
     });
 
     it("wynik, koszty i zobowiązania roku karty; rok bez sprawozdania — brak danych i przyciski lat", () => {
