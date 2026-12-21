@@ -147,11 +147,11 @@ function costPart(year: FinanceYear, key: CostPartKey): number | null {
   return key === "staff" ? year.staff : key === "otherCosts" ? year.otherCosts : year.values[key];
 }
 
-/** Struktura kosztów grupy: sumy części u szpitali z podziałem kosztów według rodzaju. */
+/** Struktura kosztów grupy: sumy części u szpitali z podziałem kosztów według rodzaju i przychody tych samych szpitali. */
 export function costStructure(rows: FinanceRow[]) {
   const withSplit = rows.filter((r) => r.year.staff !== null);
   const parts = COST_PARTS.map((part) => ({ ...part, value: total(withSplit, (r) => costPart(r.year, part.key)) }));
-  return { count: withSplit.length, parts, total: parts.reduce((a, p) => a + p.value, 0) };
+  return { count: withSplit.length, parts, total: parts.reduce((a, p) => a + p.value, 0), revenue: total(withSplit, (r) => r.year.revenue) };
 }
 
 /** Pozycje kosztów według rodzaju w porównaniu r/r. */
@@ -342,6 +342,16 @@ export const STAFF_BASES = [
     get: (y: FinanceYear) => y.revenue },
 ] as const;
 export type StaffBase = (typeof STAFF_BASES)[number];
+
+/**
+ * Domyślna podstawa udziału pozycji kosztów w sekcjach „Na co szpital(e) wydaje pieniądze?”: przychody, jak w zwykłej
+ * analizie kosztów firmy (koszt jako odsetek przychodów). Przełącznik pozwala liczyć od kosztów operacyjnych.
+ */
+export const COST_SHARE_DEFAULT_BASE = STAFF_BASES.findIndex((b) => b.key === "przychody");
+
+/** Mianownik udziału pozycji w `costStructure`: suma pozycji (od kosztów) albo przychody tych samych szpitali (od przychodów). */
+export const structureBaseTotal = (structure: { total: number; revenue: number }, base: StaffBase) =>
+  base.key === "przychody" ? structure.revenue : structure.total;
 
 /** Udział kadry według miary i podstawy. Miara „z kontraktami” od kosztów = `staffShare`. */
 export const staffShareOf = (measure: StaffMeasure, base: StaffBase): StaffShareGetter =>

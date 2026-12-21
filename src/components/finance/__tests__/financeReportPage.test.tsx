@@ -89,6 +89,24 @@ describe("FinanceReportPage", () => {
     expect(within(chart).getByText("3 szpitale")).toBeInTheDocument();
   });
 
+  it("struktura kosztów: udział domyślnie od przychodów, przełącznik w rogu wykresu liczy od kosztów", async () => {
+    render(<FinanceReportPage />);
+    await screen.findByRole("table");
+    const card = screen.getByRole("heading", { name: /Na co szpitale wydają pieniądze/ }).closest("article")!;
+    const toggle = within(card).getByRole("group", { name: "Udział liczony od" });
+    expect(within(toggle).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
+    // Kadra i usługi obce: (45 + 9 + 20) / 100 = 74% (przychody i koszty fixture są równe).
+    expect(card).toHaveTextContent("W 2025 r. kadra i usługi obce (wynagrodzenia, ubezpieczenia, usługi obce) to 74% przychodów.");
+    expect(card).toHaveTextContent("Koszty operacyjne razem: 100% przychodów.");
+    expect(within(card).getByRole("list", { name: "Struktura kosztów operacyjnych, udział w przychodach" })).toBeInTheDocument();
+    // Wstęp rozdziału liczy tak jak domyślnie karta.
+    expect(screen.getByText(/Najwięcej pochłaniają kadra i usługi obce/)).toHaveTextContent("74% przychodów w 2025 r.");
+    fireEvent.click(within(toggle).getByRole("button", { name: "Od kosztów" }));
+    expect(card).toHaveTextContent("to 74% kosztów operacyjnych.");
+    expect(card).not.toHaveTextContent("Koszty operacyjne razem:");
+    expect(within(card).getByRole("list", { name: "Struktura kosztów operacyjnych, udział w kosztach operacyjnych" })).toBeInTheDocument();
+  });
+
   it("góra kadry: jedna dla wszystkich szpitali, przełącznik miary zmienia medianę", async () => {
     render(<FinanceReportPage />);
     // Jedna góra (3 szpitale), bez gór poziomów; kadra i usługi obce: (45 + 9 + 20) / 100 = 74%.
