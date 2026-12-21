@@ -23,6 +23,7 @@ describe("pageMetadata — podgląd linku", () => {
   it("daje tytuł z nazwą portalu, Open Graph i kartę X z obrazem 1200×630", () => {
     const meta = pageMetadata({ title: "Szpitale publiczne", description: "Opis.", path: "/szpitale" });
     expect(meta.title).toBe("Szpitale publiczne | funduszdanych.pl");
+    expect(meta.alternates).toEqual({ canonical: "/szpitale" });
     expect(meta.openGraph).toMatchObject({ url: "/szpitale", title: "Szpitale publiczne", locale: "pl_PL", siteName: "funduszdanych.pl" });
     expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: DEFAULT_PREVIEW_IMAGE, width: 1200, height: 630 })]);
     expect(meta.twitter).toMatchObject({ card: "summary_large_image", title: "Szpitale publiczne", images: meta.openGraph?.images });
