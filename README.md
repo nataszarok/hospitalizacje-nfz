@@ -32,6 +32,16 @@ Wskaźnik hospitalizacji na 100 000 mieszkańców wykorzystuje ludność
 województwa przypisanego do świadczeniodawcy. Nie jest to wskaźnik
 oparty na miejscu zamieszkania pacjenta.
 
+## Licencja danych i treści
+
+Opracowane dane, wykresy, mapy, tabele i teksty portalu
+[funduszdanych.pl](https://funduszdanych.pl) są dostępne na licencji
+[Creative Commons Uznanie autorstwa 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.pl),
+chyba że napisano inaczej.
+
+Wyjątki (m.in. dane źródłowe, granice na mapach, filmy, zdjęcia i kod)
+opisuje strona [O danych](https://funduszdanych.pl/o-danych#licencja).
+
 ## Interpretacja
 
 Dashboard służy do eksploracji i porównywania zagregowanych danych

@@ -23,11 +23,18 @@
   background: var(--color-background);
   font-size: var(--fs-lg);
   line-height: 1.6;
+  /* Kotwica (#licencja) pod przyklejonym nagłówkiem. */
+  scroll-margin-top: 92px;
 }
 
 .card h2 {
   margin: 0 0 8px;
   font-size: var(--fs-xl);
+}
+
+.card h3 {
+  margin: 16px 0 8px;
+  font-size: var(--fs-lg);
 }
 
 .card p {

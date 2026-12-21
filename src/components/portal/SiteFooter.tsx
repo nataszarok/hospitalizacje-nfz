@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
+import { CONTENT_LICENSE, LICENSE_PATH } from "@/lib/license";
 import { SITE_NAME, SITE_SOCIAL } from "@/lib/site";
 import styles from "./SiteFooter.module.css";
 
@@ -24,7 +25,7 @@ export const FOOTER_COLUMNS: readonly { title: string; links: readonly FooterLin
 
 const isExternal = (href: string) => /^https?:\/\//.test(href);
 
-/** Stopka portalu (w `layout.tsx`, na każdej stronie): opis, kolumny linków, profile projektu (X, YouTube, GitHub, Suppi). */
+/** Stopka portalu (w `layout.tsx`, na każdej stronie): opis, kolumny linków, profile projektu (X, YouTube, GitHub, Suppi), licencja treści. */
 export function SiteFooter() {
   return <footer className={styles.footer}>
     <div className={styles.inner}>
@@ -46,6 +47,10 @@ export function SiteFooter() {
       </div>
       <div className={styles.bottom}>
         <span>© {SITE_NAME}</span>
+        <span>
+          Dane i opracowania: <a href={CONTENT_LICENSE.href} target="_blank" rel="license noopener noreferrer">{CONTENT_LICENSE.name}</a>,
+          chyba że napisano inaczej. <Link href={LICENSE_PATH}>Zasady i wyjątki</Link>
+        </span>
       </div>
     </div>
   </footer>;

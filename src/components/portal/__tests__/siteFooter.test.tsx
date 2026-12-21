@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { SiteFooter } from "@/components/portal/SiteFooter";
+import { CONTENT_LICENSE } from "@/lib/license";
 import { SITE_SOCIAL } from "@/lib/site";
 
 afterEach(cleanup);
@@ -32,6 +33,13 @@ describe("SiteFooter", () => {
     const community = screen.getByRole("navigation", { name: "Społeczność" });
     expect(within(community).getAllByRole("link").map((link) => link.getAttribute("href")))
       .toEqual([SITE_SOCIAL.x.href, SITE_SOCIAL.youtube.href, SITE_SOCIAL.suppi.href]);
+  });
+
+  it("podaje licencję danych z zastrzeżeniem i linkiem do wyjątków", () => {
+    render(<SiteFooter />);
+    expect(screen.getByRole("contentinfo")).toHaveTextContent("Dane i opracowania: CC BY 4.0, chyba że napisano inaczej.");
+    expect(screen.getByRole("link", { name: CONTENT_LICENSE.name })).toHaveAttribute("href", CONTENT_LICENSE.href);
+    expect(screen.getByRole("link", { name: "Zasady i wyjątki" })).toHaveAttribute("href", "/o-danych#licencja");
   });
 
   it("linki wewnętrzne nie otwierają nowej karty", () => {
