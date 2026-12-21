@@ -31,7 +31,7 @@ export { DOT_SCALE_FLOOR, DOT_VALUE_FLOOR, MAX_DOT, dotRadius, dotScaleMax } fro
 /** Przezroczystość kropek spoza wybranych obszarów. */
 const DOT_OUTSIDE_OPACITY = 0.3;
 
-type MapMode = "regions" | "cities";
+export type MapMode = "regions" | "cities";
 
 export type RegionViewProps = {
   productCodes: string[];
@@ -55,9 +55,11 @@ export type RegionViewProps = {
   legend?: boolean;
   /**
    * Tryb mapy sterowany z zewnątrz (np. karta JGP ma własny przełącznik „Województwa / Miasta” w nagłówku sekcji);
-   * wtedy widok nie rysuje swojego przełącznika.
+   * wtedy mapa `mapOnly` nie rysuje swojego przełącznika.
    */
   mode?: MapMode;
+  /** Wybór w przełączniku „Województwa / Miasta”; razem z `mode` strona trzyma tryb u siebie (np. w adresie). */
+  onModeChange?: (mode: MapMode) => void;
   /** Sama mapa bez ramki karty eksploratora (mapa osadzona w sekcji innej karty). */
   embedded?: boolean;
 };
@@ -79,12 +81,13 @@ const NO_AREAS: AnalysisArea[] = [];
  * Miasta: kropka na placówkę przy jej mieście (pole = hospitalizacje), obok tabela miast; kliknięcie pokazuje placówki miasta.
  * Skale są wspólne dla wszystkich lat. Wybrane obszary mają kolory wyróżnień (jak na wykresach Kto leczy, Tryb przyjęcia).
  */
-export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAreasChange, initialMode = "regions", mapOnly = false, regionScale = "period", legend = true, mode: controlledMode, embedded = false }: RegionViewProps) {
+export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAreasChange, initialMode = "regions", mapOnly = false, regionScale = "period", legend = true, mode: controlledMode, onModeChange, embedded = false }: RegionViewProps) {
   const [data, setData] = useState<{ trends: TrendsDataset; dataset: StaticDataset; regionsMap: RegionsMap; citiesMap: CitiesMap; facilityIndex: FacilityYearsIndex } | null>(null);
   const [sections, setSections] = useState<{ key: string; files: FacilityYearsSection[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ownMode, setMode] = useState<MapMode>(initialMode);
+  const [ownMode, setOwnMode] = useState<MapMode>(initialMode);
   const mode = controlledMode ?? ownMode;
+  const setMode = (next: MapMode) => { setOwnMode(next); onModeChange?.(next); };
   const [focus, setFocus] = useState<{ city: string; facility?: number } | null>(null);
 
   useEffect(() => {

@@ -28,7 +28,7 @@ import {
   referenceFromDataset, trendsForRegions,
 } from "@/lib/staticData";
 import { incompleteCoverage, yearChangePct } from "@/lib/trends";
-import type { AdmissionPayload, AxisMode, EstimationMethod, MortalityPayload, ProductOption, ReferencePayload, StayPayload } from "@/lib/types";
+import type { AdmissionPayload, AxisMode, EstimationMethod, GeographyMode, MortalityPayload, ProductOption, ReferencePayload, StayPayload } from "@/lib/types";
 import styles from "./Explorer.module.css";
 import { EstimateBadge } from "@/components/portal/EstimateBadge";
 
@@ -140,6 +140,8 @@ function ExplorerApp() {
   const [admissionAxisMode, setAdmissionAxisMode] = useState<AxisMode>(boot?.urlState.admissionAxisMode ?? "total");
   const [stayAxisMode, setStayAxisMode] = useState<AxisMode>(boot?.urlState.stayAxisMode ?? "total");
   const [funnel, setFunnel] = useState(Boolean(boot?.urlState.funnel));
+  // Mapa w „Gdzie”: województwa albo miasta (`g=c` w adresie).
+  const [geoMode, setGeoMode] = useState<GeographyMode>(boot?.urlState.geoMode ?? "regions");
   const [loading, setLoading] = useState(!boot);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardActiveTab>(boot?.urlState.activeTab ?? "trend");
@@ -191,6 +193,7 @@ function ExplorerApp() {
         setAdmissionAxisMode(urlState.admissionAxisMode);
         setStayAxisMode(urlState.stayAxisMode ?? "total");
         setFunnel(Boolean(urlState.funnel));
+        setGeoMode(urlState.geoMode);
         setActiveTab(urlState.activeTab);
         setYears(index.years);
         setLatestYear(index.latestYear);
@@ -277,11 +280,11 @@ function ExplorerApp() {
     if (!reference || !urlStateReady) return;
     const search = dashboardUrlSearch(reference, {
       // Próg hospitalizacji i dodatkowe wyróżnienia usunięte z panelu: wykres jest interaktywny, obszar wyróżnia sam.
-      selectedProducts, durations: tabDurations, method, minHosp: 0, axisMode, admissionAxisMode, stayAxisMode, funnel, geoMode: "regions",
+      selectedProducts, durations: tabDurations, method, minHosp: 0, axisMode, admissionAxisMode, stayAxisMode, funnel, geoMode,
       highlightedRegions: [], highlightedCities: [], activeTab, areas, year, focus,
     }, latestYear);
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
-  }, [reference, urlStateReady, selectedProducts, tabDurations, method, axisMode, admissionAxisMode, stayAxisMode, funnel, activeTab, areas, year, focus, latestYear]);
+  }, [reference, urlStateReady, selectedProducts, tabDurations, method, axisMode, admissionAxisMode, stayAxisMode, funnel, geoMode, activeTab, areas, year, focus, latestYear]);
 
   // Trend miesięczny ma podział na województwa, nie na miasta (miasto bywa jednym szpitalem): „W czasie” bierze tylko
   // województwa, a miasta wybrane w innych widokach pomija. Kilka województw = ich suma.
@@ -473,7 +476,7 @@ function ExplorerApp() {
         {selectedProducts.length ? <Collapsible open={!focus}><ExplorerKpis items={kpis} /></Collapsible> : null}
 
         {activeTab === "trend" ? <TrendView productCodes={selectedProducts} method={method} regions={trendArea.regions} areaLabel={trendArea.label} areaNote={trendArea.note} durations={durations} displayMode={jgpDisplayChoice ?? "per_jgp"} onDisplayModeChange={setJgpDisplayMode} />
-          : activeTab === "regions" ? <RegionView productCodes={selectedProducts} year={reference.analysisYear} method={method} areas={areas} onAreasChange={setAreas} />
+          : activeTab === "regions" ? <RegionView productCodes={selectedProducts} year={reference.analysisYear} method={method} areas={areas} onAreasChange={setAreas} mode={geoMode} onModeChange={setGeoMode} />
           : activeTab === "stay" ? <StayTab
             reference={reference}
             data={stayData}

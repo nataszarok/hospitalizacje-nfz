@@ -53,6 +53,17 @@ afterEach(cleanup);
 
 const tableRows = (name: RegExp) => within(screen.getByRole("region", { name })).getAllByRole("row").slice(1);
 const cellText = (row: HTMLElement, column: number) => within(row).getAllByRole("cell")[column].textContent;
+it("tryb z zewnątrz (`mode` + `onModeChange`): przełącznik zostaje i zgłasza wybór", async () => {
+  const onModeChange = vi.fn();
+  const view = (mode: "regions" | "cities") => <RegionView productCodes={["P1"]} year="2025" method="min" mode={mode} onModeChange={onModeChange} />;
+  const { rerender } = render(view("regions"));
+  fireEvent.click(await screen.findByRole("button", { name: "Miasta" }));
+  expect(onModeChange).toHaveBeenCalledWith("cities");
+  expect(screen.getByRole("button", { name: "Miasta" })).toHaveAttribute("aria-pressed", "false");
+  rerender(view("cities"));
+  expect(screen.getByRole("button", { name: "Miasta" })).toHaveAttribute("aria-pressed", "true");
+});
+
 const openCities = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Miasta" }));
   return screen.findByRole("group", { name: /Mapa placówek/ });

@@ -138,6 +138,16 @@ describe("Karta w zakładkach — mapa „Gdzie?”: województwa / miasta i oś
     expect(within(section()).getByRole("region", { name: "Mapa ciepła: województwa w latach" })).toBeInTheDocument();
   });
 
+  it("tryb mapy jest w adresie (mapa=miasta); województwa bez parametru", () => {
+    open("?mapa=miasta");
+    renderCard();
+    expect(within(section()).getByRole("img", { name: /^Mapa placówek/ })).toBeInTheDocument();
+    fireEvent.click(within(section()).getByRole("button", { name: "Województwa" }));
+    expect(window.location.search).toBe("");
+    fireEvent.click(within(section()).getByRole("button", { name: "Miasta" }));
+    expect(window.location.search).toBe("?mapa=miasta");
+  });
+
   it("oś lat zmienia tylko rok mapy (bez zmiany roku karty w adresie); zmiana roku karty ustawia rok mapy", () => {
     renderCard();
     const slider = within(section()).getByRole("slider", { name: "Rok" });

@@ -7,7 +7,7 @@ import { PeriodToggle } from "@/components/jgp/PeriodToggle";
 import { CardKpis } from "@/components/jgp/CardKpis";
 import { CardYears } from "@/components/jgp/CardYears";
 import { RegionMap, regionTitle } from "@/components/jgp/RegionMap";
-import { RegionView } from "@/components/explorer/RegionView";
+import { RegionView, type MapMode } from "@/components/explorer/RegionView";
 import { YearPlayer } from "@/components/YearPlayer";
 import { ChartExpand } from "@/components/portal/ChartExpand";
 import { BoxSet } from "@/components/BoxSet";
@@ -63,6 +63,8 @@ const REGION_PARAM = "ow";
 const YEAR_PARAM = "rok";
 /** Okres wykresów „Ile?”: `okres=lata`; bez parametru miesiące. */
 const PERIOD_PARAM = "okres";
+/** Mapa w „Gdzie?”: `mapa=miasta`; bez parametru województwa. */
+const MAP_PARAM = "mapa";
 /** Linie ośrodków w „Ile?”: tylu największych z każdego roku, razem bez powtórzeń (`topProvidersOfPeriod`). */
 const TOP_LINES_PER_YEAR = 15;
 const SERVER_ROWS = 30;
@@ -77,11 +79,11 @@ export type CardTab = "przeglad" | "osrodki";
  * `year`: rok danych karty; `null` = rok domyślny (najnowszy rok grupy, bez parametru w adresie).
  * `period`: okres wykresów „Ile?”, wspólny dla obu zakładek.
  */
-interface CardState { tab: CardTab; selectedKey: string | null; scope: CompareScope; regions: string[]; year: string | null; period: ChartPeriod }
+interface CardState { tab: CardTab; selectedKey: string | null; scope: CompareScope; regions: string[]; year: string | null; period: ChartPeriod; mapMode: MapMode }
 
 // Strona jest statyczna: stan czytamy i zapisujemy w adresie w przeglądarce.
 function useTabbedState(data: JgpPageData, defaultYear: string) {
-  const [state, setState] = useState<CardState>({ tab: "przeglad", selectedKey: null, scope: "all", regions: [], year: null, period: "month" });
+  const [state, setState] = useState<CardState>({ tab: "przeglad", selectedKey: null, scope: "all", regions: [], year: null, period: "month", mapMode: "regions" });
   useEffect(() => {
     const read = () => {
       const params = new URLSearchParams(window.location.search);
@@ -95,6 +97,7 @@ function useTabbedState(data: JgpPageData, defaultYear: string) {
         regions: [...new Set(params.getAll(REGION_PARAM).filter((ow) => known.has(ow)))].slice(0, MAX_REGIONS),
         year: data.admissionYears.includes(params.get(YEAR_PARAM) ?? "") && params.get(YEAR_PARAM) !== defaultYear ? params.get(YEAR_PARAM) : null,
         period: params.get(PERIOD_PARAM) === "lata" ? "year" : "month",
+        mapMode: params.get(MAP_PARAM) === "miasta" ? "cities" : "regions",
       });
     };
     read();
@@ -123,6 +126,7 @@ function useTabbedState(data: JgpPageData, defaultYear: string) {
     for (const ow of next.regions) url.searchParams.append(REGION_PARAM, ow);
     set(YEAR_PARAM, next.year);
     set(PERIOD_PARAM, next.period === "year" ? "lata" : null);
+    set(MAP_PARAM, next.mapMode === "cities" ? "miasta" : null);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     setState(next);
   }, []);
@@ -212,6 +216,8 @@ export function JgpTabbedCard({ packed, map = null }: { packed: PackedJgpPageDat
           onShowProviders={showProviders}
           period={period}
           onPeriod={setPeriod}
+          mapMode={state.mapMode}
+          onMapMode={(mapMode) => write({ mapMode })}
         />
       </div>
       : <div role="tabpanel" id="panel-osrodki" aria-labelledby="tab-osrodki" className={styles.panel}>
@@ -334,9 +340,10 @@ const periodWord = (period: ChartPeriod) => period === "year" ? "rocznie" : "mie
 type Metric = TrendMetric;
 const METRICS = TREND_METRICS;
 
-function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onRegionYear, onShowProviders, period, onPeriod }: {
+function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onRegionYear, onShowProviders, period, onPeriod, mapMode, onMapMode }: {
   data: JgpPageData; linePool: JgpProviderRow[]; map: RegionsMap | null; regions: string[]; onToggleRegion: (ow: string) => void; onYear: (year: string) => void;
   onRegionYear: (ow: string, year: string) => void; onShowProviders: () => void; period: ChartPeriod; onPeriod: (period: ChartPeriod) => void;
+  mapMode: MapMode; onMapMode: (mode: MapMode) => void;
 }) {
   const [metric, setMetric] = useState<Metric>("hospitalizations");
   const lines = useMemo((): ChartLine[] => {
@@ -372,7 +379,7 @@ function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onR
       </div> : null}
       <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} legend={regions.length > 0} height={420} highlightYear={data.year} fitAxis={!regions.length && metric === "urgent"} period={period} modeBar={false} markers={markers} missing={data.catalogGaps} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
     </section>
-    <RegionsSection data={data} map={map} regions={regions} onToggle={onToggleRegion} onYear={onYear} onRegionYear={onRegionYear} onShowProviders={onShowProviders} />
+    <RegionsSection data={data} map={map} regions={regions} onToggle={onToggleRegion} onYear={onYear} onRegionYear={onRegionYear} onShowProviders={onShowProviders} mode={mapMode} onMode={onMapMode} />
     {/* „Za ile?” i „Jak przyjmowani są pacjenci?” w jednym wierszu (2 kolumny, na wąskim ekranie jedna pod drugą). */}
     <div className={styles.pair}>
       <CostSection data={data} onYear={onYear} />
@@ -391,15 +398,16 @@ export const heatRegionName = (name: string) => name.replace(/^(zachodnio)(pomor
 /** Od tylu lat mapa ciepła ma wąskie kolumny i krótkie lata. */
 const HEAT_COMPACT_YEARS = 5;
 
-function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, onShowProviders }: {
+function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, onShowProviders, mode, onMode: setMode }: {
   data: JgpPageData; map: RegionsMap | null; regions: string[]; onToggle: (ow: string) => void; onYear: (year: string) => void;
   onRegionYear: (ow: string, year: string) => void; onShowProviders: () => void;
+  /** Mapa: województwa albo miasta (stan karty, w adresie). */
+  mode: MapMode; onMode: (mode: MapMode) => void;
 }) {
   const { cells } = cartogramCells(data.regions);
   const names = new Map(data.regions.map((row) => [row.owNfz, row.name]));
   // Mapa: województwa (kolor jak mapa ciepła) albo placówki i miasta (mapa eksploratora, `RegionView`), z osią lat
   // (`YearPlayer`: suwak i odtwarzanie). Rok mapy jest rokiem karty, dopóki ktoś nie ruszy osi; zmiana roku karty go ustawia.
-  const [mode, setMode] = useState<"regions" | "cities">("regions");
   const [mapPick, setMapPick] = useState<{ base: string; year: string } | null>(null);
   const mapYear = mapPick && mapPick.base === data.year ? mapPick.year : data.year;
   const { cells: mapCells, scale } = cartogramCells(regionRowsForYear(data, mapYear));
