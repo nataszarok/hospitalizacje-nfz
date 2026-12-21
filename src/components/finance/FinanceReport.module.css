@@ -167,9 +167,6 @@
 /* Karta gór rozkładu: przełącznik miary nad zestawem gór. */
 .ridgeCard { width: 100%; display: grid; gap: 10px; align-content: start; }
 .ridgeCard > [role="group"] { justify-self: start; }
-/* Wykres z jednym przełącznikiem w prawym górnym rogu (np. podstawa udziału). */
-.cornerCard { width: 100%; display: grid; gap: 10px; align-content: start; }
-.cornerCard > [role="group"] { justify-self: end; }
 /* Kilka przełączników nad wykresem w jednej linii (na wąskim ekranie łamią się). */
 .controlRow { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Suwak lat i przełączniki w jednym rzędzie (`PlayerRow`): suwak zajmuje resztę miejsca, ale nie mniej niż 190 px. */
