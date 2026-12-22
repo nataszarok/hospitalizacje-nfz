@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { CityShares } from "@/components/CityShares";
 import { InfoTip } from "@/components/InfoTip";
 import { RegionMap } from "@/components/jgp/RegionMap";
 import { ProviderLink } from "@/components/TableLinks";
@@ -429,6 +430,7 @@ function FacilityMap({ map, dots, mapYear, areas, areaColor, median: yearMedian,
       <TooltipLines lines={[
         <>Hospitalizacje {mapYear}: <b>{integer(hover.dot.hospitalizations)}</b> ({ratio(hover.dot.hospitalizations, yearMedian)} mediany roku)</>,
         ...(hover.dot.deaths !== null ? [<>Śmiertelność: <b>{decimal((hover.dot.deaths / hover.dot.hospitalizations) * 100)}%</b> ({integer(hover.dot.deaths)} {deathsWord(hover.dot.deaths)} na {integer(hover.dot.hospitalizations)} hosp.)</>] : []),
+        ...(hover.dot.shares ? [<CityShares key="shares" shares={hover.dot.shares} year={mapYear} />] : []),
         ...(tipArea ? [<><i className={styles.areaSwatch} style={{ background: areaColor(tipArea) }} aria-hidden /> w obszarze analizy</>] : []),
       ]} />
     </ChartTooltip> : null}

@@ -1,5 +1,5 @@
 import type { FinancialRecordSummary, HospitalProfileSummary } from "@/lib/hospitalHomeStats";
-import { packCircles, separateDots, type FacilityYearsIndex, type FacilityYearsSection } from "@/lib/regions";
+import { cityShares, packCircles, separateDots, type CityShare, type FacilityYearsIndex, type FacilityYearsSection } from "@/lib/regions";
 
 /** Wiersz katalogu szpitali (`/szpitale`): jeden świadczeniodawca (OW NFZ + NIP), liczony podczas budowania (metoda min). */
 export interface HospitalCatalogRow {
@@ -10,6 +10,8 @@ export interface HospitalCatalogRow {
   name: string;
   /** Miasto siedziby wielkimi literami (jak w danych NFZ). */
   city: string;
+  /** Udziały miast w najnowszym roku, gdy szpital leczy w kilku (`cityShares`); bez pola — jedno miasto. */
+  shares?: CityShare[];
   /** Poziom sieci szpitali (indeks w `HospitalCatalog.pszLevels`) albo `null` poza siecią. */
   psz: number | null;
   /** Hospitalizacje w kolejnych latach katalogu. */
@@ -76,6 +78,7 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
     const series = hosp[i];
     if (!series.some((value) => value > 0)) return [];
     const latest = series[last] ?? 0;
+    const shares = cityShares(index, `${owNfz}|${nip}`, last, city);
     const previous = last > 0 ? series[last - 1] : 0;
     return [{
       key: `${owNfz}|${nip}`,
@@ -83,6 +86,7 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
       nip,
       name: name.trim(),
       city,
+      ...(shares ? { shares } : {}),
       psz: psz.get(nip) ?? null,
       series,
       latest,

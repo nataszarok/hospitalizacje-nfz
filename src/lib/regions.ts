@@ -113,6 +113,22 @@ export interface FacilityYearsIndex {
   facilities: [string, string, string, string][];
   /** Maska lat: bit i = placówka ma hospitalizacje (dowolne grupy) w roku `years[i]`. */
   active: number[];
+  /**
+   * Placówki z oddziałami w kilku miastach (klucz „OW|NIP”): szacowany udział miast w hospitalizacjach w kolejnych latach
+   * (`null` bez hospitalizacji w roku). Szacunek z łóżek w RPWDL: `scripts/build_city_shares.py`.
+   */
+  shares?: Record<string, (CityShare[] | null)[]>;
+}
+
+/** Miasto (wielkie litery) i udział w hospitalizacjach placówki w roku (%). */
+export type CityShare = [string, number];
+
+/**
+ * Udziały miast placówki w roku do dymka mapy; `null`, gdy placówka leczy tylko w mieście, w którym ma kropkę.
+ */
+export function cityShares(index: Pick<FacilityYearsIndex, "shares">, key: string, yearIndex: number, city: string): CityShare[] | null {
+  const shares = index.shares?.[key]?.[yearIndex];
+  return shares && !(shares.length === 1 && shares[0][0] === city) ? shares : null;
 }
 
 /** `facilities/<sekcja>.json.gz`: hospitalizacje produktu w placówce w roku (kolumny, indeksy w `products` i indeksie). */
@@ -179,6 +195,8 @@ export interface FacilityDot {
   hospitalizations: number;
   /** Zgony w szpitalu w roku mapy; `null` bez danych o zgonach. */
   deaths: number | null;
+  /** Udziały miast, gdy placówka leczy w kilku (`cityShares`). */
+  shares: CityShare[] | null;
 }
 
 /** Najmniej hospitalizacji placówki w roku, żeby miała kropkę (mniejsze to pojedyncze przypadki, nie ośrodki). */
@@ -251,7 +269,7 @@ export function facilityDots(index: FacilityYearsIndex, totals: Map<number, numb
     const offsets = packCircles(radii);
     ordered.forEach((item, i) => {
       const [owNfz, nip, name] = index.facilities[item.facility];
-      dots.push({ facility: item.facility, owNfz, nip, name, city, x: cx + offsets[i].x, y: cy + offsets[i].y, r: radii[i], hospitalizations: item.hospitalizations, deaths: deaths ? deaths.get(item.facility)?.[yearIndex] ?? 0 : null });
+      dots.push({ facility: item.facility, owNfz, nip, name, city, x: cx + offsets[i].x, y: cy + offsets[i].y, r: radii[i], hospitalizations: item.hospitalizations, deaths: deaths ? deaths.get(item.facility)?.[yearIndex] ?? 0 : null, shares: cityShares(index, `${owNfz}|${nip}`, yearIndex, city) });
     });
   }
   // Pakowanie nie widzi sąsiednich miast (np. Warszawa i Konstancin-Jeziorna): rozsuwamy kolizje między miastami.

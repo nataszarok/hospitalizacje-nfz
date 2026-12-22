@@ -6,7 +6,8 @@ coordinates and population (latest statement by date). The query result is cache
 data/maps/miasta-wikidata.csv (outside the repo); --fetch runs the query again.
 
 Only towns that are the seat city of at least one provider in public/data/hospitalizations/<year>.json.gz
-are written. Coordinates use the same projection and box as regions-map.json.gz (build_regions_map.py),
+are written. Villages with a hospital but not in the query (gmina Zakliczyn: Roztoka) are added by hand in
+scripts/miejscowosci_mapa.csv (the same columns, also from Wikidata). Coordinates use the same projection and box as regions-map.json.gz (build_regions_map.py),
 so a point can be drawn on the voivodeship map without a map library.
 
 Output:
@@ -31,6 +32,7 @@ from build_hospitalizations import ROOT, write_json_gz
 from build_regions_map import WIDTH, lonlat, project_regions
 
 SOURCE_NOTE = "Wikidata (CC0): miasta, współrzędne i ludność"
+EXTRA_PLACES = ROOT / "scripts" / "miejscowosci_mapa.csv"
 SPARQL_URL = "https://query.wikidata.org/sparql"
 QUERY = """
 SELECT DISTINCT ?item ?name ?pop ?popDate ?coord WHERE {
@@ -55,10 +57,10 @@ def fetch(path: Path) -> None:
         path.write_bytes(response.read())
 
 
-def towns(path: Path) -> dict[str, dict]:
+def towns(*paths: Path) -> dict[str, dict]:
     """Miasto → nazwa, współrzędne i najnowsza ludność (wpis z najpóźniejszą datą; bez daty = najstarszy)."""
     out: dict[str, dict] = {}
-    for row in csv.DictReader(path.open(encoding="utf-8")):
+    for row in (row for path in paths for row in csv.DictReader(path.open(encoding="utf-8"))):
         town = out.setdefault(row["item"], {"name": row["name"], "coord": row["coord"], "pop": None, "date": ""})
         if row["pop"] and (town["pop"] is None or (row["popDate"] or "") > town["date"]):
             town["pop"], town["date"] = int(float(row["pop"])), row["popDate"] or ""
@@ -98,7 +100,7 @@ def main() -> None:
 
     # Województwo miasta z położenia (punkt w granicach), nie z opisu: działa także bez kodu TERC.
     by_name: dict[str, list[tuple[str, float, float, int, str]]] = defaultdict(list)
-    for town in towns(args.source).values():
+    for town in towns(args.source, EXTRA_PLACES).values():
         if town["pop"] is None:
             continue
         lon, lat = (float(v) for v in town["coord"].removeprefix("Point(").removesuffix(")").split())

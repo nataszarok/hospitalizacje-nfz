@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cityBreakdown, cityProviders, citySection, cityYearPoints, cityYearTotals, durationYears, facilityDots, facilityYearDeaths, facilityYearTotals, packCircles, regionalBreakdown, separateDots, median,
+  cityBreakdown, cityProviders, citySection, cityShares, cityYearPoints, cityYearTotals, durationYears, facilityDots, facilityYearDeaths, facilityYearTotals, packCircles, regionalBreakdown, separateDots, median,
   type CitiesMap, type DurationYearsSection, type FacilityYearsIndex, type FacilityYearsSection,
 } from "@/lib/regions";
 import { latestDatasetFixture as dataset, trendsFixture as trends } from "./fixtures/trendsFixture";
@@ -53,6 +53,18 @@ describe("placówki w latach", () => {
     rows: { product: [0, 0, 0, 0, 1], facility: [0, 0, 2, 1, 0], year: [0, 1, 1, 1, 1], hMin: [10, 40, 20, 5, 99], hSim: [11, 41, 21, 6, 99], dMin: [1, 4, 0, 0, 9], dSim: [1, 5, 0, 0, 9] },
   };
   const map: CitiesMap = { version: 1, source: "test", viewBox: [1000, 946], cities: [["KATOWICE", "12", 450, 750, 200_000, "2024"], ["WARSZAWA", "07", 650, 350, 1_000_000, "2024"]] };
+
+  it("cityShares: udziały miast w roku; bez danych i z jednym miastem kropki — null", () => {
+    const shares: FacilityYearsIndex["shares"] = { "12|222": [[["GDAŃSK", 97], ["KATOWICE", 3]], [["KATOWICE", 100]]], "07|111": [null, [["PŁOCK", 100]]] };
+    expect(cityShares({ shares }, "12|222", 0, "KATOWICE")).toEqual([["GDAŃSK", 97], ["KATOWICE", 3]]);
+    expect(cityShares({ shares }, "12|222", 1, "KATOWICE")).toBeNull();
+    // Jedno miasto, ale inne niż kropka: dymek je pokazuje.
+    expect(cityShares({ shares }, "07|111", 1, "WARSZAWA")).toEqual([["PŁOCK", 100]]);
+    expect(cityShares({ shares }, "07|111", 0, "WARSZAWA")).toBeNull();
+    expect(cityShares({}, "12|222", 0, "KATOWICE")).toBeNull();
+    const dots = facilityDots({ ...index, shares }, facilityYearTotals(index, [section], ["P1"], "min"), map, 0, () => 5);
+    expect(dots.map((dot) => [dot.nip, dot.shares])).toEqual([["222", [["GDAŃSK", 97], ["KATOWICE", 3]]]]);
+  });
 
   it("facilityYearTotals i cityYearTotals: wybrane produkty w latach, sumy miast z placówek", () => {
     const totals = facilityYearTotals(index, [section], ["P1"], "min");

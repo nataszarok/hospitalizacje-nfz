@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 
+import { CityShares } from "@/components/CityShares";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
 import { catalogCityPoints, catalogDotRadius, catalogFacilityDots, type CatalogFacilityDot, type HospitalCatalogRow } from "@/lib/hospitalCatalog";
@@ -126,6 +127,7 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
           <TooltipHead title={hover.dot.row.name} context={`${formatCityName(hover.dot.row.city)} · ${regionName(hover.dot.row.owNfz)}`} />
           <TooltipLines lines={[
             <>Hospitalizacje {latestYear}: <b>{integer(hover.dot.row.latest)}</b></>,
+            ...(hover.dot.row.shares ? [<CityShares key="shares" shares={hover.dot.row.shares} year={latestYear} />] : []),
             hover.dot.row.psz !== null ? "w sieci szpitali (PSZ)" : "poza siecią szpitali",
             hospitalHref(hover.dot.row.owNfz, hover.dot.row.nip)
               ? "Kliknij, aby otworzyć kartę szpitala"
@@ -156,7 +158,7 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
     <p className={styles.mapNote}>
       Kropka: świadczeniodawca w mieście siedziby; większa kropka — więcej hospitalizacji w {latestYear} r. (metoda konserwatywna;
       skala złagodzona, żeby duże szpitale nie zasłaniały mapy, a małe były widoczne — dokładna liczba w dymku). Placówki jednego miasta
-      są zebrane wokół jego punktu, a kropki sąsiednich miast rozsunięte. Siedziba to adres podmiotu, nie zawsze miejsce leczenia.{missing ? ` ${integer(missing)} ${providersWord(missing)} bez punktu: siedziba spoza słownika miast (głównie wsie).` : ""}
+      są zebrane wokół jego punktu, a kropki sąsiednich miast rozsunięte. Siedziba to adres podmiotu, nie zawsze miejsce leczenia; gdy leży w innym województwie niż oddziały, kropka stoi w mieście największego oddziału.{missing ? ` ${integer(missing)} ${providersWord(missing)} bez punktu: siedziba spoza słownika miast (głównie wsie).` : ""}
     </p>
   </section>;
 }

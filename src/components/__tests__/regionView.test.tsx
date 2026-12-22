@@ -25,6 +25,8 @@ const facilityIndex: FacilityYearsIndex = {
   version: 1, years: ["2023", "2024", "2025"],
   facilities: [["07", "111", "Szpital Alfa", "WARSZAWA"], ["12", "222", "Szpital Beta", "KATOWICE"], ["12", "333", "Szpital Gamma", "GLIWICE"], ["12", "444", "Szpital Delta", "KATOWICE"]],
   active: [0b111, 0b111, 0b100, 0b100],
+  // Beta ma oddziały w dwóch miastach w 2025, w 2023 tylko w Katowicach.
+  shares: { "12|222": [[["KATOWICE", 100]], null, [["KATOWICE", 60], ["RUDA ŚLĄSKA", 40]]] },
 };
 // P1 (A01): Beta 40 w 2023 (największa wartość okresu) i 18 w 2025, Alfa 12 w 2025. P3 (F99): Gamma 50 w 2025.
 const sections: Record<string, FacilityYearsSection> = {
@@ -188,6 +190,15 @@ describe("RegionView", () => {
     expect(screen.getByRole("region", { name: /Miasta · 2025/ })).toBeInTheDocument();
     fireEvent.mouseLeave(within(map).getByRole("button", { name: /^Szpital Beta/ }));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("dymek placówki z oddziałami w kilku miastach pokazuje szacunek udziałów w roku mapy; inne placówki bez tej linii", async () => {
+    render(<RegionView productCodes={["P1"]} year="2025" method="min" />);
+    const map = await openCities();
+    fireEvent.focus(within(map).getByRole("button", { name: /^Szpital Beta/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Oddziały w miastach (szacunek udziału w hospitalizacjach 2025 z liczby łóżek): Katowice 60%, Ruda Śląska 40%");
+    fireEvent.focus(within(map).getByRole("button", { name: /^Szpital Alfa/ }));
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("Oddziały w miastach");
   });
 
   it("dymek kropki to wspólny `ChartTooltip` (pozycja z kropki, może wyjść poza mapę); działa też z klawiatury", async () => {

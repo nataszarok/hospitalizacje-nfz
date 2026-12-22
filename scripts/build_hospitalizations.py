@@ -76,6 +76,8 @@ VALUE_COLS = ["h_sim", "h_min", "d_sim", "d_min"]
 VALUE_KEYS = ["hSim", "hMin", "dSim", "dMin"]
 # Grupy trybu przyjęcia w trendach: indeks w tej liście zamiast litery w każdym wierszu.
 ADMISSION_GROUPS = ["p", "u", "o"]
+# Miasto leczenia placówek (OW NFZ + NIP), których siedziba w rejestrze NFZ leży w innym województwie niż oddziały.
+CITY_OVERRIDES = ROOT / "scripts" / "miasta_placowek.csv"
 ALL_YEARS = "2017,2018,2019,2020,2021,2022,2023,2024,2025"
 # Eksport wieloletni: bez nagłówka, wartości dopełnione spacjami, Windows-1250. Czytany na miejscu
 # (pliki w data/ zostają bez zmian), wiersze jednego roku wybiera iter_frames.
@@ -314,6 +316,12 @@ def load_facility_names(exports: Path, data: Path) -> tuple[dict[str, tuple[str,
     return curated, nfz, supplement
 
 
+def load_city_overrides(path: Path = CITY_OVERRIDES) -> dict[str, str]:
+    """„OW|NIP” → miasto, w którym placówka leczy (zamiast miasta siedziby z rejestru NFZ)."""
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {f"{row['OW_NFZ']}|{row['NIP']}": row["MIASTO"] for row in csv.DictReader(fh)}
+
+
 def read_reference(exports: Path) -> tuple[list[list[str]], list[list[Any]]]:
     with (exports / "nfz_regions.csv").open(encoding="utf-8", newline="") as fh:
         regions = sorted(csv.DictReader(fh), key=lambda r: int(r["sort_order"]))
@@ -367,6 +375,7 @@ def main() -> None:
         args.data_dir / "zestawienie_swiadczen_2019_2026.csv", ROOT / "scripts" / "jgp_kody_uzupelnienie.csv",
     )
     curated, nfz_names, supplement = load_facility_names(args.exports_dir, args.data_dir)
+    city_overrides = load_city_overrides()
     regions, populations = read_reference(args.exports_dir)
 
     monthly_rows: list[list[Any]] = []
@@ -407,7 +416,7 @@ def main() -> None:
                 hosp = int(facts.loc[(facts["ow"] == ow) & (facts["nip"] == nip), "h_min"].sum())
                 report.append(f"{year}: brak nazwy świadczeniodawcy {key} ({hosp} hospitalizacji, metoda min)")
                 name = f"Świadczeniodawca NIP {nip}"
-            facilities.append([ow, nip, name, city])
+            facilities.append([ow, nip, name, city_overrides.get(key, city)])
 
         product_index = {code: i for i, (code, *_rest) in enumerate(products)}
         durations, duration_index = dictionary(facts["duration"].tolist())
