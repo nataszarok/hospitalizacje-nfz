@@ -7,7 +7,7 @@ import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
 import {
-  bandLabel, cumulativeShares, DISTRIBUTION_BINS, DISTRIBUTION_MARKS, FAR_LIMIT, shareWithin, TRAVEL_BANDS, travelUnit,
+  bandLabel, cumulativeShares, DETAIL_ZOOM, DISTRIBUTION_BINS, DISTRIBUTION_MARKS, FAR_LIMIT, shareWithin, shownLevel, TRAVEL_BANDS, travelUnit,
   type FacilityStat, type FarUnit, type WardDotGroup, type WardMetric, type WardQuestion, type WardRel,
 } from "@/lib/wardMap";
 import type { WardMapState } from "@/lib/wardMapUrlState";
@@ -28,6 +28,17 @@ export function dotGroups(question: WardQuestion, rel: WardRel): [WardDotGroup, 
   return question.jLabel ? groups.slice(0, 1) : groups.filter(([group]) => group !== "out");
 }
 
+/** Uwaga pod mapą: co oznacza kolor tła i czy kropki stoją dokładnie pod adresem (zależy od przybliżenia i jednostki). */
+export function WardMapNote({ state, reach }: { state: WardMapState; reach: number | null }) {
+  const zoom = state.view?.zoom ?? null;
+  const level = shownLevel(state.level, zoom, reach);
+  const what = level === "cell" ? "dojazd z kwadratu 500 m albo 1 km" : `średni dojazd w ${level === "gm" ? "gminie" : "powiecie"}`;
+  return <p className={styles.mapNote}>
+    Kolor: {what}{state.level === "auto" && level === "gm" ? ". Po przybliżeniu mapa pokazuje dokładną siatkę" : ""}.{" "}
+    {zoom !== null && zoom >= DETAIL_ZOOM ? "Kropki stoją pod adresami placówek." : "Kropki są rozsunięte, żeby się nie zasłaniały. Po przybliżeniu stoją pod adresami placówek."}
+  </p>;
+}
+
 export function WardMapLegend({ question, state, reach, onClearReach, closed = false }: {
   question: WardQuestion; state: WardMapState; reach: number | null; onClearReach: () => void;
   /** Symulacja: na mapie są zamknięte placówki. */
@@ -38,9 +49,9 @@ export function WardMapLegend({ question, state, reach, onClearReach, closed = f
   return <div className={styles.legend}>
     <div className={styles.legendGroup}>
       <b>Placówki</b>
-      {shown.map(([group, label]) => <span key={group}><i className={styles.legendDot} style={{ background: DOT_FILL[group], borderColor: group === "out" ? CHART_COLORS.data : CHART_COLORS.background, boxShadow: `0 0 0 1px ${CHART_COLORS.data}` }} />{label}</span>)}
+      {shown.map(([group, label]) => <span key={group}><i className={styles.legendDot} style={{ background: DOT_FILL[group], borderColor: DOT_FILL[group] }} />{label}</span>)}
       {question.rows.some((row) => row[5] === 1) ? <span><i className={`${styles.legendDot} ${styles.legendDotDashed}`} />porody szacowane (program KOC)</span> : null}
-      {closed ? <span><i className={styles.legendDot} style={{ background: CLOSED_FILL, borderColor: CHART_COLORS.background, boxShadow: `0 0 0 1px ${CLOSED_FILL}` }} />zamknięte w symulacji</span> : null}
+      {closed ? <span><i className={styles.legendDot} style={{ background: CLOSED_FILL, borderColor: CLOSED_FILL }} />zamknięte w symulacji</span> : null}
       <span className={styles.legendNote}>Wielkość kropki = hospitalizacje 2025</span>
     </div>
     <div className={styles.legendGroup}>
@@ -221,7 +232,7 @@ export function FacilityStatsTable({ question, stats, rel, valueLabel }: { quest
     <thead><tr><th scope="col">Placówki</th><th scope="col">Liczba</th><th scope="col">{valueLabel}</th><th scope="col">{valueLabel === "Porody" ? "% porodów" : "% hosp."}</th></tr></thead>
     <tbody>
       {stats.map((stat) => <tr key={stat.group} className={visible.has(stat.group) ? undefined : styles.statsHidden}>
-        <th scope="row"><span className={styles.statsGroup}><i className={styles.legendDot} style={{ background: DOT_FILL[stat.group], borderColor: stat.group === "out" ? CHART_COLORS.data : CHART_COLORS.background, boxShadow: `0 0 0 1px ${CHART_COLORS.data}` }} />
+        <th scope="row"><span className={styles.statsGroup}><i className={styles.legendDot} style={{ background: DOT_FILL[stat.group], borderColor: DOT_FILL[stat.group] }} />
           <span>{labels.get(stat.group)}{visible.has(stat.group) ? null : <small>nie na mapie przy „Na oddziale”</small>}</span></span></th>
         <td>{number(stat.count)}</td><td>{number(stat.value)}</td><td>{total.value ? percent((stat.value / total.value) * 100) : "–"}</td>
       </tr>)}
@@ -245,8 +256,8 @@ export function MapCornerPanel({ label, title, help, actions, children }: { labe
   }, [open]);
   return <div className={styles.cornerPanel}>
     <div className={styles.cornerButtons}>
-      <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
       {actions}
+      <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
     </div>
     {open ? <div id={id} className={styles.cornerCard} role="region" aria-label={title}>
       <div className={styles.cornerHead}>

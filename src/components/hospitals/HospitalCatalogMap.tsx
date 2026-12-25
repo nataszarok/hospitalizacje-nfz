@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 
-import { CHART_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS, MAP_DOT_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
 import { catalogCityPoints, catalogDotRadius, catalogFacilityDots, type CatalogFacilityDot, type HospitalCatalogRow } from "@/lib/hospitalCatalog";
 import type { RegionsMap } from "@/lib/jgpCard";
@@ -107,7 +107,7 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
               cx={dot.x}
               cy={dot.y}
               r={dot.r}
-              fill={on ? CHART_COLORS.signal : row.psz !== null ? CHART_COLORS.data : CHART_COLORS.dataSoft}
+              fill={on ? CHART_COLORS.signal : row.psz !== null ? MAP_DOT_COLORS.main : MAP_DOT_COLORS.soft}
               className={`${styles.mapDot} ${on ? styles.mapDotOn : ""}`}
               role="button"
               tabIndex={0}
@@ -133,8 +133,8 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
           ]} />
         </ChartTooltip> : null}
         <ul className={styles.mapLegend} aria-label="Legenda mapy">
-          <li><i style={{ background: CHART_COLORS.data }} aria-hidden />szpital sieci (PSZ)</li>
-          <li><i style={{ background: CHART_COLORS.dataSoft }} aria-hidden />poza siecią</li>
+          <li><i style={{ background: MAP_DOT_COLORS.main }} aria-hidden />szpital sieci (PSZ)</li>
+          <li><i style={{ background: MAP_DOT_COLORS.soft }} aria-hidden />poza siecią</li>
           <li><i style={{ background: CHART_COLORS.signal }} aria-hidden />szpitale wybranego miasta</li>
           {filtered ? <li><i className={styles.mapDotOffKey} aria-hidden />poza filtrami</li> : null}
         </ul>

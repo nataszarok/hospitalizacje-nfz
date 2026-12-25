@@ -5,22 +5,24 @@ import type * as Leaflet from "leaflet";
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ChartTooltip, TooltipHead, TooltipNote, TooltipSection } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
-import { canvasColor, CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
+import { canvasColor, CHART_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
 import { hospitalHref } from "@/lib/portalLinks";
 import { pointerBox, type Box } from "@/lib/tooltipPosition";
 import { useColorScheme } from "@/lib/useColorScheme";
 import {
-  bandIndex, cellValue, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, travelUnit, type NearestTable, type TravelSummary,
-  type WardBase, type WardLevel, type WardMatch, type WardQuestion, type WardTable,
+  FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, shownLevel, travelUnit, type NearestTable, type TravelSummary,
+  type WardBase, type WardMatch, type WardQuestion, type WardTable,
 } from "@/lib/wardMap";
+import { wardDotLayout, wardDotRadius } from "@/lib/wardDots";
 import type { WardMapState, WardMapView } from "@/lib/wardMapUrlState";
 import styles from "./WardMap.module.css";
-import { CLOSED_FILL, DOT_FILL, REACH_IN, REACH_OUT } from "./wardMapColors";
+import { createGrid } from "./wardGridCanvas";
+import { CLOSED_FILL, DOT_FILL } from "./wardMapColors";
 
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-interface MapData {
+export interface MapData {
   base: WardBase;
   table: WardTable;
   question: WardQuestion;
@@ -46,11 +48,12 @@ type Hover =
   | { kind: "site"; anchor: Box; match: WardMatch; site: number; pinned: boolean };
 
 /**
- * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
- * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
+ * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (`shownLevel`: w widoku kraju średnie
+ * gmin, po przybliżeniu siatka komórek), granice (`wardGridCanvas.ts`), kontur kraju i kropki placówek (`wardDots.ts`: wielkość = hospitalizacje,
+ * w widoku kraju rozsunięte jak w katalogu `/szpitale`, po przybliżeniu pod adresem).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
  * `overlay`: legenda w lewym dolnym rogu mapy.
- * `topOverlay`: lewy górny róg (tam mapa kraju jest pusta); dostaje przycisk „Cała Polska”, który jest tylko po przybliżeniu.
+ * `topOverlay`: lewy górny róg (tam mapa kraju jest pusta); dostaje przycisk „Cała Polska” (nieaktywny w widoku kraju).
  * `layoutKey`: zmiana układu strony (pełny ekran) — mapa dopasowuje się od razu, przed pierwszym obrazem nowego układu.
  * `pending`: nazwa oddziału, którego dane się wczytują; mapa pokazuje poprzedni, przygaszony.
  * `onSimulate`: przyciski symulacji w przypiętym dymku kropki (zamknij oddział / cały szpital, przywróć).
@@ -106,13 +109,14 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
       const start = d.state.view;
       if (start) map.setView([start.lat, start.lon], start.zoom, { animate: false });
 
+      // Ląd pod tłem: gdy płótno tła nie sięga krawędzi (oddalanie, przesuwanie), widać kolor lądu, nie pustą mapę.
+      map.createPane("land").style.zIndex = "340";
+      map.getPane("land")!.style.pointerEvents = "none";
+      L.polygon(d.base.country, { pane: "land", renderer: L.svg({ pane: "land", padding: 2 }), fillColor: CHART_COLORS.backgroundMuted, fillOpacity: 1, stroke: false, interactive: false }).addTo(map);
       // Tło (płótno pod kropkami): siatka komórek albo średnie gmin / powiatów, granice.
       map.createPane("cells").style.zIndex = "350";
       map.getPane("cells")!.style.pointerEvents = "none";
-      const canvas = L.DomUtil.create("canvas", styles.gridCanvas); map.getPane("cells")!.appendChild(canvas);
-      const grid = { redraw: () => drawGrid(L, map, canvas, dataRef.current) };
-      map.on("moveend zoomend resize", grid.redraw);
-      map.on("zoomstart", () => { canvas.style.opacity = "0"; });
+      const grid = createGrid(L, map, map.getPane("cells")!, styles.gridCanvas, () => dataRef.current);
       // Poza Polską biel (maska: świat minus kontur kraju), bez obrysu — jak mapa katalogu `/szpitale`.
       map.createPane("mask").style.zIndex = "460";
       map.getPane("mask")!.style.pointerEvents = "none";
@@ -180,7 +184,7 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
     return () => window.removeEventListener("keydown", onKey);
   }, [hover]);
 
-  const reset = data.state.view ? <button type="button" className={styles.cornerToggle} onClick={() => leaflet.current?.fit()}>Cała Polska</button> : null;
+  const reset = <button type="button" className={`${styles.cornerToggle} ${styles.cornerReset}`} disabled={!data.state.view} title="Cała Polska" aria-label="Cała Polska" onClick={() => leaflet.current?.fit()}>⤢</button>;
   return <div ref={wrapRef} className={`${styles.mapWrap} ${pending ? styles.mapPending : ""}`} aria-busy={pending ? true : undefined}>
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
     {topOverlay ? <div className={styles.mapOverlayTop}>{topOverlay(reset)}</div> : null}
@@ -199,14 +203,15 @@ function CellTooltip({ data, cell }: { data: MapData; cell: number }) {
   const { base, nearest, state, summary, table, before } = data;
   const gmina = base.gminy[base.gmina[cell]]; const powiat = base.powiaty[gmina.powiat];
   const unit = travelUnit(state.metric);
+  const level = shownLevel(state.level, state.view?.zoom ?? null, data.reach);
   const place = nearest[cell * 4]; const address = place >= 0 ? base.places[table.places[place]]?.label : null;
-  if (state.level !== "cell") {
-    const a = state.level === "gm" ? summary.gminy[base.gmina[cell]] : summary.powiaty[gmina.powiat];
-    const b = before ? (state.level === "gm" ? before.summary.gminy[base.gmina[cell]] : before.summary.powiaty[gmina.powiat]) : null;
+  if (level !== "cell") {
+    const a = level === "gm" ? summary.gminy[base.gmina[cell]] : summary.powiaty[gmina.powiat];
+    const b = before ? (level === "gm" ? before.summary.gminy[base.gmina[cell]] : before.summary.powiaty[gmina.powiat]) : null;
     const mean = (u: { weight: number; sum: number }) => (u.weight ? u.sum / u.weight : 0);
     const meanBefore = b && Math.abs(mean(b) - mean(a)) >= 0.05 ? ` (przed: ${number(mean(b), 1)} ${unit})` : "";
     return <>
-      <TooltipHead title={state.level === "gm" ? gmina.name : powiatLabel(powiat)} context={state.level === "gm" ? powiatLabel(powiat) : null} />
+      <TooltipHead title={level === "gm" ? gmina.name : powiatLabel(powiat)} context={level === "gm" ? powiatLabel(powiat) : null} />
       <TooltipSection rows={[
         { label: "Średnio", value: `${number(mean(a), 1)} ${unit}${meanBefore}` },
         { label: "Najdalej", value: `${number(a.max)} ${unit}` },
@@ -262,28 +267,29 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
   </>;
 }
 
-/** Promień kropki: pierwiastek z udziału wolumenu; rośnie z przybliżeniem (cała Polska: małe kropki). */
-const dotRadius = (share: number, zoom: number) => (2.5 + 9 * Math.sqrt(share)) * Math.max(0.6, Math.min(1.5, 0.6 + 0.15 * (zoom - 6)));
-
 function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup, renderer: Leaflet.Canvas, data: MapData, setHover: Dispatch<SetStateAction<Hover | null>>) {
   layer.clearLayers();
-  const max = Math.max(1, ...data.matches.map((m) => m.value)); const zoom = map.getZoom();
+  const zoom = map.getZoom(); const { base, table } = data;
   // Mniejsze kropki na wierzchu; zamknięte w symulacji na samej górze.
   const items = [...data.matches].reverse().flatMap((match) => match.sites.map((site) => ({ match, site })));
-  items.sort((a, b) => Number(data.closed.has(a.site)) - Number(data.closed.has(b.site)));
-  const signal = canvasColor(CLOSED_FILL), outline = canvasColor(CHART_COLORS.background), outlineOut = canvasColor(CHART_COLORS.data);
+  const country = L.latLngBounds(base.country.flat());
+  const width = map.project(country.getNorthEast(), map.getMinZoom()).x - map.project(country.getSouthWest(), map.getMinZoom()).x;
+  const max = Math.max(1, ...data.matches.map((m) => m.value));
+  const at = wardDotLayout(items.map(({ match, site }) => {
+    const [, place, share] = table.sites[site]; const p = base.places[table.places[place]]; const { x, y } = map.project([p.lat, p.lon], zoom);
+    return { x, y, r: wardDotRadius(match.value * share, max, width, zoom - map.getMinZoom()) };
+  }), zoom);
+  const dots = items.map((item, i) => ({ ...item, ...at[i], closed: data.closed.has(item.site) })).sort((a, b) => Number(a.closed) - Number(b.closed));
+  const signal = canvasColor(CLOSED_FILL), outline = canvasColor(CHART_COLORS.background);
   const fill = { on: canvasColor(DOT_FILL.on), mid: canvasColor(DOT_FILL.mid), out: canvasColor(DOT_FILL.out) };
-  for (const { match, site } of items) {
-    const closed = data.closed.has(site);
-    const [, place, share] = data.table.sites[site]; const p = data.base.places[data.table.places[place]];
-    const radius = dotRadius((match.value * share) / max, zoom);
-    const marker = L.circleMarker([p.lat, p.lon], {
-      renderer, radius: closed ? Math.max(radius, 5) : radius, fillColor: closed ? signal : fill[match.group], fillOpacity: 1, weight: 1.5,
-      color: match.group === "out" && !closed ? outlineOut : outline,
+  for (const { match, site, closed, x, y, r } of dots) {
+    const radius = closed ? Math.max(r, 5) : r; const spot = map.unproject([x, y], zoom);
+    const marker = L.circleMarker(spot, {
+      renderer, radius, fillColor: closed ? signal : fill[match.group], fillOpacity: 1, weight: 1, color: outline,
       dashArray: data.question.rows[match.row][5] === 1 ? "3 2" : undefined,
     });
     const anchor = (): Box => {
-      const point = map.latLngToContainerPoint([p.lat, p.lon]); const box = map.getContainer().getBoundingClientRect();
+      const point = map.latLngToContainerPoint(spot); const box = map.getContainer().getBoundingClientRect();
       return { left: box.left + point.x - radius, top: box.top + point.y - radius, width: radius * 2, height: radius * 2 };
     };
     // Najechanie pokazuje dymek, kliknięcie go przypina (link do karty szpitala); przypięty dymek zostaje przy najechaniu na inne kropki.
@@ -292,50 +298,4 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
     marker.on("click", (event) => { L.DomEvent.stopPropagation(event); setHover({ kind: "site", match, site, pinned: true, anchor: anchor() }); });
     layer.addLayer(marker);
   }
-}
-
-function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement, data: MapData) {
-  const { base, nearest, summary, state } = data;
-  const size = map.getSize(); const dpr = window.devicePixelRatio || 1;
-  canvas.width = size.x * dpr; canvas.height = size.y * dpr; canvas.style.width = `${size.x}px`; canvas.style.height = `${size.y}px`;
-  const topLeft = map.containerPointToLayerPoint([0, 0]); L.DomUtil.setPosition(canvas, topLeft);
-  const scale = 2 ** map.getZoom(); const origin = map.getPixelOrigin().add(topLeft);
-  const ctx = canvas.getContext("2d"); if (!ctx) return;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, size.x, size.y);
-  const X = (mx: number) => mx * scale - origin.x, Y = (my: number) => my * scale - origin.y;
-  const path = (rings: [number, number][][][]) => { rings.forEach((poly) => poly.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); })); };
-  const { reach } = data;
-  const travel = TRAVEL_COLORS.map(canvasColor), reachIn = canvasColor(REACH_IN), reachOut = canvasColor(REACH_OUT);
-  const colorOf = (v: number) => (reach === null ? travel[bandIndex(v, state.metric)] : v <= reach ? reachIn : reachOut);
-  // Ląd bez komórek ludności (lasy, wody śródlądowe): tło kraju jak na mapie katalogu `/szpitale`.
-  ctx.fillStyle = canvasColor(CHART_COLORS.backgroundMuted); ctx.beginPath(); path([base.land]); ctx.fill("evenodd");
-  if (state.level === "cell") {
-    for (let i = 0; i < base.n; i++) {
-      const x0 = X(base.corners[i * 8]), y0 = Y(base.corners[i * 8 + 1]);
-      if (x0 < -60 || y0 < -60 || x0 > size.x + 60 || y0 > size.y + 60) continue;
-      ctx.fillStyle = colorOf(cellValue(nearest, i, state));
-      ctx.beginPath(); ctx.moveTo(x0, y0);
-      for (let k = 1; k < 4; k++) ctx.lineTo(X(base.corners[i * 8 + k * 2]), Y(base.corners[i * 8 + k * 2 + 1]));
-      ctx.closePath(); ctx.fill();
-    }
-  } else {
-    const units = state.level === "gm" ? base.gminy : base.powiaty; const sums = state.level === "gm" ? summary.gminy : summary.powiaty;
-    units.forEach((unit, k) => {
-      const a = sums[k]; if (!a.weight) return;
-      ctx.fillStyle = colorOf(a.sum / a.weight); ctx.beginPath(); path(unit.rings); ctx.fill("evenodd");
-    });
-  }
-  // Granice jak na mapie katalogu `/szpitale`: białe (kolor karty), grubość według rangi — gminy, powiaty, województwa.
-  // Bez przezroczystości: na mapie są tylko kolory z palety (DESIGN.md 2).
-  ctx.lineJoin = "round"; ctx.strokeStyle = canvasColor(CHART_COLORS.background);
-  if (map.getZoom() >= 9 || (state.level as WardLevel) === "gm") {
-    ctx.lineWidth = 0.5;
-    base.gminy.forEach((g) => { ctx.beginPath(); path(g.rings); ctx.stroke(); });
-  }
-  ctx.lineWidth = map.getZoom() >= 8 ? 1 : 0.6;
-  base.powiaty.forEach((p) => { ctx.beginPath(); path(p.rings); ctx.stroke(); });
-  // Województwa tylko trochę grubsze niż powiaty: orientacja, nie podział mapy (tło dojazdu jest ważniejsze).
-  ctx.lineWidth = map.getZoom() >= 8 ? 1.6 : 1.1;
-  base.regions.forEach((rings) => { ctx.beginPath(); path([rings]); ctx.stroke(); });
-  canvas.style.opacity = "1";
 }

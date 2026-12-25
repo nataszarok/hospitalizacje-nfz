@@ -62,6 +62,6 @@
 /* Duża mapa: szerokość kolumny, ale cała wysokość mapy mieści się w oknie pod nagłówkiem portalu. */
 .hospitalMapLarge { max-width: min(100%, calc((100svh - var(--atlas-header-height, 76px) - 32px) * 1000 / 946)); }
 .hospitalMapRegion { fill: var(--color-background-muted); stroke: var(--color-background); stroke-width: 2; stroke-linejoin: round; }
-.hospitalDot, .hospitalDotPsz { stroke: var(--color-background); stroke-width: 1; fill-opacity: .85; }
-.hospitalDot { fill: var(--color-data-soft); }
-.hospitalDotPsz { fill: var(--color-data); }
+.hospitalDot, .hospitalDotPsz { stroke: var(--color-background); stroke-width: 1; }
+.hospitalDot { fill: var(--color-map-dot-soft); }
+.hospitalDotPsz { fill: var(--color-map-dot); }

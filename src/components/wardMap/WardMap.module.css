@@ -371,8 +371,8 @@
   height: min(94.6cqw, max(302.72px, calc(100vh - 200px)));
 }
 
-.map {
-  /* Warstwy Leafleta (z-index 400+) zostają w mapie: dymki strony leżą nad nimi. */
+.mapWrap .map {
+  /* Dwie klasy: `leaflet.css` ładuje się później i nadpisałby tło jasną szarością (błysk przy przybliżaniu w nocy). Warstwy Leafleta (z-index 400+) zostają w mapie: dymki strony leżą nad nimi. */
   isolation: isolate;
   z-index: 0;
   /* Tło poza Polską: biel karty, bez kafli mapy (jak mapa katalogu `/szpitale`). */
@@ -388,6 +388,8 @@
   position: absolute;
   top: 0;
   left: 0;
+  /* Przybliżanie: poprzedni obraz tła skaluje się razem z mapą do narysowania nowego (`leaflet-zoom-animated`). */
+  transform-origin: 0 0;
   pointer-events: none;
 }
 
@@ -418,7 +420,7 @@
   flex-basis: 100%;
 }
 
-/* Lewy górny róg mapy: „Placówki” i, po przybliżeniu, „Cała Polska”. */
+/* Lewy górny róg mapy: „Cała Polska” (ikona) i „Placówki”. */
 .mapOverlayTop {
   position: absolute;
   top: 10px;
@@ -485,7 +487,20 @@
   cursor: pointer;
 }
 
-.cornerToggle:hover,
+/* „Cała Polska”: kwadratowa ikona. W widoku kraju nie ma czego przywracać, więc jest nieaktywna. */
+.cornerReset {
+  width: 34px;
+  padding: 0;
+  font-size: var(--fs-lg);
+  line-height: 1;
+}
+
+.cornerReset:disabled {
+  color: var(--color-text-tertiary);
+  cursor: default;
+}
+
+.cornerToggle:hover:not(:disabled),
 .cornerToggle[aria-expanded="true"] {
   background: var(--color-sidebar);
 }
@@ -519,6 +534,13 @@
   color: var(--color-text);
 }
 
+/* Uwaga pod mapą, jak na mapie katalogu `/szpitale`. */
+.mapNote {
+  margin: 10px 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--fs-sm);
+}
+
 /* Legenda pod mapą. */
 .legend {
   display: flex;
@@ -550,6 +572,7 @@
 
 .legendDot {
   display: inline-block;
+  flex: none;
   width: 10px;
   height: 10px;
   border: 1.5px solid;
@@ -577,6 +600,7 @@
 }
 
 .legendNote {
+  flex-basis: 100%;
   color: var(--color-text-tertiary);
   font-size: var(--fs-xs);
 }
@@ -800,11 +824,9 @@
   background: var(--color-primary-hover);
 }
 
-/* Telefon: karta panelu od lewej krawędzi mapy (pod przyciskiem „cała Polska”), węższe odstępy kolumn tabeli. */
+/* Telefon: węższe odstępy kolumn tabeli. */
 @media (max-width: 600px) {
   .cornerCard {
-    width: calc(100% + 42px);
-    margin-left: -42px;
     padding: 8px;
   }
 

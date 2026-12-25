@@ -30,6 +30,8 @@
   --color-deviation-up:#B4441B; --color-deviation-up-soft:#E3A27F; --color-deviation-down-soft:#8FB0DD;
   --color-estimate-bg:#FFF4E0; --color-estimate-fg:#8A5300;
   /* Skala dojazdu (mapa oddziałów, tło mapy): szarość z zielenią, jasna = blisko. Kropki placówek zostają w błękitach. */
+  /* Kropka placówki, ta sama na każdej mapie (DESIGN.md 6.6). */
+  --color-map-dot:#466EAF; --color-map-dot-soft:#A9BEDE;
   --color-travel-1:#E3ECE9; --color-travel-2:#C7D7D2; --color-travel-3:#A9BCB7; --color-travel-4:#7F9893; --color-travel-5:#4F6964;
   --color-chart-grid:#E6EFEC; --color-chart-secondary:#A0B4AF;
   /* Skala map (odchylenie od średniej, `scaleColor`): jasny błękit → błękit → granat; `ink` przyciemnia barwę obszaru. */
@@ -83,6 +85,7 @@
   --color-change-1:#F2B48F; --color-change-2:#9A3B14;
   --color-on-primary:#0B1413; --color-on-data:#0B1413;
   --color-pick-1:#B48AD8; --color-pick-2:#4DC484; --color-pick-3:#EE74B3; --color-pick-4:#DDB43E; --color-pick-5:#3FC3D3; --color-pick-6:#D69553;
+  --color-map-dot:#7094CA; --color-map-dot-soft:#3C5B8D;
   --color-travel-1:#C3D3CF; --color-travel-2:#93A9A4; --color-travel-3:#657C77; --color-travel-4:#3B4E4A; --color-travel-5:#050908;
   --color-backdrop:rgba(0,0,0,.55);
   --color-point-base:rgba(127, 166, 230, 0.6); --color-point-other:rgba(135, 157, 153, 0.4);

@@ -45,6 +45,8 @@ export const LIGHT_TOKENS = {
   "--color-severity-5": "#E4EAF4",
   "--color-change-1": "#E3A27F",
   "--color-change-2": "#B4441B",
+  "--color-map-dot": "#466EAF",
+  "--color-map-dot-soft": "#A9BEDE",
   "--color-travel-1": "#E3ECE9",
   "--color-travel-2": "#C7D7D2",
   "--color-travel-3": "#A9BCB7",
@@ -105,6 +107,12 @@ export const DEVIATION_COLORS = {
 export const REGION_PICK_COLORS = [
   token("--color-pick-1"), token("--color-pick-2"), token("--color-pick-3"), token("--color-pick-4"), token("--color-pick-5"), token("--color-pick-6"),
 ];
+/**
+ * Kropka placówki na mapie, ta sama na każdej mapie (strona główna, katalog, mapa oddziałów): grupa główna, pośrednia, pozostałe.
+ * Pełny kolor bez przezroczystości: kropka wygląda tak samo na każdym tle. Wybrana albo zamknięta: `CHART_COLORS.signal`.
+ */
+export const MAP_DOT_COLORS = { main: token("--color-map-dot"), mid: CHART_COLORS.dataMid, soft: token("--color-map-dot-soft") } as const;
+
 /**
  * Skala dojazdu (tło mapy oddziałów, `--color-travel-1…5`): szarość z zielenią, od najbliżej (jasny) do najdalej
  * (ciemny), w obu motywach, jak każda skala mapy (DESIGN.md 2.5). Osobna od błękitów, bo na tle stoją kropki placówek w błękicie danych (DESIGN.md, 6).

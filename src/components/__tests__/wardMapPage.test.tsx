@@ -27,6 +27,7 @@ vi.mock("@/components/wardMap/WardMapSidebar", () => ({
 }));
 vi.mock("@/components/wardMap/WardMapCharts", () => ({
   FacilityStatsTable: () => null, FarthestUnitsList: () => null, TravelDistributionChart: () => null, WardMapLegend: () => null,
+  WardMapNote: () => null,
   MapCornerPanel: ({ label, actions }: { label: string; actions?: ReactNode }) => <div>{label}{actions}</div>,
 }));
 vi.mock("@/components/InfoTip", () => ({ InfoTip: () => null, HelpLines: () => null }));

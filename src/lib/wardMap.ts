@@ -459,7 +459,16 @@ export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | 
 export type WardMetric = "min" | "km";
 export type WardTraffic = "free" | "peak";
 export type WardWho = "all" | "pat";
-export type WardLevel = "cell" | "gm" | "pw";
+/** Jednostka tła. `auto`: średnie gmin w widoku kraju, po przybliżeniu siatka komórek. */
+export type WardLevel = "auto" | "cell" | "gm" | "pw";
+/** Od tego przybliżenia `auto` pokazuje siatkę, a kropki stoją dokładnie pod adresami (ok. jedno województwo na szerokość mapy). */
+export const DETAIL_ZOOM = 8;
+/**
+ * Jednostka, którą mapa naprawdę rysuje. Próg z suwaka rozkładu (`reach`) liczymy w komórkach, więc `auto` pokazuje wtedy siatkę:
+ * obszar na mapie zgadza się z odsetkiem pod wykresem.
+ */
+export const shownLevel = (level: WardLevel, zoom: number | null, reach: number | null): Exclude<WardLevel, "auto"> =>
+  (level !== "auto" ? level : reach !== null || (zoom !== null && zoom >= DETAIL_ZOOM) ? "cell" : "gm");
 
 /** Górne granice stopni skali tła (ostatni: dalej niż próg „daleko”). */
 export const TRAVEL_BANDS: Record<WardMetric, number[]> = { min: [10, 20, 30, 45, Infinity], km: [10, 20, 35, 50, Infinity] };

@@ -27,12 +27,12 @@ const REL_PARAM: Record<WardRel, string> = { na: "na", all: "wszystkie" };
 export function defaultWardMapState(questions: Record<string, WardQuestion>): WardMapState {
   const question = questions[DEFAULT_WARD_QUESTION] ? DEFAULT_WARD_QUESTION : Object.keys(questions)[0];
   // Mapa liczy zawsze oczekiwanych pacjentów (waga według płci i wieku mieszkańców); bez wyboru w panelu.
-  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "pat", level: "cell", view: null, closed: [] };
+  return { question, rel: defaultRel(questions[question]), metric: "min", traffic: "free", who: "pat", level: "auto", view: null, closed: [] };
 }
 
 /**
  * Stan z adresu: `oddzial` (adres oddziału), `wariant` (np. dzieci), `swiadczenia` (pytanie o grupy JGP), `gdzie`
- * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `jednostka=gminy|powiaty`,
+ * (na / wszystkie; brak = domyślne pytania), `korki=szczyt`, `miara=km`, `jednostka=siatka|gminy|powiaty`,
  * `mapa=szer,dł,przybliżenie`, `zamkniete=OW|NIP` (cały szpital) albo `OW|NIP:oddział` (powtarzalny). Nieznane wartości = domyślne.
  */
 export function parseWardMapState(params: URLSearchParams, questions: Record<string, WardQuestion>): WardMapState {
@@ -53,6 +53,7 @@ export function parseWardMapState(params: URLSearchParams, questions: Record<str
   if (params.get("korki") === "szczyt" && state.metric === "min") state.traffic = "peak";
   // Dawny parametr `kto` (mieszkańcy / pacjenci) pomijamy: liczymy zawsze pacjentów.
   const level = params.get("jednostka");
+  if (level === "siatka") state.level = "cell";
   if (level === "gminy") state.level = "gm";
   if (level === "powiaty") state.level = "pw";
   const view = params.get("mapa")?.split(",").map(Number);
@@ -76,7 +77,7 @@ export function wardMapSearchParams(state: WardMapState, questions: Record<strin
   if (state.rel !== defaultRel(q)) params.set("gdzie", REL_PARAM[state.rel]);
   if (state.metric === "km") params.set("miara", "km");
   if (state.traffic === "peak" && state.metric === "min") params.set("korki", "szczyt");
-  if (state.level !== "cell") params.set("jednostka", state.level === "gm" ? "gminy" : "powiaty");
+  if (state.level !== "auto") params.set("jednostka", { cell: "siatka", gm: "gminy", pw: "powiaty" }[state.level]);
   state.closed.forEach((closure) => params.append("zamkniete", closureParam(closure)));
   if (state.view) params.set("mapa", `${state.view.lat.toFixed(2)},${state.view.lon.toFixed(2)},${Math.round(state.view.zoom * 4) / 4}`);
   return params;

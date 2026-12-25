@@ -244,11 +244,11 @@ describe("pasek ustawień nad mapą (telefon)", () => {
 });
 
 describe("kolory mapy oddziałów", () => {
-  it("tylko kolory z palety DESIGN.md: zasięg = skrajne stopnie skali dojazdu, kropki = błękity danych i biel", async () => {
+  it("tylko kolory z palety DESIGN.md: zasięg = skrajne stopnie skali dojazdu, kropki = wspólne kolory placówek na mapach", async () => {
     const { REACH_IN, REACH_OUT, DOT_FILL } = await import("@/components/wardMap/wardMapColors");
-    const { CHART_COLORS, TRAVEL_COLORS } = await import("@/lib/chartPalette");
+    const { MAP_DOT_COLORS, TRAVEL_COLORS } = await import("@/lib/chartPalette");
     expect([REACH_IN, REACH_OUT]).toEqual([TRAVEL_COLORS[0], TRAVEL_COLORS[4]]);
-    expect(Object.values(DOT_FILL).every((color) => Object.values(CHART_COLORS).includes(color as never))).toBe(true);
+    expect(DOT_FILL).toEqual({ on: MAP_DOT_COLORS.main, mid: MAP_DOT_COLORS.mid, out: MAP_DOT_COLORS.soft });
   });
 });
 

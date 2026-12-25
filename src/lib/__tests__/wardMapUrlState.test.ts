@@ -37,6 +37,11 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(parse("korki=szczyt").traffic).toBe("peak");
     expect(parse("korki=szczyt&miara=km").traffic).toBe("free");
   });
+  it("jednostka tła: domyślnie auto (bez parametru), siatka w adresie", () => {
+    expect(parse("").level).toBe("auto");
+    expect(wardMapSearchParams(parse(""), QUESTIONS).has("jednostka")).toBe(false);
+    expect(wardMapSearchParams(parse("jednostka=siatka"), QUESTIONS).get("jednostka")).toBe("siatka");
+  });
   it("zapis i odczyt dają ten sam stan", () => {
     const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 }, closed: [] };
     const params = wardMapSearchParams(state, QUESTIONS);

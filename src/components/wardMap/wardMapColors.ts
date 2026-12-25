@@ -1,10 +1,10 @@
-import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS, MAP_DOT_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import type { WardDotGroup } from "@/lib/wardMap";
 
 // Kolory mapy oddziałów wspólne dla mapy (Leaflet) i legendy.
 
-/** Kolor wypełnienia kropki: oddział — błękit danych, oddział dla dorosłych w wariancie dla dzieci — błękit fartucha, bez oddziału — biel z obwódką. */
-export const DOT_FILL: Record<WardDotGroup, string> = { on: CHART_COLORS.data, mid: CHART_COLORS.dataSoft, out: CHART_COLORS.background };
+/** Kropka placówki jak na innych mapach: z oddziałem — główna, oddział dla dorosłych w wariancie dla dzieci — pośrednia, bez oddziału — jasna. */
+export const DOT_FILL: Record<WardDotGroup, string> = { on: MAP_DOT_COLORS.main, mid: MAP_DOT_COLORS.mid, out: MAP_DOT_COLORS.soft };
 /** Placówka zamknięta w symulacji: kolor sygnału (DESIGN.md 1.3 — to, o co pyta czytelnik), biała obwódka. */
 export const CLOSED_FILL = CHART_COLORS.signal;
 /**

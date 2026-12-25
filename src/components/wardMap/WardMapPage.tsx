@@ -20,7 +20,7 @@ import {
 } from "@/lib/wardMap";
 import { closedSites, closes, closureImpact, sameClosure, type WardClosure } from "@/lib/wardSimulation";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
-import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
+import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, WardMapNote, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap, type SimulateAction } from "./WardLeafletMap";
 import { SimulationBar, SimulationDialog } from "./WardSimulation";
 import { WardMapMethod } from "./WardMapMethod";
@@ -219,7 +219,7 @@ export function WardMapPage() {
 
   const unitControl = shownState ? <SegmentedControl size="xs" className="mantine-segmented" aria-label="Tło mapy: jednostka"
     value={shownState.level} onChange={(value) => setState({ level: value as WardMapState["level"] })}
-    data={[{ value: "cell", label: "Siatka" }, { value: "gm", label: "Gminy" }, { value: "pw", label: "Powiaty" }]} /> : null;
+    data={[{ value: "auto", label: "Auto" }, { value: "cell", label: "Siatka" }, { value: "gm", label: "Gminy" }, { value: "pw", label: "Powiaty" }]} /> : null;
 
   const focusButton = <button type="button" className={styles.focusButton} aria-pressed={focus} aria-label={focus ? "Zakończ tryb pełnego ekranu" : "Tryb pełnego ekranu"}
     title={focus ? "Zakończ tryb pełnego ekranu: pokaż nagłówek strony" : "Tryb pełnego ekranu: schowaj nagłówek strony i daj mapie całą szerokość okna"}
@@ -235,7 +235,7 @@ export function WardMapPage() {
             "Hospitalizacje „<5” liczymy jako 1.",
           ]} />}>
     <FacilityStatsTable question={question} stats={stats} rel={state.rel}
-      valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hospitalizacje"} />
+      valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hosp."} />
   </MapCornerPanel> : null;
 
   return <main className={`${catalog.page} ${focus ? styles.focus : ""}`}>
@@ -284,6 +284,7 @@ export function WardMapPage() {
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
             {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}
             <div className={styles.legendNarrow}>{legend}</div>
+            {state && mapData ? <WardMapNote state={state} reach={reach} /> : null}
           </div>
           <aside className={styles.mapSide} aria-label="Rozkład dojazdu">
             <div className={styles.mapSideInner} id="ward-map-distribution">
