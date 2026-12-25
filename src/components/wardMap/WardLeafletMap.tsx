@@ -11,7 +11,7 @@ import { hospitalHref } from "@/lib/portalLinks";
 import { pointerBox, type Box } from "@/lib/tooltipPosition";
 import { useColorScheme } from "@/lib/useColorScheme";
 import {
-  FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, shownLevel, travelUnit, type NearestTable, type TravelSummary,
+  DETAIL_ZOOM, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, shownLevel, travelUnit, type NearestTable, type TravelSummary,
   type WardBase, type WardMatch, type WardQuestion, type WardTable,
 } from "@/lib/wardMap";
 import { wardDotLayout, wardDotRadius } from "@/lib/wardDots";
@@ -282,11 +282,17 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
   const dots = items.map((item, i) => ({ ...item, ...at[i], closed: data.closed.has(item.site) })).sort((a, b) => Number(a.closed) - Number(b.closed));
   const signal = canvasColor(CLOSED_FILL), outline = canvasColor(CHART_COLORS.background);
   const fill = { on: canvasColor(DOT_FILL.on), mid: canvasColor(DOT_FILL.mid), out: canvasColor(DOT_FILL.out) };
+  // Widok kraju: kropki są rozsunięte, więc bez obwódki — na skali dojazdu byłaby widoczna, a w katalogu ginie w tle.
+  // Obwódkę mają kropki pod adresami (zachodzą na siebie) i grupy poboczne, które bez niej giną na tle o podobnej jasności.
+  const spread = zoom < DETAIL_ZOOM;
   for (const { match, site, closed, x, y, r } of dots) {
     const radius = closed ? Math.max(r, 5) : r; const spot = map.unproject([x, y], zoom);
+    const estimated = data.question.rows[match.row][5] === 1;
+    const ringed = !spread || closed || estimated || match.group !== "on";
     const marker = L.circleMarker(spot, {
-      renderer, radius, fillColor: closed ? signal : fill[match.group], fillOpacity: 1, weight: 1, color: outline,
-      dashArray: data.question.rows[match.row][5] === 1 ? "3 2" : undefined,
+      renderer, radius: ringed ? radius : Math.max(1.5, radius - 0.5), fillColor: closed ? signal : fill[match.group], fillOpacity: 1,
+      stroke: ringed, weight: 1, color: outline,
+      dashArray: estimated ? "3 2" : undefined,
     });
     const anchor = (): Box => {
       const point = map.latLngToContainerPoint(spot); const box = map.getContainer().getBoundingClientRect();

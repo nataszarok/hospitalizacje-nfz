@@ -87,7 +87,7 @@
   --color-pick-1:#B48AD8; --color-pick-2:#4DC484; --color-pick-3:#EE74B3; --color-pick-4:#DDB43E; --color-pick-5:#3FC3D3; --color-pick-6:#D69553;
   --color-map-dot:#7094CA; --color-map-dot-soft:#3C5B8D;
   /* Jasny koniec skali dojazdu jest ciemniejszy niż kropka placówki: kropka jest najjaśniejsza na mapie, jak w katalogu `/szpitale` (DESIGN.md 6.6). */
-  --color-travel-1:#7C918C; --color-travel-2:#5E726D; --color-travel-3:#43554F; --color-travel-4:#2B3A37; --color-travel-5:#050908;
+  --color-travel-1:#677C75; --color-travel-2:#4E625C; --color-travel-3:#3A4C47; --color-travel-4:#293734; --color-travel-5:#050908;
   --color-backdrop:rgba(0,0,0,.55);
   --color-point-base:rgba(127, 166, 230, 0.6); --color-point-other:rgba(135, 157, 153, 0.4);
   --photo-filter:brightness(.6) saturate(.85);
