@@ -7,6 +7,7 @@ import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { Sparkline } from "@/components/jgp/JgpCatalog";
 import { BoxSet } from "@/components/BoxSet";
 import { CellTip } from "@/components/CellTip";
+import { MethodDetails } from "@/components/portal/MethodDetails";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { formatPln, plnScale } from "@/lib/formatters";
 import {
@@ -498,9 +499,8 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
 
 /** „Jak czytać kwoty na tej karcie?”: słownik pojęć. */
 function Explain() {
-  return <section className={tabs.sec} aria-label="Jak czytać kwoty">
-    <details className={styles.explain}>
-      <summary>Jak czytać kwoty na tej karcie?</summary>
+  return <section aria-label="Jak czytać kwoty">
+    <MethodDetails title="Jak czytać kwoty na tej karcie?">
       <dl>
         <dt>Ryczałt sieci szpitali (PSZ)</dt><dd>Stała kwota na okres rozliczeniowy za leczenie w oddziałach, z którymi szpital wszedł do sieci. Więcej pacjentów w tym roku nie daje więcej pieniędzy w tym roku. Wpływa na ryczałt w kolejnych okresach.</dd>
         <dt>Finansowane odrębnie (za wykonanie)</dt><dd>Świadczenia, za które NFZ płaci za każdy pobyt, często bez limitu: zaćma, endoprotezy, kardiologia inwazyjna, onkologia, porody i noworodki III poziomu, leczenie dzieci.</dd>
@@ -509,6 +509,6 @@ function Explain() {
         <dt>Limit</dt><dd>„Bez limitu”: NFZ płaci także ponad kwotę umowy. Dotyczy zaćmy, TK i MR (od kwietnia 2019 r.), endoprotezoplastyki (od 2019 r.), świadczeń dla dzieci do 18 lat (od 2021 r.) i onkologii z kartą DiLO. Gwiazdka (*): nie znaleźliśmy informacji o zniesieniu limitu.</dd>
         <dt>Ta sama grupa, dwa sposoby</dt><dd>Grupa JGP bywa w ryczałcie albo poza nim. Decyduje zakres: wiek pacjenta (poniżej 18 lat), rozpoznanie nowotworu, poziom oddziału.</dd>
       </dl>
-    </details>
+    </MethodDetails>
   </section>;
 }

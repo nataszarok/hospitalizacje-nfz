@@ -1,0 +1,93 @@
+/* Zwinięte objaśnienie metody: karta portalu, tekst w kolumnie do czytania. */
+.box {
+  margin-top: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+  scroll-margin-top: 92px;
+}
+
+.box summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-card);
+  color: var(--color-heading);
+  cursor: pointer;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+}
+
+.box summary::-webkit-details-marker {
+  display: none;
+}
+
+.box summary:hover {
+  color: var(--color-primary-hover);
+}
+
+.box summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Strzałka w dół (zwinięte) albo w górę (otwarte). */
+.box summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.box[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.text {
+  max-width: 760px;
+  padding: 0 16px 14px;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+}
+
+.text h3 {
+  margin: 14px 0 4px;
+  color: var(--color-heading);
+  font-size: var(--fs-base);
+}
+
+.text h3:first-child {
+  margin-top: 0;
+}
+
+.text p,
+.text ul,
+.text dl {
+  margin: 0 0 8px;
+}
+
+.text ul {
+  padding-left: 20px;
+}
+
+.text dt {
+  margin-top: 10px;
+  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+}
+
+.text dt:first-child {
+  margin-top: 0;
+}
+
+.text dd {
+  margin: 2px 0 0;
+}

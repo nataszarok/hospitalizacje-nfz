@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { canvasColor, CHART_COLORS, DEVIATION_COLORS } from "@/lib/chartPalette";
+import { canvasColor, CHART_COLORS, CHANGE_COLORS } from "@/lib/chartPalette";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { mercator, type MercatorPoint, type NearestTable, type WardBase, type WardTable } from "@/lib/wardMap";
 import type { ClosureImpact } from "@/lib/wardSimulation";
@@ -10,8 +10,8 @@ import { CLOSED_FILL } from "./wardMapColors";
 
 const number = (value: number) => value.toLocaleString("pl-PL", { maximumFractionDigits: 0 });
 
-/** O ile minut dłużej po zmianie: dwa stopnie skali odchylenia w górę (DESIGN.md 2.2, „różnica w górę”). */
-export const CHANGE_BANDS = [{ max: 15, color: DEVIATION_COLORS.up95, label: "+1–15 min" }, { max: Infinity, color: DEVIATION_COLORS.up998, label: "ponad 15 min" }] as const;
+/** O ile minut dłużej po zmianie: dwa stopnie, ciemniej = więcej. */
+export const CHANGE_BANDS = [{ max: 15, color: CHANGE_COLORS[0], label: "+1–15 min" }, { max: Infinity, color: CHANGE_COLORS[1], label: "ponad 15 min" }] as const;
 /** Ile placówek przejmujących pacjentów podpisujemy na mapie. */
 const RECEIVER_LABELS = 6;
 /** Najmniejszy wycinek mapy (Mercator 0; ok. 60 km), gdy nikt nie ma dalej (ten sam adres). */

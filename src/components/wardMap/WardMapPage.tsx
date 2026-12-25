@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { SegmentedControl } from "@mantine/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
@@ -11,6 +11,7 @@ import { PageHeader, pageContainerClass, type PageHeaderKpi } from "@/components
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { switchLayout } from "@/lib/viewSwitch";
 import { plural } from "@/lib/jgpDescription";
 import { loadWardBase, loadWardFar, loadWardQuestions, loadWardTable } from "@/lib/staticData";
 import {
@@ -50,7 +51,10 @@ export function WardMapPage() {
   const [files, setFiles] = useState<WardQuestionsFile | null>(null);
   const [base, setBase] = useState<WardBase | null>(null);
   const [tables, setTables] = useState<Record<string, WardTable>>({});
-  const [state, setStateRaw] = useState<WardMapState | null>(null);
+  // `wanted`: ustawienia z panelu i adresu. `state` (niżej): stan, który strona pokazuje — przy zmianie oddziału zostaje poprzedni,
+  // aż wczyta się tabela dojazdu nowego (mapa i liczby nie znikają, zmieniają się raz).
+  const [wanted, setStateRaw] = useState<WardMapState | null>(null);
+  const [held, setHeld] = useState<WardMapState | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Próg z suwaka na rozkładzie dojazdu: mapa maluje obszar do progu. Nie trafia do adresu; zapamiętany z miarą (min / km),
   // więc zmiana miary wraca do skali.
@@ -68,7 +72,7 @@ export function WardMapPage() {
     document.documentElement.toggleAttribute("data-explorer-focus", focus);
     return () => document.documentElement.removeAttribute("data-explorer-focus");
   }, [focus]);
-  const toggleFocus = () => { setFocus(!focus); window.scrollTo({ top: 0 }); };
+  const toggleFocus = () => switchLayout(() => setFocus(!focus));
   // Symulacja (zasady 12): okno podsumowania otwiera zamknięcie w dymku kropki i „Podsumowanie” w pasku nad mapą.
   // `undo`: zamknięcia sprzed ostatniej zmiany („Cofnij zmianę” w oknie).
   const [simOpen, setSimOpen] = useState(false);
@@ -84,12 +88,17 @@ export function WardMapPage() {
     loadWardBase().then(setBase).catch(() => setError("Nie udało się pobrać danych mapy."));
   }, []);
 
-  const pid = state?.question;
+  const wantedId = wanted?.question;
   useEffect(() => {
-    if (!files || !base || !pid || tables[pid]) return;
-    loadWardTable(pid).then((file) => setTables((t) => ({ ...t, [pid]: decodeWardTable(file, files.questions[pid], base) })))
+    if (!files || !base || !wantedId || tables[wantedId]) return;
+    loadWardTable(wantedId).then((file) => setTables((t) => ({ ...t, [wantedId]: decodeWardTable(file, files.questions[wantedId], base) })))
       .catch(() => setError("Nie udało się pobrać danych dojazdu."));
-  }, [files, base, pid, tables]);
+  }, [files, base, wantedId, tables]);
+  const loaded = wanted !== null && Boolean(tables[wanted.question]);
+  if (loaded && held !== wanted) setHeld(wanted);
+  const state = loaded ? wanted : held ?? wanted;
+  const pid = state?.question;
+  const pendingQuestion = files && wanted && state && wanted.question !== state.question ? files.questions[wanted.question] : null;
 
   const setState = useCallback((next: Partial<WardMapState>) => {
     setStateRaw((current) => {
@@ -187,7 +196,7 @@ export function WardMapPage() {
   const who = state?.who === "pat" ? "pacjentów" : "mieszkańców";
   const total = matches.reduce((s, m) => s + m.value, 0);
   const stats = useMemo(() => (question ? facilityStats(question) : []), [question]);
-  const shownState = state ?? (files ? defaultWardMapState(files.questions) : null);
+  const shownState = wanted ?? (files ? defaultWardMapState(files.questions) : null);
 
   // Symulacja: w boksie zostaje liczba pierwotna (przed zmianą), pod nią wiersz „po zmianie” z różnicą.
   const sim = closedShown > 0;
@@ -217,7 +226,7 @@ export function WardMapPage() {
     onClick={toggleFocus}><PortalIcon name={focus ? "collapse" : "expand"} size={18} /></button>;
   const legend = question && state ? <WardMapLegend question={question} state={state} reach={reach} onClearReach={() => setReach(null)} closed={closedShown > 0} /> : null;
 
-  const statsPanel = question && state ? <MapCornerPanel label="Placówki" title="Placówki w 2025 r." help={<HelpLines lines={question.jLabel ? [
+  const statsPanel = (reset: ReactNode) => question && state ? <MapCornerPanel actions={reset} label="Placówki" title="Placówki w 2025 r." help={<HelpLines lines={question.jLabel ? [
             `Szpitale, które w 2025 r. rozliczyły świadczenia „${question.jLabel}”, według miejsca rozliczenia.`,
             "Hospitalizacje: tylko te świadczenia (grupy JGP).",
           ] : [
@@ -243,8 +252,8 @@ export function WardMapPage() {
         {files && shownState ? <WardMapSidebar files={files} state={shownState} setState={setState} layout="bar" actions={focusButton} /> : <Skeleton height={62} />}
       </div>
       {question && files && state ? <div className={styles.settingsBar}>
-        <span>{settingsSummary(question, state)}</span>
-        <button type="button" onClick={() => setDraft(state)} aria-haspopup="dialog" aria-expanded={sheetOpen}>Ustawienia</button>
+        <span>{settingsSummary(pendingQuestion ?? question, wanted ?? state)}</span>
+        <button type="button" onClick={() => setDraft(wanted ?? state)} aria-haspopup="dialog" aria-expanded={sheetOpen}>Ustawienia</button>
         {focusButton}
       </div> : null}
       {draft && files ? <BottomSheet title="Ustawienia mapy" onClose={() => setDraft(null)}>
@@ -271,7 +280,7 @@ export function WardMapPage() {
               onSummary={() => setSimOpen(true)} onClear={() => setClosures([])} /> : null}
             {farPending ? <p className={styles.simStatus} role="status">Wczytuję trasy do dalszych oddziałów…</p> : null}
             {farNeeded && farFailed ? <p className={styles.simStatus} role="alert">Nie udało się pobrać tras do dalszych oddziałów. Tam, gdzie zamknięto wszystkie 3 najbliższe, czas jest przybliżony z linii prostej. Odśwież stronę, aby spróbować ponownie.</p> : null}
-            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} onSimulate={onSimulate} />
+            {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} layoutKey={focus ? "focus" : "page"} pending={pendingQuestion?.label ?? null} onSimulate={onSimulate} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
             {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}
             <div className={styles.legendNarrow}>{legend}</div>

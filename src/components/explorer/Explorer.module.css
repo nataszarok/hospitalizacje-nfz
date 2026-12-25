@@ -924,7 +924,7 @@
 }
 
 .cityDot {
-  stroke: var(--color-background);
+  stroke: var(--color-scale-outline);
   stroke-width: 0.8;
   cursor: pointer;
   /* Przy zmianie roku kropki płynnie zmieniają wielkość i miejsce (upakowanie miasta zależy od roku). */

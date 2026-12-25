@@ -219,7 +219,7 @@ const pct = (value: number) => `${Math.round(value * 10) / 10}%`;
 
 /**
  * Kolor dla położenia na skali −1…1: mieszanka tokenów `--color-scale-low` / `-mid` / `-high` (globals.css), więc w trybie
- * nocnym skala ma wartości nocne („więcej” = jaśniej). Wynik działa w stylach i atrybutach SVG, nie w Plotly.
+ * nocnym skala ma wartości nocne, w tym samym kierunku: ciemniej = więcej (DESIGN.md 2.5). Wynik działa w stylach i atrybutach SVG, nie w Plotly.
  */
 export function scaleColor(position: number): string {
   const t = Math.min(1, Math.max(-1, position));
@@ -229,14 +229,14 @@ export function scaleColor(position: number): string {
 }
 
 /**
- * Skala jak `scaleColor`, ale w barwie wybranego obszaru (np. `var(--color-pick-1)`): od jasnego odcienia (−1, 18% barwy na tle)
- * przez sam kolor (0) do najmocniejszego (1, 45% barwy z `--color-scale-ink`: czerń w dzień, biel w nocy).
+ * Skala jak `scaleColor`, ale w barwie wybranego obszaru (np. `var(--color-pick-1)`): od jasnego odcienia (−1, 18% barwy na `--color-scale-paper`)
+ * przez sam kolor (0) do najmocniejszego (1, 45% barwy z `--color-scale-ink`: czerń).
  * Kropki placówek w wybranym obszarze mają jego barwę, reszta mapy zostaje niebieska.
  */
 export function areaScaleColor(position: number, color: string): string {
   const t = Math.min(1, Math.max(-1, position));
   return t <= 0
-    ? `color-mix(in srgb, ${color} ${pct(18 + 82 * (t + 1))}, var(--color-background))`
+    ? `color-mix(in srgb, ${color} ${pct(18 + 82 * (t + 1))}, var(--color-scale-paper))`
     : `color-mix(in srgb, ${color} ${pct(100 - 55 * t)}, var(--color-scale-ink))`;
 }
 

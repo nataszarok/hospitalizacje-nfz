@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { decodeWardFar, farNearest, nearestTable, needsFar, openPlaceIndex, type WardBase, type WardMatch, type WardTable } from "@/lib/wardMap";
 
@@ -68,15 +66,5 @@ describe("mapa oddziałów: trasy do dalszych oddziałów", () => {
     expect(nearestTable(base, table, matches, "na", new Set([0, 1]))[1]).toBeCloseTo(119.5 * 1.3, 0);
     // Zamknięty jeden adres: lista komórki wystarcza, siatka niczego nie zmienia.
     expect([...nearestTable(base, table, matches, "na", new Set([0]), far)]).toEqual([...nearestTable(base, table, matches, "na", new Set([0]))]);
-  });
-});
-
-describe("skala dojazdu", () => {
-  it("w obu motywach ciemniej = dalej (czarne obszary mapy mają najdalej)", () => {
-    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8"); const split = css.indexOf(':root[data-mantine-color-scheme="dark"]');
-    for (const block of [css.slice(0, split), css.slice(split)]) {
-      const light = [1, 2, 3, 4, 5].map((k) => { const hex = new RegExp(`--color-travel-${k}:#([0-9A-F]{6})`).exec(block)![1]; return [0, 2, 4].reduce((s, i) => s + parseInt(hex.slice(i, i + 2), 16), 0); });
-      expect(light).toEqual([...light].sort((a, b) => b - a));
-    }
   });
 });

@@ -35,6 +35,16 @@ export const LIGHT_TOKENS = {
   "--color-pick-4": "#B88A00",
   "--color-pick-5": "#0097A7",
   "--color-pick-6": "#9A5B13",
+  "--color-scale-on-low": "#253B3A",
+  "--color-scale-on-high": "#FFFFFF",
+  "--color-scale-outline": "#FFFFFF",
+  "--color-severity-1": "#1B3D78",
+  "--color-severity-2": "#2856A3",
+  "--color-severity-3": "#6F8FC9",
+  "--color-severity-4": "#9DB4DB",
+  "--color-severity-5": "#E4EAF4",
+  "--color-change-1": "#E3A27F",
+  "--color-change-2": "#B4441B",
   "--color-travel-1": "#E3ECE9",
   "--color-travel-2": "#C7D7D2",
   "--color-travel-3": "#A9BCB7",
@@ -97,7 +107,7 @@ export const REGION_PICK_COLORS = [
 ];
 /**
  * Skala dojazdu (tło mapy oddziałów, `--color-travel-1…5`): szarość z zielenią, od najbliżej (jasny) do najdalej
- * (ciemny), tak samo w trybie nocnym: czarne obszary mają najdalej (decyzja użytkownika 25.12.2026). Osobna od błękitów, bo na tle stoją kropki placówek w błękicie danych (DESIGN.md, 6).
+ * (ciemny), w obu motywach, jak każda skala mapy (DESIGN.md 2.5). Osobna od błękitów, bo na tle stoją kropki placówek w błękicie danych (DESIGN.md, 6).
  */
 export const TRAVEL_COLORS = [
   token("--color-travel-1"), token("--color-travel-2"), token("--color-travel-3"), token("--color-travel-4"), token("--color-travel-5"),
@@ -145,9 +155,15 @@ export function resolveChartColors<T>(value: T): T {
 
 /**
  * Skala „ciemniej = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
- * (najjaśniejszy błękit). Sekwencyjna skala błękitów z DESIGN.md 6, w odwrotnej kolejności niż „więcej = ciemniej”.
+ * (najjaśniejszy błękit). Własne tokeny, bo ta skala jest też na mapie płynności: w nocy się nie odwraca (DESIGN.md 2.5).
  */
-export const SEVERITY_COLORS = [CHART_COLORS.dataStrong, CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataFaint] as const;
+export const SEVERITY_COLORS = [
+  token("--color-severity-1"), token("--color-severity-2"), token("--color-severity-3"), token("--color-severity-4"), token("--color-severity-5"),
+] as const;
+/** Skala map (`scaleColor`): podpis na jasnym i na ciemnym końcu oraz obwódka kropek w kolorach skali. */
+export const MAP_SCALE_INK = { onLow: token("--color-scale-on-low"), onHigh: token("--color-scale-on-high"), outline: token("--color-scale-outline") } as const;
+/** O ile dalej po zmianie (mapa symulacji): ciemniej = więcej, w obu motywach. */
+export const CHANGE_COLORS = [token("--color-change-1"), token("--color-change-2")] as const;
 
 /** `Plotly.react` z kolorami aktywnego motywu (zamiast `var(--color-…)`, których Plotly nie czyta). */
 export function plotlyReact(

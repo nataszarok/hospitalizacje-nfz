@@ -234,7 +234,7 @@ export function FacilityStatsTable({ question, stats, rel, valueLabel }: { quest
  * Panel schowany w lewym górnym rogu mapy: przycisk (`label`) otwiera kartę z tytułem, „?” i treścią; „×” albo Esc zamyka.
  * Domyślnie zamknięty: karta zasłania część mapy.
  */
-export function MapCornerPanel({ label, title, help, children }: { label: string; title: string; help: ReactNode; children: ReactNode }) {
+export function MapCornerPanel({ label, title, help, actions, children }: { label: string; actions?: ReactNode; title: string; help: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   useEffect(() => {
@@ -244,7 +244,10 @@ export function MapCornerPanel({ label, title, help, children }: { label: string
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   return <div className={styles.cornerPanel}>
-    <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
+    <div className={styles.cornerButtons}>
+      <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
+      {actions}
+    </div>
     {open ? <div id={id} className={styles.cornerCard} role="region" aria-label={title}>
       <div className={styles.cornerHead}>
         <h3>{title} <InfoTip ariaLabel={`Objaśnienie: ${title}`} label={help} /></h3>

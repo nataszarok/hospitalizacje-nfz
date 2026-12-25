@@ -21,7 +21,7 @@ const files = cssFiles(SRC).map((path) => ({ name: relative(SRC, path), css: rea
 
 // Kolory danych (DESIGN.md, 2.2) — błękity, nie szarości.
 // Tło skali map i najjaśniejszy błękit trybu nocnego też są kolorami danych.
-const DATA_COLORS = new Set(["#E4EAF4", "#B5C7E6", "#9DB4DB", "#E1E9F5", "#1F2C42", "#1D2A3E"]);
+const DATA_COLORS = new Set(["#E4EAF4", "#B5C7E6", "#9DB4DB", "#E1E9F5", "#1F2C42", "#0A1430", "#DCE6F5"]);
 
 // Chłodne szarości dawnego dashboardu (rodzina „#667085”): niebieskawe, mało nasycone.
 function isCoolGray(hex: string): boolean {

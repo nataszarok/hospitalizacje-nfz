@@ -39,8 +39,8 @@
 .mapLink:hover .mapShape, .mapLink:focus-visible .mapShape { filter: brightness(.88); }
 .mapLink:focus { outline: none; }
 .mapLink:focus-visible .mapShape { stroke: var(--color-text); stroke-width: 4; }
-.mapLabel { fill: var(--color-on-data); font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
-.mapLabelDark { fill: var(--color-text); }
+.mapLabel { fill: var(--color-scale-on-high); font-size: var(--fs-2xl); font-weight: var(--fw-bold); text-anchor: middle; dominant-baseline: middle; pointer-events: none; font-variant-numeric: tabular-nums; }
+.mapLabelDark { fill: var(--color-scale-on-low); }
 .mapLegend { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-sm); color: var(--color-text-tertiary); margin-top: 8px; }
 .mapScale { width: 120px; height: 8px; border-radius: var(--radius-badge); }
 

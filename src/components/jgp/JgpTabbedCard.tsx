@@ -36,7 +36,7 @@ import { formatOldPoints, formatValuationDate, OLD_POINT_PLN, POINT_SCALE_FROM, 
 import { nextSortState, sortTableRows, type SortState } from "@/lib/tableSort";
 import base from "./JgpPage.module.css";
 import styles from "./JgpTabs.module.css";
-import { CHART_COLORS, OTHER_POINT, REGION_PICK_COLORS } from "@/lib/chartPalette";
+import { MAP_SCALE_INK, CHART_COLORS, OTHER_POINT, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import { TREND_METRICS, type TrendMetric } from "@/lib/trendMetrics";
 
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
@@ -512,7 +512,7 @@ function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, on
                 {heat.map((year, i) => {
                   const value = year.values.get(row.owNfz) ?? 0;
                   const pos = position(value, year.national);
-                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? CHART_COLORS.onData : CHART_COLORS.text }}>
+                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? MAP_SCALE_INK.onHigh : MAP_SCALE_INK.onLow }}>
                     <button type="button" className={styles.heatButton} onClick={() => pickRegionYear(row.owNfz, year.year)} title={`${names.get(row.owNfz)} ${year.year}: ${integer(value)} na 100 tys. — kliknij, żeby pokazać ten rok i województwo`}>{integer(value)}</button>
                   </td>;
                 })}

@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ChartTooltip, TooltipHead, TooltipNote, TooltipSection } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
 import { canvasColor, CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
@@ -49,22 +49,28 @@ type Hover =
  * Mapa oddziałów (Leaflet, bez kafli podkładu): tło = czas dojazdu do najbliższego adresu (siatka komórek albo gminy / powiaty),
  * granice powiatów (gminy od przybliżenia 9), kontur kraju i kropki adresów placówek (wielkość = hospitalizacje).
  * Dymki to `ChartTooltip` (DESIGN.md 6.3): kotwica = prostokąt kropki albo punkt kursora nad tłem.
- * `overlay`: legenda w lewym dolnym rogu mapy. Przycisk „cała Polska” w lewym górnym rogu (tam mapa kraju jest pusta);
- * `topOverlay`: element obok niego, w lewym górnym rogu (np. przycisk i panel placówek).
+ * `overlay`: legenda w lewym dolnym rogu mapy.
+ * `topOverlay`: lewy górny róg (tam mapa kraju jest pusta); dostaje przycisk „Cała Polska”, który jest tylko po przybliżeniu.
+ * `layoutKey`: zmiana układu strony (pełny ekran) — mapa dopasowuje się od razu, przed pierwszym obrazem nowego układu.
+ * `pending`: nazwa oddziału, którego dane się wczytują; mapa pokazuje poprzedni, przygaszony.
  * `onSimulate`: przyciski symulacji w przypiętym dymku kropki (zamknij oddział / cały szpital, przywróć).
  */
-export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimulate }: {
-  data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: ReactNode;
+export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimulate, layoutKey, pending = null }: {
+  data: MapData; onViewChange: (view: WardMapView | null) => void; overlay?: ReactNode; topOverlay?: (reset: ReactNode) => ReactNode;
+  layoutKey?: string; pending?: string | null;
   onSimulate?: (match: WardMatch, site: number, action: SimulateAction) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
-  const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void } | null>(null);
+  const leaflet = useRef<{ L: typeof Leaflet; map: Leaflet.Map; grid: { redraw: () => void }; redrawDots: () => void; fit: () => void; resize: () => void } | null>(null);
   const dataRef = useRef(data);
   const viewRef = useRef(onViewChange);
   const [ready, setReady] = useState(false);
   const scheme = useColorScheme();
   const [hover, setHover] = useState<Hover | null>(null);
+  // Nowy oddział: dymek poprzedniego znika.
+  const [hoverTable, setHoverTable] = useState(data.table);
+  if (hoverTable !== data.table) { setHoverTable(data.table); setHover(null); }
   const hoverRef = useRef(hover);
   useEffect(() => { hoverRef.current = hover; }, [hover]);
   useEffect(() => { viewRef.current = onViewChange; }, [onViewChange]);
@@ -115,24 +121,11 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
       }).addTo(map);
       map.createPane("dots").style.zIndex = "470";
       const dots = L.layerGroup().addTo(map);
-      // Wielkość kropek zależy od przybliżenia.
-      const redrawDots = () => drawDots(L, map, dots, dataRef.current, setHover);
+      // Jedno płótno kropek na całe życie mapy: przerysowanie nie zostawia pustej klatki. Wielkość kropek zależy od przybliżenia.
+      const dotsRenderer = L.canvas({ pane: "dots", padding: 0.3 });
+      const redrawDots = () => drawDots(L, map, dots, dotsRenderer, dataRef.current, setHover);
       map.on("zoomend", redrawDots);
       map.on("click", () => setHover(null));
-
-      // Jeden przycisk: cała Polska (lewy górny róg, nad morzem). Przybliżanie kółkiem myszy, dwoma palcami albo dwuklikiem.
-      const Bar = L.Control.extend({
-        onAdd() {
-          const bar = L.DomUtil.create("div", `leaflet-bar ${styles.zoomBar}`);
-          ([["⤢", "Cała Polska", fit]] as const).forEach(([text, title, fn]) => {
-            const button = L.DomUtil.create("button", "", bar); button.type = "button"; button.title = title; button.setAttribute("aria-label", title); button.textContent = text;
-            L.DomEvent.on(button, "click", (event) => { L.DomEvent.stop(event); fn(); });
-          });
-          L.DomEvent.disableClickPropagation(bar);
-          return bar;
-        },
-      });
-      new Bar({ position: "topleft" }).addTo(map);
 
       // Dymek tła: komórka pod kursorem (co najwyżej co 60 ms).
       let last = 0;
@@ -153,15 +146,16 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
       });
 
       let lastSize = "";
-      const observer = new ResizeObserver(() => {
+      const resize = () => {
         const size = `${mapRef.current?.clientWidth}x${mapRef.current?.clientHeight}`;
         const view = dataRef.current.state.view;
         map.invalidateSize({ pan: false });
         if (size !== lastSize) { if (lastSize) relock(view); lastSize = size; }
         grid.redraw();
-      });
+      };
+      const observer = new ResizeObserver(resize);
       observer.observe(mapRef.current);
-      leaflet.current = { L, map, grid, redrawDots, fit };
+      leaflet.current = { L, map, grid, redrawDots, fit, resize };
       setReady(true);
       cleanup = () => { observer.disconnect(); map.remove(); leaflet.current = null; };
     });
@@ -176,6 +170,8 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
     lf.redrawDots();
   }, [data, ready, scheme]);
 
+  useLayoutEffect(() => { leaflet.current?.resize(); }, [layoutKey]);
+
   // Esc zamyka przypięty dymek.
   useEffect(() => {
     if (hover?.kind !== "site" || !hover.pinned) return;
@@ -184,9 +180,11 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
     return () => window.removeEventListener("keydown", onKey);
   }, [hover]);
 
-  return <div ref={wrapRef} className={styles.mapWrap}>
+  const reset = data.state.view ? <button type="button" className={styles.cornerToggle} onClick={() => leaflet.current?.fit()}>Cała Polska</button> : null;
+  return <div ref={wrapRef} className={`${styles.mapWrap} ${pending ? styles.mapPending : ""}`} aria-busy={pending ? true : undefined}>
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
-    {topOverlay ? <div className={styles.mapOverlayTop}>{topOverlay}</div> : null}
+    {topOverlay ? <div className={styles.mapOverlayTop}>{topOverlay(reset)}</div> : null}
+    {pending ? <p className={styles.mapPendingNote} role="status">Wczytuję: {pending}…</p> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
       interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">
@@ -267,9 +265,8 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
 /** Promień kropki: pierwiastek z udziału wolumenu; rośnie z przybliżeniem (cała Polska: małe kropki). */
 const dotRadius = (share: number, zoom: number) => (2.5 + 9 * Math.sqrt(share)) * Math.max(0.6, Math.min(1.5, 0.6 + 0.15 * (zoom - 6)));
 
-function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup, data: MapData, setHover: Dispatch<SetStateAction<Hover | null>>) {
+function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup, renderer: Leaflet.Canvas, data: MapData, setHover: Dispatch<SetStateAction<Hover | null>>) {
   layer.clearLayers();
-  const renderer = L.canvas({ pane: "dots", padding: 0.3 });
   const max = Math.max(1, ...data.matches.map((m) => m.value)); const zoom = map.getZoom();
   // Mniejsze kropki na wierzchu; zamknięte w symulacji na samej górze.
   const items = [...data.matches].reverse().flatMap((match) => match.sites.map((site) => ({ match, site })));

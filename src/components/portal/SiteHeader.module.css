@@ -1,5 +1,7 @@
 /* Nagłówek krojem tytułów portalu (Inter Tight, jak „Publiczna ochrona zdrowia w liczbach.”). */
 .header { font-family: var(--font-display), var(--font-body), sans-serif; position: sticky; top: 0; z-index: 100; background: color-mix(in srgb, var(--color-background) 97%, transparent); border-bottom: 1px solid var(--color-border); backdrop-filter: blur(14px); transition: transform .35s ease, margin-bottom .35s ease, box-shadow .2s; }
+/* Przejście całej strony (`switchLayout`): nagłówek od razu na nowym miejscu. */
+:global(html[data-view-switch]) .header { transition: none; }
 /* Tryb analizy eksploratora (`data-explorer-focus` na <html>): nagłówek nie zajmuje miejsca, widać tylko pasek 8 px;
    najechanie albo fokus wysuwa go nad treść (bez przesuwania strony). */
 :global(html[data-explorer-focus]) .header { margin-bottom: calc(-1 * var(--atlas-header-height, 75px)); transform: translateY(calc(-100% + 8px)); border-bottom: 3px solid var(--color-primary-outline); }

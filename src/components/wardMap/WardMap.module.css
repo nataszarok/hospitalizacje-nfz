@@ -418,19 +418,58 @@
   flex-basis: 100%;
 }
 
-/* Lewy górny róg mapy, obok przycisku „cała Polska” (kontrolka Leafleta: margines 10px, przycisk 32px + ramka). */
+/* Lewy górny róg mapy: „Placówki” i, po przybliżeniu, „Cała Polska”. */
 .mapOverlayTop {
   position: absolute;
   top: 10px;
-  left: 52px;
+  left: 10px;
   z-index: 2;
   /* Szerokość karty panelu; pusta część pola przepuszcza mysz do mapy. */
-  width: min(440px, calc(100% - 62px));
+  width: min(440px, calc(100% - 20px));
   pointer-events: none;
 }
 
 .mapOverlayTop > * > * {
   pointer-events: auto;
+}
+
+.cornerButtons {
+  display: flex;
+  gap: 6px;
+  width: fit-content;
+}
+
+/* Zmiana oddziału: poprzednia mapa zostaje na miejscu, przygaszona, do wczytania nowych danych. */
+.mapWrap .map {
+  transition: opacity .2s ease;
+}
+
+.mapPending .map {
+  opacity: .45;
+  pointer-events: none;
+}
+
+/* Podpis pojawia się dopiero po chwili: szybkie wczytanie nie miga. */
+.mapPendingNote {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-soft);
+  color: var(--color-text);
+  font-size: var(--fs-md);
+  transform: translateX(-50%);
+  animation: pendingNote .15s ease .3s both;
+}
+
+@keyframes pendingNote {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .cornerToggle {
@@ -478,40 +517,6 @@
 
 .cornerClose:hover {
   color: var(--color-text);
-}
-
-/* Przyciski powiększenia: jak kontrolki portalu, nie domyślne Leafleta. */
-.zoomBar {
-  display: grid;
-  border: 1px solid var(--color-border) !important;
-  border-radius: var(--radius-control) !important;
-  box-shadow: var(--shadow-soft) !important;
-  overflow: hidden;
-}
-
-.zoomBar button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.zoomBar button:last-child {
-  border-bottom: 0;
-}
-
-.zoomBar button:hover {
-  background: var(--color-sidebar);
-}
-
-.zoomBar button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
 }
 
 /* Legenda pod mapą. */
@@ -709,58 +714,6 @@
   color: var(--color-text-tertiary);
   font-size: var(--fs-sm);
   line-height: 1.5;
-}
-
-/* Opis metody pod mapą: zwinięty, tekst w wąskiej kolumnie do czytania. */
-.methodBox {
-  margin: 10px 0 0;
-  scroll-margin-top: 92px;
-}
-
-.methodBox summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  color: var(--color-primary-hover);
-  cursor: pointer;
-  font-size: var(--fs-base);
-  font-weight: var(--fw-semibold);
-  list-style: none;
-}
-
-.methodBox summary::-webkit-details-marker {
-  display: none;
-}
-
-.methodBox summary::after {
-  content: "+";
-}
-
-.methodBox[open] summary::after {
-  content: "−";
-}
-
-.methodText {
-  max-width: 760px;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-base);
-  line-height: 1.6;
-}
-
-.methodText h3 {
-  margin: 16px 0 4px;
-  color: var(--color-heading);
-  font-size: var(--fs-lg);
-}
-
-.methodText p {
-  margin: 0 0 8px;
-}
-
-.methodText ul {
-  margin: 0 0 8px;
-  padding-left: 20px;
 }
 
 .simStatus {

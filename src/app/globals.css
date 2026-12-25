@@ -33,7 +33,12 @@
   --color-travel-1:#E3ECE9; --color-travel-2:#C7D7D2; --color-travel-3:#A9BCB7; --color-travel-4:#7F9893; --color-travel-5:#4F6964;
   --color-chart-grid:#E6EFEC; --color-chart-secondary:#A0B4AF;
   /* Skala map (odchylenie od średniej, `scaleColor`): jasny błękit → błękit → granat; `ink` przyciemnia barwę obszaru. */
-  --color-scale-low:#E1E9F5; --color-scale-mid:#6E91CC; --color-scale-high:#102A5C; --color-scale-ink:#000000;
+  --color-scale-low:#E1E9F5; --color-scale-mid:#6E91CC; --color-scale-high:#102A5C; --color-scale-ink:#000000; --color-scale-paper:#FFFFFF;
+  /* Podpis na jasnym i na ciemnym końcu skali map; obwódka kropek w kolorach skali. */
+  --color-scale-on-low:#253B3A; --color-scale-on-high:#FFFFFF; --color-scale-outline:#FFFFFF;
+  /* Skala „ciemniej = gorzej” (raport finansów, SEVERITY_COLORS): 1 = najgorzej. Skala zmiany dojazdu (mapa symulacji): 2 = więcej. */
+  --color-severity-1:#1B3D78; --color-severity-2:#2856A3; --color-severity-3:#6F8FC9; --color-severity-4:#9DB4DB; --color-severity-5:#E4EAF4;
+  --color-change-1:#E3A27F; --color-change-2:#B4441B;
   /* Kształt: plakietka, kontrolka, karta, chip. */
   --radius-badge:4px; --radius-control:9px; --radius-card:12px; --radius-pill:999px;
   /* Cień karty nad tłem i elementu unoszącego się (menu, dymek, arkusz). */
@@ -54,8 +59,8 @@
   color-scheme:light;
 }
 /* Tryb nocny (DESIGN.md 2.5): ta sama lista tokenów, wartości dla ciemnego tła. Paleta „grafit z zielenią”:
-   tło i szarości z tej samej rodziny co w dzień, zieleń, błękity i sygnał rozjaśnione. Skale sekwencyjne odwrócone:
-   „więcej” = jaśniej (kontrast z ciemnym tłem). Atrybut ustawia Mantine (`data-mantine-color-scheme`, skrypt w <head>):
+   tło i szarości z tej samej rodziny co w dzień, zieleń, błękity i sygnał rozjaśnione. Skale wykresów odwrócone:
+   „więcej” = jaśniej (kontrast z ciemnym tłem); skale map nie — ciemniej = więcej, dalej, gorzej. Atrybut ustawia Mantine (`data-mantine-color-scheme`, skrypt w <head>):
    bez wyboru użytkownika według ustawienia systemu (`prefers-color-scheme`), po kliknięciu przełącznika według wyboru. */
 :root[data-mantine-color-scheme="dark"] {
   --color-primary:#3DB5A6; --color-primary-hover:#5CC9BA; --color-primary-active:#83D9CD;
@@ -71,10 +76,13 @@
   --color-deviation-up:#F29A6A; --color-deviation-up-soft:#94583B; --color-deviation-down-soft:#3F5E92;
   --color-estimate-bg:#3A2D14; --color-estimate-fg:#F0C674;
   --color-chart-grid:#213230; --color-chart-secondary:#5E7470;
-  --color-scale-low:#1D2A3E; --color-scale-mid:#4C70AE; --color-scale-high:#C2D5F4; --color-scale-ink:#FFFFFF;
+  /* Skale map nie są odwrócone (DESIGN.md 2.5): w nocy, jak w dzień, ciemniej = więcej, dalej, gorzej. */
+  --color-scale-low:#C2D5F4; --color-scale-mid:#6E91CC; --color-scale-high:#0A1430; --color-scale-ink:#000000; --color-scale-paper:#D5E2DF;
+  --color-scale-on-low:#0B1413; --color-scale-on-high:#E9F1EF; --color-scale-outline:#879D99;
+  --color-severity-1:#142C5C; --color-severity-2:#2856A3; --color-severity-3:#6F8FC9; --color-severity-4:#9DB4DB; --color-severity-5:#DCE6F5;
+  --color-change-1:#F2B48F; --color-change-2:#9A3B14;
   --color-on-primary:#0B1413; --color-on-data:#0B1413;
   --color-pick-1:#B48AD8; --color-pick-2:#4DC484; --color-pick-3:#EE74B3; --color-pick-4:#DDB43E; --color-pick-5:#3FC3D3; --color-pick-6:#D69553;
-  /* Skala dojazdu nie jest odwrócona: w nocy, jak w dzień, ciemno = daleko (czarne obszary mapy). */
   --color-travel-1:#C3D3CF; --color-travel-2:#93A9A4; --color-travel-3:#657C77; --color-travel-4:#3B4E4A; --color-travel-5:#050908;
   --color-backdrop:rgba(0,0,0,.55);
   --color-point-base:rgba(127, 166, 230, 0.6); --color-point-other:rgba(135, 157, 153, 0.4);
