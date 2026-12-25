@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { MortalityChart } from "@/components/MortalityChart";
-import { DEVIATION_COLORS } from "@/lib/chartPalette";
+import { DEVIATION_COLORS, resolveChartColors } from "@/lib/chartPalette";
 import type { AnalysisArea } from "@/lib/area";
 import type { MortalityRow } from "@/lib/types";
 
@@ -45,7 +45,8 @@ describe("MortalityChart — średnia i lejek", () => {
     const { traces } = await draw({ funnel: true });
     expect(traces.filter((trace) => trace.mode === "lines" && trace.showlegend === false).map((trace) => trace.line?.dash)).toEqual(["dot", "dot", "dash", "dash"]);
     const points = traces.find((trace) => trace.mode === "markers" && Array.isArray(trace.marker?.color))!;
-    expect(points.marker!.color).toContain(DEVIATION_COLORS.up998);
+    // Plotly dostaje wartości tokenów (w testach bez CSS: jasne).
+    expect(points.marker!.color).toContain(resolveChartColors(DEVIATION_COLORS.up998));
   });
 
   it("lejek z wyróżnionym obszarem: granice zostają, kolory mają obszary (jak na karcie JGP)", async () => {
@@ -54,7 +55,7 @@ describe("MortalityChart — średnia i lejek", () => {
     expect(traces.some((trace) => trace.mode === "markers" && Array.isArray(trace.marker?.color))).toBe(false);
   });
 
-  it("legenda granic w kolumnie legendy Plotly (jak obszary): tytuł „Granice odchyleń”, dwie linie, bez kolorów statusu", async () => {
+  it("legenda granic w legendzie Plotly (jak obszary): tytuł „Granice odchyleń”, dwie linie, bez kolorów statusu", async () => {
     const off = await draw();
     expect(off.layout.showlegend).toBe(false);
     cleanup();
@@ -62,7 +63,10 @@ describe("MortalityChart — średnia i lejek", () => {
     expect(layout.showlegend).toBe(true);
     const legend = traces.filter((trace) => trace.mode === "lines" && trace.showlegend !== false);
     expect(legend.map((trace) => [trace.name, trace.line?.dash])).toEqual([["granica 95%", "dot"], ["granica 99,8%", "dash"]]);
-    expect(legend[0].legendgrouptitle?.text).toBe("Granice odchyleń");
+    // Legenda w jednym rzędzie pod wykresem: granice to druga grupa (po obszarach), więc tytuł jest pozycją tuż przed liniami.
+    const titleIndex = traces.findIndex((trace) => trace.name === "Granice odchyleń");
+    expect(titleIndex).toBeGreaterThan(-1);
+    expect(traces[titleIndex + 1].name).toBe("granica 95%");
   });
 
   it("włączenie lejka nie zmienia osi (linie lejka sięgają za ostatni punkt)", async () => {

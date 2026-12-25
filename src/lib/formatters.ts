@@ -80,6 +80,20 @@ export function plnScale(values: readonly number[]): PlnScale {
   return { unit, format: (value) => `${value < 0 ? "−" : ""}${format.format(Math.abs(value) / divisor)}` };
 }
 
+/**
+ * Podziałka osi kwot (DESIGN.md 3.1, 6.4): wspólna jednostka z największej wartości podziałki, przy podziałce same liczby
+ * (bez „zł”), jednostka idzie do tytułu osi. Miejsca dziesiętne z kroku podziałki: 20 · 40 · 60, ale 0 · 0,5 · 1,0 · 1,5 (zero zawsze „0”).
+ */
+export function plnAxis(ticks: readonly number[]): PlnScale {
+  const maxAbs = Math.max(0, ...ticks.map((value) => Math.abs(value)));
+  const unit = plnUnit(maxAbs);
+  const divisor = PLN_DIVISORS[unit];
+  const places = (value: number) => [0, 1, 2].find((d) => Math.abs(value * 10 ** d - Math.round(value * 10 ** d)) < 1e-6) ?? 2;
+  const digits = Math.max(0, ...ticks.map((value) => places(Math.abs(value) / divisor)));
+  const format = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return { unit, format: (value) => value === 0 ? "0" : `${value < 0 ? "−" : ""}${format.format(Math.abs(value) / divisor)}` };
+}
+
 /** Kwota w zł w skrócie: 1 403 200 000 → „1,4 mld zł”, 274 400 000 → „274 mln zł”, 38 210 000 → „38,2 mln zł”, 450 400 → „450 tys. zł”. */
 export function formatPln(value: number): string {
   const scale = plnScale([value]);

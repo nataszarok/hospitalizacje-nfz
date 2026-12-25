@@ -32,7 +32,11 @@ describe("Wykresy karty „Hospitalizacje w Polsce”", () => {
     expect(previous.getAttribute("points")!.split(" ")).toHaveLength(2);
     expect(latest.getAttribute("points")!.split(" ")).toHaveLength(2);
     expect(container.querySelectorAll("circle")).toHaveLength(2);
-    expect([...container.querySelectorAll("text")].slice(0, 3).map((t) => t.textContent)).toEqual(["450 tys.", "475 tys.", "500 tys."]);
+    // Jednostka raz nad osią, przy podziałce same liczby (DESIGN.md 6.4).
+    const texts = [...container.querySelectorAll("text")].map((t) => t.textContent);
+    expect(texts.slice(0, 3)).toEqual(["450", "475", "500"]);
+    expect(texts.filter((t) => t === "tys.")).toHaveLength(1);
+    expect(texts.some((t) => /\d tys\./.test(t ?? ""))).toBe(false);
   });
 
   it("rysuje linię udziału (%) dla każdego przedziału długości pobytu", () => {

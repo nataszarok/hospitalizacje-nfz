@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS, CHART_COLORS_LIGHT, LIGHT_TOKENS } from "@/lib/chartPalette";
 
 // Pilnuje tokenów kolorów z globals.css (DESIGN.md, sekcja 2): jeden zestaw --color-* na :root,
 // szarości tylko z rodziny z odcieniem zieleni.
@@ -20,7 +20,8 @@ const rootTokens = new Set([...globals.matchAll(/(--color-[a-z0-9-]+)\s*:/g)].ma
 const files = cssFiles(SRC).map((path) => ({ name: relative(SRC, path), css: readFileSync(path, "utf8") }));
 
 // Kolory danych (DESIGN.md, 2.2) — błękity, nie szarości.
-const DATA_COLORS = new Set(["#E4EAF4", "#B5C7E6", "#9DB4DB"]);
+// Tło skali map i najjaśniejszy błękit trybu nocnego też są kolorami danych.
+const DATA_COLORS = new Set(["#E4EAF4", "#B5C7E6", "#9DB4DB", "#E1E9F5", "#1F2C42", "#1D2A3E"]);
 
 // Chłodne szarości dawnego dashboardu (rodzina „#667085”): niebieskawe, mało nasycone.
 function isCoolGray(hex: string): boolean {
@@ -57,16 +58,25 @@ describe("tokeny kolorów", () => {
     expect(grays).toEqual([]);
   });
 
-  it("stałe wykresów w chartPalette.ts mają wartości tokenów z globals.css", () => {
-    const tokenValue = (token: string) => globals.match(new RegExp(`${token}\\s*:\\s*(#[0-9A-Fa-f]{6})`))?.[1]?.toUpperCase();
-    const pairs: [keyof typeof CHART_COLORS, string][] = [
-      ["text", "--color-text"], ["textSecondary", "--color-text-secondary"], ["textTertiary", "--color-text-tertiary"],
-      ["border", "--color-border"], ["borderStrong", "--color-border-strong"], ["grid", "--color-chart-grid"], ["background", "--color-background"], ["backgroundMuted", "--color-background-muted"],
-      ["dataStrong", "--color-data-strong"], ["data", "--color-data"], ["dataSoft", "--color-data-soft"], ["dataMuted", "--color-data-muted"],
-      ["dataFaint", "--color-data-faint"], ["dataMid", "--color-data-mid"], ["dataNeutralStrong", "--color-data-neutral-strong"], ["dataNeutral", "--color-data-neutral"], ["dataNeutralFaint", "--color-data-neutral-faint"], ["signal", "--color-signal"], ["positive", "--color-positive"],
-    ];
-    for (const [key, token] of pairs) expect(CHART_COLORS[key], token).toBe(tokenValue(token));
-    TRAVEL_COLORS.forEach((color, k) => expect(color, `--color-travel-${k + 1}`).toBe(tokenValue(`--color-travel-${k + 1}`)));
+  it("stałe wykresów w chartPalette.ts mają wartości tokenów z globals.css (motyw jasny)", () => {
+    const lightBlock = globals.slice(0, globals.indexOf(':root[data-mantine-color-scheme="dark"]'));
+    const tokenValue = (token: string) => lightBlock.match(new RegExp(`${token}\\s*:\\s*([^;]+);`))?.[1]?.trim().toUpperCase();
+    for (const [token, value] of Object.entries(LIGHT_TOKENS)) expect(value.toUpperCase(), token).toBe(tokenValue(token));
+    // Komponenty dostają zmienne CSS (kolor zmienia się z motywem), podgląd linku — jasne wartości.
+    for (const [key, value] of Object.entries(CHART_COLORS)) {
+      expect(value).toMatch(/^var\(--color-[a-z0-9-]+\)$/);
+      expect(CHART_COLORS_LIGHT[key as keyof typeof CHART_COLORS]).toBe(LIGHT_TOKENS[value.slice(4, -1) as keyof typeof LIGHT_TOKENS]);
+    }
+  });
+
+  it("tryb nocny (DESIGN.md 2.5) nadpisuje każdy token koloru z :root i nie dodaje nowych", () => {
+    const start = globals.indexOf(':root[data-mantine-color-scheme="dark"]');
+    expect(start).toBeGreaterThan(0);
+    const darkBlock = globals.slice(start, globals.indexOf("}", start));
+    const darkTokens = new Set([...darkBlock.matchAll(/(--color-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    expect([...rootTokens].filter((token) => !darkTokens.has(token))).toEqual([]);
+    expect([...darkTokens].filter((token) => !rootTokens.has(token))).toEqual([]);
+    expect(darkBlock).toContain("color-scheme:dark");
   });
 });
 

@@ -102,7 +102,7 @@ button.tabSoon[aria-disabled="true"] {
 
 .payLump {
   background: var(--color-data-strong);
-  color: #fff;
+  color: var(--color-on-data);
 }
 
 .payOut {

@@ -88,7 +88,8 @@ export function MonthLines({ months }: { months: { year: string; values: (number
   const width = 520;
   const height = 210;
   const left = 34;
-  const top = 12;
+  // Nad osią miejsce na jednostkę „tys.” (DESIGN.md 6.4: jednostka raz, przy podziałce same liczby).
+  const top = 28;
   const bottom = 26;
   // Oś od zaokrąglonego minimum (linie, nie słupki): różnice między miesiącami są czytelne.
   const values = months.flatMap((m) => m.values.filter((v): v is number => v !== null));
@@ -103,8 +104,9 @@ export function MonthLines({ months }: { months: { year: string; values: (number
   return <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Hospitalizacje w miesiącach: ${months.map((m) => `${m.year}: ${m.values.map((v, i) => `${MONTHS[i]} ${v === null ? "brak" : integer(v)}`).join(", ")}`).join("; ")}`}>
     {ticks.map((tick) => <g key={tick}>
       <line x1={left} x2={width} y1={y(tick)} y2={y(tick)} className={tick === min ? styles.axis : styles.grid} />
-      <text x="0" y={y(tick) - 4} className={styles.tickStart}>{`${Math.round(tick / 1000)} tys.`}</text>
+      <text x="0" y={y(tick) - 4} className={styles.tickStart}>{integer(Math.round(tick / 1000))}</text>
     </g>)}
+    <text x="0" y="10" className={styles.tickStart}>tys.</text>
     {months.map((m, i) => <polyline key={m.year} points={path(m.values)} className={monthLineClass(i, months.length)} />)}
     {months.at(-1)?.values.map((v, i) => v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r="3.5" className={styles.dotLatest} />)}
     {MONTHS.map((month, i) => <text key={month} x={x(i)} y={height - 6} className={styles.tick}>{month}</text>)}
@@ -151,7 +153,7 @@ export function TrendRows({ rows, firstYear, latestYear, label }: { rows: Summar
 }
 
 /** Kolory linii przedziałów długości pobytu: od najkrótszego (jasny) do najdłuższego (ciemny). */
-export const STAY_COLORS = ["#6C93D6", "#5B7FC4", CHART_COLORS.data, "#132C57"];
+export const STAY_COLORS = [CHART_COLORS.dataMid, "color-mix(in srgb, var(--color-data-mid), var(--color-data))", CHART_COLORS.data, CHART_COLORS.dataStrong];
 
 /** Udział przedziałów długości pobytu w hospitalizacjach roku (%): linia na przedział z podpisem na końcu. `buckets`: indeksy przedziałów do pokazania. */
 export function StayShares({ stays, buckets = STAY_BUCKETS.map((_, i) => i) }: { stays: SummaryStayYear[]; buckets?: number[] }) {

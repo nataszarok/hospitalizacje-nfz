@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CATALOG_STATE, hasActiveFilters, jgpCatalogUrlSearch, readJgpCatalogUrlState } from "@/lib/jgpCatalogUrlState";
+import { DEFAULT_CATALOG_STATE, hasActiveFilters, jgpCatalogUrlSearch, matchesKind, readJgpCatalogUrlState } from "@/lib/jgpCatalogUrlState";
 
 describe("stan katalogu JGP w adresie", () => {
   it("domyślny stan to pusty adres", () => {
@@ -29,5 +29,13 @@ describe("stan katalogu JGP w adresie", () => {
   it("sortowanie nie jest filtrem", () => {
     expect(hasActiveFilters({ ...DEFAULT_CATALOG_STATE, sort: { key: "code", desc: false } })).toBe(false);
     expect(hasActiveFilters({ ...DEFAULT_CATALOG_STATE, query: " e10 " })).toBe(true);
+  });
+});
+
+describe("filtr rodzaju grup JGP (katalog i karta szpitala)", () => {
+  it("wszystkie przepuszcza każdą grupę; zabiegowe i zachowawcze tylko swój rodzaj", () => {
+    expect([true, false].map((procedural) => matchesKind("all", procedural))).toEqual([true, true]);
+    expect([true, false].map((procedural) => matchesKind("procedural", procedural))).toEqual([true, false]);
+    expect([true, false].map((procedural) => matchesKind("conservative", procedural))).toEqual([false, true]);
   });
 });

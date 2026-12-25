@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Powiatowe centra zdrowia: warunek 30 km</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Analiza PCZ (powiatowe centra zdrowia) dla całej Polski — powiązana z koncepcją mapy oddziałów (mapa-oddzialow.html).
+   Dane: docs/pcz-dane.js (mapa-oddzialow-skrypty/pcz/). Tokeny z DESIGN.md. */
+:root {
+  --color-primary: #087F75; --color-primary-hover: #076B63; --color-primary-soft: #E9F6F2;
+  --color-background: #FFFFFF; --color-background-soft: #F3F8F7; --color-background-muted: #EDF4F1;
+  --color-text: #253B3A; --color-heading: #1C3534; --color-text-secondary: #536C68; --color-text-tertiary: #6C827E;
+  --color-border: #D9E6E3; --color-border-strong: #B9CEC9; --color-border-subtle: #E6EFEC;
+  --color-data-strong: #1B3D78; --color-data: #2856A3; --color-signal: #C65D2E;
+  --radius-badge: 4px; --radius-control: 9px; --radius-card: 12px; --radius-pill: 999px;
+  --shadow-soft: 0 2px 8px rgba(22,58,52,.055); --shadow-float: 0 12px 32px rgba(22,58,52,.14), 0 2px 6px rgba(22,58,52,.06);
+  --font-display: "Inter Tight", "Inter", sans-serif; --font-body: "Inter", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --st-ok: #1A9850; --st-pw: #B88A00; --st-km: #7B3FA0; --st-both: #8FA39E;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--color-background); color: var(--color-text); font-family: var(--font-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; display: grid; gap: 48px; }
+.wrap > * { min-width: 0; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; color: var(--color-heading); }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 4vw, 42px); letter-spacing: -0.035em; }
+h2 { font-family: var(--font-display); font-weight: 400; font-size: 27px; letter-spacing: -0.03em; }
+h3 { font-size: 16px; font-weight: 600; }
+p { margin: 0; max-width: 78ch; }
+a { color: var(--color-primary-hover); }
+code { font-family: var(--mono); font-size: .86em; background: var(--color-background-soft); border: 1px solid var(--color-border); border-radius: var(--radius-badge); padding: 0 4px; }
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--color-primary-hover); }
+.head { display: grid; gap: 12px; }
+.lead { font-size: 17px; color: var(--color-text-secondary); }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.toc a { text-decoration: none; }
+section.doc { display: grid; gap: 16px; }
+.note { font-size: 13px; color: var(--color-text-tertiary); }
+.rule { border-left: 3px solid var(--color-primary); background: var(--color-primary-soft); border-radius: 0 var(--radius-card) var(--radius-card) 0; padding: 14px 18px; display: grid; gap: 8px; }
+.rule ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.kpi { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 12px 14px; display: grid; gap: 2px; background: #fff; }
+.kpi small { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-tertiary); }
+.kpi b { font-size: 26px; font-weight: 600; color: var(--color-data-strong); font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12.5px; color: var(--color-text-tertiary); }
+.kpi i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13.5px; }
+.tools label { display: inline-flex; gap: 6px; align-items: center; }
+.tools select { font: inherit; padding: 5px 8px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 5px 11px; border: 0; background: #fff; color: var(--color-text-secondary); cursor: pointer; border-left: 1px solid var(--color-border); }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: var(--color-primary-soft); color: var(--color-primary-hover); font-weight: 600; }
+.mapcard { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 14px; box-shadow: var(--shadow-soft); }
+#map { height: 640px; border-radius: var(--radius-card); background: #fff; }
+.side { display: grid; gap: 12px; align-content: start; font-size: 13.5px; }
+.legend { display: grid; gap: 6px; font-size: 13px; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(28,53,52,.35); }
+.detail { border-top: 1px solid var(--color-border); padding-top: 12px; display: grid; gap: 8px; }
+.detail h3 { font-size: 15px; }
+.detail dl { margin: 0; display: grid; gap: 6px; }
+.detail dt { font-size: 12px; color: var(--color-text-tertiary); }
+.detail dd { margin: 0; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: var(--radius-pill); padding: 1px 9px; color: #fff; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+table.t th { text-align: right; font-size: 12px; font-weight: 600; color: var(--color-text-tertiary); border-bottom: 1px solid var(--color-border); padding: 7px 8px; cursor: pointer; white-space: nowrap; }
+table.t td { text-align: right; border-bottom: 1px solid var(--color-border-subtle); padding: 7px 8px; vertical-align: top; font-variant-numeric: tabular-nums; }
+table.t th:first-child, table.t td:first-child, table.t th.l, table.t td.l { text-align: left; }
+table.t td small { display: block; color: var(--color-text-tertiary); font-size: 12px; }
+table.t tr:hover td { background: var(--color-background-soft); cursor: pointer; }
+.scroll { overflow-x: auto; max-height: 720px; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+.scroll table.t th { position: sticky; top: 0; background: #fff; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.box { border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 16px 18px; display: grid; gap: 8px; align-content: start; }
+.box ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; color: var(--color-text-secondary); }
+.yes { color: var(--st-ok); font-weight: 600; } .no { color: var(--color-signal); font-weight: 600; }
+.leaflet-container { background: #fff; font-family: var(--font-body); }
+@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .mapcard { grid-template-columns: minmax(0, 1fr); } #map { height: 60vh; } }
+@media (max-width: 640px) { .wrap { padding: 24px 16px 60px; } }
+</style>
+<body>
+<main class="wrap">
+
+<header class="head">
+  <span class="kicker">Analiza · powiązana z koncepcją <a href="mapa-oddzialow.html">mapy oddziałów</a></span>
+  <h1>Powiatowe centra zdrowia: który szpital spełnia warunek 30 km?</h1>
+  <p class="lead">Rozporządzenie o powiatowych centrach zdrowia (PCZ) pozwala zamienić mały szpital w całodobową pomoc doraźną tylko tam, gdzie w powiecie nie ma SOR ani izby przyjęć, a najbliższy jest dalej niż 30 km drogą. Sprawdzamy to dla każdego szpitala w Polsce: drogą, nie w linii prostej, z liczbą mieszkańców i czasem dojazdu.</p>
+  <nav class="toc" aria-label="Spis treści"><a href="#przepis">1 Przepis</a><a href="#wynik">2 Wynik</a><a href="#mapa">3 Mapa</a><a href="#tabela">4 Tabela</a><a href="#artykul">5 Porównanie z artykułem</a><a href="#metoda">6 Metoda i braki</a><a href="mapa-oddzialow.html">← Mapa oddziałów</a></nav>
+</header>
+
+<section class="doc" id="przepis">
+  <span class="kicker">1 · Przepis</span>
+  <h2>Dwa warunki lokalizacji</h2>
+  <div class="rule">
+    <p>Rozporządzenie Ministra Zdrowia z 21 września 2026 r. w sprawie świadczeń gwarantowanych udzielanych w powiatowym centrum zdrowia (<a href="https://eli.gov.pl/eli/DU/2026/1246/ogl">Dz.U. 2026 poz. 1246</a>), § 3 ust. 1. Świadczenia w PCZ są możliwe, gdy łącznie:</p>
+    <ol>
+      <li><b>Powiat</b>: w powiecie nikt nie udziela świadczeń w SOR ani w izbie przyjęć w ramach leczenia szpitalnego.</li>
+      <li><b>30 km</b>: najbliższy SOR albo izba przyjęć jest dalej niż 30 km, odległość „mierzona ciągiem dróg publicznych”.</li>
+      <li>PCZ działa w zakładzie ambulatoryjnym (warunek formalny, nie sprawdzamy go).</li>
+    </ol>
+  </div>
+  <p>Pytanie analizy: <b>gdyby to miejsce zamieniło swój SOR albo izbę przyjęć na PCZ, czy spełni warunki 1 i 2?</b> Każde miejsce sprawdzamy osobno, przy założeniu, że inne zostają.</p>
+</section>
+
+<section class="doc" id="wynik">
+  <span class="kicker">2 · Wynik</span>
+  <h2>Ile miejsc mogłoby zostać PCZ</h2>
+  <div class="tools"><label>Zakres <span class="seg" id="scope"><button data-v="psz1" class="on">Szpitale PSZ I stopnia</button><button data-v="psz">Cała sieć PSZ</button><button data-v="all">Wszystkie SOR/IP</button></span></label></div>
+  <div class="kpis" id="kpis"></div>
+  <p id="summary"></p>
+</section>
+
+<section class="doc" id="mapa">
+  <span class="kicker">3 · Mapa</span>
+  <h2>Gdzie warunki są spełnione, a gdzie nie</h2>
+  <div class="tools"><label>Województwo <select id="woj"></select></label><span class="note">Kliknij kropkę: szczegóły po prawej. Szare punkty = inne SOR i izby przyjęć (NFZ).</span></div>
+  <div class="mapcard">
+    <div id="map" role="region" aria-label="Mapa szpitali i warunków PCZ"></div>
+    <aside class="side">
+      <div class="legend" id="legend"></div>
+      <div class="detail" id="detail"><p class="note">Wybierz szpital na mapie albo w tabeli.</p></div>
+    </aside>
+  </div>
+</section>
+
+<section class="doc" id="tabela">
+  <span class="kicker">4 · Tabela</span>
+  <h2>Wszystkie miejsca w zakresie</h2>
+  <div class="tools"><label>Status <select id="status"><option value="">wszystkie</option><option value="ok">spełnia oba warunki</option><option value="pw">blokuje powiat</option><option value="km">blokuje 30 km</option><option value="both">blokują oba</option></select></label><span class="note">Kliknij nagłówek, żeby sortować. Kliknij wiersz, żeby pokazać na mapie.</span></div>
+  <div class="scroll"><table class="t" id="tab"></table></div>
+</section>
+
+<section class="doc" id="artykul">
+  <span class="kicker">5 · Porównanie</span>
+  <h2>Wielkopolska: linia prosta a droga</h2>
+  <p>Artykuł „30 km od reformy” (<a href="https://www.termedia.pl/mz/30-km-od-reformy,70032.html">Menedżer Zdrowia, 23.11.2026</a>) sprawdza warunek dla Wielkopolski kołami 30 km w linii prostej wokół szpitali. Przepis mierzy odległość drogą i liczy tylko SOR oraz izby przyjęć. Poniżej 5 najmniejszych szpitali z artykułu.</p>
+  <div class="scroll" style="max-height:none"><table class="t" id="art"></table></div>
+  <p>Wniosek: drogą jest dalej niż w linii prostej (o 7–16%), ale żaden z 5 szpitali nie przekracza 30 km do najbliższego SOR albo izby przyjęć. Rawicz, jedyny „poza strefą” w artykule, ma izbę przyjęć w Żmigrodzie (dolnośląskie) w 19,6 km — przepis nie patrzy na granice województw. Gostyń blokuje izba przyjęć szpitala reumatologicznego w Śremie (26 km): liczy się każda izba przyjęć w leczeniu szpitalnym, także w szpitalu jednoprofilowym.</p>
+  <p class="note" id="art-note"></p>
+</section>
+
+<section class="doc" id="metoda">
+  <span class="kicker">6 · Metoda i braki</span>
+  <h2>Jak liczymy i czego brakuje</h2>
+  <div class="two">
+    <div class="box"><h3>Dane i obliczenia</h3><ul>
+      <li><b>SOR i izby przyjęć</b>: RPWDL, czynne komórki 4900 (izba przyjęć), 4902 i 4903 (SOR). Liczą się tylko podmioty z hospitalizacjami NFZ w 2025 r. (leczenie szpitalne).</li>
+      <li><b>Miejsce</b> = podmiot × adres z RPWDL; współrzędne z geokodera GUGiK, kontrola powiatu z TERYT.</li>
+      <li><b>Powiat</b>: TERYT komórki w RPWDL (miasto na prawach powiatu to osobny powiat).</li>
+      <li><b>30 km</b>: OSRM na mapie OpenStreetMap, osobny graf <b>najkrótszej drogi</b> (trasa minimalizuje km). Dla porównania: km najszybszej trasy, czas bez korków i linia prosta.</li>
+      <li><b>Mieszkańcy obszaru</b>: komórki 500 m / 1 km (spis 2021 + budynki, GUS 2025), dla których to miejsce jest najbliższym SOR/IP (czas bez korków). „Po zamianie” = drugie najbliższe miejsce.</li>
+      <li>Skrypty: <code>docs/mapa-oddzialow-skrypty/pcz/</code> (sites.py, build_dist_graph.sh, pcz.py). Metoda dojazdu: <code>mapa-oddzialow-metoda.md</code>.</li>
+    </ul></div>
+    <div class="box"><h3>Czego brakuje</h3><ul>
+      <li><b>Bazy zespołów ratownictwa (ZRM) i LPR</b>: są w 16 wojewódzkich planach systemu PRM (PDF/XLS). Bez nich nie liczymy czasu dojazdu karetki do mieszkańców PCZ.</li>
+      <li><b>Umowy NFZ wprost</b>: „w ramach leczenia szpitalnego” przybliżamy hospitalizacjami NFZ podmiotu. Izba przyjęć podmiotu, który ma hospitalizacje tylko na innym adresie, liczy się jako NFZ.</li>
+      <li><b>Kolejność zmian</b>: każde miejsce sprawdzamy osobno. Zamiana jednego szpitala usuwa jego izbę przyjęć i może odblokować sąsiada (scenariusze — kolejny krok).</li>
+      <li><b>Profile szpitala</b> (14 profili z artykułu): zamiast nich poziom PSZ. Lista profili do ustalenia.</li>
+      <li><b>Dwa podmioty pod jednym adresem</b> (np. Łęczyca: szpital powiatowy i oddział kardiologii innej spółki, każdy z izbą przyjęć): odległość 0 km, więc warunki są niespełnione. Zgodnie z przepisem, ale w praktyce zamiana dotyczy obu.</li>
+      <li><b>6 adresów z umową NFZ bez współrzędnych</b> (2 kliniki prywatne w Poznaniu i Łodzi, rehabilitacja w Ameryce i w Ludwikowie): nie ma ich w obliczeniach; poprawki adresów: <code>pcz/adresy_uzupelnienie.csv</code>.</li>
+      <li><b>Drogi</b>: OSM to nie urzędowa ewidencja dróg publicznych; drogi wewnętrzne i leśne z dostępem publicznym w OSM mogą skracać trasę.</li>
+    </ul></div>
+  </div>
+</section>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="mapa-oddzialow-dane/baza.js"></script>
+<script src="pcz-dane.js"></script>
+<script>
+(() => {
+  "use strict";
+  const D = window.PCZ, BZ = window.MAPA_BAZA; const $ = (id) => document.getElementById(id);
+  const int = (v) => Math.round(v).toLocaleString("pl-PL"); const num = (v, d = 1) => Number(v).toLocaleString("pl-PL", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const OW = { "01": "dolnośląskie", "02": "kujawsko-pomorskie", "03": "lubelskie", "04": "lubuskie", "05": "łódzkie", "06": "małopolskie", "07": "mazowieckie", "08": "opolskie", "09": "podkarpackie", "10": "podlaskie", "11": "pomorskie", "12": "śląskie", "13": "świętokrzyskie", "14": "warmińsko-mazurskie", "15": "wielkopolskie", "16": "zachodniopomorskie" };
+  const PWN = new Map(BZ.powiaty.map(([kod, name]) => [kod, (kod[2] === "6" ? "m. " : "pow. ") + name]));
+  const ST = { ok: ["spełnia oba warunki", "var(--st-ok)", "#1A9850"], pw: ["blokuje powiat (SOR/IP w powiecie)", "var(--st-pw)", "#B88A00"], km: ["blokuje 30 km (najbliższy SOR/IP ≤ 30 km)", "var(--st-km)", "#7B3FA0"], both: ["blokują oba warunki", "var(--st-both)", "#8FA39E"] };
+  const status = (r) => r.ok1 && r.ok2 ? "ok" : !r.ok1 && r.ok2 ? "pw" : r.ok1 ? "km" : "both";
+  D.rows.forEach((r) => { r.st = status(r); r.woj = OW[r.ow] ?? r.ow; r.pwName = PWN.get(r.pw) ?? r.pw; });
+  const st = { scope: "psz1", woj: "", status: "", sort: ["near", 1], sel: null };
+  const inScope = (r) => st.scope === "all" || (st.scope === "psz" ? !!r.psz : r.psz === "I stopnia");
+  const rows = () => D.rows.filter((r) => inScope(r) && (!st.woj || r.ow === st.woj));
+
+  // ---------- liczby ----------
+  function kpis() {
+    const rs = D.rows.filter(inScope); const c = { ok: 0, pw: 0, km: 0, both: 0 }; rs.forEach((r) => c[r.st]++);
+    const popOk = rs.filter((r) => r.st === "ok").reduce((a, r) => a + r.pop, 0);
+    $("kpis").innerHTML = [["Miejsca w zakresie", int(rs.length), st.scope === "psz1" ? "szpitale PSZ I stopnia z SOR/IP" : st.scope === "psz" ? "sieć PSZ, miejsca z SOR/IP" : "SOR i izby przyjęć (NFZ)"],
+      ...["ok", "pw", "km", "both"].map((k) => [`<i style="background:${ST[k][2]}"></i>${ST[k][0].split(" (")[0]}`, int(c[k]), `${num(c[k] / Math.max(1, rs.length) * 100, 0)}% miejsc`])]
+      .map(([a, b, d]) => `<div class="kpi"><small>${a}</small><b>${b}</b><span>${d}</span></div>`).join("");
+    const km = rs.filter((r) => r.near.kmShort <= 30).length;
+    $("summary").innerHTML = `Z ${int(rs.length)} miejsc ${int(c.ok)} spełnia oba warunki (ich obszary: ${int(popOk)} mieszkańców). Warunek 30 km blokuje ${int(c.km + c.both)} miejsc, warunek powiatu ${int(c.pw + c.both)}. Mediana odległości drogą do najbliższego innego SOR/IP: ${num(median(rs.map((r) => r.near.kmShort)), 1)} km; ${int(km)} miejsc ma go w ≤ 30 km.`;
+  }
+  const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+
+  // ---------- mapa ----------
+  const map = L.map("map", { zoomControl: true, preferCanvas: true, minZoom: 5 });
+  const BASE = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  const rings = BZ.panstwo.flatMap((p) => p.map((r) => { const o = []; let x = r[0], y = r[1]; o.push([y / 1e4, x / 1e4]); for (let k = 2; k < r.length; k += 2) { x += r[k]; y += r[k + 1]; o.push([y / 1e4, x / 1e4]); } return o; }));
+  const PLB = L.latLngBounds(rings.flat());
+  L.tileLayer(BASE + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, opacity: 0.7, bounds: PLB.pad(0.04), attribution: 'Podkład: Esri, HERE, Garmin, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  map.createPane("mask"); map.getPane("mask").style.zIndex = 460; map.getPane("mask").style.pointerEvents = "none";
+  L.polygon([[[85, -180], [85, 180], [-85, 180], [-85, -180]], ...rings], { pane: "mask", fillColor: "#fff", fillOpacity: 1, color: "#253B3A", weight: 1.2, interactive: false }).addTo(map);
+  // granice powiatów (cienko)
+  const pwLayer = L.layerGroup().addTo(map);
+  BZ.powiaty.forEach(([, , geom]) => geom.forEach((poly) => poly.forEach((r) => { const o = []; let x = r[0], y = r[1]; o.push([y / 1e4, x / 1e4]); for (let k = 2; k < r.length; k += 2) { x += r[k]; y += r[k + 1]; o.push([y / 1e4, x / 1e4]); } L.polyline(o, { color: "#536C68", weight: 0.5, opacity: 0.45, interactive: false }).addTo(pwLayer); })));
+  map.fitBounds(PLB, { padding: [6, 6] });
+  const dots = L.layerGroup().addTo(map); let lineLayer = L.layerGroup().addTo(map);
+  function drawMap() {
+    dots.clearLayers(); const rs = rows(); const ids = new Set(rs.map((r) => r.i));
+    D.rows.forEach((r) => { if (ids.has(r.i)) return; L.circleMarker([r.lat, r.lon], { radius: 2.5, color: "#8FA39E", weight: 1, fillColor: "#fff", fillOpacity: 1 }).bindTooltip(`${r.name} · ${r.sor ? "SOR" : "izba przyjęć"}`).addTo(dots); });
+    rs.forEach((r) => {
+      const m = L.circleMarker([r.lat, r.lon], { radius: r === st.sel ? 8 : 5.5, color: "#fff", weight: 1.5, fillColor: ST[r.st][2], fillOpacity: 1 });
+      m.bindTooltip(`<b>${r.name}</b><br>${r.addr}<br>${ST[r.st][0]} · najbliższy SOR/IP ${num(r.near.kmShort)} km drogą`); m.on("click", () => select(r)); m.addTo(dots);
+    });
+    $("legend").innerHTML = `<b>Gdyby to miejsce zamieniło SOR/IP na PCZ</b>` + ["ok", "pw", "km", "both"].map((k) => `<span><i style="background:${ST[k][2]}"></i>${ST[k][0]}</span>`).join("") + `<span><i style="background:#fff;box-shadow:0 0 0 1px #8FA39E"></i>inne SOR i izby przyjęć (NFZ)</span>`;
+  }
+  function select(r, zoom) {
+    st.sel = r; lineLayer.clearLayers(); const n = D.rows.find((x) => x.i === r.near.i);
+    if (n) L.polyline([[r.lat, r.lon], [n.lat, n.lon]], { color: "#1B3D78", weight: 2, dashArray: "5 4" }).bindTooltip(`${num(r.near.kmShort)} km drogą (najkrótsza)`, { permanent: true, direction: "center", className: "" }).addTo(lineLayer);
+    if (zoom) map.setView([r.lat, r.lon], 10);
+    $("detail").innerHTML = `<h3>${r.name}</h3><span class="note">${r.addr} · ${r.pwName}, ${r.woj}${r.psz ? ` · PSZ ${r.psz}` : ""} · ${r.sor ? "SOR" : ""}${r.sor && r.ip ? " + " : ""}${r.ip ? "izba przyjęć" : ""}</span>
+      <span class="pill" style="background:${ST[r.st][2]}">${ST[r.st][0]}</span>
+      <dl><dt>Warunek 1: inny SOR/IP w powiecie</dt><dd>${r.ok1 ? '<span class="yes">brak — spełniony</span>' : `<span class="no">${r.pwN} — niespełniony</span><br><span class="note">${r.pwOthers.join("<br>")}</span>`}</dd>
+      <dt>Warunek 2: najbliższy inny SOR/IP</dt><dd>${n ? n.name : r.near.name}<br><span class="note">${r.near.addr}</span><br><b class="${r.ok2 ? "yes" : "no"}">${num(r.near.kmShort)} km drogą (najkrótsza)</b> — ${r.ok2 ? "> 30 km, spełniony" : "≤ 30 km, niespełniony"}<br><span class="note">najszybsza trasa ${num(r.near.kmFast)} km, ${num(r.near.min, 0)} min bez korków; linia prosta ${num(r.near.kmLine)} km</span></dd>
+      <dt>Mieszkańcy, dla których to najbliższy SOR/IP</dt><dd>${int(r.pop)}${r.tB != null ? ` · dojazd ${num(r.tB, 0)} → ${num(r.tA, 0)} min po zamianie` : ""}${r.far45 ? `<br><span class="note">${int(r.far45)} osób miałoby ponad 45 min</span>` : ""}${r.to ? `<br><span class="note">Najwięcej pojedzie do: ${r.to}</span>` : ""}</dd>
+      <dt>Szpital w 2025 r.</dt><dd>${int(r.vol)} hospitalizacji NFZ (podmiot) · ${int(r.beds)} łóżek pod adresem · powiat: ${int(r.pwPop)} mieszkańców</dd></dl>`;
+    drawMap();
+  }
+
+  // ---------- tabela ----------
+  const COLS = [["name", "Szpital", (r) => `${r.name}<small>${r.addr} · ${r.pwName}</small>`, (r) => r.name],
+    ["st", "Status", (r) => `<span class="pill" style="background:${ST[r.st][2]}">${{ ok: "spełnia", pw: "powiat", km: "30 km", both: "oba" }[r.st]}</span>`, (r) => r.st],
+    ["pwN", "SOR/IP w powiecie", (r) => r.pwN, (r) => r.pwN],
+    ["near", "Najbliższy SOR/IP, km drogą", (r) => `<b>${num(r.near.kmShort)}</b><small>${num(r.near.min, 0)} min · linia ${num(r.near.kmLine)} km</small>`, (r) => r.near.kmShort],
+    ["pop", "Mieszkańcy obszaru", (r) => int(r.pop), (r) => r.pop],
+    ["t", "Dojazd po zamianie", (r) => r.tB != null ? `${num(r.tB, 0)} → ${num(r.tA, 0)} min` : "—", (r) => (r.tA ?? 0) - (r.tB ?? 0)],
+    ["vol", "Hospitalizacje 2025", (r) => int(r.vol), (r) => r.vol]];
+  function table() {
+    const [key, dir] = st.sort; const col = COLS.find((c) => c[0] === key);
+    const rs = rows().filter((r) => !st.status || r.st === st.status).sort((a, b) => { const x = col[3](a), y = col[3](b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+    $("tab").innerHTML = `<tr>${COLS.map(([k, l]) => `<th data-k="${k}" class="${k === "name" ? "l" : ""}">${l}${k === key ? (dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}</tr>` +
+      rs.map((r) => `<tr data-i="${r.i}">${COLS.map(([k, , f]) => `<td class="${k === "name" ? "l" : ""}">${f(r)}</td>`).join("")}</tr>`).join("");
+  }
+  $("tab").addEventListener("click", (e) => {
+    const th = e.target.closest("th"); if (th) { const k = th.dataset.k; st.sort = [k, st.sort[0] === k ? -st.sort[1] : 1]; table(); return; }
+    const tr = e.target.closest("tr[data-i]"); if (tr) { select(D.rows.find((r) => r.i === Number(tr.dataset.i)), true); $("mapa").scrollIntoView({ behavior: "smooth" }); }
+  });
+
+  // ---------- porównanie z artykułem ----------
+  function article() {
+    const want = [["Gostyń", "GOSTYŃ"], ["Ostrzeszów", "OSTRZESZÓW"], ["Czarnków", "CZARNKÓW"], ["Grodzisk Wielkopolski", "GRODZISK WIELKOPOLSKI"], ["Rawicz", "RAWICZ"]];
+    const rs = want.map(([lab, city]) => [lab, D.rows.find((r) => r.ow === "15" && r.addr.toUpperCase().includes(city.toUpperCase()) && r.psz)]);
+    $("art").innerHTML = `<tr><th class="l">Szpital (artykuł)</th><th>Linia prosta do najbliższego SOR/IP</th><th>Drogą, najkrótsza</th><th>Drogą, najszybsza</th><th>Czas bez korków</th><th class="l">Najbliższy SOR/IP</th><th>Powiat</th><th>Status wg przepisu</th></tr>` +
+      rs.map(([lab, r]) => r ? `<tr data-i="${r.i}"><td class="l"><b>${lab}</b><small>${r.name}</small></td><td>${num(r.near.kmLine)} km</td><td><b>${num(r.near.kmShort)} km</b></td><td>${num(r.near.kmFast)} km</td><td>${num(r.near.min, 0)} min</td><td class="l">${r.near.name}<small>${r.near.addr}</small></td><td>${r.ok1 ? "brak innego SOR/IP" : `${r.pwN} inne`}</td><td><span class="pill" style="background:${ST[r.st][2]}">${{ ok: "spełnia", pw: "powiat", km: "30 km", both: "oba" }[r.st]}</span></td></tr>` : `<tr><td class="l">${lab}</td><td colspan="7" class="l note">brak SOR/IP tego szpitala w danych (NFZ) albo adres bez współrzędnych</td></tr>`).join("");
+    $("art").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); if (tr) { select(D.rows.find((r) => r.i === Number(tr.dataset.i)), true); $("mapa").scrollIntoView({ behavior: "smooth" }); } });
+    $("art-note").textContent = `Linia prosta = do najbliższego innego SOR/IP po odległości drogowej (ten sam punkt). Dane: ${D.meta.sites} miejsc SOR/IP (NFZ), obliczenia ${D.meta.date}.`;
+  }
+
+  // ---------- sterowanie ----------
+  $("woj").innerHTML = `<option value="">cała Polska</option>` + Object.entries(OW).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  $("woj").addEventListener("change", (e) => { st.woj = e.target.value; drawMap(); table(); const rs = rows(); if (st.woj && rs.length) map.fitBounds(L.latLngBounds(rs.map((r) => [r.lat, r.lon])).pad(0.2)); else map.fitBounds(PLB, { padding: [6, 6] }); });
+  $("status").addEventListener("change", (e) => { st.status = e.target.value; table(); });
+  $("scope").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; st.scope = b.dataset.v; document.querySelectorAll("#scope button").forEach((x) => x.classList.toggle("on", x === b)); kpis(); drawMap(); table(); });
+  kpis(); drawMap(); table(); article();
+})();
+</script>
+</body>
+</html>

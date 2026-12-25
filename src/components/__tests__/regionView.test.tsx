@@ -53,6 +53,17 @@ afterEach(cleanup);
 
 const tableRows = (name: RegExp) => within(screen.getByRole("region", { name })).getAllByRole("row").slice(1);
 const cellText = (row: HTMLElement, column: number) => within(row).getAllByRole("cell")[column].textContent;
+it("tryb z zewnątrz (`mode` + `onModeChange`): przełącznik zostaje i zgłasza wybór", async () => {
+  const onModeChange = vi.fn();
+  const view = (mode: "regions" | "cities") => <RegionView productCodes={["P1"]} year="2025" method="min" mode={mode} onModeChange={onModeChange} />;
+  const { rerender } = render(view("regions"));
+  fireEvent.click(await screen.findByRole("button", { name: "Miasta" }));
+  expect(onModeChange).toHaveBeenCalledWith("cities");
+  expect(screen.getByRole("button", { name: "Miasta" })).toHaveAttribute("aria-pressed", "false");
+  rerender(view("cities"));
+  expect(screen.getByRole("button", { name: "Miasta" })).toHaveAttribute("aria-pressed", "true");
+});
+
 const openCities = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Miasta" }));
   return screen.findByRole("group", { name: /Mapa placówek/ });
@@ -147,7 +158,7 @@ describe("RegionView", () => {
     const map = await openCities();
     const alfa = within(map).getByRole("button", { name: /^Szpital Alfa/ });
     const beta = within(map).getByRole("button", { name: /^Szpital Beta/ });
-    expect(alfa.getAttribute("fill")).toMatch(/^rgb\(/);
+    expect(alfa.getAttribute("fill")).toMatch(/^color-mix\(in srgb, var\(--color-scale-/);
     expect(alfa.getAttribute("fill")).not.toBe(beta.getAttribute("fill"));
     expect(beta).not.toHaveAttribute("opacity");
   });
@@ -158,9 +169,7 @@ describe("RegionView", () => {
     const alfa = within(map).getByRole("button", { name: /^Szpital Alfa/ });
     // Kropka w wybranym obszarze: skala w barwie obszaru (fiolet), nie niebieska skala reszty mapy; bez osobnej obwódki.
     expect(alfa.getAttribute("class")).not.toMatch(/facilityDotArea/);
-    const [r, g, b] = alfa.getAttribute("fill")!.match(/\d+/g)!.map(Number);
-    expect(r).toBeGreaterThan(g);
-    expect(b).toBeGreaterThan(g);
+    expect(alfa.getAttribute("fill")).toContain("var(--color-pick-1)");
     expect(within(map).getByRole("button", { name: /^Szpital Beta/ })).toHaveAttribute("opacity", "0.3");
     expect(tableRows(/Miasta · 2025/).map((row) => cellText(row, 1))).toEqual(["Warszawa"]);
   });

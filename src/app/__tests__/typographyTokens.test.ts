@@ -25,7 +25,7 @@ const files = cssFiles(SRC).map((path) => ({ name: relative(SRC, path), css: rea
 
 describe("tokeny typografii", () => {
   it("globals.css definiuje skalę rozmiarów i cztery grubości", () => {
-    for (const token of ["--fs-2xs", "--fs-xs", "--fs-sm", "--fs-md", "--fs-base", "--fs-lg", "--fs-xl", "--fs-2xl", "--fs-3xl", "--fs-title", "--fs-section", "--fs-display", "--fs-hero"]) {
+    for (const token of ["--fs-2xs", "--fs-xs", "--fs-sm", "--fs-md", "--fs-base", "--fs-nav", "--fs-lg", "--fs-xl", "--fs-2xl", "--fs-3xl", "--fs-title", "--fs-section", "--fs-display", "--fs-hero"]) {
       expect(definedTokens).toContain(token);
     }
     expect([...definedTokens].filter((t) => t.startsWith("--fw-")).sort()).toEqual(["--fw-bold", "--fw-medium", "--fw-regular", "--fw-semibold"]);

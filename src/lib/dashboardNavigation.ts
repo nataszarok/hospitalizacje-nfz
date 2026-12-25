@@ -19,6 +19,7 @@ export const WARD_MAP_PATH = "/szpitale/mapa";
 // Adresy modułów portalu używane przez stronę główną i nagłówek.
 export const DASHBOARD_HREFS = {
   summary: "/hospitalizacje",
+  finance: "/finanse",
   trend: "/analizy",
   mortality: "/analizy?t=k",
   admissions: "/analizy?t=a",
@@ -42,6 +43,7 @@ export function navigationFromDashboardHref(href: string): DashboardNavigation |
   const tab = url.searchParams.get("t");
   if (tab === "k") return { tab: "mortality" };
   if (tab === "a") return { tab: "admissions" };
+  if (tab === "p") return { tab: "stay" };
   if (tab === "g") return { tab: "regions" };
   return { tab: "trend" };
 }

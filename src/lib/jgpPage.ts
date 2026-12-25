@@ -30,7 +30,7 @@ export interface JgpGroupFile {
 export interface JgpPagesIndex { version: 2; years: string[]; groups: string[] }
 
 export type { JgpValuation } from "@/lib/valuations";
-import type { JgpValuation } from "@/lib/valuations";
+import { catalogGaps, groupShifts, valuationSteps, type GroupShift, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationStep } from "@/lib/valuations";
 
 /** Para szpitali z modelu podobieństwa (tylko pola używane na stronie grupy). */
 export interface JgpPeerPair { a: string; b: string; peer_grade_pred: string; distance_score: number }
@@ -39,6 +39,14 @@ export interface JgpPageExtras {
   groupFile?: JgpGroupFile | null;
   valuationYear?: string;
   valuations?: JgpValuation[];
+  /** Zmiany wycen od 2017 r. (`decodeValuationChanges`). */
+  valuationChanges?: JgpValuationChange[];
+  /** Pary grup z przejściem pacjentów (`decodeJgpShifts`). */
+  shifts?: JgpShift[];
+  /** Miesiące grup w katalogu CGM (`decodeValuationCatalog`). */
+  valuationPeriods?: Record<string, [string, string | null][]>;
+  /** Stawki w starej skali sprzed X 2017 (`decodeValuationCatalog`). */
+  oldScale?: Record<string, number>;
   peerPairs?: JgpPeerPair[];
   /**
    * Ośrodki ze wszystkich lat pliku grupy, także bez hospitalizacji w najnowszym roku (wybór roku na nowej karcie).
@@ -131,7 +139,15 @@ export interface JgpPageData {
   national: { hospitalizations: number[]; deaths: number[]; urgent: number[] };
   /** Hospitalizacje grupy w poprzednim roku albo `null`. */
   previousHospitalizations: number | null;
-  valuation: { year: string; points: number | null; daysFinanced: number | null; extraDayPoints: number | null } | null;
+  /**
+   * Wycena z katalogu roku `year`: `points` z początku roku, `steps` — wszystkie zmiany od 2017 r. (np. nowe taryfy od lipca 2025).
+   * Grupa nowa w ciągu roku katalogu ma `points: null`; nowa grupa ma krok z `previous: null`.
+   */
+  valuation: { year: string; points: number | null; daysFinanced: number | null; extraDayPoints: number | null; steps: ValuationStep[]; oldScale: number | null } | null;
+  /** Miesiące (`months`), w których grupy nie było w katalogu: zero na wykresie to przerwa, nie 0. */
+  catalogGaps: boolean[];
+  /** Przejścia pacjentów między tą grupą a inną, potwierdzone w tych samych szpitalach (`scripts/build_jgp_shifts.py`). */
+  shifts: GroupShift[];
   /** Rozliczenia NFZ za grupę w kraju w kolejnych pełnych latach (zł). */
   valuePln: { year: string; value: number }[];
   /** Rodzina wariantów (lista ręczna w `jgpGroupInfo.ts`) albo `null`. */
@@ -240,6 +256,7 @@ export function buildJgpPageData(trends: TrendsDataset, latest: StaticDataset, j
   for (const row of rows) row.peers.sort((x, y) => x - y);
 
   const valuationRow = extras.valuations?.find((row) => row.kod_jgp === jgpCode);
+  const steps = valuationSteps(jgpCode, extras.valuationChanges ?? []);
   const previousIndex = file ? file.years.indexOf(previousYear) : -1;
   const previousTotal = file && previousIndex >= 0
     ? file.rows.filter(([, month]) => Math.floor(month / 12) === previousIndex).reduce((sum, row) => sum + row[3], 0)
@@ -291,12 +308,16 @@ export function buildJgpPageData(trends: TrendsDataset, latest: StaticDataset, j
     months,
     national,
     previousHospitalizations: previousTotal,
-    valuation: valuationRow ? {
+    valuation: valuationRow || steps.length ? {
       year: extras.valuationYear ?? latest.analysisYear,
-      points: valuationRow.pkt_hospitalizacja ?? null,
-      daysFinanced: valuationRow.dni_finansowane_grupa ?? null,
-      extraDayPoints: valuationRow.pkt_osobodzien_ponad_ryczalt ?? null,
+      points: valuationRow?.pkt_hospitalizacja ?? null,
+      daysFinanced: valuationRow?.dni_finansowane_grupa ?? null,
+      extraDayPoints: valuationRow?.pkt_osobodzien_ponad_ryczalt ?? null,
+      steps,
+      oldScale: extras.oldScale?.[jgpCode] ?? null,
     } : null,
+    catalogGaps: catalogGaps(extras.valuationPeriods?.[jgpCode], months),
+    shifts: groupShifts(jgpCode, extras.shifts ?? [], new Map(trends.products.flatMap(([, code, productName]) => code && productName ? [[code, productName.replace(/[\s*]+$/, "")] as const] : [])), extras.valuationChanges),
     valuePln: Object.entries(file?.valuePln?.national ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([year, pln]) => ({ year, value: pln })),
     family,
     description: buildJgpDescription(jgpCode, extras.profiles, familyDefinition, extras.prose?.[jgpCode]),

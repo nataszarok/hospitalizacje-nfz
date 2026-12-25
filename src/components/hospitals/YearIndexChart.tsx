@@ -86,7 +86,7 @@ export function YearIndexChart({ years, lines, selected, onYear, ariaLabel, cont
         const last = line.values.reduce<number>((found, value, y) => value === null ? found : y, -1);
         return <g key={line.key} aria-hidden>
           <path d={path(line.values)} fill="none" stroke={stroke.color} strokeWidth={stroke.width} strokeDasharray={stroke.dash} strokeLinecap="round" strokeLinejoin="round" />
-          {line.tone === "primary" ? line.values.map((value, y) => value === null ? null : <circle key={y} cx={xOf(y)} cy={yOf(value)} r={y === selected ? 5 : 3.5} fill={stroke.color} stroke="#fff" strokeWidth="1.5" />) : null}
+          {line.tone === "primary" ? line.values.map((value, y) => value === null ? null : <circle key={y} cx={xOf(y)} cy={yOf(value)} r={y === selected ? 5 : 3.5} fill={stroke.color} stroke={CHART_COLORS.background} strokeWidth="1.5" />) : null}
           {last >= 0 ? <text x={xOf(last) + 10} y={endY.get(line.key)} className={line.tone === "primary" ? styles.endLabelStrong : styles.endLabel}>{integer(line.values[last]!)}</text> : null}
         </g>;
       })}

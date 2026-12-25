@@ -9,8 +9,8 @@ import { HOSPITAL_EXPLORER_PATH } from "@/lib/dashboardNavigation";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { biggestHospitalChanges, type HospitalCatalog, type HospitalCatalogRow } from "@/lib/hospitalCatalog";
 import {
-  CATALOG_PHONE_QUERY, DEFAULT_HOSPITAL_CATALOG_STATE, HOSPITAL_MIN_OPTIONS, defaultHospitalSortDesc, hasActiveHospitalFilters, hospitalCatalogUrlSearch,
-  legacyHospitalExplorerRedirect, readHospitalCatalogUrlState, type HospitalCatalogUrlState, type HospitalSortKey, type PszFilter,
+  CATALOG_PHONE_QUERY, DEFAULT_HOSPITAL_CATALOG_STATE, HOSPITAL_VOLUME_OPTIONS, defaultHospitalSortDesc, hasActiveHospitalFilters, hospitalCatalogUrlSearch,
+  hospitalVolumeValue, legacyHospitalExplorerRedirect, matchesHospitalVolume, readHospitalCatalogUrlState, readHospitalVolumeValue, type HospitalCatalogUrlState, type HospitalSortKey, type PszFilter,
 } from "@/lib/hospitalCatalogUrlState";
 import { HospitalLink } from "@/components/TableLinks";
 import { tokenize } from "@/lib/search";
@@ -70,7 +70,7 @@ function PszBadge({ level, levels }: { level: number | null; levels: string[] })
 /** Katalog szpitali: wyszukiwanie, filtry (województwo, sieć, próg), sortowanie i listy największych zmian r/r. */
 export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
   const [state, write] = useCatalogState();
-  const { view, query, region, city, psz, minLatest, sort } = state;
+  const { view, query, region, city, psz, volume, sort } = state;
   // Bez wybranego widoku: mapa na komputerze, lista na telefonie. Który widok widać, rozstrzyga CSS (`autoMap` / `autoList`),
   // więc statyczna strona nie miga; szerokość okna z `matchMedia` służy tylko zakładkom (po hydracji).
   const phone = useMediaQuery(CATALOG_PHONE_QUERY);
@@ -83,12 +83,12 @@ export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
 
   const filtered = useMemo(() => {
     const tokens = tokenize(query);
-    // Wyszukiwanie po nazwie pokazuje też małych świadczeniodawców (próg dotyczy przeglądania listy).
+    // Próg działa też przy wyszukiwaniu: użytkownik wybiera go wprost (domyślnie bez progu).
     return catalog.rows.filter((row) => matches(row, tokens)
-      && (tokens.length ? true : row.latest >= minLatest)
+      && matchesHospitalVolume(row.latest, volume)
       && (!region || row.owNfz === region)
       && pszMatches(row, psz));
-  }, [catalog.rows, query, region, psz, minLatest]);
+  }, [catalog.rows, query, region, psz, volume]);
   // Miasto (kropka na mapie) zawęża listę; mapa pokazuje wszystkie miasta po pozostałych filtrach.
   const listed = useMemo(() => city ? filtered.filter((row) => row.city === city) : filtered, [filtered, city]);
   const rows = useMemo(() => {
@@ -142,9 +142,13 @@ export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
         </select>
       </label>
       <label>
-        <span className={styles.label}>Min. hospitalizacji ({catalog.latestYear})</span>
-        <select value={minLatest} onChange={(event) => update({ minLatest: Number(event.target.value) })}>
-          {HOSPITAL_MIN_OPTIONS.map((value) => <option key={value} value={value}>{value ? integer(value) : "wszyscy"}</option>)}
+        {/* Jedna lista na oba kierunki progu (grupy opcji), zamiast dwóch pól „od” i „do”. */}
+        <span className={styles.label}>Hospitalizacje ({catalog.latestYear})</span>
+        <select value={hospitalVolumeValue(volume)} onChange={(event) => update({ volume: readHospitalVolumeValue(event.target.value) })}>
+          <option value="">wszyscy</option>
+          {(["min", "max"] as const).map((bound) => <optgroup key={bound} label={bound === "min" ? "Duże szpitale" : "Małe szpitale"}>
+            {HOSPITAL_VOLUME_OPTIONS.map((value) => <option key={value} value={hospitalVolumeValue({ bound, value })}>{bound === "min" ? "co najmniej" : "najwyżej"} {integer(value)}</option>)}
+          </optgroup>)}
         </select>
       </label>
       <button type="button" className={styles.clear} disabled={!hasActiveHospitalFilters(state)} onClick={() => update({ ...DEFAULT_HOSPITAL_CATALOG_STATE, view, sort })}>Wyczyść filtry</button>

@@ -11,14 +11,15 @@ import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { GroupsSection } from "./HospitalGroupsSection";
 import { HospitalFinanceTab } from "./HospitalFinanceTab";
+import { HospitalStatementTab } from "./HospitalStatementTab";
 import { HospitalStructureTab } from "./HospitalStructureTab";
 import { acuteSummary } from "@/lib/hospitalStructure";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
-import { sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
+import { kindsByYear, sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
 import type { ChartPeriod } from "@/lib/jgpCard";
 import { plural } from "@/lib/jgpDescription";
-import { hospitalComparisonHref } from "@/lib/portalLinks";
+import { hospitalComparisonHref, jgpProviderHref } from "@/lib/portalLinks";
 import { TREND_METRICS, type TrendMetric } from "@/lib/trendMetrics";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
@@ -27,12 +28,14 @@ import styles from "./HospitalCard.module.css";
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number, digits = 1) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const signedPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value))}%`;
+const share = (part: number, all: number) => all ? (part / all) * 100 : 0;
+const pctWord = (value: number) => `${decimal(value, 0)}%`;
 const signedPp = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${decimal(Math.abs(value), 2)} pp`;
 
 const YEAR_PARAM = "rok";
 const PERIOD_PARAM = "okres";
 const TAB_PARAM = "widok";
-type CardTab = "przeglad" | "struktura" | "finanse";
+type CardTab = "przeglad" | "struktura" | "finanse" | "umowa";
 type CardState = { year: string; period: ChartPeriod; tab: CardTab };
 const TOP_SECTIONS = 5;
 const SECTION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part3, styles.part4];
@@ -41,9 +44,17 @@ const DURATION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part4
 
 /**
  * Stan karty w adresie: `rok` (bez parametru = najnowszy rok), `okres=miesiace` (wykres „Ile?” domyślnie w latach)
- * i `widok=struktura` / `widok=finanse` (zakładka; bez parametru = Działalność; Finanse tylko gdy karta je ma).
+ * i `widok=struktura` / `widok=finanse` / `widok=umowa` (zakładka; bez parametru = Działalność). Finanse (sprawozdanie z KRS)
+ * i Umowa NFZ tylko, gdy karta je ma. Dawne `widok=finanse` (zakładka umów) bez sprawozdania otwiera Umowę NFZ.
  */
-function useCardState(years: string[], hasFinance: boolean) {
+export function readCardTab(param: string | null, hasStatement: boolean, hasContracts: boolean): CardTab {
+  if (param === "struktura") return "struktura";
+  if (param === "finanse" && hasStatement) return "finanse";
+  if ((param === "umowa" || param === "finanse") && hasContracts) return "umowa";
+  return "przeglad";
+}
+
+function useCardState(years: string[], hasStatement: boolean, hasContracts: boolean) {
   const latest = years.at(-1)!;
   const [state, setState] = useState<CardState>({ year: latest, period: "year", tab: "przeglad" });
   useEffect(() => {
@@ -53,13 +64,13 @@ function useCardState(years: string[], hasFinance: boolean) {
       setState({
         year: year && years.includes(year) ? year : latest,
         period: params.get(PERIOD_PARAM) === "miesiace" ? "month" : "year",
-        tab: params.get(TAB_PARAM) === "struktura" ? "struktura" : hasFinance && params.get(TAB_PARAM) === "finanse" ? "finanse" : "przeglad",
+        tab: readCardTab(params.get(TAB_PARAM), hasStatement, hasContracts),
       });
     };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, [years, latest, hasFinance]);
+  }, [years, latest, hasStatement, hasContracts]);
   const current = useRef(state);
   useEffect(() => { current.current = state; }, [state]);
   const write = useCallback((patch: Partial<CardState>) => {
@@ -77,8 +88,9 @@ function useCardState(years: string[], hasFinance: boolean) {
 
 /**
  * Karta szpitala `/szpitale/[nip]` w układzie karty grupy JGP. Zakładki: „Działalność” (hospitalizacje, grupy JGP),
- * „Struktura” (oddziały, budynki, poradnie, sposób zapłaty — `HospitalStructureTab`) i „Finanse” (szpitale sieci PSZ z umowami NFZ);
- * „Porównanie” jest zapowiedziane. Wewnętrzny klucz pierwszej zakładki zostaje „przeglad” (adres bez parametru).
+ * „Struktura” (oddziały, budynki, poradnie, sposób zapłaty — `HospitalStructureTab`), „Finanse” (sprawozdanie finansowe z KRS —
+ * `HospitalStatementTab`) i „Umowa NFZ” (szpitale sieci PSZ z umowami NFZ — `HospitalFinanceTab`);
+ * „Porównanie” jest zapowiedziane. Szpital bez sprawozdania nie ma zakładki „Finanse”, bez umów NFZ — „Umowy NFZ”. Wewnętrzny klucz pierwszej zakładki zostaje „przeglad” (adres bez parametru).
  */
 export function HospitalCard({ data }: { data: HospitalPageData }) {
   // Rok karty tylko spośród lat z hospitalizacjami szpitala (np. świadczeniodawca, który przestał leczyć w 2022 r.);
@@ -88,7 +100,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
     const active = data.years.filter((_, y) => totals[y] > 0);
     return active.length ? active : data.years;
   }, [data]);
-  const { state, write } = useCardState(activeYears, data.finance !== null);
+  const { state, write } = useCardState(activeYears, data.statement !== null, data.finance !== null);
   const yearIndex = data.years.indexOf(state.year);
   const onYear = (year: string) => write({ year });
   return <>
@@ -97,14 +109,15 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
       <div className={tabs.tabs} role="tablist" aria-label="Zakładki karty">
         <button type="button" role="tab" id="tab-przeglad" aria-controls="panel-przeglad" aria-selected={state.tab === "przeglad"} onClick={() => write({ tab: "przeglad" })}>Działalność</button>
         <button type="button" role="tab" id="tab-struktura" aria-controls="panel-struktura" aria-selected={state.tab === "struktura"} onClick={() => write({ tab: "struktura" })}>Struktura</button>
-        {data.finance ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : null}
-        {[...(data.finance ? [] : ["Finanse"]), "Porównanie"].map((label) => <button key={label} type="button" role="tab" aria-selected="false" aria-disabled="true" className={styles.tabSoon} title="Zakładka w przygotowaniu">
-          {label}<small>wkrótce</small>
-        </button>)}
+        {data.statement ? <button type="button" role="tab" id="tab-finanse" aria-controls="panel-finanse" aria-selected={state.tab === "finanse"} onClick={() => write({ tab: "finanse" })}>Finanse</button> : null}
+        {data.finance ? <button type="button" role="tab" id="tab-umowa" aria-controls="panel-umowa" aria-selected={state.tab === "umowa"} onClick={() => write({ tab: "umowa" })}>Umowa NFZ</button> : null}
+        {soonTab("Porównanie")}
       </div>
       <CardYears years={activeYears} selected={state.year} onSelect={onYear} />
     </div>
-    {state.tab === "finanse" && data.finance ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
+    {state.tab === "finanse" && data.statement ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
+      <HospitalStatementTab data={data} statement={data.statement} yearIndex={yearIndex} onYear={onYear} />
+    </div> : state.tab === "umowa" && data.finance ? <div role="tabpanel" id="panel-umowa" aria-labelledby="tab-umowa" className={tabs.panel}>
       <HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} />
     </div> : state.tab === "struktura" ? <div role="tabpanel" id="panel-struktura" aria-labelledby="tab-struktura" className={tabs.panel}>
       <HospitalStructureTab data={data} yearIndex={yearIndex} />
@@ -123,9 +136,19 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
   </>;
 }
 
+/** Zakładka zapowiedziana: nieaktywna, z dopiskiem „wkrótce”. */
+function soonTab(label: string) {
+  return <button key={label} type="button" role="tab" aria-selected="false" aria-disabled="true" className={styles.tabSoon} title="Zakładka w przygotowaniu">
+    {label}<small>wkrótce</small>
+  </button>;
+}
+
 function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
   const hosp = yearlySums(data.monthly.hospitalizations, data.years);
   const deaths = yearlySums(data.monthly.deaths, data.years);
+  const urgent = yearlySums(data.monthly.urgent, data.years);
+  const kinds = kindsByYear(data.groups, data.years)[yearIndex];
+  const kindsTotal = kinds.procedural + kinds.conservative;
   const networkHosp = data.network ? yearlySums(data.network.hospitalizations, data.years) : null;
   const networkDeaths = data.network ? yearlySums(data.network.deaths, data.years) : null;
   const year = data.years[yearIndex];
@@ -135,7 +158,6 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
   const network = networkHosp?.[yearIndex] && networkDeaths ? (networkDeaths[yearIndex] / networkHosp[yearIndex]) * 100 : null;
   const change = yearIndex > 0 && hosp[yearIndex - 1] ? ((hosp[yearIndex] - hosp[yearIndex - 1]) / hosp[yearIndex - 1]) * 100 : null;
   const groups = data.groups.filter((row) => row[2][yearIndex] > 0);
-  const leaders = groups.filter((row) => row[3][yearIndex] > 0 && row[3][yearIndex] <= 3).length;
   const [owNfz, nip] = data.key.split("|");
   // Łóżka i oddziały leczenia szpitalnego: te same liczby co boks w zakładce „Struktura”.
   const acute = data.structure ? acuteSummary(data.structure) : null;
@@ -152,12 +174,12 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
       </p>
     </div>
     <CardKpis label="Liczby szpitala" items={[
-      { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: change === null ? "pierwszy rok" : `${signedPct(change)} r/r` },
+      { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: [change === null ? "pierwszy rok" : `${signedPct(change)} r/r`, hosp[yearIndex] ? `${pctWord(share(urgent[yearIndex], hosp[yearIndex]))} nagłych` : null].filter(Boolean).join(" · ") },
       { label: `Śmiertelność ${year}`, value: latestRate === null ? "—" : `${decimal(latestRate, 2)}%`, unit: latestRate === null ? undefined : "zgonów",
         note: [latestRate !== null && previousRate !== null ? `${signedPp(latestRate - previousRate)} r/r` : null, network !== null ? `sieć PSZ ${decimal(network, 2)}%` : null].filter(Boolean).join(" · ") },
       { label: `Łóżka szpitalne (stan ${data.rpwdlYear ?? "bieżący"})`, value: acute?.beds ? integer(acute.beds) : "—", unit: acute?.beds ? plural(acute.beds, "łóżko", "łóżka", "łóżek") : undefined,
         note: acute?.wards ? `${acute.wards} ${plural(acute.wards, "oddział", "oddziały", "oddziałów")}` : "brak profilu w rejestrze" },
-      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: leaders ? `${leaders} w pierwszej trójce w Polsce` : "z hospitalizacjami w roku" },
+      { label: `Grupy JGP ${year}`, value: integer(groups.length), unit: plural(groups.length, "grupa JGP", "grupy JGP", "grup JGP"), note: kindsTotal ? `${pctWord(share(kinds.procedural, kindsTotal))} hosp. w zabiegowych` : "z hospitalizacjami w roku" },
     ]} />
   </header>;
 }
@@ -250,7 +272,7 @@ function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yea
   const [measure, setMeasure] = useState<"pln" | "hosp">("pln");
   const shown = hasPln ? measure : "hosp";
   const items = data.groups.map(([code, name, hosp, , , pln]) => ({
-    key: code, label: name, value: shown === "pln" ? pln[yearIndex] : hosp[yearIndex], href: `/jgp/${encodeURIComponent(code)}?osrodek=${encodeURIComponent(data.key)}`,
+    key: code, label: name, value: shown === "pln" ? pln[yearIndex] : hosp[yearIndex], href: jgpProviderHref(code, data.key),
   }));
   const year = data.years[yearIndex];
   return <section className={tabs.sec} aria-labelledby="s-koncentracja">

@@ -1,4 +1,5 @@
 import type { AdmissionPayload, AdmissionRow, EstimationMethod, MortalityPayload, MortalityRow, ReferencePayload } from "@/lib/types";
+import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
 import { areasMatcher, type AnalysisArea } from "@/lib/area";
 import type { RegionsMap } from "@/lib/jgpCard";
 import type { CitiesMap, DurationYearsSection, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
@@ -180,6 +181,14 @@ export function loadWardTable(question: string): Promise<WardTableFile> {
     wardTablePromises.set(question, promise);
   }
   return promise;
+}
+
+let financeReportPromise: Promise<FinanceReport> | null = null;
+/** Raport finansów szpitali (`scripts/build_finance_report.py`): szpitale sieci PSZ ze sprawozdaniami z KRS. */
+export function loadFinanceReport(): Promise<FinanceReport> {
+  financeReportPromise ??= fetchGzipJson<FinanceReportFile>("/data/finance/hospitals.json.gz").then(decodeFinanceReport);
+  financeReportPromise.catch(() => { financeReportPromise = null; });
+  return financeReportPromise;
 }
 
 let facilityYearsIndexPromise: Promise<FacilityYearsIndex> | null = null;
@@ -403,6 +412,29 @@ export function admissionsFromDataset(d: StaticDataset, q: StaticQuery): Admissi
   const per100k=(value:number,population:number)=>population?value/population*100000:0;
   const rows:AdmissionRow[]=[...grouped.values()].filter(g=>g.h>0&&(totals.get(`${g.ow}|${g.nip}`)??0)>=q.minHosp).map(g=>{const f=c.facilities.get(`${g.ow}|${g.nip}`);const population=c.populations.get(g.ow)??0;return {owNfz:g.ow,nip:g.nip,productCode:g.product,providerName:f?.name??"",city:f?.city??"",voivodeship:c.regions.get(g.ow)??g.ow,population,hospitalizations:g.h,plannedAdmissions:g.planned,urgentAdmissions:g.urgent,totalAdmissions:g.planned+g.urgent,hospitalizationsPer100k:per100k(g.h,population),plannedAdmissionsPer100k:per100k(g.planned,population),urgentAdmissionsPer100k:per100k(g.urgent,population)};}).sort((a,b)=>b.hospitalizations-a.hospitalizations||a.owNfz.localeCompare(b.owNfz)||a.nip.localeCompare(b.nip));
   return { rows, areaStats:summarizeAdmissionGeographies(rows) };
+}
+
+/**
+ * Widok „Czas hospitalizacji”: hospitalizacje świadczeniodawcy (każda długość pobytu) i hospitalizacje z przedziałów
+ * `q.durations` (licznik udziału). Długość pobytu nie filtruje tu danych, tylko wskazuje część całości.
+ */
+export function stayFromDataset(d: StaticDataset, q: StaticQuery): import("@/lib/types").StayPayload {
+  if (!q.products.length) return { rows: [] };
+  const selected = new Set(q.products), durations = new Set(q.durations), inArea = areasMatcher(d, q.areas);
+  const grouped = new Map<string,{ow:string;nip:string;product:string;h:number;stay:number}>();
+  for (const f of d.facts) {
+    const [ow,nip,product,duration,,hSim,hMin] = f;
+    if (!selected.has(product) || (inArea && !inArea(ow,nip))) continue;
+    const key=`${ow}|${nip}|${product}`; const g=grouped.get(key)??{ow,nip,product,h:0,stay:0}; const h=q.method==="sim"?hSim:hMin;
+    g.h+=h; if (durations.has(duration)) g.stay+=h; grouped.set(key,g);
+  }
+  const c=context(d);
+  const rows=[...grouped.values()].filter((g)=>g.h>0).map((g)=>{
+    const f=c.facilities.get(`${g.ow}|${g.nip}`);
+    return { owNfz:g.ow, nip:g.nip, productCode:g.product, providerName:f?.name??"", city:f?.city??"", voivodeship:c.regions.get(g.ow)??g.ow,
+      population:c.populations.get(g.ow)??0, hospitalizations:g.h, stayHospitalizations:g.stay };
+  }).sort((a,b)=>b.hospitalizations-a.hospitalizations||a.owNfz.localeCompare(b.owNfz)||a.nip.localeCompare(b.nip));
+  return { rows };
 }
 
 export function hospitalDirectoryFromDataset(d: StaticDataset): import("@/lib/types").HospitalDirectoryEntry[] {

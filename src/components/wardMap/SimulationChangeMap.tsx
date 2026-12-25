@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CHART_COLORS, DEVIATION_COLORS } from "@/lib/chartPalette";
+import { canvasColor, CHART_COLORS, DEVIATION_COLORS } from "@/lib/chartPalette";
+import { useColorScheme } from "@/lib/useColorScheme";
 import { mercator, type MercatorPoint, type NearestTable, type WardBase, type WardTable } from "@/lib/wardMap";
 import type { ClosureImpact } from "@/lib/wardSimulation";
 import styles from "./WardMap.module.css";
@@ -33,6 +34,7 @@ export function SimulationChangeMap({ base, table, before, after, impact, closed
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(0);
+  const scheme = useColorScheme();
   useEffect(() => {
     const el = wrapRef.current; if (!el) return;
     const observer = new ResizeObserver(() => setWidth(el.clientWidth));
@@ -47,6 +49,10 @@ export function SimulationChangeMap({ base, table, before, after, impact, closed
     canvas.width = width * dpr; canvas.height = height * dpr; canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Płótno nie czyta zmiennych CSS: wartości aktywnego motywu, raz na rysowanie.
+    const paper = canvasColor(CHART_COLORS.background), land = canvasColor(CHART_COLORS.backgroundMuted), ink = canvasColor(CHART_COLORS.text), signal = canvasColor(CLOSED_FILL);
+    const bands = CHANGE_BANDS.map((band) => ({ max: band.max, color: canvasColor(band.color) }));
 
     const changed: { i: number; diff: number }[] = [];
     for (let i = 0; i < base.n; i++) { const diff = after[i * 4 + 1] - before[i * 4 + 1]; if (diff > 0.4) changed.push({ i, diff }); }
@@ -70,15 +76,15 @@ export function SimulationChangeMap({ base, table, before, after, impact, closed
     const X = (mx: number) => width / 2 + (mx - cx) * scale, Y = (my: number) => height / 2 + (my - cy) * scale;
     const path = (rings: MercatorPoint[][]) => rings.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); });
 
-    ctx.fillStyle = CHART_COLORS.background; ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = CHART_COLORS.backgroundMuted; ctx.beginPath(); path(base.land); ctx.fill("evenodd");
+    ctx.fillStyle = paper; ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = land; ctx.beginPath(); path(base.land); ctx.fill("evenodd");
     for (const { i, diff } of changed) {
-      ctx.fillStyle = CHANGE_BANDS.find((band) => diff <= band.max)!.color;
+      ctx.fillStyle = bands.find((band) => diff <= band.max)!.color;
       ctx.beginPath(); ctx.moveTo(X(base.corners[i * 8]), Y(base.corners[i * 8 + 1]));
       for (let k = 1; k < 4; k++) ctx.lineTo(X(base.corners[i * 8 + k * 2]), Y(base.corners[i * 8 + k * 2 + 1]));
       ctx.closePath(); ctx.fill();
     }
-    ctx.lineJoin = "round"; ctx.strokeStyle = CHART_COLORS.background;
+    ctx.lineJoin = "round"; ctx.strokeStyle = paper;
     ctx.lineWidth = 0.8; base.powiaty.forEach((p) => { ctx.beginPath(); p.rings.forEach(path); ctx.stroke(); });
     ctx.lineWidth = 1.8; base.regions.forEach((rings) => { ctx.beginPath(); path(rings); ctx.stroke(); });
 
@@ -91,13 +97,13 @@ export function SimulationChangeMap({ base, table, before, after, impact, closed
       const left = X(mx) + 10 + ctx.measureText(text).width > width - 4;
       ctx.textAlign = left ? "right" : "left";
       const tx = left ? X(mx) - 10 : X(mx) + 10, ty = Y(my);
-      ctx.lineWidth = 3; ctx.strokeStyle = CHART_COLORS.background; ctx.strokeText(text, tx, ty);
+      ctx.lineWidth = 3; ctx.strokeStyle = paper; ctx.strokeText(text, tx, ty);
       ctx.fillStyle = color; ctx.fillText(text, tx, ty);
     };
-    for (const { at } of receivers) dot(at, 5, CHART_COLORS.background, CHART_COLORS.text);
-    [...labels.entries()].slice(0, RECEIVER_LABELS).forEach(([city, l]) => label(`+${number(l.added)} ${city}`, l.at, CHART_COLORS.text));
-    closed.forEach((at) => { dot(at, 8, CLOSED_FILL, CHART_COLORS.background); label("zamknięte", at, CLOSED_FILL); });
-  }, [width, base, table, before, after, impact, closedPlaces]);
+    for (const { at } of receivers) dot(at, 5, paper, ink);
+    [...labels.entries()].slice(0, RECEIVER_LABELS).forEach(([city, l]) => label(`+${number(l.added)} ${city}`, l.at, ink));
+    closed.forEach((at) => { dot(at, 8, signal, paper); label("zamknięte", at, signal); });
+  }, [width, base, table, before, after, impact, closedPlaces, scheme]);
 
   const top = impact.receivers.slice(0, 3).map((r) => `${r.city} +${number(r.added)}`).join(", ");
   return <figure className={styles.changeMap}>

@@ -140,7 +140,7 @@ describe("limitToCatalogYears — lata grupy w katalogu", () => {
     providerCount: 0, hospitalizations: 0, topProviders: [provider], providers: [provider], regions: [], regionYears: [],
     admissions: [], admissionYears: ["2017", "2018", "2019", "2020"], months,
     national: { hospitalizations: months.map(() => 1), deaths: months.map(() => 0), urgent: months.map(() => 0) },
-    previousHospitalizations: null, valuation: null, valuePln: [], family: null, description: null,
+    previousHospitalizations: null, valuation: null, shifts: [], catalogGaps: months.map(() => false), valuePln: [], family: null, description: null,
   } as JgpPageData;
 
   it("obcina lata, miesiące i serie do lat grupy", () => {

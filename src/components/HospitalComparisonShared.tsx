@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { plotlyReact } from "@/lib/chartPalette";
 
 import { formatCityName, formatSigned as signed } from "@/lib/formatters";
 import { jgpValuationsResource } from "@/lib/hospitalData";
@@ -205,6 +207,8 @@ export function JgpMortalityDifferenceTable({ benchmark, products, valuationByJg
       </button>
     </th>;
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(()=>{
     if(!selectedRow || !popupPlotMounted || !popupPlotRef.current) return;
     let cancelled=false;
@@ -219,13 +223,13 @@ export function JgpMortalityDifferenceTable({ benchmark, products, valuationByJg
       const peerName=(p:(typeof points)[number])=>displayHospitalName(String(p?.name ?? "Podobny szpital"));
       const selectedName=displayHospitalName(benchmark.selected.providerName);
 
-      await Plotly.react(popupPlotRef.current,[
+      await plotlyReact(Plotly, popupPlotRef.current,[
         {
           type:"scatter",mode:"markers",name:"Podobne szpitale",
           x:points.map((p)=>p.mortalityPct),
           y:points.map(()=>selectedRow.jgpCode),
           customdata:points.map((p)=>[peerName(p),p.hospitalizations,p.deaths]),
-          marker:{size:9,color:BASE_POINT,line:{width:.7,color:"#fff"}},
+          marker:{size:9,color:BASE_POINT,line:{width:.7,color:CHART_COLORS.background}},
           hoverinfo:pairMode ? "none" : undefined,
           hovertemplate:pairMode ? undefined : "<b>%{customdata[0]}</b><br>Śmiertelność: <b>%{x:.1f}%</b><br>Hospitalizacje: %{customdata[1]:,.0f}<br>Zgony: %{customdata[2]:,.0f}<extra></extra>"
         },
@@ -234,7 +238,7 @@ export function JgpMortalityDifferenceTable({ benchmark, products, valuationByJg
           x:[selectedRow.targetMortalityPct],
           y:[selectedRow.jgpCode],
           customdata:[[selectedRow.targetHospitalizations,selectedRow.targetDeaths]],
-          marker:{size:13,color:CHART_COLORS.signal,line:{width:1.5,color:"#fff"}},
+          marker:{size:13,color:CHART_COLORS.signal,line:{width:1.5,color:CHART_COLORS.background}},
           hoverinfo:pairMode ? "none" : undefined,
           hovertemplate:pairMode ? undefined : "<b>Ten szpital</b><br>Śmiertelność: <b>%{x:.1f}%</b><br>Hospitalizacje: %{customdata[0]:,.0f}<br>Zgony: %{customdata[1]:,.0f}<extra></extra>"
         },
@@ -322,7 +326,7 @@ export function JgpMortalityDifferenceTable({ benchmark, products, valuationByJg
       mouseLeaveCleanup?.();
       setPopupTooltip(null);
     };
-  },[selectedRow,popupPlotMounted,pairMode,benchmark.selected.providerName]);
+  },[selectedRow,popupPlotMounted,pairMode,benchmark.selected.providerName,colorScheme]);
 
   if(!rows.length) return <section className="hospital-jgp-outlier-table-card hospital-surface-card">
     <div className="hospital-peer-chart-head"><div><span>Kontrola różnic JGP</span><h3>Porównanie JGP</h3></div></div>
@@ -568,6 +572,8 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
     };
   },[pairMode,hoveredPeerKey,benchmark.peers]);
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled=false;
     void import("plotly.js-dist-min").then(async ({default:Plotly}) => {
@@ -575,7 +581,7 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
       const peers=benchmark.peers;
       const base=benchmark.selected;
       if(mapRef.current) {
-        await Plotly.react(mapRef.current,[
+        await plotlyReact(Plotly, mapRef.current,[
           {
             type:"scatter",mode:"markers",name:"Podobne szpitale",
             x:peers.map(p=>p.coreBeds),
@@ -589,7 +595,7 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
               p.coreWards,p.cellCount,p.clinicCount,p.hospitalizations,
               p.similarityBreakdown.sharedJgp,p.similarityBreakdown.targetJgp
             ]),
-            marker:{size:10,color:BASE_POINT,line:{width:1,color:"#FFFFFF"}},
+            marker:{size:10,color:BASE_POINT,line:{width:1,color:CHART_COLORS.background}},
             hoverinfo:pairMode ? "skip" : undefined,
             hovertemplate:pairMode
               ? undefined
@@ -598,12 +604,12 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
           {
             type:"scatter",mode:"markers",name:"",showlegend:false,hoverinfo:"skip",
             x:[null],y:[null],
-            marker:{size:17,opacity:1,color:CHART_COLORS.dataStrong,line:{width:2,color:"#FFFFFF"}}
+            marker:{size:17,opacity:1,color:CHART_COLORS.dataStrong,line:{width:2,color:CHART_COLORS.background}}
           },
           {
             type:"scatter",mode:"markers",name:"Ten szpital",
             x:[base.coreBeds],y:[base.hospitalizations],
-            marker:{size:16,color:CHART_COLORS.signal,line:{width:3,color:"#FFFFFF"}},
+            marker:{size:16,color:CHART_COLORS.signal,line:{width:3,color:CHART_COLORS.background}},
             customdata:[[base.coreWards,base.cellCount,base.clinicCount,base.hospitalizations]],
             hoverinfo:pairMode ? "skip" : undefined,
             hovertemplate:pairMode
@@ -640,7 +646,7 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
 
       if(benchmarkRef.current && peers.length>0){
         const top=benchmark.mortalityOutliers.slice(0,10).reverse();
-        await Plotly.react(benchmarkRef.current,[{
+        await plotlyReact(Plotly, benchmarkRef.current,[{
           type:"bar",orientation:"h",
           x:top.map(x=>x.excessDeaths),
           y:top.map(x=>x.jgpCode),
@@ -707,7 +713,7 @@ export function PeerComparisonCharts({ benchmark, hoveredPeerKey, onHoverPeer, p
 
     });
     return()=>{cancelled=true};
-  },[benchmark,plotHighlightKey,onHoverPeer,pairMode,jgpNameByCode,valuationByJgp]);
+  },[benchmark,plotHighlightKey,onHoverPeer,pairMode,jgpNameByCode,valuationByJgp,colorScheme]);
   return <div className="hospital-peer-charts">
     <section className="hospital-peer-chart-card hospital-surface-card">
       <div className="hospital-peer-chart-head"><div><span>Mapa podobnych szpitali</span><h3>Realna skala struktury vs zakres leczenia</h3></div><small>Pomarańczowy punkt: ten szpital · niebieskie: podobne szpitale.</small></div>

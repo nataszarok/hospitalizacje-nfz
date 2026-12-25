@@ -1,6 +1,9 @@
 export type CatalogSortKey = "latest" | "change" | "mortality" | "value" | "valueChange" | "code";
 export type CatalogKind = "all" | "procedural" | "conservative";
 
+/** Czy grupa JGP pasuje do filtra rodzaju (katalog `/jgp`, tabela „Za ile leczy?” na karcie szpitala). */
+export const matchesKind = (kind: CatalogKind, procedural: boolean) => kind === "all" || (kind === "procedural") === procedural;
+
 /**
  * Stan katalogu `/jgp` w adresie: `q` (szukaj), `rodzaj=zabiegowe|zachowawcze`, `min` (próg hospitalizacji),
  * `wycofane=1`, `sort=zmiana|smiertelnosc|kwota|zmiana-kwoty|kod` i `kier=rosnaco|malejaco` (tylko gdy inny niż domyślny dla kolumny).

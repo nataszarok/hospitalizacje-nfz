@@ -57,9 +57,9 @@ describe("InfoTip (DESIGN.md 6.3, dymek objaśnienia)", () => {
 
 describe("DataCard: objaśnienie wykresu pod „?” za tytułem", () => {
   it("`help` dodaje ikonę „?” w tytule; bez `help` — bez ikony", () => {
-    const { rerender } = render(<DataCard id="c" kicker="K" title="Rozkład" help="Jak czytać wykres" estimate={false}>wykres</DataCard>);
-    expect(screen.getByRole("heading", { level: 3 })).toContainElement(screen.getByRole("button", { name: "Objaśnienie: Rozkład" }));
+    const { rerender } = render(<DataCard id="c" kicker="K" title="Rozkład" help={["Jak czytać wykres"]} estimate={false}>wykres</DataCard>);
+    expect(screen.getByRole("heading", { level: 3 })).toContainElement(screen.getByRole("button", { name: "Jak czytać: Rozkład" }));
     rerender(<MantineProvider><DataCard id="c" kicker="K" title="Rozkład" estimate={false}>wykres</DataCard></MantineProvider>);
-    expect(screen.queryByRole("button", { name: "Objaśnienie: Rozkład" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Jak czytać: Rozkład" })).toBeNull();
   });
 });

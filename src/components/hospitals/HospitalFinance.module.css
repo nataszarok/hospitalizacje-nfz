@@ -47,7 +47,7 @@
   pointer-events: none;
 }
 
-.segmentDark { fill: #fff; }
+.segmentDark { fill: var(--color-on-data); }
 .segmentLight { fill: var(--color-data-strong); }
 
 .yearHit {
@@ -63,7 +63,7 @@
 /* Kreskowanie w legendzie: pozycje szpitalne bez grup JGP (sam plan umowy). */
 .hatch {
   border: 1px solid var(--color-data-soft);
-  background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 2px, #fff 2px 5px);
+  background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 2px, var(--color-background) 2px 5px);
 }
 
 .faint {
@@ -77,69 +77,8 @@
   align-self: center;
 }
 
-/* Liczby sekcji (umowy, przychody, wynik) w rzędzie kafli. */
-.positive { color: var(--color-positive) !important; }
+/* Liczba ujemna (strata, ujemny fundusz) w boksach. */
 .negative { color: var(--color-deviation-up) !important; }
-
-/* Cztery drogi pieniędzy: karty z numerem w kolorze grupy. */
-.ways {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-  margin: 0 0 14px;
-}
-
-.way {
-  padding: 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-background);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-}
-
-.wayHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.wayNumber {
-  display: grid;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--color-data-strong);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-}
-
-.wayNumber.dark { color: #fff; }
-
-.wayValue {
-  margin: 6px 0 0;
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-.wayValue small {
-  margin-left: 6px;
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-regular);
-}
-
-.way p {
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
-}
-
-.way p b {
-  color: var(--color-text);
-}
 
 .swatchStrong { background: var(--color-data-strong); }
 .swatchSoft { background: var(--color-data-soft); }
@@ -341,20 +280,6 @@
   font-size: var(--fs-md);
   line-height: 1.5;
 }
-
-.tabLink {
-  margin: 8px 12px 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.tabLink:hover { text-decoration: underline; }
 
 /* Wartość na końcu linii indeksu: szpital pogrubiony, odniesienia drugorzędne. */
 .endLabel,

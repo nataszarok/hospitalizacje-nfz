@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { CHART_COLORS } from "@/lib/chartPalette";
-import { plnScale } from "@/lib/formatters";
+import { plnAxis, plnScale } from "@/lib/formatters";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { showYearLabel } from "./YearIndexChart";
@@ -63,6 +63,8 @@ export function YearStackBars({ years, parts, selected, onYear, marker, percentL
   // albo nad wybranym rokiem. Wszystkie liczby roku są w dymku.
   const yOf = (value: number) => MARGIN.top + innerHeight - (value / max) * innerHeight;
   const ticks = Array.from({ length: Math.round(max / tickStep) + 1 }, (_, i) => i * tickStep);
+  // Oś kwot: liczby z miejscami dziesiętnymi z kroku podziałki, jednostka nad osią (DESIGN.md 3.1).
+  const axis = plnAxis(ticks);
   const share = (value: number, total: number) => total ? (value / total) * 100 : 0;
   const lines = (y: number) => [
     <>Razem: <b>{scale.format(totals[y])} {scale.unit}</b></>,
@@ -73,16 +75,16 @@ export function YearStackBars({ years, parts, selected, onYear, marker, percentL
     <div ref={measureRef}><svg className={styles.chart} viewBox={`0 0 ${WIDTH} ${height}`} role="group" aria-label={ariaLabel}>
       <defs>
         <pattern id={`hatch-${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="#fff" />
+          <rect width="6" height="6" fill={CHART_COLORS.background} />
           <rect width="2.5" height="6" fill={CHART_COLORS.dataSoft} />
         </pattern>
       </defs>
       <rect x={MARGIN.left + selected * step} y={MARGIN.top} width={step} height={innerHeight} className={styles.band} />
       {ticks.map((tick) => <g key={tick}>
         <line x1={MARGIN.left} x2={WIDTH - MARGIN.right} y1={yOf(tick)} y2={yOf(tick)} className={tick ? styles.grid : styles.axis} />
-        <text x={MARGIN.left - 8} y={yOf(tick) + 4} className={styles.tickY}>{scale.format(tick)}</text>
+        <text x={MARGIN.left - 8} y={yOf(tick) + 4} className={styles.tickY}>{axis.format(tick)}</text>
       </g>)}
-      <text x={MARGIN.left - 8} y={MARGIN.top - 8} className={styles.tickY}>{scale.unit}</text>
+      <text x={MARGIN.left - 8} y={MARGIN.top - 8} className={styles.tickY}>{axis.unit}</text>
       {years.map((year, y) => {
         const cx = MARGIN.left + y * step + step / 2;
         let acc = 0;

@@ -250,6 +250,19 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
   console.log(`NFZ contracts OK: ${keys.length} hospitals, ${(size / 1024).toFixed(1)} KiB.`);
 }
 
+// Adres do porównania zapisów (jak `_norm` i `_street_words` w build_rpwdl_summary_profiles.py): bez polskich znaków,
+// przedrostków ulic i tytułów; numery = ostatnie słowo z cyfrą, bez spacji, podzielone na „-” i „/” („11-13” → 11, 13).
+const STREET_SKIP = new Set(["al", "aleja", "aleje", "ul", "ulica", "pl", "plac", "os", "osiedle", "dr", "doktora", "ks", "ksiedza", "gen", "generala",
+  "kard", "kardynala", "prof", "profesora", "sw", "swietego", "im", "imienia", "go"]);
+const normAddress = (text) => text.toLowerCase().replaceAll("ł", "l").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function splitStreet(label) {
+  // Etykieta karty: „ulica numer”; numer to ostatnie słowo od cyfry, z literą po spacji („24 A”); „3 Maja 41” → „3 Maja” + „41”.
+  const match = label.match(/^(.*\D)\s+(\d\S*(?:\s+[A-Za-z])?)$/u);
+  const words = normAddress(match ? match[1] : label).split(" ").filter((word) => word && !STREET_SKIP.has(word));
+  const numbers = match ? match[2].split(/[-–/,]/).map((part) => normAddress(part).replaceAll(" ", "")).filter(Boolean) : [];
+  return { words, numbers };
+}
+
 // Struktura kart szpitali (scripts/build_hospital_structure.py, zakładka „Struktura”): łóżka miejsc = łóżka podmiotu
 // w profilu RPWDL, poradnie = liczba poradni AOS w profilu; każdy kod ma nazwę albo nazwę z rejestru.
 {
@@ -263,6 +276,17 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
     if (beds !== (profile.registry?.total_beds ?? 0)) throw new Error(`structure.json.gz: ${key} has ${beds} beds, profile has ${profile.registry?.total_beds}.`);
     if (hospital.clinics.length !== (profile.outpatient?.cell_count ?? 0)) throw new Error(`structure.json.gz: ${key} has ${hospital.clinics.length} clinics, profile has ${profile.outpatient?.cell_count}.`);
     for (const row of hospital.beds) if (!hospital.addr[row[0]] || row[1] >= structure.sites.length) throw new Error(`structure.json.gz: ${key} bed row points to a missing address or site.`);
+    // Jeden adres = jedna ramka: zapisy „Kopernika 13” i „Mikołaja Kopernika 13” (albo „Lęborska 13” i „Lęborska 11-13”) scala `_same_place` (build_rpwdl_summary_profiles.py).
+    const seen = hospital.addr.map(([street, city]) => ({ city: normAddress(city), ...splitStreet(street) }));
+    for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) {
+      const [a, b] = [seen[i], seen[j]];
+      const within = (x, y) => x.length && x.every((n) => y.includes(n));
+      if (a.city === b.city && (within(a.numbers, b.numbers) || within(b.numbers, a.numbers)) && a.words.length && b.words.length
+        && (a.words.every((word) => b.words.includes(word)) || b.words.every((word) => a.words.includes(word)))) {
+        throw new Error(`structure.json.gz: ${key} has one address written twice: ${hospital.addr[i][0]} / ${hospital.addr[j][0]}.`);
+      }
+    }
+    for (const [name, addresses] of hospital.complexes ?? []) if (addresses.length < 2 || addresses.some((a) => !hospital.addr[a])) throw new Error(`structure.json.gz: ${key} complex ${name} has a missing address.`);
   }
   console.log(`Hospital structure OK: ${Object.keys(structure.hospitals).length} hospitals, ${(size / 1024).toFixed(1)} KiB.`);
 }
@@ -406,7 +430,62 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   }
   const codes = valuations.rows.map((row) => row[valuations.fields.indexOf("kod_jgp")]);
   if (!codes.length || new Set(codes).size !== codes.length) throw new Error("wyceny_jgp_2025.json.gz has no rows or duplicate group codes.");
-  console.log(`Valuations OK: ${codes.length} groups, ${(size / 1024).toFixed(1)} KiB.`);
+  // Zmiany wycen od 2017 r. (wersje CGM): dzień „RRRR-MM-01” do końca roku katalogu, stawka dodatnia i inna niż przed zmianą,
+  // jedna zmiana grupy na miesiąc. Stawka po ostatniej zmianie do końca roku = stawka katalogu xlsx tej grupy
+  // (dla zmian od X 2017: wcześniej punkty miały inną wartość, ok. 52 zł).
+  const changes = valuations.changes?.rows ?? [];
+  if (valuations.changes) {
+    const at = (field) => valuations.changes.fields.indexOf(field);
+    if (["kod_jgp", "od", "pkt_hospitalizacja", "pkt_przed"].some((field) => at(field) < 0)) throw new Error("wyceny_jgp_2025.json.gz: changes without kod_jgp/od/pkt_hospitalizacja/pkt_przed.");
+    const keys = new Set();
+    const last = new Map();
+    for (const row of changes) {
+      const [code, from, points, before] = [row[at("kod_jgp")], row[at("od")], row[at("pkt_hospitalizacja")], row[at("pkt_przed")]];
+      if (!/^\d{4}-\d{2}-01$/.test(from) || from > `${valuations.year}-12-31`) throw new Error(`wyceny_jgp_2025.json.gz: change ${code} from ${from} is outside the catalog years.`);
+      if (!(points > 0) || points === before) throw new Error(`wyceny_jgp_2025.json.gz: change ${code} from ${from} has no new points.`);
+      if (keys.has(`${code}|${from}`)) throw new Error(`wyceny_jgp_2025.json.gz: duplicate change ${code} from ${from}.`);
+      keys.add(`${code}|${from}`);
+      if (!last.has(code) || last.get(code)[0] < from) last.set(code, [from, points]);
+    }
+    const catalog = new Map(valuations.rows.map((row) => [row[valuations.fields.indexOf("kod_jgp")], row[valuations.fields.indexOf("pkt_hospitalizacja")]]));
+    const january = `${valuations.year}-01-01`;
+    for (const [code, [from, points]] of last) {
+      if (from >= "2017-10-01" && from <= january && catalog.has(code) && catalog.get(code) !== points) throw new Error(`wyceny_jgp_2025.json.gz: ${code} last change ${from} (${points}) differs from the catalog (${catalog.get(code)}).`);
+    }
+  }
+  // Miesiące grup w katalogu: rosnące, rozłączne okresy; stawki sprzed zmiany wartości punktu dodatnie.
+  const periods = valuations.changes.periods ?? {};
+  for (const [code, spans] of Object.entries(periods)) {
+    let last = "";
+    for (const [from, to] of spans) {
+      if (!/^\d{4}-\d{2}$/.test(from) || (to !== null && (!/^\d{4}-\d{2}$/.test(to) || to < from)) || from <= last) throw new Error(`wyceny_jgp_2025.json.gz: bad catalog period of ${code}: ${from}–${to}.`);
+      last = to ?? "9999-99";
+    }
+  }
+  const scale = valuations.changes.scale;
+  if (!scale || scale.od !== "2017-10-01" || !Object.values(scale.przed).every((value) => value > 0)) throw new Error("wyceny_jgp_2025.json.gz: missing point scale step of X 2017.");
+  console.log(`Valuations OK: ${codes.length} groups, ${changes.length} valuation changes since 2017, ${Object.keys(periods).length} groups with catalog periods, ${(size / 1024).toFixed(1)} KiB.`);
+}
+
+// Pary grup z przejściem pacjentów (scripts/build_jgp_shifts.py): grupy z kartą, różne, miesiąc, co najmniej 3 szpitale.
+{
+  const file = "build-data/jgp/shifts.json.gz";
+  {
+    const { data } = await readGzipJson(file);
+    if (JSON.stringify(data.fields) !== JSON.stringify(["od", "wzrost", "spadek", "przeniesione", "szpitale", "warunki"])) throw new Error(`${file}: unexpected fields.`);
+    const groups = new Set(JSON.parse(await readFile("build-data/jgp/index.json", "utf8")).groups);
+    const seen = new Set();
+    for (const [from, up, down, moved, hospitals, redefined] of data.rows) {
+      if (!Array.isArray(redefined) || redefined.some((code) => code !== up && code !== down)) throw new Error(`${file}: ${from} ${up}/${down} has bad changed conditions ${JSON.stringify(redefined)}.`);
+      if (!/^\d{4}-\d{2}-01$/.test(from)) throw new Error(`${file}: bad month ${from}.`);
+      if (!groups.has(up) || !groups.has(down) || up === down) throw new Error(`${file}: bad pair ${up} / ${down}.`);
+      if (!(moved > 0) || !(hospitals >= 3)) throw new Error(`${file}: ${from} ${up}/${down} has ${moved} hospitalizations in ${hospitals} hospitals.`);
+      const key = `${from}|${up}|${down}`;
+      if (seen.has(key)) throw new Error(`${file}: duplicate ${key}.`);
+      seen.add(key);
+    }
+    console.log(`Group shifts OK: ${data.rows.length} pairs confirmed in hospitals, ${data.rows.filter((row) => row[5].length).length} with changed group conditions.`);
+  }
 }
 
 // Sieć szpitali PSZ (scripts/build_psz.py): unikalne NIP-y, poziomy z listy.
@@ -416,4 +495,21 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   if (psz.version !== 1 || nips.length < 400 || new Set(nips).size !== nips.length) throw new Error("psz.json.gz is not version 1, has too few rows or duplicate NIPs.");
   if (psz.rows.some(([nip, level]) => !/^\d{10}$/.test(nip) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid NIP or level.");
   console.log(`PSZ OK: ${nips.length} providers (list ${psz.listDate}), ${(size / 1024).toFixed(1)} KiB.`);
+}
+
+// Raport finansów szpitali (scripts/build_finance_report.py): tylko szpitale sieci PSZ, pola i lata zgodne z nagłówkiem.
+{
+  const { data: psz } = await readGzipJson("public/data/psz.json.gz");
+  const pszNips = new Set(psz.rows.map(([nip]) => nip));
+  const { size, data } = await readGzipJson("public/data/finance/hospitals.json.gz");
+  if (data.version !== 1 || !data.years.length || data.latest !== data.years.at(-1)) throw new Error("finance/hospitals.json.gz is not version 1 or has no report years.");
+  if (data.hospitals.length < 0.9 * pszNips.size) throw new Error(`finance/hospitals.json.gz covers only ${data.hospitals.length} of ${pszNips.size} PSZ hospitals.`);
+  for (const [nip, name, , level, , regions, years, estimated] of data.hospitals) {
+    if (!pszNips.has(nip) || !name || !data.levels[level]) throw new Error(`finance/hospitals.json.gz: ${nip} is not a PSZ hospital or has no name or level.`);
+    if (regions.some((ow) => !/^\d{2}$/.test(ow))) throw new Error(`finance/hospitals.json.gz: ${nip} has an invalid OW code.`);
+    if (Object.values(years).some((row) => row.length !== data.fields.length)) throw new Error(`finance/hospitals.json.gz: ${nip} has a row of the wrong length.`);
+    if (estimated.some((year) => !years[year])) throw new Error(`finance/hospitals.json.gz: ${nip} marks a missing year as estimated.`);
+  }
+  const latest = data.hospitals.filter(([, , , , , , years]) => years[data.latest]).length;
+  console.log(`Finance OK: ${data.hospitals.length} PSZ hospitals, ${latest} with ${data.latest}, ${(size / 1024).toFixed(1)} KiB.`);
 }

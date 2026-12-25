@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-type IconName = "heart" | "bed" | "hospital" | "compare" | "arrow" | "book" | "database" | "calendar" | "shield" | "menu" | "close" | "external" | "chart" | "chevron" | "search" | "pin" | "expand" | "collapse";
+type IconName = "heart" | "bed" | "hospital" | "compare" | "arrow" | "book" | "database" | "calendar" | "shield" | "menu" | "close" | "external" | "chart" | "chevron" | "search" | "pin" | "expand" | "collapse" | "sun" | "moon";
 export type PortalIconName = IconName;
 
 const paths: Record<IconName, ReactNode> = {
@@ -21,6 +21,8 @@ const paths: Record<IconName, ReactNode> = {
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
   expand: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></>,
   collapse: <><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></>,
+  moon: <><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></>,
   pin: <><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></>,
 };
 

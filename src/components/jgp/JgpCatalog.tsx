@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { availabilityLabel, biggestChanges, inCatalogYear, type JgpCatalog as Catalog, type JgpCatalogRow } from "@/lib/jgpCatalog";
 import {
-  DEFAULT_CATALOG_STATE, MIN_LATEST_OPTIONS, defaultSortDesc, hasActiveFilters, jgpCatalogUrlSearch, readJgpCatalogUrlState,
+  DEFAULT_CATALOG_STATE, MIN_LATEST_OPTIONS, defaultSortDesc, hasActiveFilters, jgpCatalogUrlSearch, matchesKind, readJgpCatalogUrlState,
   type CatalogKind, type CatalogSortKey, type JgpCatalogUrlState,
 } from "@/lib/jgpCatalogUrlState";
 import { formatPln } from "@/lib/formatters";
@@ -78,7 +78,7 @@ export function JgpCatalogView({ catalog }: { catalog: Catalog }) {
   const rows = useMemo(() => {
     const tokens = tokenize(query);
     const filtered = catalog.rows.filter((row) => matches(row, tokens)
-      && (kind === "all" || (kind === "procedural") === row.procedural)
+      && matchesKind(kind, row.procedural)
       && row.latest >= minLatest
       && (showDiscontinued || !row.discontinued));
     const value = (row: JgpCatalogRow) => sort.key === "change" ? row.changePct ?? -Infinity

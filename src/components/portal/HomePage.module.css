@@ -1,8 +1,8 @@
 .home { color: var(--color-text); }
 .container { width: min(calc(100% - var(--atlas-page-gutter) - var(--atlas-page-gutter)), var(--atlas-page-max)); margin-inline: auto; }
 .hero { height: 465px; position: relative; overflow: visible; background: var(--color-background-muted); display: flex; align-items: center; }
-.heroPhoto { position: absolute; inset: 0 0 0 37%; background-image: url('/images/background.webp'); background-repeat: no-repeat; background-size: cover; background-position: center 54%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28%); mask-image: linear-gradient(90deg, transparent 0, #000 28%); }
-.heroShade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--color-background-soft) 0%, var(--color-background-soft) 25%, rgba(243,249,248,.95) 35%, rgba(243,249,248,.76) 46%, rgba(243,249,248,.14) 66%, rgba(243,249,248,0) 87%); }
+.heroPhoto { position: absolute; inset: 0 0 0 37%; background-image: url('/images/background.webp'); background-repeat: no-repeat; background-size: cover; background-position: center 54%; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28%); mask-image: linear-gradient(90deg, transparent 0, #000 28%); filter: var(--photo-filter); }
+.heroShade { position: absolute; inset: 0; background: linear-gradient(90deg, var(--color-background-soft) 0%, var(--color-background-soft) 25%, color-mix(in srgb, var(--color-background-soft) 95%, transparent) 35%, color-mix(in srgb, var(--color-background-soft) 76%, transparent) 46%, color-mix(in srgb, var(--color-background-soft) 14%, transparent) 66%, rgba(243,249,248,0) 87%); }
 /* Lista podpowiedzi wyszukiwarki wychodzi poza hero, nad pasek liczb. */
 .hero .container { position: relative; z-index: 3; }
 .heroContent { max-width: 575px; padding: 45px 0 53px; }
@@ -15,7 +15,7 @@
 .hero .searchHint { margin: 0; font-size: var(--fs-md); line-height: 1.5; color: var(--color-text-secondary); }
 .searchHint a { font-weight: var(--fw-semibold); }
 .facts { position: relative; z-index: 2; margin-top: -29px; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
-.fact { min-width: 0; min-height: 99px; border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-float); background: #fff; display: flex; align-items: center; gap: 13px; padding: 17px 18px; }
+.fact { min-width: 0; min-height: 99px; border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-float); background: var(--color-background); display: flex; align-items: center; gap: 13px; padding: 17px 18px; }
 .factIcon { color: var(--color-primary); background: var(--color-primary-soft); width: 49px; height: 49px; flex: none; border-radius: var(--radius-card); display: grid; place-items: center; }
 .fact strong { display: block; font-size: var(--fs-2xl); letter-spacing: -.035em; white-space: nowrap; line-height: 1.2; }
 .fact span:not(.factIcon) { font-size: var(--fs-md); color: var(--color-text-secondary); line-height: 1.4; }
@@ -25,7 +25,13 @@
 .sectionIntro p { font-size: var(--fs-lg); color: var(--color-text-secondary); margin: 0 0 24px; max-width: 680px; line-height: 1.6; }
 
 /* Ścieżki „Od czego zacząć” */
-.pathList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0; border-top: 2px solid var(--color-text); }
+.pathList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0; border-top: 2px solid var(--color-text); }
+/* Cztery ścieżki: do 1100 px dwie kolumny (2 × 2), linia między wierszami; do 800 px jedna kolumna (niżej). */
+@media (min-width: 801px) and (max-width: 1100px) {
+  .pathList { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .pathList > .path:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .pathList > .path:nth-child(n+3) { border-top: 1px solid var(--color-border); }
+}
 .path { display: flex; flex-direction: column; align-items: flex-start; padding: 22px 26px 26px 0; min-width: 0; }
 .path + .path { padding-left: 26px; border-left: 1px solid var(--color-border); }
 .pathNumber { font-size: var(--fs-3xl); font-weight: var(--fw-bold); color: var(--color-primary); letter-spacing: -.04em; line-height: 1; }
@@ -74,14 +80,12 @@ a.sectionRow:hover strong { color: var(--color-primary-hover); }
 .lowerCard p { font-size: var(--fs-base); color: var(--color-text-secondary); line-height: 1.6; margin: 0; }
 .textLink { color: var(--color-primary-hover); font-size: var(--fs-base); font-weight: var(--fw-bold); display: inline-flex; gap: 6px; align-items: center; text-decoration: none; white-space: nowrap; align-self: center; }
 .textLink:hover { text-decoration: underline; }
-.footer { background: var(--color-background-soft); border-top: 1px solid var(--color-border); font-size: var(--fs-md); color: var(--color-text-secondary); }
-.footer .container { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 72px; }
 @media (max-width: 1100px) { .fact { padding: 12px; gap: 10px; } .factIcon { width: 42px; height: 42px; } .fact strong { font-size: var(--fs-xl); } .lowerCard { flex-wrap: wrap; } .lowerCard .textLink { margin-left: 56px; } }
-@media (max-width: 800px) { .hero { height: 440px; } .heroPhoto { left: 25%; } .heroShade { background: linear-gradient(90deg, var(--color-background-soft) 0%,rgba(243,249,248,.94) 38%,rgba(243,249,248,.36) 79%,rgba(243,249,248,.1) 100%); } .heroContent { max-width: 470px; } .facts { grid-template-columns: 1fr 1fr; } .pathList { grid-template-columns: 1fr; } .path, .path + .path { padding: 22px 0; border-left: 0; } .path + .path { border-top: 1px solid var(--color-border); } .dataGrid { grid-template-columns: 1fr; } .compare { grid-template-columns: 1fr; gap: 20px; } .hospitalsLead { grid-template-columns: 1fr; gap: 20px; } .sectionList { grid-template-columns: 1fr; } .lower { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .hero { height: 440px; } .heroPhoto { left: 25%; } .heroShade { background: linear-gradient(90deg, var(--color-background-soft) 0%,color-mix(in srgb, var(--color-background-soft) 94%, transparent) 38%,color-mix(in srgb, var(--color-background-soft) 36%, transparent) 79%,color-mix(in srgb, var(--color-background-soft) 10%, transparent) 100%); } .heroContent { max-width: 470px; } .facts { grid-template-columns: 1fr 1fr; } .pathList { grid-template-columns: 1fr; } .path, .path + .path { padding: 22px 0; border-left: 0; } .path + .path { border-top: 1px solid var(--color-border); } .dataGrid { grid-template-columns: 1fr; } .compare { grid-template-columns: 1fr; gap: 20px; } .hospitalsLead { grid-template-columns: 1fr; gap: 20px; } .sectionList { grid-template-columns: 1fr; } .lower { grid-template-columns: 1fr; } }
 @media (max-width: 550px) {
  .hero { min-height: 560px; height: auto; align-items: flex-start; }
  .heroPhoto { inset: 0 0 auto 0; height: 245px; background-position: center 54%; -webkit-mask-image: none; mask-image: none; }
- .heroShade { background: linear-gradient(180deg,rgba(255,255,255,.06) 0%,rgba(243,249,248,.35) 34%,var(--color-background-soft) 47%,var(--color-background-soft) 100%); }
+ .heroShade { background: linear-gradient(180deg,color-mix(in srgb, var(--color-background) 6%, transparent) 0%,color-mix(in srgb, var(--color-background-soft) 35%, transparent) 34%,var(--color-background-soft) 47%,var(--color-background-soft) 100%); }
  .hero .container { display: flex; align-items: flex-end; }
  .heroContent { padding: 270px 0 55px; }
  .eyebrow { font-size: var(--fs-xs); }
@@ -99,5 +103,7 @@ a.sectionRow:hover strong { color: var(--color-primary-hover); }
  .lower { padding-top: 18px; padding-bottom: 35px; }
  .lowerCard { padding: 16px; }
  .lowerCard .textLink { margin-left: 56px; }
- .footer .container { min-height: 83px; flex-wrap: wrap; justify-content: flex-start; gap: 6px 15px; padding-block: 18px; }
 }
+
+/* Przypis pod kartami sekcji (np. finanse: dlaczego liczba placówek w latach się różni). */
+.financeNote { margin: 14px 0 0; font-size: var(--fs-md); font-style: italic; line-height: 1.55; color: var(--color-text-secondary); }

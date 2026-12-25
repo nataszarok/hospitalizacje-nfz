@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { CHART_COLORS, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -126,7 +127,7 @@ describe("TrendView", () => {
     expect(await screen.findByText(/Każda grupa JGP osobno/)).toBeInTheDocument();
     const props = lastChart();
     expect(props.lines.map((line) => line.name)).toEqual(["A01", "F04"]);
-    expect(props.lines.map((line) => line.color)).toEqual(["#2856A3", "#7B3FA0"]);
+    expect(props.lines.map((line) => line.color)).toEqual([CHART_COLORS.data, REGION_PICK_COLORS[0]]);
     expect(props.legend).toBe(true);
   });
 

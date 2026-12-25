@@ -197,23 +197,51 @@ export function getCommonPlotLayout(showLegend: boolean) {
     ...chartLayout(),
     height: getChartHeight(),
     autosize: true,
-    margin: { l: 88, r: 24, t: 22, b: 88 },
+    // Dół: tylko liczby i tytuł osi X. Legenda nad obszarem danych; Plotly dokłada górny margines na jej wysokość.
+    margin: { l: 88, r: 24, t: 22, b: 60 },
     hoverdistance: 18,
+    // Legenda nad wykresem, w rzędzie wyśrodkowanym nad obszarem danych: nie zasłania punktów.
     legend: {
-      orientation: "v",
+      orientation: "h",
+      xref: "paper",
+      x: 0.5,
+      xanchor: "center",
+      yref: "container",
+      y: 1,
       yanchor: "top",
-      y: 0.99,
-      xanchor: "right",
-      x: 0.99,
-      bgcolor: "rgba(255,255,255,0.90)",
-      bordercolor: CHART_COLORS.border,
-      borderwidth: 1,
+      bgcolor: "rgba(0,0,0,0)",
+      borderwidth: 0,
+      // „normal”: grupy (obszary, kody JGP, granice) obok siebie w jednym rzędzie, nie każda pozycja w osobnej linii.
+      traceorder: "normal",
       font: { size: CHART_TEXT.legend, color: CHART_COLORS.text },
       itemclick: false,
       itemdoubleclick: false,
     },
     showlegend: showLegend,
   };
+}
+
+/**
+ * Pozycje legendy w jednym rzędzie (legenda nad wykresem, `getCommonPlotLayout`). Plotly w rzędzie rysuje tytuł
+ * tylko pierwszej grupy, więc tytuły kolejnych grup (np. „Kod JGP”, „Granice odchyleń”) stają się zwykłą pozycją
+ * legendy bez znaku, tuż przed pozycjami swojej grupy.
+ */
+export function legendRowTraces(traces: Record<string, unknown>[]): Record<string, unknown>[] {
+  let first = true;
+  return traces.flatMap((trace) => {
+    const title = (trace.legendgrouptitle as { text?: string } | undefined)?.text;
+    if (!title) return [trace];
+    if (first) {
+      first = false;
+      return [trace];
+    }
+    const { legendgrouptitle: _title, ...rest } = trace;
+    void _title;
+    return [{
+      type: "scatter", mode: "markers", x: [null], y: [null], name: title, hoverinfo: "skip",
+      marker: { size: 1, opacity: 0 }, legendgroup: trace.legendgroup,
+    }, rest];
+  });
 }
 
 export function makeDimensionLegendTraces({
@@ -236,7 +264,7 @@ export function makeDimensionLegendTraces({
     traces.push({
       type: "scattergl", mode: "markers", x: [null], y: [null],
       name: "Pozostałe", hoverinfo: "skip",
-      marker: { size: 9, color: OTHER_POINT, symbol: "circle", line: { width: 0.4, color: "#FFFFFF" } },
+      marker: { size: 9, color: OTHER_POINT, symbol: "circle", line: { width: 0.4, color: CHART_COLORS.background } },
       legendgroup: "geography",
       legendgrouptitle: { text: geoTitle },
     });
@@ -244,7 +272,7 @@ export function makeDimensionLegendTraces({
       traces.push({
         type: "scattergl", mode: "markers", x: [null], y: [null],
         name: geoLabel(key), hoverinfo: "skip",
-        marker: { size: 9, color: HIGHLIGHT_COLORS[index % HIGHLIGHT_COLORS.length], symbol: "circle", line: { width: 0.4, color: "#FFFFFF" } },
+        marker: { size: 9, color: HIGHLIGHT_COLORS[index % HIGHLIGHT_COLORS.length], symbol: "circle", line: { width: 0.4, color: CHART_COLORS.background } },
         legendgroup: "geography",
       });
     });
@@ -255,7 +283,7 @@ export function makeDimensionLegendTraces({
       traces.push({
         type: "scattergl", mode: "markers", x: [null], y: [null],
         name: productLabel(code), hoverinfo: "skip",
-        marker: { size: 9, color: CHART_COLORS.textTertiary, symbol: PRODUCT_SYMBOLS[index % PRODUCT_SYMBOLS.length], line: { width: 0.4, color: "#FFFFFF" } },
+        marker: { size: 9, color: CHART_COLORS.textTertiary, symbol: PRODUCT_SYMBOLS[index % PRODUCT_SYMBOLS.length], line: { width: 0.4, color: CHART_COLORS.background } },
         legendgroup: "products",
         ...(index === 0 ? { legendgrouptitle: { text: "Kod JGP" } } : {}),
       });
@@ -279,7 +307,7 @@ export function makeHoverTrace() {
       opacity: 1,
       color: CHART_COLORS.text,
       symbol: "circle",
-      line: { width: 1.4, color: "#FFFFFF" },
+      line: { width: 1.4, color: CHART_COLORS.background },
     },
   };
 }

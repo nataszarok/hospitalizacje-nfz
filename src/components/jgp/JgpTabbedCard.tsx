@@ -7,7 +7,7 @@ import { PeriodToggle } from "@/components/jgp/PeriodToggle";
 import { CardKpis } from "@/components/jgp/CardKpis";
 import { CardYears } from "@/components/jgp/CardYears";
 import { RegionMap, regionTitle } from "@/components/jgp/RegionMap";
-import { RegionView } from "@/components/explorer/RegionView";
+import { RegionView, type MapMode } from "@/components/explorer/RegionView";
 import { YearPlayer } from "@/components/YearPlayer";
 import { ChartExpand } from "@/components/portal/ChartExpand";
 import { BoxSet } from "@/components/BoxSet";
@@ -16,6 +16,7 @@ import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
+import { ADMISSION_PARTS } from "@/components/shareParts";
 import { FunnelLegend, SelectedLegendItem } from "@/components/jgp/FunnelLegend";
 import { FUNNEL_STATUS_COLORS, funnelLines, hasEnoughDeathsForFunnel, mortalityChartHelp } from "@/lib/mortalityFunnel";
 import { NO_CURVES, ProviderScatter, type ScatterCurve, type ScatterPoint } from "@/components/jgp/ProviderScatter";
@@ -31,6 +32,7 @@ import type { JgpPageData, JgpProviderRow } from "@/lib/jgpPage";
 import { MIN_FACILITY_HOSPITALIZATIONS } from "@/lib/regions";
 import { plural } from "@/lib/jgpDescription";
 import { explorerHref } from "@/lib/portalLinks";
+import { formatOldPoints, formatValuationDate, OLD_POINT_PLN, POINT_SCALE_FROM, valuationChangePct, valuationForYear, valuationMarkers } from "@/lib/valuations";
 import { nextSortState, sortTableRows, type SortState } from "@/lib/tableSort";
 import base from "./JgpPage.module.css";
 import styles from "./JgpTabs.module.css";
@@ -61,6 +63,8 @@ const REGION_PARAM = "ow";
 const YEAR_PARAM = "rok";
 /** Okres wykresów „Ile?”: `okres=lata`; bez parametru miesiące. */
 const PERIOD_PARAM = "okres";
+/** Mapa w „Gdzie?”: `mapa=miasta`; bez parametru województwa. */
+const MAP_PARAM = "mapa";
 /** Linie ośrodków w „Ile?”: tylu największych z każdego roku, razem bez powtórzeń (`topProvidersOfPeriod`). */
 const TOP_LINES_PER_YEAR = 15;
 const SERVER_ROWS = 30;
@@ -75,11 +79,11 @@ export type CardTab = "przeglad" | "osrodki";
  * `year`: rok danych karty; `null` = rok domyślny (najnowszy rok grupy, bez parametru w adresie).
  * `period`: okres wykresów „Ile?”, wspólny dla obu zakładek.
  */
-interface CardState { tab: CardTab; selectedKey: string | null; scope: CompareScope; regions: string[]; year: string | null; period: ChartPeriod }
+interface CardState { tab: CardTab; selectedKey: string | null; scope: CompareScope; regions: string[]; year: string | null; period: ChartPeriod; mapMode: MapMode }
 
 // Strona jest statyczna: stan czytamy i zapisujemy w adresie w przeglądarce.
 function useTabbedState(data: JgpPageData, defaultYear: string) {
-  const [state, setState] = useState<CardState>({ tab: "przeglad", selectedKey: null, scope: "all", regions: [], year: null, period: "month" });
+  const [state, setState] = useState<CardState>({ tab: "przeglad", selectedKey: null, scope: "all", regions: [], year: null, period: "month", mapMode: "regions" });
   useEffect(() => {
     const read = () => {
       const params = new URLSearchParams(window.location.search);
@@ -93,6 +97,7 @@ function useTabbedState(data: JgpPageData, defaultYear: string) {
         regions: [...new Set(params.getAll(REGION_PARAM).filter((ow) => known.has(ow)))].slice(0, MAX_REGIONS),
         year: data.admissionYears.includes(params.get(YEAR_PARAM) ?? "") && params.get(YEAR_PARAM) !== defaultYear ? params.get(YEAR_PARAM) : null,
         period: params.get(PERIOD_PARAM) === "lata" ? "year" : "month",
+        mapMode: params.get(MAP_PARAM) === "miasta" ? "cities" : "regions",
       });
     };
     read();
@@ -121,6 +126,7 @@ function useTabbedState(data: JgpPageData, defaultYear: string) {
     for (const ow of next.regions) url.searchParams.append(REGION_PARAM, ow);
     set(YEAR_PARAM, next.year);
     set(PERIOD_PARAM, next.period === "year" ? "lata" : null);
+    set(MAP_PARAM, next.mapMode === "cities" ? "miasta" : null);
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     setState(next);
   }, []);
@@ -210,6 +216,8 @@ export function JgpTabbedCard({ packed, map = null }: { packed: PackedJgpPageDat
           onShowProviders={showProviders}
           period={period}
           onPeriod={setPeriod}
+          mapMode={state.mapMode}
+          onMapMode={(mapMode) => write({ mapMode })}
         />
       </div>
       : <div role="tabpanel" id="panel-osrodki" aria-labelledby="tab-osrodki" className={styles.panel}>
@@ -262,6 +270,9 @@ function CardHeader({ data }: { data: JgpPageData }) {
   const previousProviders = yearIndex > 0 ? data.providers.filter((row) => (providerYearTotals(row)[yearIndex - 1] ?? 0) > 0).length : null;
   const change = yearChangePct(data.hospitalizations, data.previousHospitalizations);
   const range = data.catalogYears.length > 1 ? `${data.catalogYears[0]}–${data.catalogYears.at(-1)}` : data.catalogYears[0] ?? data.year;
+  // Wycena w roku karty (zmienia się z wyborem roku): stawka z końca roku i zmiana w ciągu roku.
+  const valuationNow = data.valuation ? valuationForYear(data.valuation, data.year) : null;
+  const valuationStep = valuationNow?.steps.at(-1) ?? null;
   return <header className={styles.head}>
     <div className={styles.headText}>
       <nav className={base.breadcrumbs} aria-label="Ścieżka"><Link href="/jgp">Grupy JGP</Link> <span aria-hidden>›</span> <span>{data.jgpCode}</span></nav>
@@ -272,7 +283,15 @@ function CardHeader({ data }: { data: JgpPageData }) {
         <InfoTip ariaLabel="Źródło opisu grupy" label={data.description.source} /></p> : null}
       {/* Jeden wiersz faktów, jak na karcie szpitala. Wybrane województwa są w pasku filtra pod zakładkami (`RegionFilterBar`). */}
       <p className={styles.meta}>
-        {data.valuation?.points ? <span>Wycena <b>{integer(data.valuation.points)} pkt</b><span className={styles.metaExtra}> (katalog {data.valuation.year})</span></span> : null}
+        {valuationNow ? <span>Wycena <b>{integer(valuationNow.points)} pkt</b>{valuationStep
+          // Zmiana w ciągu roku (np. nowe taryfy od 1 lipca): stawka z końca roku, miesiąc zmiany i stawka sprzed zmiany.
+          ? <> od {formatValuationDate(valuationStep.from)}<span className={styles.metaExtra}>{valuationStep.previous
+            ? ` (wcześniej ${integer(valuationStep.previous)} pkt, ${signedPct(valuationChangePct(valuationStep)!)})`
+            : " (nowa grupa)"}</span></>
+          // 2017: do września punkt w starej skali (52 zł).
+          : valuationNow.oldScale !== null
+            ? <> od {formatValuationDate(POINT_SCALE_FROM)}<span className={styles.metaExtra}> (wcześniej {formatOldPoints(valuationNow.oldScale)} pkt × {OLD_POINT_PLN} zł)</span></>
+            : null}</span> : null}
         <span>Dane: <b>{range}</b></span>
       </p>
     </div>
@@ -321,9 +340,10 @@ const periodWord = (period: ChartPeriod) => period === "year" ? "rocznie" : "mie
 type Metric = TrendMetric;
 const METRICS = TREND_METRICS;
 
-function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onRegionYear, onShowProviders, period, onPeriod }: {
+function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onRegionYear, onShowProviders, period, onPeriod, mapMode, onMapMode }: {
   data: JgpPageData; linePool: JgpProviderRow[]; map: RegionsMap | null; regions: string[]; onToggleRegion: (ow: string) => void; onYear: (year: string) => void;
   onRegionYear: (ow: string, year: string) => void; onShowProviders: () => void; period: ChartPeriod; onPeriod: (period: ChartPeriod) => void;
+  mapMode: MapMode; onMapMode: (mode: MapMode) => void;
 }) {
   const [metric, setMetric] = useState<Metric>("hospitalizations");
   const lines = useMemo((): ChartLine[] => {
@@ -338,6 +358,7 @@ function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onR
   }, [data, linePool, regions, metric]);
   // Województwa mają tylko liczby hospitalizacji miesięcznie, więc przy wybranych województwach wykres pokazuje liczby.
   const shown = METRICS[regions.length ? "hospitalizations" : metric];
+  const markers = useMemo(() => valuationMarkers(data), [data]);
   return <>
     <section className={styles.sec} aria-labelledby="s-ile">
       {/* Jak „Ile?” na karcie szpitala: krótki dopisek (miara i okres) zostaje na telefonie, przypis wykresu jest w „?”. */}
@@ -348,13 +369,17 @@ function OverviewTab({ data, linePool, map, regions, onToggleRegion, onYear, onR
           ["Śmiertelność i % nagłych", "— udział zgonów i przyjęć w trybie nagłym w hospitalizacjach grupy."],
           ...(regions.length ? ["Linie: wybrane województwa, w kolorach z mapy. Przy wybranych województwach wykres pokazuje liczbę hospitalizacji."] : []),
           `Wykres pokazuje wszystkie lata; tło oznacza rok karty (${data.year}).`,
+          ...(markers.some((marker) => marker.triangle) ? [["Trójkąty na osi", "— zmiany wyceny grupy od 2017 r. (miesiąc wejścia w życie nowej stawki). Zmiana wartości punktu w X 2017 r. nie jest zmianą wyceny."] as HelpLine] : []),
+          ...(markers.some((marker) => marker.line) ? [["Linie kropkowane", "— zmiana wyceny, po której liczba hospitalizacji zmieniła się o co najmniej 25% i 30 miesięcznie (6 miesięcy po zmianie wobec 6 miesięcy przed i wobec tych samych miesięcy rok wcześniej; bez danych sprzed roku linii nie ma), albo przejście pacjentów do innej grupy lub z innej grupy, widoczne w tych samych szpitalach. Nowa grupa ma sam trójkąt. Dymek podaje, czy w tym miesiącu katalog JGP zmienił warunki kwalifikacji grup pary."] as HelpLine] : []),
+          ...(markers.length ? ["Najechanie na trójkąt, linię albo jej podpis pokazuje stawkę przed i po zmianie, liczbę hospitalizacji i grupę, z której lub do której przeszli pacjenci."] : []),
+          ...(data.catalogGaps.some(Boolean) ? ["Przerwa w linii: grupy nie było wtedy w katalogu JGP."] : []),
         ]} />
       {!regions.length ? <div className={base.segmented} role="group" aria-label="Miara">
         {(Object.keys(METRICS) as Metric[]).map((key) => <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key)}>{METRICS[key].button}</button>)}
       </div> : null}
-      <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} legend={regions.length > 0} height={420} highlightYear={data.year} fitAxis={!regions.length && metric === "urgent"} period={period} modeBar={false} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
+      <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} legend={regions.length > 0} height={420} highlightYear={data.year} fitAxis={!regions.length && metric === "urgent"} period={period} modeBar={false} markers={markers} missing={data.catalogGaps} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
     </section>
-    <RegionsSection data={data} map={map} regions={regions} onToggle={onToggleRegion} onYear={onYear} onRegionYear={onRegionYear} onShowProviders={onShowProviders} />
+    <RegionsSection data={data} map={map} regions={regions} onToggle={onToggleRegion} onYear={onYear} onRegionYear={onRegionYear} onShowProviders={onShowProviders} mode={mapMode} onMode={onMapMode} />
     {/* „Za ile?” i „Jak przyjmowani są pacjenci?” w jednym wierszu (2 kolumny, na wąskim ekranie jedna pod drugą). */}
     <div className={styles.pair}>
       <CostSection data={data} onYear={onYear} />
@@ -373,15 +398,16 @@ export const heatRegionName = (name: string) => name.replace(/^(zachodnio)(pomor
 /** Od tylu lat mapa ciepła ma wąskie kolumny i krótkie lata. */
 const HEAT_COMPACT_YEARS = 5;
 
-function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, onShowProviders }: {
+function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, onShowProviders, mode, onMode: setMode }: {
   data: JgpPageData; map: RegionsMap | null; regions: string[]; onToggle: (ow: string) => void; onYear: (year: string) => void;
   onRegionYear: (ow: string, year: string) => void; onShowProviders: () => void;
+  /** Mapa: województwa albo miasta (stan karty, w adresie). */
+  mode: MapMode; onMode: (mode: MapMode) => void;
 }) {
   const { cells } = cartogramCells(data.regions);
   const names = new Map(data.regions.map((row) => [row.owNfz, row.name]));
   // Mapa: województwa (kolor jak mapa ciepła) albo placówki i miasta (mapa eksploratora, `RegionView`), z osią lat
   // (`YearPlayer`: suwak i odtwarzanie). Rok mapy jest rokiem karty, dopóki ktoś nie ruszy osi; zmiana roku karty go ustawia.
-  const [mode, setMode] = useState<"regions" | "cities">("regions");
   const [mapPick, setMapPick] = useState<{ base: string; year: string } | null>(null);
   const mapYear = mapPick && mapPick.base === data.year ? mapPick.year : data.year;
   const { cells: mapCells, scale } = cartogramCells(regionRowsForYear(data, mapYear));
@@ -486,7 +512,7 @@ function RegionsSection({ data, map, regions, onToggle, onYear, onRegionYear, on
                 {heat.map((year, i) => {
                   const value = year.values.get(row.owNfz) ?? 0;
                   const pos = position(value, year.national);
-                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? "#fff" : CHART_COLORS.text }}>
+                  return <td key={year.year} data-year={year.year} className={`${styles.heatCell} ${heatYearPriority(i, heat.length)}`} style={{ background: scaleColor(pos), color: pos > 0.15 ? CHART_COLORS.onData : CHART_COLORS.text }}>
                     <button type="button" className={styles.heatButton} onClick={() => pickRegionYear(row.owNfz, year.year)} title={`${names.get(row.owNfz)} ${year.year}: ${integer(value)} na 100 tys. — kliknij, żeby pokazać ten rok i województwo`}>{integer(value)}</button>
                   </td>;
                 })}
@@ -513,16 +539,31 @@ function CostSection({ data, onYear }: { data: JgpPageData; onYear: (year: strin
   const change = latest && previous?.value ? ((latest.value - previous.value) / previous.value) * 100 : null;
   const shellRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<{ year: string; amount: string; pick: boolean; anchor: Box } | null>(null);
+  // Wycena w roku karty: stawka na koniec roku i zmiana w ciągu roku (od 2017 r., `valuationForYear`).
+  const valuationIn = (year: string) => data.valuation ? valuationForYear(data.valuation, year) : null;
+  const valuationYear = valuationIn(data.year);
+  const valuationStep = valuationYear?.steps.at(-1) ?? null;
+  const oldScale = valuationYear?.oldScale ?? null;
+  const valuationText = (year: string) => {
+    const item = valuationIn(year);
+    if (!item) return null;
+    const step = item.steps.at(-1);
+    return step ? `${step.previous ? `${integer(step.previous)} → ` : "nowa grupa: "}${integer(step.points)} pkt od ${formatValuationDate(step.from)}` : `${integer(item.points)} pkt`;
+  };
   return <section className={styles.sec} aria-labelledby="s-koszt">
     <SectionHead id="s-koszt" question="Za ile?" context="Wycena i kwota świadczeń NFZ, wszystkie lata"
       helpLabel="Jak czytać „Za ile?”" help={[
-        ["Wycena", "— punkty za hospitalizację w katalogu JGP NFZ."],
+        ["Wycena", "— punkty za hospitalizację w katalogu JGP NFZ w roku karty (od 2017 r.); po zmianie w ciągu roku: stawka z końca roku, wcześniejsza w opisie boksu. Najechanie na słupek pokazuje wycenę w tym roku."],
         ["Słupki", `— kwota świadczeń rozliczonych przez NFZ w ${scale.unit} (zestawienie produktów JGP). Najechanie pokazuje kwotę z jednostką, kliknięcie słupka zmienia rok karty.`],
         "Karta nie dzieli kwoty przez liczbę hospitalizacji: zestawienie NFZ liczy pacjentów, a pacjent może mieć kilka hospitalizacji.",
       ]} />
     {/* Zestaw boksów jak na karcie szpitala (DESIGN.md 7.1a): jedna linia albo zwarta lista. */}
     <BoxSet label="Wycena i kwota" items={[
-      { key: "valuation", label: `Wycena (katalog ${data.valuation?.year ?? ""})`, value: <b>{data.valuation?.points ? `${integer(data.valuation.points)} pkt` : "—"}</b>, what: "za hospitalizację" },
+      { key: "valuation", label: `Wycena ${data.year}`, value: <b>{valuationYear ? `${integer(valuationYear.points)} pkt` : "—"}</b>,
+        what: valuationStep
+          ? `od ${formatValuationDate(valuationStep.from)}${valuationStep.previous ? `, wcześniej ${integer(valuationStep.previous)} pkt` : ", nowa grupa"}`
+          : oldScale !== null ? `od ${formatValuationDate(POINT_SCALE_FROM)}, wcześniej ${formatOldPoints(oldScale)} pkt × ${OLD_POINT_PLN} zł`
+          : valuationYear ? "za hospitalizację" : "brak wyceny w tym roku" },
       { key: "value", label: `Kwota świadczeń ${latest?.year ?? ""}`, value: <b>{latest ? formatPln(latest.value) : "—"}</b>, what: change === null ? "brak poprzedniego roku" : `${signedPct(change)} r/r` },
     ]} />
     {bars.length ? <div ref={shellRef} className={styles.costBars} role="group" aria-label={`Kwota świadczeń NFZ za ${data.jgpCode} w latach`} onMouseLeave={() => setTip(null)}>
@@ -561,17 +602,12 @@ function CostSection({ data, onYear }: { data: JgpPageData; onYear: (year: strin
       })}
       {tip ? <ChartTooltip anchor={tip.anchor} container={shellRef} kind="bar">
         <TooltipHead title={tip.year} context={`Kwota świadczeń NFZ · ${data.jgpCode}`} />
-        <TooltipLines lines={[<b key="v">{tip.amount}</b>, ...(tip.pick && tip.year !== data.year ? ["Kliknij, żeby pokazać ten rok."] : [])]} />
+        <TooltipLines lines={[<b key="v">{tip.amount}</b>, ...(valuationText(tip.year) ? [`Wycena: ${valuationText(tip.year)}`] : []), ...(tip.pick && tip.year !== data.year ? ["Kliknij, żeby pokazać ten rok."] : [])]} />
       </ChartTooltip> : null}
     </div> : <p className={base.note}>Brak danych o rozliczeniach w złotych.</p>}
   </section>;
 }
 
-const ADMISSION_PARTS = [
-  { key: "urgent", label: "nagłe", className: base.segmentUrgent },
-  { key: "planned", label: "planowe", className: base.segmentPlanned },
-  { key: "other", label: "pozostałe", className: base.segmentOther },
-] as const;
 
 function ProfileSection({ data }: { data: JgpPageData }) {
   return <section className={styles.sec} aria-labelledby="s-profil">
@@ -594,9 +630,10 @@ function ProfileSection({ data }: { data: JgpPageData }) {
 function FamilySection({ data }: { data: JgpPageData }) {
   const family = data.family!;
   const years = data.catalogYears;
-  // Kolory wariantów: dwa pierwsze z palety danych (ciemne, biały podpis), dalej jaśniejsze odcienie.
-  const palette = [CHART_COLORS.data, CHART_COLORS.dataMid, "#A9BCE0", "#5B8C7A", "#A3C4B5", "#C9A86A", "#E2CFA3"];
-  const dark = new Set([0, 1, 3]);
+  // Kolory wariantów: tokeny danych (błękity, potem skala neutralna), żeby działały w obu motywach.
+  const palette = [CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataNeutralStrong, CHART_COLORS.dataNeutral, CHART_COLORS.dataMuted, CHART_COLORS.dataNeutralFaint];
+  // Podpis w kolorze `--color-on-data` (biel w dzień) tylko na dwóch najmocniejszych kolorach; w nocy skala i podpisy się odwracają.
+  const dark = new Set([0, 1]);
   const totals = years.map((_, j) => family.variants.reduce((sum, variant) => sum + (variant.values[j] ?? 0), 0));
   const own = family.variants.find((variant) => variant.code === data.jgpCode);
   const share = (value: number | null, j: number) => totals[j] ? ((value ?? 0) / totals[j]) * 100 : 0;
@@ -715,7 +752,7 @@ function RankingSection({ data, pool, selectedRow, filtered, regionColor, onSele
   const visible = mounted ? sorted : sorted.slice(0, SERVER_ROWS);
   const total = pool.reduce((sum, row) => sum + row.hospitalizations, 0);
   const shares = structureShares(pool);
-  const colors = [CHART_COLORS.data, CHART_COLORS.dataMid, "#A9BCE0"];
+  const colors = [CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft];
   const yearAt = data.admissionYears.indexOf(data.year);
   const previousYear = yearAt > 0 ? data.admissionYears[yearAt - 1] : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);

@@ -9,8 +9,10 @@ import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/
 import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from "@/lib/hospitalPage";
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
+import type { StatementFile } from "@/lib/hospitalStatement";
+import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
 import { readJgpProse } from "@/lib/jgpProse";
-import { decodeValuations, type JgpValuation, type ValuationsFile } from "@/lib/valuations";
+import { decodeJgpShifts, decodeValuationCatalog, decodeValuationChanges, decodeValuations, type JgpShift, type JgpValuation, type JgpValuationChange, type ValuationsFile } from "@/lib/valuations";
 import { decodeJgpGroupFile, decodeStaticDataset, decodeTrends, type JgpGroupFileColumns, type StaticDatasetFile, type TrendsFile } from "@/lib/hospitalizationCodec";
 import type { HospitalizationIndex, StaticDataset, TrendsDataset } from "@/lib/staticData";
 import { decodeWardBase, type WardBase, type WardBaseFile, type WardQuestionsFile, type WardTableFile } from "@/lib/wardMap";
@@ -73,6 +75,16 @@ export async function readJgpGroupFileFromDisk(jgpCode: string, dir = join(BUILD
   return readGzipJson(file, (raw: JgpGroupFileColumns) => decodeJgpGroupFile(raw));
 }
 
+/** Pary grup z przejściem pacjentów (`scripts/build_jgp_shifts.py`); pusta lista, gdy pliku nie zbudowano. */
+export async function readJgpShiftsFromDisk(file = join(BUILD_DATA_DIR, "jgp", "shifts.json.gz")): Promise<JgpShift[]> {
+  try {
+    await access(file);
+  } catch {
+    return [];
+  }
+  return readGzipJson(file, (raw: Parameters<typeof decodeJgpShifts>[0]) => decodeJgpShifts(raw));
+}
+
 /** Rozliczenia NFZ w zł (kraj w latach) ze wszystkich plików grup; `null`, gdy plików grup nie zbudowano. */
 export async function readJgpSettlementsFromDisk(dir = join(BUILD_DATA_DIR, "jgp")): Promise<Record<string, Record<string, number>> | null> {
   let groups: string[];
@@ -88,9 +100,9 @@ export async function readJgpSettlementsFromDisk(dir = join(BUILD_DATA_DIR, "jgp
 }
 
 /** Katalog wycen JGP (punkty) z rokiem katalogu. */
-export async function readValuationsFromDisk(file = join(DATA_DIR, "wyceny_jgp_2025.json.gz")): Promise<{ year: string; rows: JgpValuation[] }> {
+export async function readValuationsFromDisk(file = join(DATA_DIR, "wyceny_jgp_2025.json.gz")): Promise<{ year: string; rows: JgpValuation[]; changes: JgpValuationChange[]; periods: Record<string, [string, string | null][]>; oldScale: Record<string, number> }> {
   const data = await readGzipJson<ValuationsFile>(file);
-  return { year: data.year, rows: decodeValuations(data) };
+  return { year: data.year, rows: decodeValuations(data), changes: decodeValuationChanges(data), ...decodeValuationCatalog(data) };
 }
 
 /** Pary szpitali z modelu podobieństwa (tylko pola potrzebne stronie grupy). */
@@ -182,6 +194,16 @@ export async function readHospitalStructureFileFromDisk(file = join(BUILD_DATA_D
   return structureCache.promise;
 }
 
+let statementCache: { mtime: number; promise: Promise<StatementFile | null> } | null = null;
+/** Sprawozdania finansowe szpitali z kartą (`scripts/build_hospital_statement.py`) albo `null` bez pliku. */
+export async function readHospitalStatementFileFromDisk(file = join(BUILD_DATA_DIR, "hospitals", "statements.json.gz")): Promise<StatementFile | null> {
+  const mtime = await stat(file).then((info) => info.mtimeMs, () => -1);
+  if (statementCache?.mtime !== mtime) {
+    statementCache = { mtime, promise: mtime < 0 ? Promise.resolve(null) : readGzipJson<StatementFile>(file) };
+  }
+  return statementCache.promise;
+}
+
 /** Pełny profil RPWDL jednego świadczeniodawcy („OW|NIP”, z oddziałami) albo `null`. */
 export async function readHospitalProfileRecordFromDisk(key: string, file = join(DATA_DIR, "rpwdl_summary_profiles.json.gz")): Promise<HospitalRpwdlRecord | null> {
   const data = await readGzipJson<{ records: HospitalRpwdlRecord[] }>(file);
@@ -213,6 +235,11 @@ export async function readHospitalContractsFromDisk(key: string, file = join(BUI
 export async function readAllHospitalContractsFromDisk(file = join(BUILD_DATA_DIR, "hospitals", "contracts.json.gz")): Promise<Record<string, HospitalContractsFile>> {
   await readHospitalContractsFromDisk("", file);
   return (await contractsPromise) ?? {};
+}
+
+/** Raport finansów szpitali (`scripts/build_finance_report.py`), jak `loadFinanceReport` w przeglądarce. */
+export async function readFinanceReportFromDisk(file = join(DATA_DIR, "finance", "hospitals.json.gz")): Promise<FinanceReport> {
+  return readGzipJson<FinanceReport, FinanceReportFile>(file, decodeFinanceReport);
 }
 
 /** NIP-y szpitali z sieci PSZ (`scripts/build_psz.py`). */

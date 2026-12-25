@@ -49,6 +49,7 @@ describe("dashboard URL state", () => {
       minHosp: 25,
       axisMode: "per_100k",
       admissionAxisMode: "per_100k",
+      stayAxisMode: "per_100k",
       funnel: true,
       focus: true,
       geoMode: "cities",

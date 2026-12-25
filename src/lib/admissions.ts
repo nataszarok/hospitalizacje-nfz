@@ -1,3 +1,4 @@
+import type { ProviderShareRow } from "@/lib/providerShare";
 import type { AdmissionRow } from "@/lib/types";
 
 export type AdmissionDisplayRow = AdmissionRow & {
@@ -54,8 +55,11 @@ export function admissionRowsPerJgp(rows: AdmissionRow[]): AdmissionDisplayRow[]
 export const urgentSharePct = (row: Pick<AdmissionRow, "hospitalizations" | "urgentAdmissions">) =>
   row.hospitalizations > 0 ? (row.urgentAdmissions / row.hospitalizations) * 100 : 0;
 
-/** Średni udział przyjęć nagłych wszystkich wierszy, % (linia „średnia” na wykresie). */
-export function urgentMeanPct(rows: readonly Pick<AdmissionRow, "hospitalizations" | "urgentAdmissions">[]) {
-  const hospitalizations = rows.reduce((sum, row) => sum + row.hospitalizations, 0);
-  return hospitalizations ? (rows.reduce((sum, row) => sum + row.urgentAdmissions, 0) / hospitalizations) * 100 : 0;
+/** Wiersz trybu przyjęcia na wiersz wspólnego wykresu udziału: część = przyjęcia nagłe, w dymku nagłe i planowe. */
+export function admissionShareRow(row: AdmissionRow): ProviderShareRow {
+  return {
+    owNfz: row.owNfz, nip: row.nip, productCode: row.productCode, providerName: row.providerName, city: row.city,
+    voivodeship: row.voivodeship, population: row.population, hospitalizations: row.hospitalizations,
+    part: row.urgentAdmissions, details: [row.urgentAdmissions, row.plannedAdmissions],
+  };
 }

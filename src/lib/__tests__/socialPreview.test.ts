@@ -3,7 +3,7 @@ import { jgpPreviewAlt, jgpPreviewCard } from "@/lib/jgpPreview";
 import type { JgpPageData } from "@/lib/jgpPage";
 import { DEFAULT_PREVIEW_IMAGE, pageMetadata, previewImagePath } from "@/lib/pageMetadata";
 import { PREVIEW_SIZE, formatDuration, previewBars, renderPreviewPng, videoFrameCrop } from "@/lib/socialPreview";
-import { CHART_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS_LIGHT as CHART_COLORS } from "@/lib/chartPalette";
 
 const monthsOf = (years: string[]) => years.flatMap((year) => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`));
 
@@ -14,7 +14,7 @@ function pageData(overrides: Partial<JgpPageData> = {}): JgpPageData {
     providerCount: 0, hospitalizations: 0, topProviders: [], providers: [], regions: [], regionYears: [],
     admissions: [], admissionYears: ["2017", "2018", "2019"], months,
     national: { hospitalizations: months.map((month) => month.startsWith("2019") ? 200 : 100), deaths: months.map(() => 0), urgent: months.map(() => 0) },
-    previousHospitalizations: null, valuation: null, valuePln: [], family: null, description: null,
+    previousHospitalizations: null, valuation: null, shifts: [], catalogGaps: months.map(() => false), valuePln: [], family: null, description: null,
     ...overrides,
   } as JgpPageData;
 }
@@ -23,6 +23,7 @@ describe("pageMetadata — podgląd linku", () => {
   it("daje tytuł z nazwą portalu, Open Graph i kartę X z obrazem 1200×630", () => {
     const meta = pageMetadata({ title: "Szpitale publiczne", description: "Opis.", path: "/szpitale" });
     expect(meta.title).toBe("Szpitale publiczne | funduszdanych.pl");
+    expect(meta.alternates).toEqual({ canonical: "/szpitale" });
     expect(meta.openGraph).toMatchObject({ url: "/szpitale", title: "Szpitale publiczne", locale: "pl_PL", siteName: "funduszdanych.pl" });
     expect(meta.openGraph?.images).toEqual([expect.objectContaining({ url: DEFAULT_PREVIEW_IMAGE, width: 1200, height: 630 })]);
     expect(meta.twitter).toMatchObject({ card: "summary_large_image", title: "Szpitale publiczne", images: meta.openGraph?.images });

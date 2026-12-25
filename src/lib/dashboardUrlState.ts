@@ -2,8 +2,8 @@ import { HOSPITAL_EXPLORER_PATH } from "@/lib/dashboardNavigation";
 import { MAX_AREAS, type AnalysisArea } from "@/lib/area";
 import type { AxisMode, EstimationMethod, GeographyMode, ReferencePayload } from "@/lib/types";
 
-/** Widoki-pytania eksploratora: W czasie, Kto leczy, Tryb przyjęcia, Gdzie. */
-export type DashboardActiveTab = "trend" | "mortality" | "admissions" | "regions";
+/** Widoki-pytania eksploratora: W czasie, Kto leczy, Tryb przyjęcia, Czas hospitalizacji, Gdzie. */
+export type DashboardActiveTab = "trend" | "mortality" | "admissions" | "stay" | "regions";
 
 export type DashboardUrlState = {
   selectedProducts: string[];
@@ -12,6 +12,8 @@ export type DashboardUrlState = {
   minHosp: number;
   axisMode: AxisMode;
   admissionAxisMode: AxisMode;
+  /** Oś X widoku „Czas hospitalizacji” (`px=100k`). */
+  stayAxisMode?: AxisMode;
   /** Lejek na wykresie „Kto leczy” (`lj=1`). */
   funnel?: boolean;
   /** Tryb analizy: schowany nagłówek strony, wykresy na całą szerokość okna (`pelny=1`). */
@@ -80,9 +82,11 @@ export function readDashboardUrlState(reference: ReferencePayload, search: strin
       : defaultProductSelection(reference);
 
   const tabParam = params.get("t");
-  // Bez `t` (i dawne `t=w`): W czasie. `t=k` — Kto leczy, `t=a` — Tryb przyjęcia, `t=g` — Gdzie.
+  // Bez `t` (i dawne `t=w`): W czasie. `t=k` — Kto leczy, `t=a` — Tryb przyjęcia, `t=p` — Czas hospitalizacji, `t=g` — Gdzie.
   const activeTab: DashboardActiveTab = tabParam === "a"
     ? "admissions"
+    : tabParam === "p"
+      ? "stay"
     : tabParam === "k"
       ? "mortality"
     : tabParam === "g"
@@ -101,6 +105,7 @@ export function readDashboardUrlState(reference: ReferencePayload, search: strin
     minHosp: nonNegativeInteger(params.get("n")),
     axisMode: params.get("x") === "100k" ? "per_100k" : "total",
     admissionAxisMode: params.get("ax") === "100k" ? "per_100k" : "total",
+    stayAxisMode: params.get("px") === "100k" ? "per_100k" : "total",
     funnel: params.get("lj") === "1",
     focus: readFocusParam(search),
     geoMode: params.get("g") === "c" ? "cities" : "regions",
@@ -150,10 +155,12 @@ export function dashboardUrlSearch(reference: ReferencePayload, state: Dashboard
   state.highlightedCities.forEach((value) => params.append("c", value));
   if (state.axisMode === "per_100k") params.set("x", "100k");
   if (state.admissionAxisMode === "per_100k") params.set("ax", "100k");
+  if (state.stayAxisMode === "per_100k") params.set("px", "100k");
   if (state.funnel) params.set("lj", "1");
   if (state.focus) params.set(FOCUS_PARAM, "1");
   if (state.activeTab === "mortality") params.set("t", "k");
   if (state.activeTab === "admissions") params.set("t", "a");
+  if (state.activeTab === "stay") params.set("t", "p");
   if (state.activeTab === "regions") params.set("t", "g");
 
   const search = params.toString();

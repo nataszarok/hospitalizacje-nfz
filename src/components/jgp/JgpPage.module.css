@@ -195,6 +195,15 @@
   background: var(--color-border);
 }
 
+/* Rodzaj grupy JGP: zachowawcze — granat, zabiegowe — błękit fartucha (jak części szpitala w strukturze). */
+.segmentConservative {
+  background: var(--color-data-strong);
+}
+
+.segmentProcedural {
+  background: var(--color-data-soft);
+}
+
 .selectedMetrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -206,9 +215,9 @@
   display: grid;
   gap: 2px;
   padding: 10px 12px;
-  border: 1px solid #f1d5c6;
+  border: 1px solid color-mix(in srgb, var(--color-signal) 28%, var(--color-background));
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .selectedMetrics dt {
@@ -229,7 +238,7 @@
 }
 
 .rowSelected td {
-  background: #fff1e8;
+  background: var(--color-signal-soft);
   font-weight: var(--fw-semibold);
 }
 
@@ -265,7 +274,7 @@
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-background);
 }
 
 .segmented button {
@@ -340,7 +349,7 @@
   position: sticky !important;
   top: 0;
   z-index: 1;
-  background: #fff;
+  background: var(--color-background);
   box-shadow: inset 0 -1px 0 var(--color-border-subtle);
 }
 
@@ -370,7 +379,7 @@
 }
 
 .regionShape {
-  stroke: #ffffff;
+  stroke: var(--color-background);
   stroke-width: 2;
   stroke-linejoin: round;
   cursor: pointer;
@@ -400,7 +409,7 @@
 }
 
 .regionLabel {
-  fill: #ffffff;
+  fill: var(--color-on-data);
   font-size: var(--fs-3xl);
   font-weight: var(--fw-bold);
   text-anchor: middle;

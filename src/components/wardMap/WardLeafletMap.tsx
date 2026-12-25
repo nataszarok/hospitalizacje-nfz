@@ -5,10 +5,11 @@ import type * as Leaflet from "leaflet";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ChartTooltip, TooltipHead, TooltipNote, TooltipSection } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
-import { CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
+import { canvasColor, CHART_COLORS, TRAVEL_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
 import { hospitalHref } from "@/lib/portalLinks";
 import { pointerBox, type Box } from "@/lib/tooltipPosition";
+import { useColorScheme } from "@/lib/useColorScheme";
 import {
   bandIndex, cellValue, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, travelUnit, type NearestTable, type TravelSummary,
   type WardBase, type WardLevel, type WardMatch, type WardQuestion, type WardTable,
@@ -62,6 +63,7 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
   const dataRef = useRef(data);
   const viewRef = useRef(onViewChange);
   const [ready, setReady] = useState(false);
+  const scheme = useColorScheme();
   const [hover, setHover] = useState<Hover | null>(null);
   const hoverRef = useRef(hover);
   useEffect(() => { hoverRef.current = hover; }, [hover]);
@@ -166,13 +168,13 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
     return () => { cancelled = true; cleanup(); };
   }, []);
 
-  // Nowe dane: tło i kropki.
+  // Nowe dane albo motyw (płótno nie czyta zmiennych CSS): tło i kropki.
   useEffect(() => {
     dataRef.current = data;
     const lf = leaflet.current; if (!lf || !ready) return;
     lf.grid.redraw();
     lf.redrawDots();
-  }, [data, ready]);
+  }, [data, ready, scheme]);
 
   // Esc zamyka przypięty dymek.
   useEffect(() => {
@@ -272,13 +274,15 @@ function drawDots(L: typeof Leaflet, map: Leaflet.Map, layer: Leaflet.LayerGroup
   // Mniejsze kropki na wierzchu; zamknięte w symulacji na samej górze.
   const items = [...data.matches].reverse().flatMap((match) => match.sites.map((site) => ({ match, site })));
   items.sort((a, b) => Number(data.closed.has(a.site)) - Number(data.closed.has(b.site)));
+  const signal = canvasColor(CLOSED_FILL), outline = canvasColor(CHART_COLORS.background), outlineOut = canvasColor(CHART_COLORS.data);
+  const fill = { on: canvasColor(DOT_FILL.on), mid: canvasColor(DOT_FILL.mid), out: canvasColor(DOT_FILL.out) };
   for (const { match, site } of items) {
     const closed = data.closed.has(site);
     const [, place, share] = data.table.sites[site]; const p = data.base.places[data.table.places[place]];
     const radius = dotRadius((match.value * share) / max, zoom);
     const marker = L.circleMarker([p.lat, p.lon], {
-      renderer, radius: closed ? Math.max(radius, 5) : radius, fillColor: closed ? CLOSED_FILL : DOT_FILL[match.group], fillOpacity: 1, weight: 1.5,
-      color: match.group === "out" && !closed ? CHART_COLORS.data : CHART_COLORS.background,
+      renderer, radius: closed ? Math.max(radius, 5) : radius, fillColor: closed ? signal : fill[match.group], fillOpacity: 1, weight: 1.5,
+      color: match.group === "out" && !closed ? outlineOut : outline,
       dashArray: data.question.rows[match.row][5] === 1 ? "3 2" : undefined,
     });
     const anchor = (): Box => {
@@ -304,9 +308,10 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   const X = (mx: number) => mx * scale - origin.x, Y = (my: number) => my * scale - origin.y;
   const path = (rings: [number, number][][][]) => { rings.forEach((poly) => poly.forEach((ring) => { ring.forEach(([mx, my], j) => (j ? ctx.lineTo(X(mx), Y(my)) : ctx.moveTo(X(mx), Y(my)))); ctx.closePath(); })); };
   const { reach } = data;
-  const colorOf = (v: number) => (reach === null ? TRAVEL_COLORS[bandIndex(v, state.metric)] : v <= reach ? REACH_IN : REACH_OUT);
+  const travel = TRAVEL_COLORS.map(canvasColor), reachIn = canvasColor(REACH_IN), reachOut = canvasColor(REACH_OUT);
+  const colorOf = (v: number) => (reach === null ? travel[bandIndex(v, state.metric)] : v <= reach ? reachIn : reachOut);
   // Ląd bez komórek ludności (lasy, wody śródlądowe): tło kraju jak na mapie katalogu `/szpitale`.
-  ctx.fillStyle = CHART_COLORS.backgroundMuted; ctx.beginPath(); path([base.land]); ctx.fill("evenodd");
+  ctx.fillStyle = canvasColor(CHART_COLORS.backgroundMuted); ctx.beginPath(); path([base.land]); ctx.fill("evenodd");
   if (state.level === "cell") {
     for (let i = 0; i < base.n; i++) {
       const x0 = X(base.corners[i * 8]), y0 = Y(base.corners[i * 8 + 1]);
@@ -325,7 +330,7 @@ function drawGrid(L: typeof Leaflet, map: Leaflet.Map, canvas: HTMLCanvasElement
   }
   // Granice jak na mapie katalogu `/szpitale`: białe (kolor karty), grubość według rangi — gminy, powiaty, województwa.
   // Bez przezroczystości: na mapie są tylko kolory z palety (DESIGN.md 2).
-  ctx.lineJoin = "round"; ctx.strokeStyle = CHART_COLORS.background;
+  ctx.lineJoin = "round"; ctx.strokeStyle = canvasColor(CHART_COLORS.background);
   if (map.getZoom() >= 9 || (state.level as WardLevel) === "gm") {
     ctx.lineWidth = 0.5;
     base.gminy.forEach((g) => { ctx.beginPath(); path(g.rings); ctx.stroke(); });

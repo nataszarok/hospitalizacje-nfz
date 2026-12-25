@@ -107,7 +107,7 @@ export function ConcentrationChart({ items, measure, format, words, defaultCount
         <text x={x(mark.items) + 6} y={y(mark.value) + 14} className={styles.mark}>{mark.value}% → {mark.items} {plural(mark.items, words)}</text>
       </g>)}
       <line x1={x(count)} x2={x(count)} y1={y(0)} y2={y(share)} stroke={CHART_COLORS.signal} strokeWidth={1.5} />
-      <circle cx={x(count)} cy={y(share)} r={6} fill={CHART_COLORS.signal} stroke="#fff" strokeWidth={2} />
+      <circle cx={x(count)} cy={y(share)} r={6} fill={CHART_COLORS.signal} stroke={CHART_COLORS.background} strokeWidth={2} />
       <text x={m.l} y={h - 8} className={styles.tick}>1</text>
       <text x={w - m.r} y={h - 8} textAnchor="end" className={styles.tick}>{integer(n)} {plural(n, words)} od największego</text>
     </svg>

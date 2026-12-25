@@ -1,0 +1,11 @@
+/* Pozycje w latach (FinanceYearRows): wiersz = pozycja, w nim słupek na rok od wspólnej linii zera. */
+.years.years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; align-items: end; height: 32px; border-bottom: 1px solid var(--color-border-strong); }
+.years span { position: relative; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
+.years.years i { position: static; display: block; width: min(28px, 70%); border-radius: var(--radius-badge) var(--radius-badge) 0 0; }
+
+/* Wiersz z latami nad pierwszą pozycją: podpisy zamiast słupków. */
+.head { border-bottom: 0; padding-bottom: 0; }
+.head .years.years { height: auto; border-bottom: 0; }
+.head .years span { font-size: var(--fs-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+.head .years span.on { font-weight: var(--fw-semibold); color: var(--color-text); }
+.head:hover { background: none; }

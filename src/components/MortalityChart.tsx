@@ -1,4 +1,6 @@
 "use client";
+import { useColorScheme } from "@/lib/useColorScheme";
+import { CHART_COLORS, plotlyReact } from "@/lib/chartPalette";
 
 import { useEffect, useMemo, useRef } from "react";
 import { usePlotResize } from "@/lib/usePlotResize";
@@ -24,6 +26,7 @@ import {
   measureAxis,
   paddedRange,
   HIGHLIGHT_COLORS,
+  legendRowTraces,
   makeDimensionLegendTraces,
   makeHoverTrace,
   PLOTLY_CONFIG,
@@ -68,6 +71,8 @@ export function MortalityChart({
     [regions],
   );
 
+  // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
+  const colorScheme = useColorScheme();
   useEffect(() => {
     let cancelled = false;
 
@@ -141,7 +146,7 @@ export function MortalityChart({
           color: typeof color === "function" ? subset.map(color) : color,
           line: {
             width: emphasized ? 0.8 : 0.4,
-            color: "#FFFFFF",
+            color: CHART_COLORS.background,
           },
         },
         // Kolejność dymka: nazwa, kontekst (miejscowość · województwo · JGP), oś Y, oś X, NIP na końcu.
@@ -235,14 +240,16 @@ export function MortalityChart({
         });
       }
 
-      traces.push(...makeDimensionLegendTraces({
-        geoTitle: areaHighlightTitle(highlightAreas),
-        geoSelection,
-        geoLabel,
-        productCodes: isCombined ? [] : productCodes,
-        productLabel: (code) => productByCode.get(code)?.jgpCode ?? code,
-      }));
-      if (funnel) traces.push(...funnelLegendTraces());
+      traces.push(...legendRowTraces([
+        ...makeDimensionLegendTraces({
+          geoTitle: areaHighlightTitle(highlightAreas),
+          geoSelection,
+          geoLabel,
+          productCodes: isCombined ? [] : productCodes,
+          productLabel: (code) => productByCode.get(code)?.jgpCode ?? code,
+        }),
+        ...(funnel ? funnelLegendTraces() : []),
+      ]));
 
       const hoverTraceIndex = traces.length;
       traces.push(makeHoverTrace());
@@ -252,7 +259,7 @@ export function MortalityChart({
       const yValues = rows.map((row) => row.mortalityPct);
       const showMean = showsMortalityReference(meanPct);
 
-      await Plotly.react(
+      await plotlyReact(Plotly, 
         chartRef.current,
         traces,
         {
@@ -293,6 +300,7 @@ export function MortalityChart({
     productByCode,
     regionByCode,
     funnel,
+    colorScheme,
   ]);
 
   return <div className="plot-shell"><div ref={chartRef} className="plot" /></div>;

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { OTHER_POINT, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +13,7 @@ import { latestDatasetFixture, trendsFixture } from "@/lib/__tests__/fixtures/tr
 
 // Wykresy Plotly zastępujemy przyciskami: test sprawdza linie i wybór ośrodka.
 vi.mock("@/components/jgp/GroupLineChart", () => ({
-  GroupLineChart: ({ lines, onSelect, onHover, note, period }: { lines: { key: string; name: string; values: number[]; base?: number[]; tone?: string }[]; onSelect?: (key: string) => void; onHover?: (key: string | null) => void; note?: string; period?: string }) => <ul aria-label="Linie wykresu" data-note={note ?? ""} data-period={period ?? "month"}>
+  GroupLineChart: ({ lines, onSelect, onHover, note, period, markers }: { lines: { key: string; name: string; values: number[]; base?: number[]; tone?: string }[]; onSelect?: (key: string) => void; onHover?: (key: string | null) => void; note?: string; period?: string; markers?: { date: string; label: string; line?: boolean; triangle?: boolean }[] }) => <ul aria-label="Linie wykresu" data-note={note ?? ""} data-period={period ?? "month"} data-markers={(markers ?? []).map((marker) => `${marker.date} ${marker.label}${marker.line ? " |" : ""}${marker.triangle ? " ▲" : ""}`).join("|")}>
     {lines.map((line) => <li key={line.key} data-tone={line.tone ?? ""} data-base={line.base ? "tak" : ""}>
       <button type="button" onClick={() => onSelect?.(line.key)} onMouseEnter={() => onHover?.(line.key)} onMouseLeave={() => onHover?.(null)}>{line.name}: {line.values.reduce((a, b) => a + b, 0)}</button>
     </li>)}
@@ -137,6 +138,16 @@ describe("Karta w zakładkach — mapa „Gdzie?”: województwa / miasta i oś
     expect(within(section()).getByRole("region", { name: "Mapa ciepła: województwa w latach" })).toBeInTheDocument();
   });
 
+  it("tryb mapy jest w adresie (mapa=miasta); województwa bez parametru", () => {
+    open("?mapa=miasta");
+    renderCard();
+    expect(within(section()).getByRole("img", { name: /^Mapa placówek/ })).toBeInTheDocument();
+    fireEvent.click(within(section()).getByRole("button", { name: "Województwa" }));
+    expect(window.location.search).toBe("");
+    fireEvent.click(within(section()).getByRole("button", { name: "Miasta" }));
+    expect(window.location.search).toBe("?mapa=miasta");
+  });
+
   it("oś lat zmienia tylko rok mapy (bez zmiany roku karty w adresie); zmiana roku karty ustawia rok mapy", () => {
     renderCard();
     const slider = within(section()).getByRole("slider", { name: "Rok" });
@@ -247,8 +258,8 @@ describe("Karta w zakładkach — Ośrodki", () => {
     open("?widok=osrodki&ow=07");
     renderCard();
     const urgent = screen.getByRole("group", { name: /udział przyjęć nagłych/ });
-    expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-color", "#7B3FA0");
-    expect(within(urgent).getByText("Szpital Beta").getAttribute("data-color")).toMatch(/^rgba\(152/);
+    expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-color", REGION_PICK_COLORS[0]);
+    expect(within(urgent).getByText("Szpital Beta").getAttribute("data-color")).toBe(OTHER_POINT);
     expect(screen.getByRole("list", { name: "Legenda województw" })).toHaveTextContent("mazowieckiepozostali świadczeniodawcy");
   });
 });
@@ -338,7 +349,7 @@ describe("Karta w zakładkach — wybrany ośrodek przy wybranych województwach
     fireEvent.keyDown(document, { key: "Escape" });
     const urgent = screen.getByRole("group", { name: /udział przyjęć nagłych/ });
     expect(within(urgent).getByText("Szpital Alfa")).toHaveAttribute("data-label", "");
-    expect(within(urgent).getByText("Szpital Beta")).toHaveAttribute("data-color", "#1A9850");
+    expect(within(urgent).getByText("Szpital Beta")).toHaveAttribute("data-color", REGION_PICK_COLORS[1]);
     const lines = screen.getByRole("list", { name: "Linie wykresu" });
     expect(lines.querySelector('[data-tone="selected"]')).toHaveTextContent("Szpital Alfa");
   });
@@ -476,6 +487,45 @@ describe("Karta w zakładkach — reguły telefonu jak na karcie szpitala (DESIG
       expect(within(section).getAllByRole("note", { name: /^Jak czytać/ }).length).toBeGreaterThan(0);
       expect(section.querySelector("p[class*='note']")).toBeNull();
     }
+  });
+
+  it("zmiana wyceny: stawka bieżąca przy tytule i w „Za ile?” (zmiana w roku katalogu), znaczniki wszystkich zmian na wykresie „Ile?” (bez reakcji w danych testowych: trójkąty)", () => {
+    const changed = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, {
+      ...extrasFixture, valuationChanges: [
+        { kod_jgp: "A01", od: "2024-07-01", pkt_hospitalizacja: 8207, pkt_przed: 7900 },
+        { kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: 8207 },
+      ],
+    })!;
+    const { container } = render(<JgpPage data={changed} />);
+    const meta = container.querySelector("header p:not([class*=desc])")!;
+    expect(meta).toHaveTextContent("Wycena 13 507 pkt od lipca 2025 (wcześniej 8207 pkt, +64,6%)");
+    const cost = container.querySelector("#s-koszt")!.closest("section")!;
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("13 507 pkt");
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("od lipca 2025, wcześniej 8207 pkt");
+    const chart = container.querySelector("#s-ile")!.closest("section")!.querySelector('[aria-label="Linie wykresu"]')!;
+    // Znaczniki wszystkich zmian w zakresie wykresu, także z poprzednich lat.
+    expect(chart.getAttribute("data-markers")).toBe("2024-06-16 wycena +3,9% ▲|2025-06-16 wycena +64,6% ▲");
+  });
+
+  it("wycena przy tytule i w „Za ile?” zmienia się z rokiem karty", () => {
+    const changed = buildJgpPageData(trendsFixture, latestDatasetFixture, "A01", "min", 15, {
+      ...extrasFixture, valuationChanges: [
+        { kod_jgp: "A01", od: "2024-07-01", pkt_hospitalizacja: 8207, pkt_przed: 7900 },
+        { kod_jgp: "A01", od: "2025-07-01", pkt_hospitalizacja: 13507, pkt_przed: 8207 },
+      ],
+    })!;
+    const { container } = render(<JgpPage data={changed} />);
+    fireEvent.change(within(screen.getByRole("group", { name: "Rok karty" })).getByRole("combobox", { name: "Rok" }), { target: { value: "2024" } });
+    expect(container.querySelector("header p:not([class*=desc])")).toHaveTextContent("Wycena 8207 pkt od lipca 2024 (wcześniej 7900 pkt, +3,9%)");
+    const cost = container.querySelector("#s-koszt")!.closest("section")!;
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("Wycena 2024");
+    expect(within(cost).getByLabelText("Wycena i kwota")).toHaveTextContent("od lipca 2024, wcześniej 7900 pkt");
+  });
+
+  it("bez zmiany w ciągu roku: wycena z katalogu i wykres bez znaczników", () => {
+    const { container } = renderCard();
+    expect(container.querySelector("header p:not([class*=desc])")).toHaveTextContent(/^Wycena 8207 pkt\s*Dane:/);
+    expect(container.querySelector("#s-ile")!.closest("section")!.querySelector('[aria-label="Linie wykresu"]')!.getAttribute("data-markers")).toBe("");
   });
 
   it("„Za ile?”: wycena i kwota w zestawie boksów (`BoxSet`)", () => {

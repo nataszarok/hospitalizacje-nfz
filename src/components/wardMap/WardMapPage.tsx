@@ -28,6 +28,8 @@ import styles from "./WardMap.module.css";
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const percent = (value: number) => `${number(value, 1)}%`;
 const farShare = (summary: { far: number; total: number }) => (summary.total ? (summary.far / summary.total) * 100 : 0);
+/** Podpis wymagany przez OpenStreetMap: przy mapie, z linkiem do warunków. */
+const OSM_COPYRIGHT_HREF = "https://www.openstreetmap.org/copyright";
 const REL_LABEL: Record<WardRel, string> = { na: "Na oddziale", all: "Wszystkie" };
 
 /** Ustawienia w jednej linii (pasek nad mapą na telefonie): oddział z wariantem, „Gdzie rozliczone”, korki albo km. */
@@ -292,7 +294,7 @@ export function WardMapPage() {
       {impact && question && files && base && closures.length ? <SimulationDialog impact={impact} question={question} closures={closures} files={files} base={base}
         map={table && nearest ? { table, before: nearestBefore ?? nearest, after: nearest, closedPlaces } : undefined}
         onClose={() => setSimOpen(false)} onUndo={() => { setSimOpen(false); setState({ closed: undo ?? [] }); setUndo(null); }} /> : null}
-      <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}. Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
+      <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}, dane mapy <a href={OSM_COPYRIGHT_HREF} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL). Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
     </div>
   </main>;
 }

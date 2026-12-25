@@ -3,7 +3,7 @@ import {
   buildSearchIndex, interpretQuery, normalizeText, parseQuery, sameWord, searchAll, searchGroups, searchHospitals, tokenize,
 } from "@/lib/search";
 import { searchIndexFixture as index } from "@/lib/__tests__/fixtures/searchIndexFixture";
-import { latestDatasetFixture } from "@/lib/__tests__/fixtures/trendsFixture";
+import { latestDatasetFixture, trendsFixture } from "@/lib/__tests__/fixtures/trendsFixture";
 
 describe("tekst", () => {
   it("usuwa polskie znaki, wielkość liter i znaki przestankowe", () => {
@@ -30,6 +30,13 @@ describe("buildSearchIndex", () => {
     expect(built.groups).toEqual([["F99", "Nowy w 2025", 50], ["A01", "Stały produkt", 30]]);
     expect(built.hospitals.map(([key, , city, , h]) => [key, city, h])).toEqual([["12|333", "GLIWICE", 50], ["12|222", "KATOWICE", 18], ["07|111", "WARSZAWA", 12]]);
     expect(built.regions).toEqual([["07", "Mazowieckie"], ["12", "Śląskie"]]);
+  });
+
+  it("z trendami dokłada na końcu grupy wycofane: hospitalizacje i rok z ostatniego roku grupy; wyszukiwarka je znajduje", () => {
+    const built = buildSearchIndex(latestDatasetFixture, trendsFixture);
+    expect(built.groups.slice(0, 2).map(([code]) => code)).toEqual(["F99", "A01"]);
+    expect(built.groups.slice(2)).toEqual([["F04", "Usunięty po 2024", 4, "2024"]]);
+    expect(searchGroups(built, "F04")).toEqual([{ code: "F04", name: "Usunięty po 2024", hospitalizations: 4, href: "/jgp/F04", hasPage: true, year: "2024" }]);
   });
 });
 
