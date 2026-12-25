@@ -63,6 +63,11 @@ export function AboutDataPage({ yearFrom, yearTo }: { yearFrom: string; yearTo: 
       </p>
     </section>
 
+    <section className={styles.card}>
+      <h2>Dojazd do oddziałów</h2>
+      <p>Czas dojazdu na mapie oddziałów to trasy samochodem po drogach z OpenStreetMap, liczone dla zamieszkanych kwadratów 500 m i 1 km. Adresy oddziałów pochodzą z RPWDL, ludność z GUS. Pełny opis: <Link href={`${DASHBOARD_HREFS.wardMap}#metoda`}>Jak liczymy dojazd</Link>.</p>
+    </section>
+
     <section className={styles.card} id={LICENSE_ANCHOR} aria-labelledby="licencja-h">
       <h2 id="licencja-h">Licencja</h2>
       <p>

@@ -231,6 +231,52 @@ export function decodeWardTable(file: WardTableFile, question: WardQuestion, bas
   return { K: file.K, places: file.places, sites: file.sites, near: decodeBase64(file.near), nearOff: file.nearOff ? decodeBase64(file.nearOff) : null, byPlace, byRow, gminaRate };
 }
 
+/**
+ * Dojazd z siatki 3 × 3 km do dalszych adresów (`far.bin.gz`, scripts/ward_map/far_table.py): potrzebny w symulacji, gdy zamknięte
+ * są wszystkie K najbliższe adresy komórki. Dla oczka: po 24 najbliższe adresy każdego pytania (razem bez powtórzeń).
+ */
+export interface WardFar {
+  /** Komórka → oczko siatki. */
+  square: Uint16Array;
+  /** Wpisy oczka k: od `start[k]` do `start[k + 1]`. */
+  start: Uint32Array;
+  /** Wpis: adres (indeks `WardBase.places`), min bez korków, o ile min dłużej w szczycie, km (255 = 255 i więcej). */
+  place: Uint16Array;
+  minutes: Uint8Array;
+  peakExtra: Uint8Array;
+  km: Uint8Array;
+}
+
+/**
+ * Plik binarny (little-endian): u32 liczba oczek n, u32 liczba wpisów m, u32 bok oczka (m), n × u32 numer oczka
+ * (⌊E / bok⌋ × 10 000 + ⌊N / bok⌋), n × u16 liczba wpisów, m × u16 adres (różnica w oczku), potem trzy płaszczyzny m × u8:
+ * minuty, dodatek w szczycie, km. Wartość = różnica (mod 256) wobec poprzedniego oczka z tym samym adresem.
+ */
+export function decodeWardFar(buffer: ArrayBuffer, base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">): WardFar {
+  const view = new DataView(buffer); const n = view.getUint32(0, true), m = view.getUint32(4, true), grid = view.getUint32(8, true);
+  if (buffer.byteLength !== 12 + n * 6 + m * 5) throw new Error("Siatka dojazdu: zła długość pliku.");
+  const index = new Map<number, number>(); const start = new Uint32Array(n + 1);
+  for (let k = 0; k < n; k++) { index.set(view.getUint32(12 + k * 4, true), k); start[k + 1] = start[k] + view.getUint16(12 + n * 4 + k * 2, true); }
+  const square = new Uint16Array(base.n);
+  for (let i = 0; i < base.n; i++) {
+    const k = index.get(Math.floor(base.centerE[i] / grid) * 10000 + Math.floor(base.centerN[i] / grid));
+    if (k === undefined) throw new Error("Siatka dojazdu nie pasuje do komórek mapy.");
+    square[i] = k;
+  }
+  const place = new Uint16Array(m); const at = 12 + n * 6;
+  const planes = [0, 1, 2].map((p) => new Uint8Array(buffer.slice(at + m * (2 + p), at + m * (3 + p))));
+  const last = planes.map(() => new Uint8Array(base.places.length));
+  for (let k = 0; k < n; k++) {
+    let current = 0;
+    for (let e = start[k]; e < start[k + 1]; e++) {
+      current += view.getUint16(at + e * 2, true); place[e] = current;
+      if (current >= base.places.length) throw new Error("Siatka dojazdu nie pasuje do adresów mapy.");
+      planes.forEach((plane, p) => { last[p][current] += plane[e]; plane[e] = last[p][current]; });
+    }
+  }
+  return { square, start, place, minutes: planes[0], peakExtra: planes[1], km: planes[2] };
+}
+
 // ---------- Placówki pytania ----------
 
 /** Grupa kropki: „on” — oddział (albo świadczenia na oddziale); „mid” — jaśniejsza (np. oddział dla dorosłych w wariancie dla dzieci); „out” — bez oddziału. */
@@ -299,11 +345,82 @@ export function facilityStats(question: WardQuestion): FacilityStat[] {
 /** Na komórkę 4 liczby: adres lokalny, min bez korków, min w szczycie, km. */
 export type NearestTable = Float32Array;
 
-/** Najbliższy otwarty adres w liście K najbliższych; komórka bez adresu na liście: linia prosta × 1,3 przy 60 km/h. */
-function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: Pick<WardTable, "K" | "places">, near: Uint8Array, open: boolean[]): NearestTable {
+/** Adres spoza listy K najbliższych komórki, z czasem z siatki 3 km. */
+export interface FarAddress { place: number; min: number; peak: number; km: number }
+
+const median = (values: number[]) => { const s = [...values].sort((a, b) => a - b); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
+/** Adresy otwarte dla `farNearest`: indeks `WardBase.places` → adres lokalny pytania, −1 = zamknięty albo spoza pytania. */
+export function openPlaceIndex(places: number[], total: number, open: (local: number) => boolean): Int16Array {
+  const out = new Int16Array(total).fill(-1);
+  places.forEach((global, local) => { if (open(local)) out[global] = local; });
+  return out;
+}
+
+/**
+ * Najbliższe otwarte adresy komórki (najwyżej `count`), gdy zamknięte są wszystkie z jej listy K. Czas z oczka siatki 3 km
+ * + korekta komórki: mediana różnicy (czas komórki − czas oczka) dla adresów z listy, bo te czasy znamy dokładnie. Adres spoza
+ * listy nie może być bliżej niż ostatni na liście. Dokładność: `far_table.py --check` (średni błąd poniżej 1 min).
+ * Pusty wynik: zamknięto wszystkie adresy zapisane w oczku (24 najbliższe).
+ */
+export function farNearest(far: WardFar, table: Pick<WardTable, "K" | "places">, near: Uint8Array, cell: number, open: Int16Array, count = 1): FarAddress[] {
+  const { K, places } = table; const s = far.square[cell];
+  const known = new Map<number, number>(); let furthest = 0;
+  for (let k = 0; k < K; k++) {
+    const o = (cell * K + k) * 5;
+    if (near[o + 2] === 255) continue;
+    known.set(places[near[o] | (near[o + 1] << 8)], o); furthest = near[o + 2];
+  }
+  const shift: number[][] = [[], [], []]; const best: number[] = [];
+  for (let e = far.start[s]; e < far.start[s + 1]; e++) {
+    const min = far.minutes[e]; const o = known.get(far.place[e]);
+    if (min === 255) continue;
+    if (o !== undefined) { shift[0].push(near[o + 2] - min); shift[1].push(near[o + 3] - min - far.peakExtra[e]); shift[2].push(near[o + 4] - far.km[e]); }
+    if (open[far.place[e]] < 0 || (best.length === count && min >= far.minutes[best[count - 1]])) continue;
+    let j = best.length; while (j > 0 && far.minutes[best[j - 1]] > min) j--;
+    best.splice(j, 0, e); if (best.length > count) best.pop();
+  }
+  const [dMin, dPeak, dKm] = shift.map((values) => (values.length ? median(values) : 0));
+  const clamp = (value: number, low: number) => Math.min(255, Math.max(low, value));
+  return best.map((e) => {
+    const min = clamp(far.minutes[e] + dMin, furthest);
+    return { place: open[far.place[e]], min, peak: clamp(far.minutes[e] + far.peakExtra[e] + dPeak, min), km: clamp(far.km[e] + dKm, 0) };
+  });
+}
+
+/** Czy adres lokalny jest otwarty: ma placówkę widoczną w filtrze „Gdzie rozliczone”, której symulacja nie zamyka. */
+function openPlaces(table: WardTable, matches: WardMatch[], closed?: Set<number>): boolean[] {
+  const active = new Set(matches.map((m) => m.row));
+  return table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0]) && !closed?.has(si)));
+}
+
+/** Czy zamknięcia wymagają siatki `far`: jest komórka, w której zamknięte są wszystkie adresy z listy K najbliższych. */
+export function needsFar(table: WardTable, matches: WardMatch[], rel: WardRel, closed: Set<number>): boolean {
+  if (!closed.size) return false;
+  const open = openPlaces(table, matches, closed); const { K } = table;
+  return [table.near, ...(rel === "all" && table.nearOff ? [table.nearOff] : [])].some((near) => {
+    for (let c = 0; c < near.length; c += K * 5) {
+      let listed = false, found = false;
+      for (let k = 0; !found && k < K; k++) {
+        const o = c + k * 5;
+        if (near[o + 2] === 255 && near[o + 3] === 255) continue;
+        listed = true; found = open[near[o] | (near[o + 1] << 8)];
+      }
+      if (listed && !found) return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Najbliższy otwarty adres w liście K najbliższych. Komórka bez otwartego adresu na liście: trasa z siatki 3 km (`far`).
+ * Linia prosta × 1,3 przy 60 km/h zostaje tylko, gdy nie ma siatki albo zamknięto wszystkie 24 adresy oczka.
+ */
+function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: Pick<WardTable, "K" | "places">, near: Uint8Array, open: boolean[], far: WardFar | null): NearestTable {
   const { K } = table; const out = new Float32Array(base.n * 4);
   const view = new DataView(near.buffer, near.byteOffset, near.byteLength);
   let openList: [number, WardPlace][] | null = null;
+  const openIndex = far ? openPlaceIndex(table.places, base.places.length, (lp) => open[lp]) : null;
   for (let i = 0; i < base.n; i++) {
     let found = false;
     for (let k = 0; k < K; k++) {
@@ -312,6 +429,8 @@ function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places"
       if (open[place]) { out[i * 4] = place; out[i * 4 + 1] = near[o + 2]; out[i * 4 + 2] = near[o + 3]; out[i * 4 + 3] = near[o + 4]; found = true; break; }
     }
     if (found) continue;
+    const a = far && openIndex ? farNearest(far, table, near, i, openIndex)[0] : undefined;
+    if (a) { out[i * 4] = a.place; out[i * 4 + 1] = a.min; out[i * 4 + 2] = a.peak; out[i * 4 + 3] = a.km; continue; }
     openList ??= table.places.map((g, lp) => [lp, base.places[g]] as [number, WardPlace]).filter(([lp]) => open[lp]);
     let best = Infinity, bestPlace = -1;
     for (const [lp, p] of openList) { const d = Math.hypot(p.E - base.centerE[i], p.N - base.centerN[i]); if (d < best) { best = d; bestPlace = lp; } }
@@ -324,13 +443,13 @@ function scanNearest(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places"
 /**
  * Najbliższy adres każdej komórki wśród placówek widocznych w pytaniu. „Na oddziale” — lista szpitali z oddziałem,
  * „wszystkie” — krótszy czas z list szpitali z oddziałem i bez oddziału. `closed`: adresy (indeksy `table.sites`) zamknięte w symulacji.
+ * `far`: siatka dojazdu do dalszych adresów (potrzebna, gdy `needsFar`).
  */
-export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel, closed?: Set<number>): NearestTable {
-  const active = new Set(matches.map((m) => m.row));
-  const open = table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0]) && !closed?.has(si)));
-  if (!table.nearOff || rel === "na") return scanNearest(base, table, table.near, open);
-  const off = scanNearest(base, table, table.nearOff, open);
-  const on = scanNearest(base, table, table.near, open);
+export function nearestTable(base: Pick<WardBase, "n" | "centerE" | "centerN" | "places">, table: WardTable, matches: WardMatch[], rel: WardRel, closed?: Set<number>, far: WardFar | null = null): NearestTable {
+  const open = openPlaces(table, matches, closed);
+  if (!table.nearOff || rel === "na") return scanNearest(base, table, table.near, open, far);
+  const off = scanNearest(base, table, table.nearOff, open, far);
+  const on = scanNearest(base, table, table.near, open, far);
   for (let i = 0; i < base.n; i++) if (off[i * 4 + 1] < on[i * 4 + 1]) for (let k = 0; k < 4; k++) on[i * 4 + k] = off[i * 4 + k];
   return on;
 }

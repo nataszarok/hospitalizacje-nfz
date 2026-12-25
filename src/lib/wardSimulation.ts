@@ -6,7 +6,7 @@
  * w komórkach, którym zamknięcie wydłuża dojazd do najbliższego oddziału.
  */
 import {
-  FAR_LIMIT, nearestTable, type NearestTable, type WardBase, type WardGmina, type WardMatch, type WardProviderTuple, type WardQuestion, type WardRel, type WardTable,
+  FAR_LIMIT, farNearest, nearestTable, openPlaceIndex, type NearestTable, type WardBase, type WardFar, type WardGmina, type WardMatch, type WardProviderTuple, type WardQuestion, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 
 // ---------- Zamknięcia ----------
@@ -147,13 +147,13 @@ const cityOf = (label: string) => label.split(",").pop()!.trim();
  * „Dokąd pojadą”: najpierw oddział innego podmiotu pod tym samym adresem (cały wolumen tego adresu); reszta według modelu wyboru
  * szpitala — mieszkańcy komórki wybierają spośród K najbliższych adresów z prawdopodobieństwem ∝ łóżka × exp(−β · minuty).
  * Pacjenci, którzy wybierali zamknięty adres, dzielą się między otwarte adresy z listy komórki w tych samych proporcjach
- * (gdy żadnego nie ma — najbliższy otwarty adres). Liczby przeskalowane do hospitalizacji zamkniętych placówek.
+ * (gdy żadnego nie ma — między K najbliższych otwartych adresów z siatki `farTable`; bez siatki — najbliższy otwarty adres). Liczby przeskalowane do hospitalizacji zamkniętych placówek.
  */
 export function closureImpact(base: WardBase, table: WardTable, question: WardQuestion, matches: WardMatch[], rel: WardRel, closed: Set<number>,
-  nearest?: { before: NearestTable; after: NearestTable }): ClosureImpact {
+  nearest?: { before: NearestTable; after: NearestTable }, farTable: WardFar | null = null): ClosureImpact {
   const group = patientGroup(question, base.gminy);
   const before = nearest?.before ?? nearestTable(base, table, matches, rel);
-  const after = nearest?.after ?? nearestTable(base, table, matches, rel, closed);
+  const after = nearest?.after ?? nearestTable(base, table, matches, rel, closed, farTable);
   const far = FAR_LIMIT.min;
   let affected = 0, sb = 0, sa = 0, sbp = 0, sap = 0, newFar = 0, newFarPeak = 0, expected = 0;
   const byGmina = new Map<number, { w: number; b: number; a: number }>();
@@ -195,6 +195,7 @@ export function closureImpact(base: WardBase, table: WardTable, question: WardQu
   const lists = [table.near, ...(rel === "all" && table.nearOff ? [table.nearOff] : [])].map((near) => ({ near, view: new DataView(near.buffer, near.byteOffset, near.byteLength) }));
   const isOpen = new Map<number, boolean>();
   const placeOpen = (lp: number) => { let v = isOpen.get(lp); if (v === undefined) { v = openAt(lp).length > 0; isOpen.set(lp, v); } return v; };
+  const openIndex = farTable ? openPlaceIndex(table.places, base.places.length, placeOpen) : null;
   if (closedPlaces.size) for (let i = 0; i < base.n; i++) {
     const patients = base.population[i] * table.gminaRate[base.gmina[i]]; if (!patients) continue;
     let all = 0, lost = 0; const alt = new Map<number, number>(); const seen = new Set<number>();
@@ -207,6 +208,7 @@ export function closureImpact(base: WardBase, table: WardTable, question: WardQu
       if (closedHere) lost += u; else alt.set(lp, u);
     }
     if (!lost) continue;
+    if (!alt.size && farTable && openIndex) for (const a of farNearest(farTable, table, table.near, i, openIndex, table.K)) alt.set(a.place, bedsAt(a.place) * Math.exp(-CHOICE_BETA * a.min));
     const share = (patients * lost) / all; const altSum = [...alt.values()].reduce((s, u) => s + u, 0);
     if (altSum) alt.forEach((u, lp) => flows.set(lp, (flows.get(lp) ?? 0) + (share * u) / altSum));
     else { const lp = after[i * 4]; if (lp >= 0) flows.set(lp, (flows.get(lp) ?? 0) + share); }

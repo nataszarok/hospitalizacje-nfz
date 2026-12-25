@@ -65,7 +65,7 @@ export interface RegionalTrendsDataset {
 
 export const HOSPITALIZATIONS_DATA_PATH = "/data/hospitalizations";
 
-async function fetchGzipJson<T>(url: string): Promise<T> {
+async function fetchGzip(url: string): Promise<Response> {
   const response = await fetch(url);
   if (!response.ok || !response.body) throw new Error("Nie udało się pobrać statycznego zbioru danych.");
 
@@ -74,8 +74,10 @@ async function fetchGzipJson<T>(url: string): Promise<T> {
   }
 
   const decompressed = response.body.pipeThrough(new DecompressionStream("gzip"));
-  return new Response(decompressed).json() as Promise<T>;
+  return new Response(decompressed);
 }
+
+const fetchGzipJson = async <T>(url: string): Promise<T> => (await fetchGzip(url)).json() as Promise<T>;
 
 /**
  * Pliki już pobrane i zdekodowane (np. przez pobieranie z wyprzedzeniem, `dataPrefetch.ts`). Funkcje `peek…`
@@ -181,6 +183,14 @@ export function loadWardTable(question: string): Promise<WardTableFile> {
     wardTablePromises.set(question, promise);
   }
   return promise;
+}
+
+let wardFarPromise: Promise<ArrayBuffer> | null = null;
+/** Dojazd do dalszych oddziałów (ok. 8 MB): pobierany dopiero, gdy symulacja zamyka wszystkie najbliższe adresy komórki. */
+export function loadWardFar(): Promise<ArrayBuffer> {
+  wardFarPromise ??= fetchGzip(`${WARD_MAP_DATA_PATH}/far.bin.gz`).then((response) => response.arrayBuffer());
+  wardFarPromise.catch(() => { wardFarPromise = null; });
+  return wardFarPromise;
 }
 
 let financeReportPromise: Promise<FinanceReport> | null = null;

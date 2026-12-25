@@ -74,7 +74,8 @@
   --color-scale-low:#1D2A3E; --color-scale-mid:#4C70AE; --color-scale-high:#C2D5F4; --color-scale-ink:#FFFFFF;
   --color-on-primary:#0B1413; --color-on-data:#0B1413;
   --color-pick-1:#B48AD8; --color-pick-2:#4DC484; --color-pick-3:#EE74B3; --color-pick-4:#DDB43E; --color-pick-5:#3FC3D3; --color-pick-6:#D69553;
-  --color-travel-1:#2A3D3A; --color-travel-2:#3F5551; --color-travel-3:#5B746F; --color-travel-4:#849C97; --color-travel-5:#BACCC8;
+  /* Skala dojazdu nie jest odwrócona: w nocy, jak w dzień, ciemno = daleko (czarne obszary mapy). */
+  --color-travel-1:#C3D3CF; --color-travel-2:#93A9A4; --color-travel-3:#657C77; --color-travel-4:#3B4E4A; --color-travel-5:#050908;
   --color-backdrop:rgba(0,0,0,.55);
   --color-point-base:rgba(127, 166, 230, 0.6); --color-point-other:rgba(135, 157, 153, 0.4);
   --photo-filter:brightness(.6) saturate(.85);

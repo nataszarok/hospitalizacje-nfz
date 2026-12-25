@@ -419,7 +419,16 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
       if (key in table && Buffer.from(table[key], "base64").length !== base.nCells * table.K * 5) throw new Error(`wards/${pid}.json.gz: ${key} does not match the cell table.`);
     }
   }
-  console.log(`Ward map OK: ${base.nCells} cells (${(people / 1e6).toFixed(1)} mln people, ${(baseSize / 1e6).toFixed(1)} MB), ${Object.keys(index.questions).length} questions (${(qSize / 1024).toFixed(0)} KiB), tables ${(tablesSize / 1e6).toFixed(0)} MB.`);
+  // Siatka dojazdu do dalszych oddziałów (format: decodeWardFar w src/lib/wardMap.ts).
+  const farFile = await readFile("public/data/wards/far.bin.gz"); const far = gunzipSync(farFile);
+  const squares = far.readUInt32LE(0), entries = far.readUInt32LE(4), grid = far.readUInt32LE(8);
+  if (far.length !== 12 + squares * 6 + entries * 5) throw new Error("wards/far.bin.gz: wrong file length.");
+  const known = new Set(Array.from({ length: squares }, (_, k) => far.readUInt32LE(12 + k * 4)));
+  for (let i = 0; i < base.nCells; i++) {
+    const size = 500 * cells.readUInt8(i * 11 + 4); const mid = (offset) => Math.floor(((cells.readUInt16LE(i * 11 + offset) + 0.5) * size) / grid);
+    if (!known.has(mid(0) * 10000 + mid(2))) throw new Error("wards/far.bin.gz: grid does not cover all cells — run scripts/ward_map/far_table.py.");
+  }
+  console.log(`Ward map OK: ${base.nCells} cells (${(people / 1e6).toFixed(1)} mln people, ${(baseSize / 1e6).toFixed(1)} MB), ${Object.keys(index.questions).length} questions (${(qSize / 1024).toFixed(0)} KiB), tables ${(tablesSize / 1e6).toFixed(0)} MB, farther wards ${(farFile.length / 1e6).toFixed(1)} MB.`);
 }
 
 // Wyceny JGP (scripts/build_valuations.py): format krotek, unikalne kody grup.

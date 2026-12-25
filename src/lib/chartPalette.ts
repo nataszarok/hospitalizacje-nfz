@@ -96,8 +96,8 @@ export const REGION_PICK_COLORS = [
   token("--color-pick-1"), token("--color-pick-2"), token("--color-pick-3"), token("--color-pick-4"), token("--color-pick-5"), token("--color-pick-6"),
 ];
 /**
- * Skala dojazdu (tło mapy oddziałów, `--color-travel-1…5`): szarość z zielenią, od najbliżej do najdalej; w trybie nocnym
- * odwrócona (daleko = jaśniej). Osobna od błękitów, bo na tle stoją kropki placówek w błękicie danych (DESIGN.md, 6).
+ * Skala dojazdu (tło mapy oddziałów, `--color-travel-1…5`): szarość z zielenią, od najbliżej (jasny) do najdalej
+ * (ciemny), tak samo w trybie nocnym: czarne obszary mają najdalej (decyzja użytkownika 25.12.2026). Osobna od błękitów, bo na tle stoją kropki placówek w błękicie danych (DESIGN.md, 6).
  */
 export const TRAVEL_COLORS = [
   token("--color-travel-1"), token("--color-travel-2"), token("--color-travel-3"), token("--color-travel-4"), token("--color-travel-5"),

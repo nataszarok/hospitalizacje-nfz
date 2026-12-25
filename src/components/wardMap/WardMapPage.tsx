@@ -12,19 +12,21 @@ import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { plural } from "@/lib/jgpDescription";
-import { loadWardBase, loadWardQuestions, loadWardTable } from "@/lib/staticData";
+import { loadWardBase, loadWardFar, loadWardQuestions, loadWardTable } from "@/lib/staticData";
 import {
-  decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText, wardMapSource,
-  type WardBase, type WardMatch, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
+  decodeWardFar, decodeWardTable, facilityStats, FAR_LIMIT, farthestUnits, hasRelChoice, nearestTable, needsFar, questionMatches, summarizeTravel, TERYT_REGION_NAMES, travelUnit, wardInText, wardMapSource,
+  type WardBase, type WardFar, type WardMatch, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 import { closedSites, closes, closureImpact, sameClosure, type WardClosure } from "@/lib/wardSimulation";
 import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap, type SimulateAction } from "./WardLeafletMap";
 import { SimulationBar, SimulationDialog } from "./WardSimulation";
+import { WardMapMethod } from "./WardMapMethod";
 import { WardMapSidebar, WardTravelControls } from "./WardMapSidebar";
 import styles from "./WardMap.module.css";
 
+const NONE_CLOSED: Set<number> = new Set();
 const number = (value: number, digits = 0) => value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const percent = (value: number) => `${number(value, 1)}%`;
 const farShare = (summary: { far: number; total: number }) => (summary.total ? (summary.far / summary.total) * 100 : 0);
@@ -107,12 +109,23 @@ export function WardMapPage() {
   const matches = useMemo(() => (question && table && files && state ? questionMatches(question, table, files.providers, state.rel) : []), [question, table, files, state?.rel]); // eslint-disable-line react-hooks/exhaustive-deps
   const closures = useMemo(() => state?.closed ?? [], [state?.closed]);
   // Adresy pytania zamknięte w symulacji: dojazd liczymy bez nich (mapa, liczby w nagłówku, rozkład, ranking).
-  const closed = useMemo(() => (question && table && files ? closedSites(question, table, files.providers, closures) : new Set<number>()), [question, table, files, closures]);
+  const closedWanted = useMemo(() => (question && table && files ? closedSites(question, table, files.providers, closures) : NONE_CLOSED), [question, table, files, closures]);
+  // Zamknięte wszystkie najbliższe adresy komórki: trasy do dalszych oddziałów (osobny plik, ok. 8 MB). Do wczytania strona
+  // pokazuje stan bez zamknięć i komunikat, nie przybliżone liczby.
+  const [far, setFar] = useState<WardFar | null>(null);
+  const [farFailed, setFarFailed] = useState(false);
+  const farNeeded = useMemo(() => (table && state ? needsFar(table, matches, state.rel, closedWanted) : false), [table, matches, closedWanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!farNeeded || far || farFailed || !base) return;
+    loadWardFar().then((buffer) => setFar(decodeWardFar(buffer, base))).catch(() => setFarFailed(true));
+  }, [farNeeded, far, farFailed, base]);
+  const farPending = farNeeded && !far && !farFailed;
+  const closed = farPending ? NONE_CLOSED : closedWanted;
   const closedShown = matches.reduce((n, m) => n + m.sites.filter((si) => closed.has(si)).length, 0);
   // Placówka zamknięta pod wszystkimi adresami; hospitalizacje zamkniętych adresów (do przeniesienia).
   const fullyClosed = matches.filter((m) => m.sites.length && m.sites.every((si) => closed.has(si))).length;
   const movedTotal = table ? matches.reduce((s, m) => s + m.sites.reduce((a, si) => a + (closed.has(si) ? m.value * table.sites[si][2] : 0), 0), 0) : 0;
-  const nearest = useMemo(() => (base && table && state ? nearestTable(base, table, matches, state.rel, closed) : null), [base, table, matches, closed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nearest = useMemo(() => (base && table && state ? nearestTable(base, table, matches, state.rel, closed, far) : null), [base, table, matches, closed, far]); // eslint-disable-line react-hooks/exhaustive-deps
   const nearestBefore = useMemo(() => (base && table && state && closedShown ? nearestTable(base, table, matches, state.rel) : null), [base, table, matches, closedShown]); // eslint-disable-line react-hooks/exhaustive-deps
   const summary = useMemo(() => (base && table && nearest && state ? summarizeTravel(base, table, nearest, state) : null), [base, table, nearest, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
   // Druga linia rozkładu: przy symulacji — stan przed zmianą; inaczej ta sama miara przy drugiej opcji „Gdzie rozliczone”.
@@ -144,9 +157,9 @@ export function WardMapPage() {
   // Mapa zmiany w oknie: zamknięte adresy widoczne w pytaniu (indeksy `base.places`).
   const closedPlaces = useMemo(() => (table ? [...new Set(matches.flatMap((m) => m.sites.filter((si) => closed.has(si)).map((si) => table.places[table.sites[si][1]])))] : []), [table, matches, closed]);
   // Wynik symulacji liczymy tylko dla otwartego okna (pełny przegląd komórek).
-  const impact = useMemo(() => (simOpen && base && table && question && state && nearest
-    ? closureImpact(base, table, question, matches, state.rel, closed, { before: nearestBefore ?? nearest, after: nearest }) : null),
-  [simOpen, base, table, question, matches, closed, nearest, nearestBefore]); // eslint-disable-line react-hooks/exhaustive-deps
+  const impact = useMemo(() => (simOpen && !farPending && base && table && question && state && nearest
+    ? closureImpact(base, table, question, matches, state.rel, closed, { before: nearestBefore ?? nearest, after: nearest }, far) : null),
+  [simOpen, farPending, far, base, table, question, matches, closed, nearest, nearestBefore]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setClosures = useCallback((next: WardClosure[]) => {
     setUndo(closures); setState({ closed: next });
@@ -256,6 +269,8 @@ export function WardMapPage() {
             </div>
             {files ? <SimulationBar closures={closures} files={files} places={base?.places} onRemove={(c) => setClosures(closures.filter((x) => !sameClosure(x, c)))}
               onSummary={() => setSimOpen(true)} onClear={() => setClosures([])} /> : null}
+            {farPending ? <p className={styles.simStatus} role="status">Wczytuję trasy do dalszych oddziałów…</p> : null}
+            {farNeeded && farFailed ? <p className={styles.simStatus} role="alert">Nie udało się pobrać tras do dalszych oddziałów. Tam, gdzie zamknięto wszystkie 3 najbliższe, czas jest przybliżony z linii prostej. Odśwież stronę, aby spróbować ponownie.</p> : null}
             {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} onSimulate={onSimulate} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
             {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}
@@ -294,7 +309,8 @@ export function WardMapPage() {
       {impact && question && files && base && closures.length ? <SimulationDialog impact={impact} question={question} closures={closures} files={files} base={base}
         map={table && nearest ? { table, before: nearestBefore ?? nearest, after: nearest, closedPlaces } : undefined}
         onClose={() => setSimOpen(false)} onUndo={() => { setSimOpen(false); setState({ closed: undo ?? [] }); setUndo(null); }} /> : null}
-      <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}, dane mapy <a href={OSM_COPYRIGHT_HREF} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL). Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Placówka = świadczeniodawca z co najmniej 1 hospitalizacją oddziału w 2025 r.; adres oddziału z RPWDL. Czas dojazdu samochodem drogami z mapy OpenStreetMap (OSRM); „szczyt” to szacunek. <Link href={DASHBOARD_HREFS.methodology}>Metodologia</Link></p>
+      <p className={styles.method}>Źródła: {wardMapSource(files?.year ?? 2025)}, dane mapy <a href={OSM_COPYRIGHT_HREF} target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL). Hospitalizacje „&lt;5” w danych NFZ liczymy jako 1 (metoda konserwatywna). Szczyt to szacunek.</p>
+      <WardMapMethod year={files?.year ?? 2025} ready={mapData !== null} />
     </div>
   </main>;
 }
