@@ -30,6 +30,11 @@ describe.each(Object.entries(THEMES))("skale map: %s", (_, block) => {
   });
 });
 
+it("w nocy główna kropka placówki jest jaśniejsza niż każde tło mapy (wygląda tak samo w katalogu i na mapie oddziałów)", () => {
+  const dot = luminance(value(THEMES.noc, "--color-map-dot"));
+  for (const token of ["--color-background-muted", ...[1, 2, 3, 4, 5].map((k) => `--color-travel-${k}`)]) expect(luminance(value(THEMES.noc, token))).toBeLessThan(dot);
+});
+
 it("podpis na skali mapy bierze kolor ze skali, nie z tekstu ani `--color-on-data` (w nocy odwracają się inaczej)", () => {
   const dir = join(process.cwd(), "src/components");
   const labels = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".module.css"))
