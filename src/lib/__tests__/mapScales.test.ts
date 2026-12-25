@@ -35,6 +35,12 @@ it("w nocy główna kropka placówki jest jaśniejsza niż każde tło mapy (wyg
   for (const token of ["--color-background-muted", ...[1, 2, 3, 4, 5].map((k) => `--color-travel-${k}`)]) expect(luminance(value(THEMES.noc, token))).toBeLessThan(dot);
 });
 
+it("w nocy kropki pozostałych grup nie są ciemniejsze niż tło mapy (bez obwódki byłyby niewidoczne)", () => {
+  for (const dot of ["--color-map-dot-soft", "--color-data-mid"]) for (const ground of ["--color-background-muted", "--color-travel-1"]) {
+    expect(luminance(value(THEMES.noc, dot))).toBeGreaterThan(luminance(value(THEMES.noc, ground)));
+  }
+});
+
 it("podpis na skali mapy bierze kolor ze skali, nie z tekstu ani `--color-on-data` (w nocy odwracają się inaczej)", () => {
   const dir = join(process.cwd(), "src/components");
   const labels = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".module.css"))
