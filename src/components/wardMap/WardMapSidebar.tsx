@@ -22,12 +22,12 @@ export function relHelp(question: WardQuestion) {
   ]} />;
   return <HelpLines lines={[
     "Do jakich szpitali mierzymy dojazd.",
-    ["Na oddziale:", `szpitale z oddziałem „${ward}” (co najmniej jedna hospitalizacja na tym oddziale w 2025 r.).`],
-    ["Wszystkie:", `także szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia na innym oddziale. Typowe świadczenia to ${question.tJ?.length ?? 0} grup JGP, które w kraju w co najmniej 60% rozlicza się na oddziale „${ward}”. Dojazd: do najbliższego z tych szpitali.`],
+    ["Na oddziale:", `szpitale z oddziałem „${ward}” (co najmniej jedna hospitalizacja na tym oddziale w 2025 r.; bez oddziałów, które mają tylko zabiegi planowe albo jednego dnia).`],
+    ["Wszystkie:", `także szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia na innym oddziale albo tylko planowo. Typowe świadczenia to ${question.tJ?.length ?? 0} grup JGP, które w kraju w co najmniej 60% rozlicza się na oddziale „${ward}”. Dojazd: do najbliższego z tych szpitali.`],
   ]} />;
 }
 
-const WARD_HELP = "Rodzaj oddziału szpitalnego. Szpital ma oddział, gdy w 2025 r. rozliczył na nim co najmniej jedną hospitalizację (kod oddziału w zakresie umowy NFZ). Oddział obejmuje kod dla dorosłych i kod dla dzieci.";
+const WARD_HELP = "Rodzaj oddziału szpitalnego. Szpital ma oddział, gdy w 2025 r. rozliczył na nim co najmniej jedną hospitalizację (kod oddziału w zakresie umowy NFZ) i nie prowadzi tylko zabiegów planowych albo jednego dnia. Pomijamy kliniki, które nie są pełnoprawnym szpitalem. Oddział obejmuje kod dla dorosłych i kod dla dzieci.";
 const SCOPE_HELP = "Cały oddział, wariant według wieku pacjenta (dorośli 18+, dzieci 0–17) albo wybrane świadczenia (grupy JGP).";
 const METRIC_HELP = "Czas dojazdu samochodem albo długość najszybszej trasy w kilometrach.";
 const TRAFFIC_HELP = "Bez korków: czas przejazdu samochodem przy ruchu swobodnym. Szczyt: szacunek dla godzin szczytu (wolniejsze drogi w miastach i na wjazdach). Przy mierze „km drogą” korki nie mają znaczenia.";

@@ -231,8 +231,9 @@ export function WardMapPage() {
             "Hospitalizacje: tylko te świadczenia (grupy JGP).",
           ] : [
             `Szpitale z oddziałem: rozliczyły na oddziale „${wardInText(question)}” co najmniej jedną hospitalizację. Liczymy wszystkie hospitalizacje oddziału.`,
-            ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej. Liczymy tylko te świadczenia.`] : []),
+            ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej, albo tylko planowo. Liczymy tylko te świadczenia.`] : []),
             "Hospitalizacje „<5” liczymy jako 1.",
+            "Bez klinik planowych i ośrodków jednego dnia: mapa pokazuje tylko pełnoprawne szpitale.",
           ]} />}>
     <FacilityStatsTable question={question} stats={stats} rel={state.rel}
       valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hosp."} />

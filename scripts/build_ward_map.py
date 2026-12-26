@@ -1,7 +1,8 @@
 """Dane strony /szpitale/mapa (mapa oddziałów) → public/data/wards/.
 
 Wejście (data/, poza repo; skrypty liczące w scripts/ward_map/):
-- data/routing/ward-map/counts.json — pytania i placówki z plików NFZ 2025 (ward_map/ward_counts.py → merge_counts.py);
+- data/routing/ward-map/counts.json — pytania i placówki z plików NFZ 2025 (ward_map/ward_counts.py → merge_counts.py albo,
+  gdy zmienia się tylko lista placówek, near_tables.py); tylko pełnoprawne szpitale (reguła: ward_map/full_hospitals.py);
 - data/routing/ward-map/tables/baza.js — komórki ludności, gminy, powiaty, adresy (ward_map/mock_tables.py);
 - data/maps/gminy/prg-lad-brzeg.geojson — kontur lądu bez morskich wód wewnętrznych (ward_map/coast_outline.py);
 - data/maps/gminy/prg-wojewodztwa-pelne.geojson — granice województw (białe linie na mapie, jak mapa katalogu /szpitale);

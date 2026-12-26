@@ -21,7 +21,8 @@ export function WardMapMethod({ year, ready = true }: { year: number; ready?: bo
     <p>Pacjenci to mieszkańcy ważeni płcią i wiekiem: tak, jak często osoby z danej grupy trafiają na ten oddział w całym kraju. To wartość oczekiwana, nie adresy prawdziwych pacjentów.</p>
 
     <h3>Dokąd jedzie</h3>
-    <p>Placówka jest na mapie, gdy NFZ zapłacił jej w {year} r. za co najmniej 1 hospitalizację na tym oddziale. Hospitalizacje „&lt;5” liczymy jako 1. Adres oddziału bierzemy z rejestru RPWDL. Gdy rejestr nie ma adresu oddziału, używamy adresu szpitala albo środka miasta; dymek placówki to zaznacza.</p>
+    <p><strong>Tylko pełnoprawne szpitale.</strong> Umowę z NFZ mają też kliniki planowe i ośrodki jednego dnia. Pomijamy je. Na mapie są szpitale ze zwykłą hospitalizacją, które należą do sieci szpitali (PSZ). Szpital spoza sieci pokazujemy, gdy co najmniej 5% jego przyjęć to przypadki nagłe albo gdy przyjmuje porody (co najmniej 50 w roku).</p>
+    <p>Szpital ma oddział, gdy NFZ zapłacił mu w {year} r. za co najmniej 1 hospitalizację na tym oddziale i oddział prowadzi zwykłą hospitalizację. Gdy umowa obejmuje tylko „hospitalizację planową” albo „zespół chirurgii jednego dnia”, liczymy szpital jak szpital bez oddziału. Hospitalizacje „&lt;5” liczymy jako 1. Adres oddziału bierzemy z rejestru RPWDL. Gdy rejestr nie ma adresu oddziału, używamy adresu szpitala albo środka miasta; dymek placówki to zaznacza.</p>
 
     <h3>Czas dojazdu</h3>
     <p>Czas i kilometry to najszybsza trasa samochodem po drogach z OpenStreetMap, policzona programem OSRM. Prędkość wynika z ograniczeń i rodzaju drogi, z karami za skręty i światła. Każdy kwadrat ma policzone trasy do 3 najbliższych placówek.</p>

@@ -12,7 +12,7 @@ describe("opis metody mapy oddziałów", () => {
     const box = container.querySelector("details")!;
     expect(box.open).toBe(false);
     expect(screen.getByText("Jak to liczymy")).toBeInTheDocument();
-    for (const text of ["Szczyt to szacunek, nie pomiar", "TomTom", "GDDKiA", "RPWDL", "OSRM", "3 × 3 km", "wolne miejsca"]) expect(box.textContent).toContain(text);
+    for (const text of ["Szczyt to szacunek, nie pomiar", "TomTom", "GDDKiA", "RPWDL", "OSRM", "Tylko pełnoprawne szpitale", "co najmniej 5% jego przyjęć", "3 × 3 km", "wolne miejsca"]) expect(box.textContent).toContain(text);
     expect(box.textContent).toContain("ok. 55%");
   });
   it("link z kotwicą #metoda otwiera opis", () => {

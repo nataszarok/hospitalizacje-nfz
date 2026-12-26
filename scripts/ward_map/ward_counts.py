@@ -6,6 +6,8 @@ ROOT = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
 sys.path.insert(0, str(ROOT / "scripts"))
 from build_regions_map import OW_BY_NAME, normalize, polygons  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from full_hospitals import full_hospitals, ordinary  # noqa: E402
 
 jgp = {r["KOD_PRODUKTU_JEDNOSTKOWEGO"]: r["KOD_JGP"] for r in csv.DictReader(open(ROOT / "data/kody_produktu_jgp.csv", encoding="utf-8-sig"))}
 names = json.load(gzip.open(ROOT / "build-data/hospitals/structure.json.gz"))["names"]
@@ -71,12 +73,14 @@ def n(v): return 1 if v == "<5" else int(v)  # „<5” = 1: metoda konserwatywn
 # placówka × oddział × (J preset?) → hosp
 data = {k: collections.defaultdict(lambda: collections.defaultdict(int)) for k in PRESETS}  # preset -> prov -> ward -> J hosp
 oall = {k: collections.defaultdict(int) for k in PRESETS}
-profile = {k: [0] * 8 for k in PRESETS}
+profile_by = {k: collections.defaultdict(lambda: [0] * 8) for k in PRESETS}  # preset -> prov -> płeć × wiek
 
 owards = {k: set() for k in PRESETS}; owards_by = {k: collections.defaultdict(set) for k in PRESETS}  # hospitalizacje kraju według płci i wieku (miara „wolumenu” pytania)
 # Pytania o oddział: „typowe świadczenia oddziału” = grupy JGP, które w kraju w ≥ 60% rozliczono na tym oddziale (≥ 200 hospitalizacji).
 # Pozwalają pokazać szpitale, które rozliczają te świadczenia poza oddziałem (np. neurochirurgię na ortopedii). Pole „Gdzie rozliczone”.
 TYP_SHARE, TYP_MIN = 0.6, 200
+FULL = full_hospitals(jgp, ROOT)
+regular = {k: set() for k in PRESETS}  # szpitale ze zwykłą hospitalizacją na oddziale pytania (nie tylko planowo albo jednego dnia)
 agg = collections.Counter(); code_tot = collections.Counter(); code_on = {k: collections.Counter() for k in PRESETS}
 with open(ROOT / "data/hospitalizacje_2025.csv", encoding="utf-8") as f:
     r = csv.reader(f, delimiter=";"); next(r)
@@ -87,10 +91,14 @@ with open(ROOT / "data/hospitalizacje_2025.csv", encoding="utf-8") as f:
         for pid, p in PRESETS.items():
             if not age_ok(p, kid) or skipped(p, w): continue
             if p["O"](w):
+                if ordinary(row[4]) or pid == "porody": regular[pid].add(key)  # porodówka działa całą dobę, także z umową planową
                 oall[pid][key] += h; owards[pid].add(w); owards_by[pid][key].add(w)
                 if code and not p["J"]: code_on[pid][code] += h
             if p["J"] and code in p["J"]: data[pid][key][w] += h
-            if (code in p["J"]) if p["J"] else p["O"](w): profile[pid][group_of(row[8], row[9])] += h
+            if (code in p["J"]) if p["J"] else p["O"](w): profile_by[pid][key][group_of(row[8], row[9])] += h
+
+# Profil pacjentów (wagi mieszkańców i „pacjentów rocznie”): tylko hospitalizacje, które mapa liczy — bez klinik planowych.
+profile = {pid: [sum(v[g] for k, v in profile_by[pid].items() if k in FULL and (p["J"] or k in regular[pid])) for g in range(8)] for pid, p in PRESETS.items()}
 
 TYP = {}
 for pid, p in PRESETS.items():
@@ -128,7 +136,7 @@ for k, beds in (mat_beds.items() if "porody" in PRESETS else []):
     if beds <= 0 or births.get(k, 0) > 0 or k not in prov_name: continue
     zl = koc_2025(k)
     if zl > 0:
-        data["porody"][k]["4450"] += round(beds * PER_BED); oall["porody"][k] = max(oall["porody"].get(k, 0), round(beds * PER_BED)); KOC.add(k); koc_zl += zl
+        data["porody"][k]["4450"] += round(beds * PER_BED); oall["porody"][k] = max(oall["porody"].get(k, 0), round(beds * PER_BED)); KOC.add(k); regular["porody"].add(k); koc_zl += zl
 print(f"porody KOC: {len(KOC)} szpitali z planem KOC 2025 i oddziałem położniczym, bez grup N; "
       f"szacunek {sum(sum(data['porody'][k].values()) for k in KOC):,} porodów (mediana {PER_BED:.1f} porodu na łóżko); plan KOC {koc_zl / 1e6:.0f} mln zł")
 
@@ -189,12 +197,15 @@ for pid, p in PRESETS.items():
     keys = set(oall[pid]) | set(data[pid])
     vals = {}
     for key in keys:
-        if key not in prov_name: continue
+        if key not in prov_name or key not in FULL: continue  # tylko pełnoprawne szpitale (full_hospitals.py)
         wards = data[pid].get(key, {})
         on = sum(h for w, h in wards.items() if p["O"](w)); off = sum(h for w, h in wards.items() if not p["O"](w))
-        total = on + off if p["J"] else oall[pid][key] + off
+        oa = oall[pid][key]
+        # Tylko zabiegi planowe albo jednego dnia: to nie jest oddział, świadczenia liczą się jak w szpitalu bez oddziału.
+        if key not in regular[pid]: on, off, oa = 0, on + off, 0
+        total = on + off if p["J"] else oa + off
         if total <= 0: continue
-        vals[key] = (on, off, oall[pid][key], wards)
+        vals[key] = (on, off, oa, wards)
     mx = max((v[0] + v[1]) if p["J"] else max(v[2], 1) for v in vals.values())
     items = []
     for key, v in vals.items():
