@@ -35,9 +35,8 @@ beforeEach(() => openPage("/"));
 afterEach(cleanup);
 
 describe("SiteHeader", () => {
-  it("prowadzi Szpitale do katalogu, a O danych do /o-danych; bez Eksploratora szpitali i (na razie) bez Porównań", () => {
+  it("O danych prowadzi do /o-danych; bez Eksploratora szpitali i (na razie) bez Porównań", () => {
     render(<SiteHeader />);
-    expect(screen.getByRole("link", { name: "Szpitale" })).toHaveAttribute("href", "/szpitale");
     expect(screen.queryByRole("link", { name: "Eksplorator szpitali" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Porównania" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "O danych" })).toHaveAttribute("href", "/o-danych");
@@ -83,12 +82,28 @@ describe("SiteHeader", () => {
     expect(screen.getAllByRole("link", { hidden: true }).filter((a) => a.getAttribute("aria-current") === "page")).toHaveLength(1);
   });
 
+  it("Szpitale rozwijają listę: mapa i lista szpitali oraz mapa oddziałów", () => {
+    render(<SiteHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Szpitale" }));
+    expect(screen.getByRole("button", { name: "Szpitale" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /^Mapa i lista szpitali/ })).toHaveAttribute("href", "/szpitale");
+    expect(screen.getByRole("link", { name: /^Mapa oddziałów/ })).toHaveAttribute("href", "/szpitale/mapa");
+  });
+
   it.each([
-    ["/szpitale", "", "Szpitale"],
-    ["/szpitale/6691044410-16", "", "Szpitale"],
+    ["/szpitale", /^Mapa i lista szpitali/],
+    ["/szpitale/6691044410-16", /^Mapa i lista szpitali/],
+    ["/szpitale/mapa", /^Mapa oddziałów/],
     // Porównanie szpitali nie ma pozycji w menu: aktywne są Szpitale.
-    ["/szpitale/eksplorator", "", "Szpitale"],
-    ["/szpitale/eksplorator", "?hv=c", "Szpitale"],
+    ["/szpitale/eksplorator", /^Mapa i lista szpitali/],
+  ])("na %s Szpitale są aktywne, a strona oznaczona w liście", (pathname, name) => {
+    openPage(pathname);
+    render(<SiteHeader />);
+    expect(screen.getByRole("button", { name: "Szpitale" }).className).toMatch(/linkActive/);
+    expect(screen.getAllByRole("link", { hidden: true }).filter((a) => a.getAttribute("aria-current") === "page")).toEqual([screen.getByRole("link", { name, hidden: true })]);
+  });
+
+  it.each([
     ["/o-danych", "", "O danych"],
     ["/artykuly", "", "Artykuły"],
   ])("na %s%s oznacza aktywną pozycję %s", (pathname, search, label) => {
@@ -126,12 +141,12 @@ describe("SiteHeader", () => {
     expect(listener.mock.calls[0][0].detail).toEqual({ tab: "trend" });
   });
 
-  it("na stronie porównania szpitali link Szpitale prowadzi do katalogu zwykłą nawigacją (bez zdarzenia widoku)", () => {
+  it("na stronie porównania szpitali pozycja „Mapa i lista szpitali” prowadzi do katalogu zwykłą nawigacją (bez zdarzenia widoku)", () => {
     openPage("/szpitale/eksplorator");
     const listener = vi.fn();
     window.addEventListener(HOSPITAL_VIEW_NAVIGATE_EVENT, listener);
     render(<SiteHeader />);
-    const link = screen.getByRole("link", { name: "Szpitale" });
+    const link = screen.getByRole("link", { name: /^Mapa i lista szpitali/ });
     expect(link).toHaveAttribute("aria-current", "page");
     const event = click(link);
     window.removeEventListener(HOSPITAL_VIEW_NAVIGATE_EVENT, listener);
@@ -143,7 +158,7 @@ describe("SiteHeader", () => {
     openPage("/szpitale/eksplorator");
     render(<SiteHeader />);
     act(() => { window.dispatchEvent(new CustomEvent(HOSPITAL_VIEW_CHANGED_EVENT, { detail: { view: "comparison" } })); });
-    expect(screen.getByRole("link", { name: "Szpitale" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Szpitale" }).className).toMatch(/linkActive/);
   });
 
   it("przełącza menu mobilne", () => {

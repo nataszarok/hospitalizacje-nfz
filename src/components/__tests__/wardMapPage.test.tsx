@@ -69,18 +69,15 @@ describe("strona mapy oddziałów", () => {
     expect(mock.mounts).toBe(1);
   });
 
-  it("pełny ekran: liczby nagłówka stoją nad mapą, zakładki działu wracają po wyjściu", async () => {
+  it("pełny ekran: liczby nagłówka stoją nad mapą, nagłówek wraca po wyjściu", async () => {
     render(<WardMapPage />);
     await act(async () => {});
     await act(async () => { mock.tables.get("kardiologia")!(tableFile(12)); });
-    expect(screen.getByRole("tab", { name: "Mapa oddziałów" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Mapa szpitali" })).toHaveAttribute("href", "/szpitale?widok=mapa");
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Tryb pełnego ekranu" })[0]); });
-    expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
     expect(screen.getByText("12,0 min")).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Zakończ tryb pełnego ekranu" })[0]); });
-    expect(screen.getByRole("tab", { name: "Mapa oddziałów" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Mapa oddziałów" })).toBeInTheDocument();
   });
 
   it("„Min. hospitalizacji” w adresie: mapa bez małych placówek, próg w dopisku boksu", async () => {

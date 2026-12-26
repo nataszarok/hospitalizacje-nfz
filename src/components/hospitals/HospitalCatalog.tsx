@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Sparkline } from "@/components/jgp/JgpCatalog";
 import { CityFilter, HospitalCatalogMap } from "./HospitalCatalogMap";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { HospitalTabs } from "./HospitalTabs";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
 import { HOSPITAL_EXPLORER_PATH } from "@/lib/dashboardNavigation";
 import { formatCityName, formatPln } from "@/lib/formatters";
@@ -116,7 +115,10 @@ export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
   const regionName = (ow: string) => catalog.regions[ow] ?? ow;
 
   return <>
-    <HospitalTabs active={shown} count={integer(catalog.rows.length)} onSelect={(tab) => write({ ...state, view: tab })} />
+    <div className={styles.tabs} role="tablist" aria-label="Katalog">
+      <button type="button" className={`${styles.tab} ${own.tabButton} ${shown === "map" ? styles.tabActive : shown === null ? own.autoTabMap : ""}`} role="tab" aria-selected={shown === "map"} onClick={() => write({ ...state, view: "map" })}>Mapa</button>
+      <button type="button" className={`${styles.tab} ${own.tabButton} ${shown === "list" ? styles.tabActive : shown === null ? own.autoTabList : ""}`} role="tab" aria-selected={shown === "list"} onClick={() => write({ ...state, view: "list" })}>Lista <small>{integer(catalog.rows.length)}</small></button>
+    </div>
 
     <div className={styles.filters}>
       <label className={styles.search}>

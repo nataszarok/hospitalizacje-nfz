@@ -176,21 +176,13 @@ export function WardLeafletMap({ data, onViewChange, overlay, topOverlay, onSimu
 
   useLayoutEffect(() => { leaflet.current?.resize(); }, [layoutKey]);
 
-  // Esc zamyka przypięty dymek.
-  useEffect(() => {
-    if (hover?.kind !== "site" || !hover.pinned) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setHover(null); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hover]);
-
   const reset = <button type="button" className={`${styles.cornerToggle} ${styles.cornerReset}`} disabled={!data.state.view} title="Cała Polska" aria-label="Cała Polska" onClick={() => leaflet.current?.fit()}>⤢</button>;
   return <div ref={wrapRef} className={`${styles.mapWrap} ${pending ? styles.mapPending : ""}`} aria-busy={pending ? true : undefined}>
     {overlay ? <div className={styles.mapOverlay}>{overlay}</div> : null}
     {topOverlay ? <div className={styles.mapOverlayTop}>{topOverlay(reset)}</div> : null}
     {pending ? <p className={styles.mapPendingNote} role="status">Wczytuję: {pending}…</p> : null}
     <div ref={mapRef} className={styles.map} role="region" aria-label={`Mapa: ${data.question.label}. Tło — ${data.state.metric === "km" ? "km drogą" : "czas dojazdu"} do najbliższej placówki, kropki — adresy placówek.`} />
-    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
+    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} source={mapRef} onClose={hover.kind === "site" && hover.pinned ? () => setHover(null) : undefined}
       interactive={hover.kind === "site" && hover.pinned} sheetTitle="Placówka">
       {hover.kind === "cell" ? <CellTooltip data={data} cell={hover.cell} />
         : <SiteTooltip data={data} match={hover.match} site={hover.site}
@@ -260,9 +252,10 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
     ]} />
     {share < 0.999 ? <TooltipNote>Część placówki pod tym adresem ({number(share * 100)}% według łóżek); cała placówka: {number(match.value)}.</TooltipNote> : null}
     {question.jLabel && question.ward !== "porody" ? <TooltipNote>{question.jLabel}</TooltipNote> : null}
-    {info.kind === "typical" ? <TooltipNote>Szpital bez oddziału „{ward}”: leczy podobne przypadki na innych oddziałach albo tylko planowo.</TooltipNote> : null}
+    {info.plannedOnly ? <TooltipNote>Szpital nie ma oddziału „{ward}” w rejestrze. Umowa z NFZ na ten zakres obejmuje tylko hospitalizacje planowe albo zabiegi jednego dnia.</TooltipNote>
+      : info.kind === "typical" ? <TooltipNote>Szpital bez oddziału „{ward}”: leczy podobne przypadki na innych oddziałach.</TooltipNote> : null}
     {info.split ? <TooltipSection title={splitTitle}
-      rows={info.split.rows.map(([code, count]) => ({ label: code === null ? "pozostałe oddziały" : wardNames[code] ?? code, value: number(count) }))} /> : null}
+      rows={info.split.rows.map(([code, count]) => ({ label: code === null ? "pozostałe oddziały" : `${wardNames[code] ?? code}${info.plannedOnly && question.codes?.includes(code) ? " (tylko planowo)" : ""}`, value: number(count) }))} /> : null}
     {info.kind === "typical" || info.typical !== null ? <TooltipNote>Typowe świadczenia: grupy JGP, które w kraju rozlicza głównie ten oddział.</TooltipNote> : null}
     {kind ? <TooltipNote>{kind === 1 ? "Adres szpitala (oddział bez adresu w RPWDL)" : "Punkt miasta (placówka bez adresu w RPWDL)"}</TooltipNote> : null}
     {hospitalHref(owNfz, nip) ? <TooltipNote><HospitalLink owNfz={owNfz} nip={nip}>Karta szpitala →</HospitalLink></TooltipNote> : null}

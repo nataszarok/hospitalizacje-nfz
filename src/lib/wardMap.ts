@@ -316,6 +316,8 @@ export interface FacilityBreakdown {
   value: number;
   /** Ile z `value` to typowe świadczenia oddziału (tylko `ward`). */
   typical: number | null;
+  /** Szpital ma w umowie kod oddziału, ale nie ma oddziału: brak w rejestrze i umowa tylko planowa albo jednego dnia. */
+  plannedOnly: boolean;
   /** Oddziały: `parts` — składniki `value` (suma równa `value`), `elsewhere` — te same świadczenia poza `value`. Kod `null` = pozostałe oddziały. */
   split: { kind: "parts" | "elsewhere"; total: number; rows: [ward: string | null, count: number][] } | null;
 }
@@ -333,9 +335,11 @@ export function facilityBreakdown(question: WardQuestion, row: WardRow, rel: War
     return { kind, total, rows: [...wards, ...(rest > 0 ? [[null, rest] as [null, number]] : [])] };
   };
   const others = top.filter(([ward]) => !own.has(ward));
-  if (question.jLabel) return { kind: "services", value, typical: null, split: rel === "na" ? split("elsewhere", off, others) : split("parts", value, top) };
-  if (all > 0) return { kind: "ward", value, typical: question.tJ?.length ? on : null, split: split("elsewhere", off, others) };
-  return { kind: "typical", value, typical: null, split: split("parts", value, top) };
+  // Kod oddziału w umowie, ale bez hospitalizacji na oddziale: ward_counts.py nie uznał go za oddział (brak w rejestrze, umowa tylko planowa).
+  const plannedOnly = all === 0 && others.length < top.length;
+  if (question.jLabel) return { kind: "services", plannedOnly, value, typical: null, split: rel === "na" ? split("elsewhere", off, others) : split("parts", value, top) };
+  if (all > 0) return { kind: "ward", plannedOnly, value, typical: question.tJ?.length ? on : null, split: split("elsewhere", off, others) };
+  return { kind: "typical", plannedOnly, value, typical: null, split: split("parts", value, top) };
 }
 
 export interface WardMatch {

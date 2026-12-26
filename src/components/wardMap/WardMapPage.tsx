@@ -7,7 +7,6 @@ import { BottomSheet } from "@/components/BottomSheet";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
 import { PortalIcon } from "@/components/portal/PortalIcon";
-import { HospitalTabs } from "@/components/hospitals/HospitalTabs";
 import { PageHeader, PageKpis, pageContainerClass, type PageHeaderKpi } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { WARD_RULES_HREF } from "@/lib/dashboardNavigation";
@@ -260,7 +259,7 @@ export function WardMapPage() {
       kpis={kpis}
     />}
     <div className={`${pageContainerClass} ${styles.body}`}>
-      {focus ? <PageKpis kpis={kpis} compact /> : <HospitalTabs active="wards" />}
+      {focus ? <PageKpis kpis={kpis} compact /> : null}
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {/* Komputer: pasek ustawień jak filtry katalogu, na końcu pełny ekran. Telefon: podsumowanie + arkusz z panelem (zmiany po „Pokaż wyniki”). */}
       <div className={styles.barSlot}>

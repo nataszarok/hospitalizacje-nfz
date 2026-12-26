@@ -19,7 +19,7 @@ export function HospitalCatalogPage({ catalog }: { catalog: HospitalCatalog }) {
       title="Szpitale"
       lead={<>
         <p>Szpitale i inni świadczeniodawcy, którzy leczyli pacjentów w szpitalu w ramach umowy z NFZ. Dla każdego: liczba hospitalizacji, śmiertelność, łóżka i miejsce w sieci szpitali (PSZ).</p>
-        <p>Trzy widoki: <strong>Mapa szpitali</strong> pokazuje, gdzie są placówki, <strong>Lista</strong> pozwala je sortować, a <Link href={DASHBOARD_HREFS.wardMap}>Mapa oddziałów</Link> liczy, jak daleko pacjenci mają do najbliższego oddziału.</p>
+        <p>Jak daleko pacjenci mają do najbliższego oddziału: <Link href={DASHBOARD_HREFS.wardMap}>Mapa oddziałów</Link>.</p>
         <p>Kliknij nazwę, aby otworzyć kartę szpitala (szpitale sieci PSZ i wybrane placówki; pozostałe są bez linku). Porównanie z podobnymi placówkami: <Link href={DASHBOARD_HREFS.comparison}>Porównania</Link>. Wynik, zobowiązania i płynność szpitali sieci: <Link href={DASHBOARD_HREFS.finance}>Finanse szpitali</Link>.</p>
       </>}
       kpis={[

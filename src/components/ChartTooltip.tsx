@@ -15,23 +15,25 @@ import styles from "./ChartTooltip.module.css";
  * Telefon (< 640 px) z `onClose`: arkusz od dołu (`BottomSheet`) zamiast dymka; strona przewija się tak, że obiekt
  * stoi nad arkuszem. Wykres bez `onClose` zostaje przy dymku (zamyka go tylko zjechanie kursora).
  */
-export function ChartTooltip({ anchor, container, kind = "point", onClose, sheetTitle = "Szczegóły", interactive = false, children }: {
+export function ChartTooltip({ anchor, container, kind = "point", onClose, sheetTitle = "Szczegóły", interactive = false, source, children }: {
   /** Prostokąt opisywanego obiektu we współrzędnych okna. */
   anchor: Box;
   /** Element z `position: relative`, w którym stoi dymek (ref czytamy po renderze). */
   container: RefObject<HTMLElement | null>;
   kind?: AnchorKind;
-  /** Zamknięcie arkusza na telefonie („Zamknij”, dotknięcie tła, Esc). */
+  /** Zamknięcie: arkusz na telefonie („Zamknij”, dotknięcie tła, Esc); dymek przypięty (`interactive`) — kliknięcie poza nim i Esc. */
   onClose?: () => void;
   /** Tytuł paska arkusza; nazwa obiektu jest w treści (`TooltipHead`). */
   sheetTitle?: string;
   /** Dymek przypięty kliknięciem: przyjmuje kliknięcia (np. link „Karta szpitala →”). Dymek najechania ich nie przyjmuje. */
   interactive?: boolean;
+  /** Wykres albo mapa, która sama obsługuje swoje kliknięcia (przypina inny obiekt albo zamyka); domyślnie `container`. */
+  source?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const phone = useMediaQuery(PHONE_QUERY) === true && !!onClose;
   if (phone) return <TooltipSheet anchor={anchor} title={sheetTitle} onClose={onClose!}>{children}</TooltipSheet>;
-  return <FloatingTooltip anchor={anchor} container={container} kind={kind} interactive={interactive}>{children}</FloatingTooltip>;
+  return <FloatingTooltip anchor={anchor} container={container} kind={kind} interactive={interactive} source={source ?? container} onClose={onClose}>{children}</FloatingTooltip>;
 }
 
 /** Arkusz dymka na telefonie: po otwarciu obiekt (`anchor`) przesuwa się nad górną krawędź arkusza. */
@@ -52,8 +54,21 @@ function TooltipSheet({ anchor, title, onClose, children }: { anchor: Box; title
   return <BottomSheet title={title} onClose={onClose} sheetData="tooltip">{children}</BottomSheet>;
 }
 
-function FloatingTooltip({ anchor, container, kind, interactive, children }: { anchor: Box; container: RefObject<HTMLElement | null>; kind: AnchorKind; interactive: boolean; children: ReactNode }) {
+function FloatingTooltip({ anchor, container, kind, interactive, source, onClose, children }: { anchor: Box; container: RefObject<HTMLElement | null>; kind: AnchorKind; interactive: boolean; source: RefObject<HTMLElement | null>; onClose?: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+
+  // Dymek przypięty: zamyka go kliknięcie w dowolnym miejscu strony i Esc. Faza przechwytywania: część elementów zatrzymuje `click`.
+  useEffect(() => {
+    if (!interactive || !onClose) return;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!ref.current?.contains(target) && !source.current?.contains(target)) onClose();
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("click", onClick, true); window.removeEventListener("keydown", onKey); };
+  }, [interactive, onClose, source]);
 
   // Pozycja po pomiarze dymka: wysokość zależy od treści. Ustawiamy styl wprost (bez drugiego renderu).
   useLayoutEffect(() => {

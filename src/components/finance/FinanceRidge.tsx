@@ -157,7 +157,7 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
         {hover ? <circle cx={x(hover.point.value)} cy={dotY(hover.point)} r={DOT + 2.5} className={styles.dotRing} /> : null}
       </svg>
     </div>
-    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="point" onClose={() => setHover(null)}>
+    {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="point" onClose={() => setHover(null)} interactive={hover.pinned}>
       <TooltipHead title={hover.point.name} context={hover.point.context} />
       <TooltipLines lines={[
         <>{valueLabel}: <b>{format(hover.point.value)}</b></>,

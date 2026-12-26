@@ -9,14 +9,18 @@ const siemiatycze: WardRow = [0, 370, 430, 401, [["4500", 422], ["4580", 370]], 
 describe("dymek placówki: podział liczby", () => {
   it("szpital z oddziałem: typowe są częścią liczby, świadczenia z innych oddziałów są poza nią", () => {
     expect(facilityBreakdown(base, siemiatycze, "na")).toEqual({
-      kind: "ward", value: 401, typical: 370, split: { kind: "elsewhere", total: 430, rows: [["4500", 422], [null, 8]] },
+      kind: "ward", plannedOnly: false, value: 401, typical: 370, split: { kind: "elsewhere", total: 430, rows: [["4500", 422], [null, 8]] },
     });
   });
 
   it("szpital bez oddziału: oddziały sumują się do liczby kropki", () => {
     const info = facilityBreakdown(base, [0, 0, 50, 0, [["4500", 30], ["4000", 12], ["4260", 5]], 0], "all");
-    expect(info).toMatchObject({ kind: "typical", value: 50 });
+    expect(info).toMatchObject({ kind: "typical", value: 50, plannedOnly: false });
     expect(info.split!.rows.reduce((sum, [, count]) => sum + count, 0)).toBe(50);
+  });
+
+  it("kod oddziału w umowie bez oddziału w rejestrze (np. okulistyka jednego dnia we Włodawie): oznaczone jako tylko planowe", () => {
+    expect(facilityBreakdown(base, [0, 0, 247, 0, [["4580", 247]], 0], "all")).toMatchObject({ kind: "typical", value: 247, plannedOnly: true });
   });
 
   it("pytanie o świadczenia: „Na oddziale” — reszta osobno, „Wszystkie” — suma oddziałów", () => {

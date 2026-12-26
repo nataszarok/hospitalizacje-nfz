@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import { createRef } from "react";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ChartTooltip, TooltipCompareTable, TooltipHead, TooltipKeyValue, TooltipNote, TooltipSection } from "@/components/ChartTooltip";
 
 afterEach(cleanup);
@@ -53,5 +53,25 @@ describe("ChartTooltip — dymek przypięty", () => {
     const base = screen.getByRole("tooltip").className.split(" ").filter(Boolean).length;
     rerender(<div ref={container}><ChartTooltip anchor={anchor} container={container} interactive><a href="/x">Karta</a></ChartTooltip></div>);
     expect(screen.getByRole("tooltip").className.split(" ").filter(Boolean).length).toBe(base + 1);
+  });
+
+  it("kliknięcie gdziekolwiek na stronie i Esc zamykają; kliknięcie w dymku i w jego wykresie — nie", () => {
+    const container = createRef<HTMLDivElement>(), source = createRef<HTMLDivElement>(), onClose = vi.fn();
+    const page = (interactive: boolean) => <div>
+      <button type="button" onClick={(event) => event.stopPropagation()}>Poza</button>
+      <div ref={container}>
+        <div ref={source}>Mapa</div><p>Legenda</p>
+        <ChartTooltip anchor={{ left: 100, top: 100, width: 10, height: 10 }} container={container} source={source} interactive={interactive} onClose={onClose}><b>Treść</b></ChartTooltip>
+      </div>
+    </div>;
+    const { rerender } = render(page(true));
+    fireEvent.click(screen.getByText("Treść")); fireEvent.click(screen.getByText("Mapa"));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Poza")); fireEvent.click(screen.getByText("Legenda")); fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(3);
+    // Dymek najechania zamyka wykres, nie kliknięcie.
+    rerender(page(false));
+    fireEvent.click(screen.getByText("Poza"));
+    expect(onClose).toHaveBeenCalledTimes(3);
   });
 });

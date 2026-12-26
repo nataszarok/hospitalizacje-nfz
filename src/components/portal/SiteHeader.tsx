@@ -25,14 +25,17 @@ export function groupPage(children: readonly { href: string }[], pathname: strin
 
 const links: readonly (MenuLink | MenuGroup)[] = [
   // Bez pozycji „Start”: na stronę główną prowadzi znak marki (miejsce dla przełącznika trybu nocnego).
-  // Rozwijana pozycja: raporty przeglądowe (podsumowanie hospitalizacji i finansów szpitali).
+  // Rozwijane pozycje: raporty przeglądowe (hospitalizacje i finanse szpitali) oraz strony działu „Szpitale”.
   { label: "Przegląd", active: "summary", children: [
     { label: "Hospitalizacje", href: DASHBOARD_HREFS.summary, note: "Liczby, grupy JGP, zgony, kwoty NFZ" },
     { label: "Finanse szpitali", href: DASHBOARD_HREFS.finance, note: "Wynik, koszty, zobowiązania, płynność" },
   ] },
   { label: "Grupy JGP", href: "/jgp", active: "groups" },
   { label: "Eksplorator JGP", href: DASHBOARD_HREFS.trend, active: "analyses" },
-  { label: "Szpitale", href: DASHBOARD_HREFS.hospitals, active: "hospitals" },
+  { label: "Szpitale", active: "hospitals", children: [
+    { label: "Mapa i lista szpitali", href: DASHBOARD_HREFS.hospitals, note: "Położenie, liczby, karty szpitali" },
+    { label: "Mapa oddziałów", href: DASHBOARD_HREFS.wardMap, note: "Dojazd i symulacja zamknięcia" },
+  ] },
   // „Porównania” (DASHBOARD_HREFS.comparison, sekcja "compare") na razie ukryte w menu; strona działa pod swoim adresem.
   { label: "Artykuły", href: DASHBOARD_HREFS.articles, active: "articles" },
   { label: "O danych", href: DASHBOARD_HREFS.methodology, active: "about" },
