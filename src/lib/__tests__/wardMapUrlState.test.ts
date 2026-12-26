@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WardQuestion } from "@/lib/wardMap";
-import { defaultWardMapState, parseWardMapState, wardMapHref, wardMapSearchParams, type WardMapState } from "@/lib/wardMapUrlState";
+import { defaultWardMapState, mergeWardMapState, parseWardMapState, wardMapHref, wardMapSearchParams, type WardMapState } from "@/lib/wardMapUrlState";
 
 const q = (extra: Partial<WardQuestion>): WardQuestion => ({ label: "", ward: "", wardLabel: "", rel: "na", profile: [], rows: [], ...extra });
 const QUESTIONS: Record<string, WardQuestion> = {
@@ -42,8 +42,18 @@ describe("mapa oddziałów: stan w adresie", () => {
     expect(wardMapSearchParams(parse(""), QUESTIONS).has("jednostka")).toBe(false);
     expect(wardMapSearchParams(parse("jednostka=siatka"), QUESTIONS).get("jednostka")).toBe("siatka");
   });
+  it("próg hospitalizacji: w adresie tylko powyżej 1, w granicach pytania, także po zmianie oddziału", () => {
+    const questions = { a: q({ ward: "a", rows: [[0, 0, 0, 500, [], 0]] }), b: q({ ward: "b", rows: [[0, 0, 0, 40, [], 0]] }) };
+    const read = (query: string) => parseWardMapState(new URLSearchParams(query), questions);
+    expect(read("min=100").minValue).toBe(100);
+    expect(read("min=9999").minValue).toBe(500);
+    for (const bad of ["min=0", "min=-5", "min=x", "min=1.5"]) expect(read(bad).minValue).toBe(1);
+    expect(wardMapSearchParams(read("min=100"), questions).get("min")).toBe("100");
+    expect(wardMapSearchParams(read("min=1"), questions).has("min")).toBe(false);
+    expect(mergeWardMapState(read("min=100"), { question: "b" }, questions)).toMatchObject({ question: "b", minValue: 40 });
+  });
   it("zapis i odczyt dają ten sam stan", () => {
-    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 }, closed: [] };
+    const state: WardMapState = { question: "ortopedia_dzieci", rel: "na", metric: "min", traffic: "peak", who: "pat", level: "pw", view: { lat: 52.41, lon: 16.92, zoom: 11 }, minValue: 1, closed: [] };
     const params = wardMapSearchParams(state, QUESTIONS);
     expect(params.toString()).toBe("oddzial=ortopedia&wariant=dzieci&korki=szczyt&jednostka=powiaty&mapa=52.41%2C16.92%2C11");
     expect(parseWardMapState(params, QUESTIONS)).toEqual(state);

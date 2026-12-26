@@ -20,7 +20,7 @@ import {
   type WardBase, type WardFar, type WardMatch, type WardQuestion, type WardQuestionsFile, type WardRel, type WardTable,
 } from "@/lib/wardMap";
 import { closedSites, closes, closureImpact, sameClosure, type WardClosure } from "@/lib/wardSimulation";
-import { defaultWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
+import { defaultWardMapState, mergeWardMapState, parseWardMapState, wardMapSearchParams, type WardMapState, type WardMapView } from "@/lib/wardMapUrlState";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, WardMapNote, type DistributionSeries } from "./WardMapCharts";
 import { WardLeafletMap, type SimulateAction } from "./WardLeafletMap";
 import { SimulationBar, SimulationDialog } from "./WardSimulation";
@@ -40,9 +40,11 @@ const REL_LABEL: Record<WardRel, string> = { na: "Na oddziale", all: "Wszystkie"
 export function settingsSummary(question: WardQuestion, state: WardMapState): string {
   const scope = question.jLabel ?? question.variant?.replace(/\s*\(.*\)$/, "");
   return [question.wardLabel, scope, hasRelChoice(question) ? REL_LABEL[state.rel] : null,
-    state.metric === "km" ? "km drogą" : state.traffic === "peak" ? "szczyt" : "bez korków"]
+    state.minValue > 1 ? `min. ${number(state.minValue)} hosp.` : null, state.metric === "km" ? "km drogą" : state.traffic === "peak" ? "szczyt" : "bez korków"]
     .filter(Boolean).join(" · ");
 }
+
+const OTHER_REL: Record<WardRel, WardRel> = { na: "all", all: "na" };
 
 /**
  * Mapa oddziałów (`/szpitale/mapa`): jak daleko mieszkańcy mają do najbliższego oddziału danego rodzaju.
@@ -104,7 +106,7 @@ export function WardMapPage() {
   const setState = useCallback((next: Partial<WardMapState>) => {
     setStateRaw((current) => {
       if (!current || !files) return current;
-      const merged = { ...current, ...next };
+      const merged = mergeWardMapState(current, next, files.questions);
       const query = wardMapSearchParams(merged, files.questions).toString();
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`);
       return merged;
@@ -116,36 +118,45 @@ export function WardMapPage() {
   const reach = reachState && state && reachState.metric === state.metric ? reachState.value : null;
   const setReach = useCallback((value: number | null) => setReachState(value === null || !state ? null : { metric: state.metric, value }), [state]);
   const table = pid ? tables[pid] ?? null : null;
-  const matches = useMemo(() => (question && table && files && state ? questionMatches(question, table, files.providers, state.rel) : []), [question, table, files, state?.rel]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Placówki po filtrze „Min. hospitalizacji”.
+  const minWanted = state?.minValue ?? 1;
+  const matchesWanted = useMemo(() => (question && table && files && state ? questionMatches(question, table, files.providers, state.rel, minWanted) : []), [question, table, files, state?.rel, minWanted]); // eslint-disable-line react-hooks/exhaustive-deps
   const closures = useMemo(() => state?.closed ?? [], [state?.closed]);
   // Adresy pytania zamknięte w symulacji: dojazd liczymy bez nich (mapa, liczby w nagłówku, rozkład, ranking).
   const closedWanted = useMemo(() => (question && table && files ? closedSites(question, table, files.providers, closures) : NONE_CLOSED), [question, table, files, closures]);
-  // Zamknięte wszystkie najbliższe adresy komórki: trasy do dalszych oddziałów (osobny plik, ok. 8 MB). Do wczytania strona
-  // pokazuje stan bez zamknięć i komunikat, nie przybliżone liczby.
+  // Wszystkie najbliższe adresy komórki zamknięte albo poniżej progu: trasy do dalszych oddziałów (osobny plik, ok. 8 MB).
+  // Do wczytania strona pokazuje stan bez zamknięć i bez progu oraz komunikat, nie przybliżone liczby.
   const [far, setFar] = useState<WardFar | null>(null);
   const [farFailed, setFarFailed] = useState(false);
-  const farNeeded = useMemo(() => (table && state ? needsFar(table, matches, state.rel, closedWanted) : false), [table, matches, closedWanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  const farNeeded = useMemo(() => {
+    if (!table || !state || !question || !files) return false;
+    const filtered = minWanted > 1;
+    return needsFar(table, matchesWanted, state.rel, closedWanted, filtered)
+      || (filtered && hasRelChoice(question) && needsFar(table, questionMatches(question, table, files.providers, OTHER_REL[state.rel], minWanted), OTHER_REL[state.rel], NONE_CLOSED, true));
+  }, [table, matchesWanted, closedWanted]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!farNeeded || far || farFailed || !base) return;
     loadWardFar().then((buffer) => setFar(decodeWardFar(buffer, base))).catch(() => setFarFailed(true));
   }, [farNeeded, far, farFailed, base]);
   const farPending = farNeeded && !far && !farFailed;
   const closed = farPending ? NONE_CLOSED : closedWanted;
+  const minValue = farPending ? 1 : minWanted;
+  const matches = useMemo(() => (minValue === minWanted ? matchesWanted : question && table && files && state ? questionMatches(question, table, files.providers, state.rel) : []), [matchesWanted, minValue, minWanted]); // eslint-disable-line react-hooks/exhaustive-deps
   const closedShown = matches.reduce((n, m) => n + m.sites.filter((si) => closed.has(si)).length, 0);
   // Placówka zamknięta pod wszystkimi adresami; hospitalizacje zamkniętych adresów (do przeniesienia).
   const fullyClosed = matches.filter((m) => m.sites.length && m.sites.every((si) => closed.has(si))).length;
   const movedTotal = table ? matches.reduce((s, m) => s + m.sites.reduce((a, si) => a + (closed.has(si) ? m.value * table.sites[si][2] : 0), 0), 0) : 0;
   const nearest = useMemo(() => (base && table && state ? nearestTable(base, table, matches, state.rel, closed, far) : null), [base, table, matches, closed, far]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nearestBefore = useMemo(() => (base && table && state && closedShown ? nearestTable(base, table, matches, state.rel) : null), [base, table, matches, closedShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nearestBefore = useMemo(() => (base && table && state && closedShown ? nearestTable(base, table, matches, state.rel, undefined, far) : null), [base, table, matches, closedShown, far]); // eslint-disable-line react-hooks/exhaustive-deps
   const summary = useMemo(() => (base && table && nearest && state ? summarizeTravel(base, table, nearest, state) : null), [base, table, nearest, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
   // Druga linia rozkładu: przy symulacji — stan przed zmianą; inaczej ta sama miara przy drugiej opcji „Gdzie rozliczone”.
   const beforeSummary = useMemo(() => (base && table && nearestBefore && state ? summarizeTravel(base, table, nearestBefore, state) : null), [base, table, nearestBefore, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
-  const otherRel: WardRel | null = question && hasRelChoice(question) && state && !closedShown ? (state.rel === "na" ? "all" : "na") : null;
+  const otherRel: WardRel | null = question && hasRelChoice(question) && state && !closedShown ? OTHER_REL[state.rel] : null;
   const otherSummary = useMemo(() => {
     if (!otherRel || !question || !table || !files || !base || !state) return null;
-    const other = questionMatches(question, table, files.providers, otherRel);
-    return summarizeTravel(base, table, nearestTable(base, table, other, otherRel), state);
-  }, [otherRel, question, table, files, base, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
+    const other = questionMatches(question, table, files.providers, otherRel, minValue);
+    return summarizeTravel(base, table, nearestTable(base, table, other, otherRel, undefined, far), state);
+  }, [otherRel, minValue, far, question, table, files, base, state?.metric, state?.traffic, state?.who]); // eslint-disable-line react-hooks/exhaustive-deps
   const series: DistributionSeries[] = summary && state ? beforeSummary ? [
     { key: "dzis", label: "Dziś", histogram: beforeSummary.histogram, main: true },
     { key: "po", label: "Po zmianie", histogram: summary.histogram, main: false, change: true },
@@ -196,7 +207,7 @@ export function WardMapPage() {
   const peak = state?.traffic === "peak" && state.metric === "min";
   const who = state?.who === "pat" ? "pacjentów" : "mieszkańców";
   const total = matches.reduce((s, m) => s + m.value, 0);
-  const stats = useMemo(() => (question ? facilityStats(question) : []), [question]);
+  const stats = useMemo(() => (question && state ? facilityStats(question, minValue, state.rel) : []), [question, minValue, state?.rel]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownState = wanted ?? (files ? defaultWardMapState(files.questions) : null);
 
   // Symulacja: w boksie zostaje liczba pierwotna (przed zmianą), pod nią wiersz „po zmianie” z różnicą.
@@ -205,7 +216,7 @@ export function WardMapPage() {
   const signed = (value: number, digits: number) => `${value > 0 ? "+" : value < 0 ? "−" : "±"}${number(Math.abs(value), digits)}`;
   const farPct = (s: { far: number; total: number }) => (s.far / s.total) * 100;
   const kpis: PageHeaderKpi[] = question && summary && orig && state ? [
-    { label: "Placówki", value: number(matches.length), unit: plural(matches.length, "placówka", "placówki", "placówek"), note: "z hospitalizacjami w 2025",
+    { label: "Placówki", value: number(matches.length), unit: plural(matches.length, "placówka", "placówki", "placówek"), note: minValue > 1 ? `min. ${number(minValue)} hospitalizacji w 2025` : "z hospitalizacjami w 2025",
       change: !sim ? undefined : fullyClosed ? `po zmianie: ${number(matches.length - fullyClosed)} (${signed(-fullyClosed, 0)})`
         : `zamknięte adresy: ${number(closedShown)}` },
     { label: question.ward === "porody" ? "Porody 2025" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(total),
@@ -234,6 +245,7 @@ export function WardMapPage() {
             `Szpitale z oddziałem: rozliczyły na oddziale „${wardInText(question)}” co najmniej jedną hospitalizację. Liczymy wszystkie hospitalizacje oddziału.`,
             ...(question.tJ?.length ? [`Bez oddziału: szpitale bez tego oddziału, które rozliczyły jego typowe świadczenia (${question.tJ.length} grup JGP) na innym oddziale, np. na chirurgii urazowo-ortopedycznej, albo tylko planowo, bez oddziału w rejestrze. Liczymy tylko te świadczenia.`] : []),
             "Hospitalizacje „<5” liczymy jako 1.",
+            ...(minValue > 1 ? [`Bez placówek, które mają mniej niż ${number(minValue)} hospitalizacji (filtr „Min. hospitalizacji”).`] : []),
             "Szpitale publiczne i prywatne z oddziałem w rejestrze RPWDL. Bez ośrodków, które mają tylko leczenie jednego dnia.",
           ]} />}>
     <FacilityStatsTable question={question} stats={stats} rel={state.rel}
@@ -260,7 +272,7 @@ export function WardMapPage() {
         {focusButton}
       </div> : null}
       {draft && files ? <BottomSheet title="Ustawienia mapy" onClose={() => setDraft(null)}>
-        <WardMapSidebar files={files} state={draft} setState={(next) => setDraft((current) => (current ? { ...current, ...next } : current))} idPrefix="ward-map-sheet" />
+        <WardMapSidebar files={files} state={draft} setState={(next) => setDraft((current) => (current ? mergeWardMapState(current, next, files.questions) : current))} idPrefix="ward-map-sheet" />
         <div className={styles.sheetApply}>
           <button type="button" onClick={() => { setState(draft); setDraft(null); }}>Pokaż wyniki</button>
         </div>
@@ -282,7 +294,7 @@ export function WardMapPage() {
             {files ? <SimulationBar closures={closures} files={files} places={base?.places} onRemove={(c) => setClosures(closures.filter((x) => !sameClosure(x, c)))}
               onSummary={() => setSimOpen(true)} onClear={() => setClosures([])} /> : null}
             {farPending ? <p className={styles.simStatus} role="status">Wczytuję trasy do dalszych oddziałów…</p> : null}
-            {farNeeded && farFailed ? <p className={styles.simStatus} role="alert">Nie udało się pobrać tras do dalszych oddziałów. Tam, gdzie zamknięto wszystkie 3 najbliższe, czas jest przybliżony z linii prostej. Odśwież stronę, aby spróbować ponownie.</p> : null}
+            {farNeeded && farFailed ? <p className={styles.simStatus} role="alert">Nie udało się pobrać tras do dalszych oddziałów. Tam, gdzie pominięto albo zamknięto wszystkie 3 najbliższe, czas jest przybliżony z linii prostej. Odśwież stronę, aby spróbować ponownie.</p> : null}
             {mapData ? <WardLeafletMap data={mapData} onViewChange={onViewChange} overlay={<div className={styles.legendWide}>{legend}</div>} topOverlay={statsPanel} layoutKey={focus ? "focus" : "page"} pending={pendingQuestion?.label ?? null} onSimulate={onSimulate} />
               : <div className={styles.mapPlaceholder}><Skeleton height="100%" /><LoadingStatus>Wczytywanie mapy</LoadingStatus></div>}
             {/* Wąski ekran: legenda pod mapą (w rogu mapy zasłaniałaby kraj). */}

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
-import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
+import { MinValueInput, WardMapSidebar, WardTravelControls, scopeHelp } from "@/components/wardMap/WardMapSidebar";
 import { DISTRIBUTION_BINS, facilityStats, type FarUnit, type WardQuestion, type WardQuestionsFile } from "@/lib/wardMap";
 import { defaultWardMapState, type WardMapState } from "@/lib/wardMapUrlState";
 
@@ -23,6 +23,9 @@ vi.mock("@mantine/core", () => ({
     <div role="radiogroup" data-testid={id} aria-disabled={disabled}>
       {data.map((o) => <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}
     </div>
+  ),
+  NumberInput: ({ id, value, onChange, onBlur, onKeyDown }: { id?: string; value: string | number; onChange: (v: string | number) => void; onBlur: () => void; onKeyDown: (e: React.KeyboardEvent) => void }) => (
+    <input data-testid={id} value={value} onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))} onBlur={onBlur} onKeyDown={onKeyDown} />
   ),
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   ActionIcon: ({ children, "aria-label": label }: { children: React.ReactNode; "aria-label"?: string }) => <button type="button" aria-label={label}>{children}</button>,
@@ -97,7 +100,42 @@ describe("panel mapy oddziałów", () => {
     rerender(<WardMapSidebar files={FILES} state={state({ question: "ortopedia", traffic: "peak" })} setState={setState} layout="bar" />);
     fireEvent.click(screen.getByRole("button", { name: "Przywróć domyślne" }));
     const defaults = defaultWardMapState(QUESTIONS);
-    expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free" });
+    expect(setState).toHaveBeenCalledWith({ question: defaults.question, rel: defaults.rel, metric: "min", traffic: "free", minValue: 1 });
+  });
+
+  it("„Min. hospitalizacji”: przelicza po przerwie w pisaniu i po Enter, pilnuje granic, puste pole = 1", () => {
+    vi.useFakeTimers();
+    const onChange = vi.fn();
+    const { rerender } = render(<MinValueInput id="min" value={1} max={300} onChange={onChange} />);
+    const input = screen.getByTestId("min");
+    fireEvent.change(input, { target: { value: "5" } });
+    act(() => { vi.advanceTimersByTime(200); });
+    fireEvent.change(input, { target: { value: "50" } });
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(onChange.mock.calls).toEqual([[50]]);
+    rerender(<MinValueInput id="min" value={50} max={300} onChange={onChange} />);
+    fireEvent.change(input, { target: { value: "999" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenLastCalledWith(300);
+    rerender(<MinValueInput id="min" value={300} max={300} onChange={onChange} />);
+    fireEvent.change(input, { target: { value: "" } });
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(onChange).toHaveBeenCalledTimes(2);
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenLastCalledWith(1);
+    // Zmiana z zewnątrz („Przywróć domyślne”) wraca do pola.
+    rerender(<MinValueInput id="min" value={1} max={300} onChange={onChange} />);
+    expect(input).toHaveValue("1");
+    vi.useRealTimers();
+  });
+
+  it("„Min. hospitalizacji” jest w pasku i w arkuszu; objaśnienie „Zakresu” podaje zakresy umów", () => {
+    const questions = { ...QUESTIONS, endo: { ...QUESTIONS.ozw, jLabel: "Endoprotezy nielimitowane", jgp: ["H14"], contracts: ["03.4580.991.02"] } };
+    render(<><WardMapSidebar files={FILES} state={state()} setState={vi.fn()} layout="bar" /><WardMapSidebar files={FILES} state={state()} setState={vi.fn()} idPrefix="sheet" />{scopeHelp(questions, "kardiologia")}</>);
+    expect(screen.getByTestId("ward-map-min")).toBeInTheDocument();
+    expect(screen.getByTestId("sheet-min")).toBeInTheDocument();
+    expect(document.body).toHaveTextContent("grupy H14, tylko w zakresach umów 03.4580.991.02");
   });
 
   it("pasek: przyciski z `actions` na końcu linii, po „Przywróć domyślne” (np. pełny ekran)", () => {
@@ -261,6 +299,14 @@ describe("placówki w grupach (tabela pod mapą)", () => {
 
   it("z oddziałem: wszystkie hospitalizacje oddziału; bez oddziału: typowe świadczenia; puste wiersze pominięte", () => {
     expect(facilityStats(question)).toEqual([{ group: "on", count: 2, value: 130 }, { group: "out", count: 1, value: 12 }]);
+  });
+
+  it("filtr „Min. hospitalizacji” zmienia liczby grup", () => {
+    expect(facilityStats(question, 31)).toEqual([{ group: "on", count: 1, value: 100 }]);
+    // Świadczenia „Na oddziale”: o pozycji na mapie decyduje liczba na oddziale (3), nie suma (23).
+    const services: WardQuestion = { ...question, jLabel: "Zabiegi", rows: [[0, 3, 20, 100, [], 0]] };
+    expect(facilityStats(services, 10, "na")).toEqual([]);
+    expect(facilityStats(services, 10, "all")).toEqual([{ group: "on", count: 1, value: 23 }]);
   });
 
   it("tabela: grupy, łącznie; przy „Na oddziale” grupa bez oddziału przygaszona z dopiskiem", () => {

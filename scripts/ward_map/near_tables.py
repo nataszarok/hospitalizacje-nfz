@@ -73,7 +73,10 @@ def main():
     source = {pid: read_table(pid) for pid in old["presets"]}
     for pid, preset in new["presets"].items():
         tables[pid] = table = source.get(pid, {}); rows = preset["rows"]
-        sites[pid] = remap_sites(old, new, pid, table) if table else borrow_sites(old, new, pid, source)
+        # Zakres świadczeń z nowymi placówkami (np. po dopisaniu grupy JGP): adresy jak w nowym pytaniu.
+        old_keys = {old["providers"][r[0]][3] for r in old["presets"][pid]["rows"]} if table else set()
+        grown = bool(preset["jLabel"]) and not {new["providers"][r[0]][3] for r in rows} <= old_keys
+        sites[pid] = remap_sites(old, new, pid, table) if table and not grown else borrow_sites(old, new, pid, source)
         sets[pid, "near"] = sorted({s[1] for s in sites[pid] if has_ward(preset, rows[s[0]])})
         off = sorted({s[1] for s in sites[pid] if not has_ward(preset, rows[s[0]])})
         if off: sets[pid, "nearOff"] = off

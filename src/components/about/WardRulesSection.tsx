@@ -40,13 +40,14 @@ export function WardRulesSection({ rules, year }: { rules: WardRule[]; year: num
 
     {scopes.length ? <>
       <h3>Zakresy: grupy JGP</h3>
-      <ul>{scopes.map((scope) => <li key={scope.label}><strong>{scope.ward}, {scope.label}:</strong> {scope.jgp.join(", ")}.</li>)}</ul>
-      <p>Do zabiegów na kręgosłupie nie wliczamy grupy H55 (zabiegi przezskórne, głównie termolezja), bo to leczenie bólu, a nie operacja. Pomijamy też wszczepienie stymulatorów A04 i HK11, bo jedna grupa obejmuje rdzeń kręgowy, mózg albo nerwy.</p>
+      <ul>{scopes.map((scope) => <li key={scope.label}><strong>{scope.ward}, {scope.label}:</strong> {scope.jgp.join(", ")}{scope.contracts ? `, tylko w zakresach umów ${scope.contracts.join(", ")}` : ""}.</li>)}</ul>
+      <p>Zabiegi na kręgosłupie obejmują grupę H55 (zabiegi przezskórne, głównie termolezja, czyli leczenie bólu). Pomijamy wszczepienie stymulatorów A04 i HK11, bo jedna grupa obejmuje rdzeń kręgowy, mózg albo nerwy.</p>
+      <p>Endoprotezy nielimitowane to te, które NFZ finansuje osobno, poza ryczałtem szpitala, głównie biodra i kolana. Limity zniesiono w kwietniu 2019 r. Nie wliczamy endoprotez rozliczanych w ryczałcie (zakres 03.4580.999.17), głównie barku i łokcia.</p>
     </> : null}
 
     <h3>Do sprawdzenia</h3>
     <ul>
-      <li><strong>Bardzo małe oddziały.</strong> Nie ma dolnego progu, więc oddział z 1 hospitalizacją w roku liczy się tak samo jak duży i może zaniżać dojazd.</li>
+      <li><strong>Bardzo małe oddziały.</strong> Domyślnie nie ma dolnego progu, więc oddział z 1 hospitalizacją w roku liczy się tak samo jak duży i może zaniżać dojazd. Próg można ustawić na mapie w polu „Min. hospitalizacji”.</li>
       <li><strong>Prywatne oddziały z kilkoma łóżkami.</strong> Są w rejestrze jako oddziały, ale często leczą tylko planowo i bez noclegu, najczęściej w okulistyce.</li>
       <li><strong>Szpitale spoza rejestru.</strong> Gdy rejestr nie ma żadnego pasującego oddziału, zostawiamy szpitale ze zwykłą hospitalizacją, które są w PSZ albo mają co najmniej 5% przyjęć nagłych. Oba warunki to nasze założenia.</li>
       <li><strong>Różne daty.</strong> Hospitalizacje są z {year} r., a rejestr pokazuje stan późniejszy. Oddział mógł w tym czasie powstać, zniknąć albo zmienić adres.</li>

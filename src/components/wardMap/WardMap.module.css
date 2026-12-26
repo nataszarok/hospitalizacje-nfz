@@ -45,6 +45,10 @@
   flex: 1.6 1 200px;
 }
 
+.barFieldNarrow {
+  flex: 0 0 132px;
+}
+
 .barActions {
   display: flex;
   flex: none;

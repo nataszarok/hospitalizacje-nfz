@@ -26,11 +26,11 @@ PRESETS = {
                 O=lambda w: w.startswith("410"), skip=("4101", "4107"), J={"E10", "E11", "E12G", "E15", "E16", "E17G"}, J_label="Ostry zespół wieńcowy (E10–E17G)", rel="poza"),
     "neurochirurgia": dict(label="Gdzie jest neurochirurgia", ward_label="Neurochirurgia",
                            O=lambda w: w == "4570", skip=("4571",), J=None, J_label=None, rel="na"),
-    # Zakresy neurochirurgii (grudzień 2026). Kręgosłup bez H55 (zabiegi przezskórne, głównie termolezja: leczenie bólu, nie operacja)
-    # i bez stymulatorów A04, HK11 (jedna grupa obejmuje rdzeń, mózg i nerwy). Mózg: zabiegi wewnątrzczaszkowe, stymulacja mózgu
+    # Zakresy neurochirurgii (grudzień 2026). Kręgosłup z H55 (zabiegi przezskórne, głównie termolezja; decyzja
+    # autora z 26.12.2026), bez stymulatorów A04, HK11 (jedna grupa obejmuje rdzeń, mózg i nerwy). Mózg: zabiegi wewnątrzczaszkowe, stymulacja mózgu
     # i wewnątrznaczyniowe leczenie krwotocznych chorób naczyń mózgu.
-    "neurochirurgia_kregoslup": dict(label="Gdzie operuje się kręgosłup", ward_label="Neurochirurgia", O=lambda w: w == "4570", skip=("4571",),
-                                     J={"H51", "H52", "H53", "A22", "A23", "A24", "A27"}, J_label="Zabiegi na kręgosłupie", rel="na"),
+    "neurochirurgia_kregoslup": dict(label="Gdzie wykonuje się zabiegi na kręgosłupie", ward_label="Neurochirurgia", O=lambda w: w == "4570", skip=("4571",),
+                                     J={"H51", "H52", "H53", "H55", "A22", "A23", "A24", "A27"}, J_label="Zabiegi na kręgosłupie", rel="na"),
     "neurochirurgia_mozg": dict(label="Gdzie operuje się mózg", ward_label="Neurochirurgia", O=lambda w: w == "4570", skip=("4571",),
                                 J={"A01", "A02", "A03", "A05", "A11", "A11O", "A12", "A13", "A14", "Q31", "Q32", "Q33"}, J_label="Zabiegi na mózgu", rel="na"),
     "kardiologia": dict(label="Gdzie jest kardiologia", ward_label="Kardiologia",
@@ -43,6 +43,11 @@ PRESETS = {
                         O=lambda w: w in ("4450", "4452", "4460"), J=GYN, J_label="Ginekologia (JGP M)", rel="all"),
     "ortopedia": dict(label="Gdzie jest chirurgia urazowo-ortopedyczna", ward_label="Chirurgia urazowo-ortopedyczna",
                       O=lambda w: w in ("4580", "4581"), J=None, J_label=None, rel="na"),
+    # Endoprotezy rozliczane w osobnych zakresach umów, poza ryczałtem: 991 — „finansowane odrębnie w PSZ”, 230 i 231 — szpitale spoza
+    # tego trybu. Bez zakresu 999.17 (endoprotezy sprawozdawane w ryczałcie, głównie bark i łokieć). „contracts” zawęża J do kodów umów.
+    "ortopedia_endoprotezy": dict(label="Gdzie wszczepia się endoprotezy", ward_label="Chirurgia urazowo-ortopedyczna", O=lambda w: w in ("4580", "4581"),
+                                  J={"H01", "H02", "H09", "H10", "H11", "H13", "H14", "H15", "H16", "H17", "H18", "H19"}, J_label="Endoprotezy nielimitowane", rel="na",
+                                  contracts={f"03.{w}.{k}.02" for w in ("4580", "4581") for k in ("991", "230", "231")}),
     # Grupa A (oddziały podstawowe, ponad 150 szpitali w RPWDL), grudzień 2026
     "interna": dict(label="Gdzie są choroby wewnętrzne", ward_label="Choroby wewnętrzne", O=lambda w: w == "4000", J=None, J_label=None, rel="na"),
     "chirurgia": dict(label="Gdzie jest chirurgia ogólna", ward_label="Chirurgia ogólna", O=lambda w: w == "4500", skip=("4501",), J=None, J_label=None, rel="na"),
@@ -69,6 +74,7 @@ PRESETS = {
 # bez zmiany numerów placówek i wierszy pytań, które już są (pliki data/routing/ward-map/tables/<pytanie>.js wskazują wiersze).
 # Liczymy zawsze wszystkie pytania (warianty biorą typowe świadczenia z całego oddziału), zapisujemy tylko wybrane.
 SELECT = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else set(PRESETS)
+def in_scope(p, contract, code): return code in p["J"] and (not p.get("contracts") or contract in p["contracts"])
 def age_ok(p, kid): return p.get("age") is None or (p["age"] == "kid") == kid
 # „skip”: oddziały dla dzieci w pytaniach bez wariantu dla dzieci (kardiologia, neurologia, chirurgia…). Ich hospitalizacji
 # nie liczymy ani na oddziale, ani poza nim (typowe świadczenia), więc szpital dziecięcy nie jest „najbliższym oddziałem”
@@ -101,8 +107,8 @@ with open(ROOT / "data/hospitalizacje_2025.csv", encoding="utf-8") as f:
                 if w in REGISTRY.get(key, ()) or ordinary(row[4]) or pid == "porody": regular[pid].add(key)  # porodówka działa całą dobę, także z umową planową
                 oall[pid][key] += h; owards[pid].add(w); owards_by[pid][key].add(w)
                 if code and not p["J"]: code_on[pid][code] += h
-            if p["J"] and code in p["J"]: data[pid][key][w] += h
-            if (code in p["J"]) if p["J"] else p["O"](w): profile_by[pid][key][group_of(row[8], row[9])] += h
+            if p["J"] and in_scope(p, row[4], code): data[pid][key][w] += h
+            if in_scope(p, row[4], code) if p["J"] else p["O"](w): profile_by[pid][key][group_of(row[8], row[9])] += h
 
 # Profil pacjentów (wagi mieszkańców i „pacjentów rocznie”): tylko hospitalizacje, które mapa liczy — bez ośrodków jednego dnia.
 profile = {pid: [sum(v[g] for k, v in profile_by[pid].items() if k in FULL and (p["J"] or k in regular[pid])) for g in range(8)] for pid, p in PRESETS.items()}
@@ -236,6 +242,7 @@ for pid, p in PRESETS.items():
     out_presets[pid] = dict(label=p["label"], wardLabel=p["ward_label"], jLabel=p["J_label"], rel=p["rel"], rows=rows,
                             national=nat, nationalTotal=nat_tot, missing=missing[pid], profile=profile[pid],
                             oWards=sorted(owards[pid]), **({"J": sorted(p["J"])} if p["J"] else {}),
+                            **({"contracts": sorted(p["contracts"])} if p.get("contracts") else {}),
                             **({"variant": p["variant"]} if p.get("variant") else {}),
                             **({"kidsWard": list(p["kids_ward"])} if p.get("kids_ward") else {}),
                             **({"tJ": sorted(TYP[pid])} if TYP.get(pid) else {}))  # bez typowych świadczeń: bez pola „Gdzie rozliczone”

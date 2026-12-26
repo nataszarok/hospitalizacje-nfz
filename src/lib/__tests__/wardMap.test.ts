@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bandIndex, bandLabel, cumulativeShares, decodeWardBase, decodeWardTable, evaluateRow, farthestUnits, laeaToLatLon, latLonToLaea,
-  nearestTable, questionMatches, questionOptions, shareWithin, summarizeTravel, wardInText, wardOptions,
+  maxFacilityValue, nearestTable, questionMatches, questionOptions, shareWithin, summarizeTravel, wardInText, wardOptions,
   type WardBaseFile, type WardQuestion, type WardQuestionsFile, type WardTableFile,
 } from "@/lib/wardMap";
 import { buildWardHomeStats } from "@/lib/wardHomeStats";
@@ -104,6 +104,8 @@ describe("mapa oddziałów: placówki pytania", () => {
     const table = decodeWardTable(TABLE, QUESTION, decodeWardBase(BASE));
     expect(questionMatches(QUESTION, table, PROVIDERS, "na").map((m) => m.provider[0])).toEqual(["SZPITAL A"]);
     expect(questionMatches(QUESTION, table, PROVIDERS, "all").map((m) => [m.provider[0], m.value])).toEqual([["SZPITAL A", 120], ["SZPITAL B", 8]]);
+    expect(questionMatches(QUESTION, table, PROVIDERS, "all", 9).map((m) => m.provider[0])).toEqual(["SZPITAL A"]);
+    expect(maxFacilityValue(QUESTION, "all")).toBe(120);
   });
 });
 

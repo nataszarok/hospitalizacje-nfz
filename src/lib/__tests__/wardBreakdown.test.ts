@@ -32,7 +32,7 @@ describe("zakres neurochirurgii i reguły w danych mapy", () => {
   it("neurochirurgia: wszystkie, kręgosłup, mózg; grupy zakresów są rozłączne", () => {
     expect(questionOptions(questions, "neurochirurgia").map((option) => option.label)).toEqual(["Wszystkie (cały oddział)", "Zabiegi na kręgosłupie", "Zabiegi na mózgu"]);
     const spine = questions.neurochirurgia_kregoslup.jgp!; const brain = questions.neurochirurgia_mozg.jgp!;
-    expect(spine).toContain("H52"); expect(spine).not.toContain("H55"); expect(brain).toContain("A11");
+    expect(spine).toContain("H52"); expect(spine).toContain("H55"); expect(brain).toContain("A11");
     expect(spine.filter((code) => brain.includes(code))).toEqual([]);
   });
 
@@ -48,6 +48,8 @@ describe("zakres neurochirurgii i reguły w danych mapy", () => {
     const rules = wardRules(questions);
     expect(rules).toHaveLength(13);
     for (const rule of rules) { expect(rule.codes.length).toBeGreaterThan(0); expect(rule.withWard).toBeGreaterThan(0); }
+    const endo = rules.find((rule) => rule.ward === "ortopedia")!.scopes;
+    expect(endo).toMatchObject([{ label: "Endoprotezy nielimitowane", contracts: expect.arrayContaining(["03.4580.991.02", "03.4580.231.02"]) }]);
     expect(rules.find((rule) => rule.ward === "neurochirurgia")!.scopes).toHaveLength(2);
   });
 });

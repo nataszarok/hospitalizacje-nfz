@@ -82,4 +82,12 @@ describe("strona mapy oddziałów", () => {
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Zakończ tryb pełnego ekranu" })[0]); });
     expect(screen.getByRole("tab", { name: "Mapa oddziałów" })).toBeInTheDocument();
   });
+
+  it("„Min. hospitalizacji” w adresie: mapa bez małych placówek, próg w dopisku boksu", async () => {
+    window.history.replaceState(null, "", "/?min=60");
+    render(<WardMapPage />);
+    await act(async () => {});
+    await act(async () => { mock.tables.get("kardiologia")!(tableFile(12)); });
+    expect(screen.getByText("min. 60 hospitalizacji w 2025")).toBeInTheDocument();
+  });
 });

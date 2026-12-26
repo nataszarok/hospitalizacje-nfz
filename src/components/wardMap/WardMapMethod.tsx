@@ -31,7 +31,7 @@ export function WardMapMethod({ year, ready = true }: { year: number; ready?: bo
     <p><strong>Szczyt to szacunek, nie pomiar.</strong> W 10 dużych miastach spowalniamy ruch według wskaźnika zatłoczenia TomTom Traffic Index, w innych miastach według liczby mieszkańców (nasze założenie), a na drogach krajowych i wojewódzkich według pomiaru ruchu GDDKiA 2020/21.</p>
 
     <h3>Symulacja zamknięcia</h3>
-    <p>Po zamknięciu oddziału każdy kwadrat dostaje następną najbliższą placówkę. Gdy zamkniesz wszystkie 3 najbliższe, bierzemy trasy drogowe do dalszych placówek, policzone z siatki 3 × 3 km i poprawione dla danego kwadratu. Na 600 losowych kwadratach ten czas różnił się od pełnej trasy średnio o mniej niż 1 min, a w 95% kwadratów najwyżej o ok. 3,5 min. Gdy zamkniesz 24 najbliższe placówki, zostaje przybliżenie z linii prostej.</p>
+    <p>Po zamknięciu oddziału każdy kwadrat dostaje następną najbliższą placówkę. Gdy zamkniesz wszystkie 3 najbliższe, bierzemy trasy drogowe do dalszych placówek, policzone z siatki 3 × 3 km i poprawione dla danego kwadratu. Na 600 losowych kwadratach ten czas różnił się od pełnej trasy średnio o mniej niż 1 min, a w 95% kwadratów najwyżej o ok. 3,5 min. Gdy zamkniesz 24 najbliższe placówki, zostaje przybliżenie z linii prostej. Tak samo liczymy dojazd po ustawieniu „Min. hospitalizacji”: placówki poniżej progu pomijamy.</p>
     <p>Dokąd pojadą pacjenci, szacuje model wyboru: większy oddział (łóżka z RPWDL) przyciąga więcej osób, a każde 10 minut dalej zmniejsza szansę wyboru o ok. {tenMinutes}%. Ten spadek to nasze założenie. Gdy pod tym samym adresem zostaje oddział innego podmiotu, przejmuje on pacjentów z tego adresu.</p>
 
     <h3>Czego mapa nie wie</h3>

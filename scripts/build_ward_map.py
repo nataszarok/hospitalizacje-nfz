@@ -145,7 +145,7 @@ def main():
             **({"jLabel": p["jLabel"]} if p.get("jLabel") else {}),
             "rel": "na" if p["rel"] == "na" else "all",  # „Gdzie rozliczone”: na oddziale albo wszystkie (bez „poza”)
             **({"tJ": p["tJ"]} if p.get("tJ") else {}), **({"kidsWard": p["kidsWard"]} if p.get("kidsWard") else {}),
-            "codes": p["oWards"], **({"jgp": p["J"]} if p.get("J") else {}),
+            "codes": p["oWards"], **({"jgp": p["J"]} if p.get("J") else {}), **({"contracts": p["contracts"]} if p.get("contracts") else {}),
             "profile": p["profile"], "rows": rows,
         }
         print(f"{pid}.json.gz {size / 1e6:.2f} MB, wierszy {len(rows)}, adresów {len(sites)}")

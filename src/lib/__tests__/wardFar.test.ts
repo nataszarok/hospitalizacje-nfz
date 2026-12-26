@@ -54,6 +54,10 @@ describe("mapa oddziałów: trasy do dalszych oddziałów", () => {
     expect(needsFar(table, matches, "na", new Set())).toBe(false);
     expect(needsFar(table, matches, "na", new Set([0]))).toBe(false);
     expect(needsFar(table, matches, "na", new Set([0, 1]))).toBe(true);
+    // Filtr „Min. hospitalizacji”: placówki poniżej progu nie są w `matches`, bez żadnego zamknięcia.
+    expect(needsFar(table, matches, "na", new Set(), true)).toBe(false);
+    expect(needsFar(table, matches.slice(2), "na", new Set(), true)).toBe(true);
+    expect([...nearestTable(base, table, matches.slice(2), "na", undefined, far)]).toEqual([...nearestTable(base, table, matches, "na", new Set([0, 1]), far)]);
   });
   it("czas z siatki ma korektę komórki; adres spoza listy nie jest bliżej niż ostatni na liście", () => {
     const open = openPlaceIndex(table.places, base.places.length, (lp) => lp >= 2);

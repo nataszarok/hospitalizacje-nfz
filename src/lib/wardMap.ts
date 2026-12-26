@@ -58,6 +58,8 @@ export interface WardQuestion {
   codes?: string[];
   /** Pytanie o świadczenia: grupy JGP, które liczymy. */
   jgp?: string[];
+  /** Pytanie o świadczenia: liczymy tylko hospitalizacje z tych zakresów umów NFZ (np. endoprotezy finansowane odrębnie). */
+  contracts?: string[];
   /** Wariant dla dzieci: kody oddziałów dla dzieci (kolor kropki). */
   kidsWard?: string[];
   /** Hospitalizacje pytania w 8 grupach płeć × wiek (miara „pacjenci”). */
@@ -345,11 +347,18 @@ export interface WardMatch {
   sites: number[];
 }
 
-/** Placówki widoczne w pytaniu (co najmniej 1 hospitalizacja: bez progu), od największej. */
-export function questionMatches(question: WardQuestion, table: Pick<WardTable, "byRow">, providers: WardProviderTuple[], rel: WardRel): WardMatch[] {
+/** Największa liczba hospitalizacji placówki w pytaniu: górna granica filtra „Min. hospitalizacji” (zawsze zostaje co najmniej jedna placówka). */
+export const maxFacilityValue = (question: WardQuestion, rel: WardRel) =>
+  question.rows.reduce((max, row) => Math.max(max, evaluateRow(question, row, rel).value), 1);
+
+/**
+ * Placówki widoczne w pytaniu, od największej. `min`: filtr „Min. hospitalizacji” — liczba kropki (hospitalizacje placówki w pytaniu
+ * w roku danych) co najmniej tyle; 1 = bez progu.
+ */
+export function questionMatches(question: WardQuestion, table: Pick<WardTable, "byRow">, providers: WardProviderTuple[], rel: WardRel, min = 1): WardMatch[] {
   return question.rows
     .map((row, ri) => ({ row: ri, provider: providers[row[0]], ...evaluateRow(question, row, rel), sites: table.byRow[ri] ?? [] }))
-    .filter((match) => match.value >= 1)
+    .filter((match) => match.value >= Math.max(1, min))
     .sort((a, b) => b.value - a.value);
 }
 
@@ -360,14 +369,15 @@ export interface FacilityStat { group: WardDotGroup; count: number; value: numbe
  * Ile placówek i hospitalizacji jest w każdej grupie: przy pytaniu z wyborem „Gdzie rozliczone” liczymy jak dla „Wszystkie”
  * (szpitale z oddziałem i bez niego), inaczej jak w pytaniu. Wartość jak wielkość kropki: szpital z oddziałem — wszystkie
  * hospitalizacje oddziału, szpital bez oddziału — typowe świadczenia oddziału (pytanie o świadczenia: hospitalizacje tych grup JGP).
- * Kolejność grup: on, mid, out; grupy bez placówek pomijamy.
+ * Kolejność grup: on, mid, out; grupy bez placówek pomijamy. `min` i `shown`: filtr „Min. hospitalizacji” przy wybranym „Gdzie
+ * rozliczone” — placówkę widoczną na mapie oceniamy po liczbie jej kropki, pozostałe po liczbie z tej tabeli.
  */
-export function facilityStats(question: WardQuestion): FacilityStat[] {
+export function facilityStats(question: WardQuestion, min = 1, shown: WardRel = "all"): FacilityStat[] {
   const rel: WardRel = hasRelChoice(question) ? "all" : question.rel;
   const acc: Record<WardDotGroup, FacilityStat> = { on: { group: "on", count: 0, value: 0 }, mid: { group: "mid", count: 0, value: 0 }, out: { group: "out", count: 0, value: 0 } };
   for (const row of question.rows) {
     const { value, group } = evaluateRow(question, row, rel);
-    if (value < 1) continue;
+    if (value < 1 || (evaluateRow(question, row, shown).value || value) < min) continue;
     acc[group].count += 1; acc[group].value += value;
   }
   return [acc.on, acc.mid, acc.out].filter((stat) => stat.count > 0);
@@ -427,9 +437,12 @@ function openPlaces(table: WardTable, matches: WardMatch[], closed?: Set<number>
   return table.places.map((_, lp) => table.byPlace[lp].some((si) => active.has(table.sites[si][0]) && !closed?.has(si)));
 }
 
-/** Czy zamknięcia wymagają siatki `far`: jest komórka, w której zamknięte są wszystkie adresy z listy K najbliższych. */
-export function needsFar(table: WardTable, matches: WardMatch[], rel: WardRel, closed: Set<number>): boolean {
-  if (!closed.size) return false;
+/**
+ * Czy dojazd wymaga siatki `far`: jest komórka, w której żaden adres z listy K najbliższych nie jest otwarty — zamknięty w symulacji
+ * albo pominięty przez filtr „Min. hospitalizacji” (`filtered`).
+ */
+export function needsFar(table: WardTable, matches: WardMatch[], rel: WardRel, closed: Set<number>, filtered = false): boolean {
+  if (!closed.size && !filtered) return false;
   const open = openPlaces(table, matches, closed); const { K } = table;
   return [table.near, ...(rel === "all" && table.nearOff ? [table.nearOff] : [])].some((near) => {
     for (let c = 0; c < near.length; c += K * 5) {
@@ -606,14 +619,14 @@ export function questionOptions(questions: Record<string, WardQuestion>, ward: s
 }
 
 /** Które oddziały liczy mapa (strona „O danych”): kody NFZ, placówki z oddziałem i bez niego, zakresy z grupami JGP. */
-export interface WardRule { ward: string; label: string; codes: string[]; withWard: number; without: number; scopes: { label: string; jgp: string[] }[] }
+export interface WardRule { ward: string; label: string; codes: string[]; withWard: number; without: number; scopes: { label: string; jgp: string[]; contracts?: string[] }[] }
 
 export function wardRules(questions: Record<string, WardQuestion>): WardRule[] {
   return wardOptions(questions).map(({ value, label }) => {
     const main = questions[value]; const has = (row: WardRow) => row[3] > 0;
     return {
       ward: value, label, codes: main.codes ?? [], withWard: main.rows.filter(has).length, without: main.rows.filter((row) => !has(row) && row[1] + row[2] > 0).length,
-      scopes: Object.values(questions).filter((q) => q.ward === value && q.jLabel && q.jgp?.length && q !== main).map((q) => ({ label: q.jLabel!, jgp: q.jgp! })),
+      scopes: Object.values(questions).filter((q) => q.ward === value && q.jLabel && q.jgp?.length && q !== main).map((q) => ({ label: q.jLabel!, jgp: q.jgp!, ...(q.contracts?.length ? { contracts: q.contracts } : {}) })),
     };
   });
 }
