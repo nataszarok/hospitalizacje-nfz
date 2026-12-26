@@ -1,7 +1,8 @@
 """Tabele najbliższych adresów wszystkich pytań od nowa po zmianie listy placówek (np. reguły full_hospitals.py), w jednym przebiegu.
 
 Działa, gdy nowe pytania są podzbiorem starych: adresy placówek (sites) bierze ze starych tabel, nowych adresów nie szuka
-(nowa placówka: add_preset_tables.py). Czas, który stara tabela już zna, zostaje; brakujące trasy liczy OSRM od środka komórki.
+(nowa placówka: add_preset_tables.py). Nowe pytanie o świadczenia (np. zakres neurochirurgii) bierze adresy tych samych szpitali
+z tabeli oddziału, na którym szpital rozlicza najwięcej tych świadczeń, a gdy takiej nie ma — z dowolnej tabeli. Czas, który stara tabela już zna, zostaje; brakujące trasy liczy OSRM od środka komórki.
 Kandydaci dla paczki komórek: po CANDIDATES najbliższych adresów każdej listy z siatki 3 km (far.npz).
 
 Zapisuje counts.json i tables/<pytanie>.js; poprzednie pliki kopiuje do data/routing/ward-map/previous/.
@@ -36,6 +37,29 @@ def remap_sites(old, new, pid, table):
     return sites
 
 
+def borrow_sites(old, new, pid, tables):
+    """Adresy nowego pytania z tabel innych pytań (ta sama placówka); wynik jak remap_sites."""
+    by_code = {code: q for q, p in old["presets"].items() if not p.get("jLabel") and not p.get("variant") for code in p["oWards"]}
+    index = {}
+    for q, table in tables.items():
+        rows = old["presets"][q]["rows"]
+        for s in table["sites"]: index.setdefault((q, old["providers"][rows[s[0]][0]][3]), []).append([table["places"][s[1]], *s[2:]])
+    sites, lost = [], []
+    for i, r in enumerate(new["presets"][pid]["rows"]):
+        key = new["providers"][r[0]][3]
+        order = ([by_code[c] for c in new["presets"][pid]["oWards"] if r[3] > 0 and c in by_code] + [by_code[c] for c, _ in r[6] if c in by_code] + list(tables))
+        found = next((index[q, key] for q in order if (q, key) in index), None)
+        if found: sites += [[i, *s] for s in found]
+        else: lost.append(new["providers"][r[0]][:2])
+    if lost: print(f"{pid}: bez adresu w żadnej tabeli (nie ma ich na mapie): {lost}")
+    return sites
+
+
+def has_ward(preset, row):
+    """Lista „near” (z oddziałem) albo „nearOff”: w pytaniu o świadczenia liczy się rozliczenie na oddziale."""
+    return (row[3] if preset["jLabel"] else row[5]) > 0
+
+
 def nearest(times, columns):
     """Dla każdej komórki numery K kolumn z najkrótszym czasem (rosnąco)."""
     return np.array(columns)[np.argsort(times[:, columns], 1, kind="stable")[:, :K]]
@@ -46,10 +70,13 @@ def main():
     places, cells, E, N = read_base(); far = np.load(SRC / "far.npz"); grid, square = far["minutes"], far["square"]
     order = np.argsort(square, kind="stable")
     tables, sites, sets, known = {}, {}, {}, []
+    source = {pid: read_table(pid) for pid in old["presets"]}
     for pid, preset in new["presets"].items():
-        tables[pid] = table = read_table(pid); sites[pid] = remap_sites(old, new, pid, table); rows = preset["rows"]
-        sets[pid, "near"] = sorted({s[1] for s in sites[pid] if rows[s[0]][5] > 0 or preset["jLabel"]})
-        if "nearOff" in table: sets[pid, "nearOff"] = sorted({s[1] for s in sites[pid] if rows[s[0]][5] == 0 and not preset["jLabel"]})
+        tables[pid] = table = source.get(pid, {}); rows = preset["rows"]
+        sites[pid] = remap_sites(old, new, pid, table) if table else borrow_sites(old, new, pid, source)
+        sets[pid, "near"] = sorted({s[1] for s in sites[pid] if has_ward(preset, rows[s[0]])})
+        off = sorted({s[1] for s in sites[pid] if not has_ward(preset, rows[s[0]])})
+        if off: sets[pid, "nearOff"] = off
         for key in ("near", "nearOff"):
             if key in table: known.append((np.array(table["places"]), np.frombuffer(base64.b64decode(table[key]), NEAR).reshape(-1, K)))
     top = {name: np.array(js)[np.argpartition(grid[:, js], min(CANDIDATES, len(js)) - 1, 1)[:, :CANDIDATES]] for name, js in sets.items()}
@@ -91,14 +118,17 @@ def main():
         for name in names: subprocess.run(["docker", "stop", name], capture_output=True)
 
     backup = SRC / "previous"; backup.mkdir(exist_ok=True)
-    for path in [SRC / "counts.json", *(SRC / f"tables/{pid}.js" for pid in tables)]: shutil.copy2(path, backup / path.name)
+    for path in [SRC / "counts.json", *(SRC / f"tables/{pid}.js" for pid in source)]: shutil.copy2(path, backup / path.name)
     for pid in tables:
         used = sorted({s[1] for s in sites[pid]}); local = np.zeros(len(places), "<u2"); local[used] = range(len(used))
         table = {"K": K, "places": used, "sites": [[s[0], int(local[s[1]]), *s[2:]] for s in sites[pid]]}
         for key in ("near", "nearOff"):
             if (pid, key) not in out: continue
-            near = out[pid, key]; before = np.frombuffer(base64.b64decode(tables[pid][key]), NEAR).reshape(-1, K)
-            print(f"{pid} {key}: adresów {len(sets[pid, key])}, komórek z innym czasem do najbliższego {(near['free'][:, 0] != before['free'][:, 0]).mean():.1%}")
+            near = out[pid, key]; change = "nowa lista"
+            if key in tables[pid]:
+                before = np.frombuffer(base64.b64decode(tables[pid][key]), NEAR).reshape(-1, K)
+                change = f"komórek z innym czasem do najbliższego {(near['free'][:, 0] != before['free'][:, 0]).mean():.1%}"
+            print(f"{pid} {key}: adresów {len(sets[pid, key])}, {change}")
             near["place"] = local[near["place"]]; table[key] = base64.b64encode(near.tobytes()).decode()
         (SRC / f"tables/{pid}.js").write_text(f"window.MAPA_PYTANIA = window.MAPA_PYTANIA || {{}};\nwindow.MAPA_PYTANIA[{json.dumps(pid)}] = "
                                               + json.dumps(table, separators=(",", ":")) + ";\n", encoding="utf-8")

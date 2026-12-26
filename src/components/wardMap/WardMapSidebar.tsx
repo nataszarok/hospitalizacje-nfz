@@ -29,6 +29,11 @@ export function relHelp(question: WardQuestion) {
 
 const WARD_HELP = "Rodzaj oddziału szpitalnego. Szpital ma oddział, gdy w 2025 r. rozliczył na nim co najmniej jedną hospitalizację (kod oddziału w zakresie umowy NFZ) i ma ten oddział z łóżkami w rejestrze RPWDL albo prowadzi zwykłą hospitalizację. Liczymy szpitale publiczne i prywatne. Pomijamy ośrodki bez oddziału, np. tylko z leczeniem jednego dnia. Oddział obejmuje kod dla dorosłych i kod dla dzieci.";
 const SCOPE_HELP = "Cały oddział, wariant według wieku pacjenta (dorośli 18+, dzieci 0–17) albo wybrane świadczenia (grupy JGP).";
+/** Objaśnienie „Zakres”: co liczy każda opcja z grupami JGP. */
+export function scopeHelp(questions: Record<string, WardQuestion>, ward: string) {
+  const services = Object.values(questions).filter((q) => q.ward === ward && q.jLabel && q.jgp?.length);
+  return <HelpLines lines={[SCOPE_HELP, ...services.map((q) => [`${q.jLabel}:`, `grupy ${q.jgp!.join(", ")}.`] as [string, string])]} />;
+}
 const METRIC_HELP = "Czas dojazdu samochodem albo długość najszybszej trasy w kilometrach.";
 const TRAFFIC_HELP = "Bez korków: czas przejazdu samochodem przy ruchu swobodnym. Szczyt: szacunek dla godzin szczytu (wolniejsze drogi w miastach i na wjazdach). Przy mierze „km drogą” korki nie mają znaczenia.";
 
@@ -84,7 +89,7 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
     const changed = state.question !== defaults.question || state.rel !== defaults.rel || state.metric !== defaults.metric || state.traffic !== defaults.traffic;
     return <div className={styles.bar} role="region" aria-label="Ustawienia mapy">
       <BarField label="Oddział" htmlFor={id("ward")} help={WARD_HELP} wide>{ward}</BarField>
-      {scope ? <BarField label="Zakres" htmlFor={id("scope")} help={SCOPE_HELP} wide>{scope}</BarField> : null}
+      {scope ? <BarField label="Zakres" htmlFor={id("scope")} help={scopeHelp(questions, question.ward)} wide>{scope}</BarField> : null}
       {rel ? <BarField label="Gdzie rozliczone" htmlFor={id("rel")} help={relHelp(question)}>{rel}</BarField> : null}
       <div className={styles.barActions}>
         <button type="button" className={styles.barReset} disabled={!changed}
@@ -97,7 +102,7 @@ export function WardMapSidebar({ files, state, setState, idPrefix = "ward-map", 
   return <div className={explorer.sidebarInner} role="region" aria-label="Ustawienia mapy">
     <Section title="Oddział">
       <Field label="Oddział" htmlFor={id("ward")} help={WARD_HELP}>{ward}</Field>
-      {scope ? <Field label="Zakres" htmlFor={id("scope")} help={SCOPE_HELP}>{scope}</Field> : null}
+      {scope ? <Field label="Zakres" htmlFor={id("scope")} help={scopeHelp(questions, question.ward)}>{scope}</Field> : null}
       {rel ? <Field label="Gdzie rozliczone" htmlFor={id("rel")} help={relHelp(question)}>{rel}</Field> : null}
     </Section>
     <Section title="Dojazd">

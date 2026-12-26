@@ -54,6 +54,10 @@ export interface WardQuestion {
   rel: WardRel;
   /** Typowe świadczenia oddziału (grupy JGP): włączają pole „Gdzie rozliczone” w pytaniu o oddział. */
   tJ?: string[];
+  /** Kody oddziałów pytania w umowach NFZ, np. 4570. */
+  codes?: string[];
+  /** Pytanie o świadczenia: grupy JGP, które liczymy. */
+  jgp?: string[];
   /** Wariant dla dzieci: kody oddziałów dla dzieci (kolor kropki). */
   kidsWard?: string[];
   /** Hospitalizacje pytania w 8 grupach płeć × wiek (miara „pacjenci”). */
@@ -301,6 +305,35 @@ export function evaluateRow(question: WardQuestion, row: WardRow, rel: WardRel):
   // Pytanie o świadczenia: „na oddziale” = rozliczone na oddziale; „wszystkie” = na dowolnym oddziale szpitala.
   if (rel === "na") return { value: on, group: "on" };
   return { value: on + off, group: on > 0 ? "on" : all > 0 ? "mid" : "out" };
+}
+
+/** Treść dymku placówki: liczba kropki, jej część i podział na oddziały. */
+export interface FacilityBreakdown {
+  /** Co znaczy liczba kropki: hospitalizacje oddziału, świadczenia pytania albo typowe świadczenia szpitala bez oddziału. */
+  kind: "ward" | "services" | "typical";
+  value: number;
+  /** Ile z `value` to typowe świadczenia oddziału (tylko `ward`). */
+  typical: number | null;
+  /** Oddziały: `parts` — składniki `value` (suma równa `value`), `elsewhere` — te same świadczenia poza `value`. Kod `null` = pozostałe oddziały. */
+  split: { kind: "parts" | "elsewhere"; total: number; rows: [ward: string | null, count: number][] } | null;
+}
+
+/**
+ * Rozbicie liczby placówki w dymku. Liczba kropki szpitala z oddziałem to wszystkie hospitalizacje oddziału, więc typowe świadczenia
+ * z innych oddziałów do niej nie wchodzą: dymek pokazuje je osobno. Plik ma 3 największe oddziały, reszta to „pozostałe”.
+ */
+export function facilityBreakdown(question: WardQuestion, row: WardRow, rel: WardRel): FacilityBreakdown {
+  const [, on, off, all, top] = row; const own = new Set(question.codes ?? []);
+  const { value } = evaluateRow(question, row, rel);
+  const split = (kind: "parts" | "elsewhere", total: number, wards: [string, number][]) => {
+    if (total < 1 || (!wards.length && kind === "parts")) return null;
+    const rest = total - wards.reduce((sum, [, count]) => sum + count, 0);
+    return { kind, total, rows: [...wards, ...(rest > 0 ? [[null, rest] as [null, number]] : [])] };
+  };
+  const others = top.filter(([ward]) => !own.has(ward));
+  if (question.jLabel) return { kind: "services", value, typical: null, split: rel === "na" ? split("elsewhere", off, others) : split("parts", value, top) };
+  if (all > 0) return { kind: "ward", value, typical: question.tJ?.length ? on : null, split: split("elsewhere", off, others) };
+  return { kind: "typical", value, typical: null, split: split("parts", value, top) };
 }
 
 export interface WardMatch {
@@ -570,6 +603,19 @@ export function questionOptions(questions: Record<string, WardQuestion>, ward: s
     .filter(([, q]) => q.ward === ward)
     .sort((a, b) => rank(a[1]) - rank(b[1]))
     .map(([value, q]) => ({ value, label: q.jLabel ?? q.variant ?? "Wszystkie (cały oddział)" }));
+}
+
+/** Które oddziały liczy mapa (strona „O danych”): kody NFZ, placówki z oddziałem i bez niego, zakresy z grupami JGP. */
+export interface WardRule { ward: string; label: string; codes: string[]; withWard: number; without: number; scopes: { label: string; jgp: string[] }[] }
+
+export function wardRules(questions: Record<string, WardQuestion>): WardRule[] {
+  return wardOptions(questions).map(({ value, label }) => {
+    const main = questions[value]; const has = (row: WardRow) => row[3] > 0;
+    return {
+      ward: value, label, codes: main.codes ?? [], withWard: main.rows.filter(has).length, without: main.rows.filter((row) => !has(row) && row[1] + row[2] > 0).length,
+      scopes: Object.values(questions).filter((q) => q.ward === value && q.jLabel && q.jgp?.length && q !== main).map((q) => ({ label: q.jLabel!, jgp: q.jgp! })),
+    };
+  });
 }
 
 /** Nazwa oddziału w zdaniu, z wariantem: „chirurgia urazowo-ortopedyczna dla dzieci”. */

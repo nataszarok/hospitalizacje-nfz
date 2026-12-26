@@ -11,7 +11,7 @@ import { hospitalHref } from "@/lib/portalLinks";
 import { pointerBox, type Box } from "@/lib/tooltipPosition";
 import { useColorScheme } from "@/lib/useColorScheme";
 import {
-  DETAIL_ZOOM, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, shownLevel, travelUnit, type NearestTable, type TravelSummary,
+  DETAIL_ZOOM, facilityBreakdown, FAR_LIMIT, latLonToLaea, OW_NAMES, powiatLabel, shownLevel, travelUnit, type NearestTable, type TravelSummary,
   type WardBase, type WardMatch, type WardQuestion, type WardTable,
 } from "@/lib/wardMap";
 import { wardDotLayout, wardDotRadius } from "@/lib/wardDots";
@@ -240,20 +240,30 @@ function SiteTooltip({ data, match, site, onSimulate }: { data: MapData; match: 
   const { base, table, question, state, wardNames } = data;
   const [, place, share, kind] = table.sites[site]; const p = base.places[table.places[place]];
   const [name, city, owNfz, key] = match.provider; const nip = key.split("|")[1];
-  const wards = question.rows[match.row][4];
+  const info = facilityBreakdown(question, question.rows[match.row], state.rel);
   const kocEstimate = question.rows[match.row][5] === 1;
   const closed = data.closed.has(site);
   // Placówka z kilkoma adresami w pytaniu: zamknięcie dotyczy tego adresu.
   const here = match.sites.length > 1 ? " pod tym adresem" : "";
-  const scope = question.jLabel ? { na: "rozliczone na oddziale", all: "rozliczone na dowolnym oddziale" }[state.rel] : question.rows[match.row][3] ? null : "typowe świadczenia, szpital bez oddziału";
+  const ward = question.wardLabel;
+  const what = kocEstimate ? "Porody (szacunek)" : question.ward === "porody" ? "Porody 2025"
+    : info.kind === "typical" ? "Typowe świadczenia 2025"
+    : `${question.kidsWard ? "Hospitalizacje dzieci" : "Hospitalizacje"}${info.kind === "ward" || state.rel === "na" ? " na oddziale" : ""} 2025`;
+  const splitTitle = !info.split ? "" : info.split.kind === "parts" ? "Na których oddziałach"
+    : `${info.kind === "ward" ? "Typowe świadczenia" : "Te same świadczenia"} na innych oddziałach (poza liczbą wyżej)`;
   return <>
     <TooltipHead title={name} context={`${p.label} · ${OW_NAMES[owNfz] ?? formatCityName(city)}`} />
-    <TooltipSection rows={[{ label: kocEstimate ? "Porody (szacunek)" : question.ward === "porody" ? "Porody 2025" : question.kidsWard ? "Hospitalizacje dzieci 2025" : "Hospitalizacje 2025", value: number(match.value * share) }]} />
+    <TooltipSection rows={[
+      { label: what, value: number(match.value * share) },
+      // Część liczby wyżej; przy kilku adresach liczba dotyczy adresu, a podział znamy tylko dla całej placówki.
+      ...(info.typical !== null && share >= 0.999 ? [{ label: "w tym typowe świadczenia", value: number(info.typical) }] : []),
+    ]} />
     {share < 0.999 ? <TooltipNote>Część placówki pod tym adresem ({number(share * 100)}% według łóżek); cała placówka: {number(match.value)}.</TooltipNote> : null}
-    {scope ? <TooltipNote>{scope}</TooltipNote> : null}
-    {/* Lista oddziałów: przy pytaniu o oddział — tylko typowe świadczenia oddziału (grupy `tJ`), nie wszystkie hospitalizacje. */}
-    {wards.length ? <TooltipSection title={question.jLabel ? "Według oddziału szpitala" : "Typowe świadczenia według oddziału"}
-      rows={wards.map(([ward, count]) => ({ label: wardNames[ward] ?? ward, value: number(count) }))} /> : null}
+    {question.jLabel && question.ward !== "porody" ? <TooltipNote>{question.jLabel}</TooltipNote> : null}
+    {info.kind === "typical" ? <TooltipNote>Szpital bez oddziału „{ward}”: leczy podobne przypadki na innych oddziałach albo tylko planowo.</TooltipNote> : null}
+    {info.split ? <TooltipSection title={splitTitle}
+      rows={info.split.rows.map(([code, count]) => ({ label: code === null ? "pozostałe oddziały" : wardNames[code] ?? code, value: number(count) }))} /> : null}
+    {info.kind === "typical" || info.typical !== null ? <TooltipNote>Typowe świadczenia: grupy JGP, które w kraju rozlicza głównie ten oddział.</TooltipNote> : null}
     {kind ? <TooltipNote>{kind === 1 ? "Adres szpitala (oddział bez adresu w RPWDL)" : "Punkt miasta (placówka bez adresu w RPWDL)"}</TooltipNote> : null}
     {hospitalHref(owNfz, nip) ? <TooltipNote><HospitalLink owNfz={owNfz} nip={nip}>Karta szpitala →</HospitalLink></TooltipNote> : null}
     {closed ? <TooltipNote><span className={styles.tipClosed}>Zamknięte w symulacji</span></TooltipNote> : null}

@@ -35,4 +35,14 @@ describe("AboutDataPage", () => {
       if (link) expect(within(section).getByRole("link", { name: link.label })).toHaveAttribute("href", link.href);
     }
   });
+
+  it("Mapa oddziałów: oddziały z kodami i liczbą placówek, grupy JGP zakresów, decyzje do sprawdzenia", () => {
+    const rules = [{ ward: "neurochirurgia", label: "Neurochirurgia", codes: ["4570"], withWard: 78, without: 185, scopes: [{ label: "Zabiegi na mózgu", jgp: ["A11", "A12"] }] }];
+    render(<AboutDataPage yearFrom="2025" yearTo="2025" wardRules={{ rules, year: 2025 }} />);
+    const section = screen.getByRole("region", { name: "Mapa oddziałów: które oddziały liczymy" });
+    expect(section).toHaveAttribute("id", "mapa-oddzialow");
+    expect(within(section).getByRole("row", { name: "Neurochirurgia 4570 78 185" })).toBeInTheDocument();
+    expect(section).toHaveTextContent("Neurochirurgia, Zabiegi na mózgu: A11, A12.");
+    expect(within(section).getByRole("heading", { name: "Do sprawdzenia" })).toBeInTheDocument();
+  });
 });

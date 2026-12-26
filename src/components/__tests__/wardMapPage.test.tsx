@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WardMapPage } from "@/components/wardMap/WardMapPage";
 import { decodeWardBase, type WardQuestion, type WardTableFile } from "@/lib/wardMap";
@@ -45,7 +45,7 @@ const tableFile = (minutes: number): WardTableFile => ({
   version: 1, K: 1, places: [0], sites: [[0, 0, 1, 0, 30]], near: Buffer.from([0, 0, minutes, minutes, minutes]).toString("base64"),
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); mock.tables.clear(); window.history.replaceState(null, "", "/"); });
 
 describe("strona mapy oddziałów", () => {
   it("przy zmianie oddziału mapa nie znika: pokazuje poprzedni, przygaszony, potem zmienia się raz", async () => {
@@ -67,5 +67,19 @@ describe("strona mapy oddziałów", () => {
     expect(screen.getByTestId("map")).toHaveAttribute("data-pending", "");
     expect(screen.getByText("31,0 min")).toBeInTheDocument();
     expect(mock.mounts).toBe(1);
+  });
+
+  it("pełny ekran: liczby nagłówka stoją nad mapą, zakładki działu wracają po wyjściu", async () => {
+    render(<WardMapPage />);
+    await act(async () => {});
+    await act(async () => { mock.tables.get("kardiologia")!(tableFile(12)); });
+    expect(screen.getByRole("tab", { name: "Mapa oddziałów" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Mapa szpitali" })).toHaveAttribute("href", "/szpitale?widok=mapa");
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Tryb pełnego ekranu" })[0]); });
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getByText("12,0 min")).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Zakończ tryb pełnego ekranu" })[0]); });
+    expect(screen.getByRole("tab", { name: "Mapa oddziałów" })).toBeInTheDocument();
   });
 });

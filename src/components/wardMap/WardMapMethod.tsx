@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { MethodDetails } from "@/components/portal/MethodDetails";
+import { WARD_RULES_HREF } from "@/lib/dashboardNavigation";
 import { FAR_LIMIT } from "@/lib/wardMap";
 import { CHOICE_BETA } from "@/lib/wardSimulation";
 
@@ -21,7 +23,7 @@ export function WardMapMethod({ year, ready = true }: { year: number; ready?: bo
     <p>Pacjenci to mieszkańcy ważeni płcią i wiekiem: tak, jak często osoby z danej grupy trafiają na ten oddział w całym kraju. To wartość oczekiwana, nie adresy prawdziwych pacjentów.</p>
 
     <h3>Dokąd jedzie</h3>
-    <p><strong>Oddział rozpoznajemy po kodzie.</strong> Na mapie są placówki publiczne i prywatne, także spoza sieci szpitali (PSZ), które mają w rejestrze RPWDL oddział z łóżkami i umowę z NFZ na ten oddział. Pomijamy ośrodki, które mają tylko „oddział leczenia jednego dnia” albo nie mają żadnego oddziału. Gdy rejestr nie ma pasującego oddziału, zostawiamy szpitale ze zwykłą hospitalizacją, które należą do PSZ albo mają co najmniej 5% przyjęć nagłych, oraz porodówki (co najmniej 50 porodów w roku).</p>
+    <p><strong>Oddział rozpoznajemy po kodzie.</strong> Na mapie są placówki publiczne i prywatne, także spoza sieci szpitali (PSZ), które mają w rejestrze RPWDL oddział z łóżkami i umowę z NFZ na ten oddział. Pomijamy ośrodki, które mają tylko „oddział leczenia jednego dnia” albo nie mają żadnego oddziału. Gdy rejestr nie ma pasującego oddziału, zostawiamy szpitale ze zwykłą hospitalizacją, które należą do PSZ albo mają co najmniej 5% przyjęć nagłych, oraz porodówki (co najmniej 50 porodów w roku). Pełna lista oddziałów, kodów i grup JGP: <Link href={WARD_RULES_HREF}>Które oddziały liczymy</Link>.</p>
     <p>Szpital ma oddział, gdy NFZ zapłacił mu w {year} r. za co najmniej 1 hospitalizację na tym oddziale, a oddział jest w rejestrze (ten sam kod, co najmniej 1 łóżko) albo prowadzi zwykłą hospitalizację. Gdy szpital nie ma go w rejestrze, a umowa obejmuje tylko „hospitalizację planową” albo „zespół chirurgii jednego dnia”, liczymy szpital jak szpital bez oddziału. Oddział z rejestru może przyjmować tylko planowo: w okulistyce prawie wszystkie prywatne oddziały leczą w trybie jednego dnia. Hospitalizacje „&lt;5” liczymy jako 1. Adres oddziału bierzemy z rejestru RPWDL. Gdy rejestr nie ma adresu oddziału, używamy adresu szpitala albo środka miasta; dymek placówki to zaznacza.</p>
 
     <h3>Czas dojazdu</h3>

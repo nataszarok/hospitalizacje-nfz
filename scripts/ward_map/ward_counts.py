@@ -26,6 +26,13 @@ PRESETS = {
                 O=lambda w: w.startswith("410"), skip=("4101", "4107"), J={"E10", "E11", "E12G", "E15", "E16", "E17G"}, J_label="Ostry zespół wieńcowy (E10–E17G)", rel="poza"),
     "neurochirurgia": dict(label="Gdzie jest neurochirurgia", ward_label="Neurochirurgia",
                            O=lambda w: w == "4570", skip=("4571",), J=None, J_label=None, rel="na"),
+    # Zakresy neurochirurgii (grudzień 2026). Kręgosłup bez H55 (zabiegi przezskórne, głównie termolezja: leczenie bólu, nie operacja)
+    # i bez stymulatorów A04, HK11 (jedna grupa obejmuje rdzeń, mózg i nerwy). Mózg: zabiegi wewnątrzczaszkowe, stymulacja mózgu
+    # i wewnątrznaczyniowe leczenie krwotocznych chorób naczyń mózgu.
+    "neurochirurgia_kregoslup": dict(label="Gdzie operuje się kręgosłup", ward_label="Neurochirurgia", O=lambda w: w == "4570", skip=("4571",),
+                                     J={"H51", "H52", "H53", "A22", "A23", "A24", "A27"}, J_label="Zabiegi na kręgosłupie", rel="na"),
+    "neurochirurgia_mozg": dict(label="Gdzie operuje się mózg", ward_label="Neurochirurgia", O=lambda w: w == "4570", skip=("4571",),
+                                J={"A01", "A02", "A03", "A05", "A11", "A11O", "A12", "A13", "A14", "Q31", "Q32", "Q33"}, J_label="Zabiegi na mózgu", rel="na"),
     "kardiologia": dict(label="Gdzie jest kardiologia", ward_label="Kardiologia",
                         O=lambda w: w.startswith("410"), skip=("4101", "4107"), J=None, J_label=None, rel="na"),
     "laryngologia": dict(label="Gdzie jest laryngologia", ward_label="Laryngologia",
@@ -228,7 +235,7 @@ for pid, p in PRESETS.items():
     nat = [[ward_name(w), h, bool(p["O"](w))] for w, h in national.most_common(6)]
     out_presets[pid] = dict(label=p["label"], wardLabel=p["ward_label"], jLabel=p["J_label"], rel=p["rel"], rows=rows,
                             national=nat, nationalTotal=nat_tot, missing=missing[pid], profile=profile[pid],
-                            oWards=sorted(owards[pid]),
+                            oWards=sorted(owards[pid]), **({"J": sorted(p["J"])} if p["J"] else {}),
                             **({"variant": p["variant"]} if p.get("variant") else {}),
                             **({"kidsWard": list(p["kids_ward"])} if p.get("kids_ward") else {}),
                             **({"tJ": sorted(TYP[pid])} if TYP.get(pid) else {}))  # bez typowych świadczeń: bez pola „Gdzie rozliczone”

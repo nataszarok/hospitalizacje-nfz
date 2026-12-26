@@ -57,7 +57,7 @@ describe("Katalog szpitali", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Szpitale");
     expect(names()).toEqual(["SZPITAL WOJEWÓDZKI W KOSZALINIE", "Szpital Beta", "Klinika Oka", "Zamknięty szpital"]);
     // Zakładki: Mapa pierwsza; liczba na Liście = wszyscy świadczeniodawcy, także bez hospitalizacji w najnowszym roku.
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Mapa", "Lista 4"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Mapa szpitali", "Lista 4", "Mapa oddziałów"]);
     expect(screen.queryByRole("link", { name: "Zamknięty szpital" })).not.toBeInTheDocument();
     const closed = within(screen.getByText("Zamknięty szpital").closest("tr")!).getAllByRole("cell");
     expect(closed[2]).toHaveTextContent("—");
@@ -148,7 +148,7 @@ describe("Katalog szpitali", () => {
 
   it("bez wyboru w adresie: na komputerze aktywna zakładka Mapa (lista w HTML, ukryta przez CSS)", async () => {
     render(<HospitalCatalogPage catalog={catalog} />);
-    expect(screen.getByRole("tab", { name: "Mapa" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Mapa szpitali" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByRole("group", { name: /Mapa:/ })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Szpitale" })).toBeInTheDocument();
   });

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
 import { CONTENT_LICENSE, LICENSE_ANCHOR, LICENSE_ATTRIBUTION, LICENSE_EXCEPTIONS } from "@/lib/license";
 import { SITE_NAME } from "@/lib/site";
+import { WardRulesSection } from "./WardRulesSection";
+import type { WardRule } from "@/lib/wardMap";
 import styles from "./AboutDataPage.module.css";
 
 const HOSPITALIZATIONS_SOURCE_URL = "https://dane.gov.pl/en/dataset/3009,dane-dotyczace-hospitalizacji-rozliczonych-jgp-w-l/resource/2231001/table";
 
 /** Strona „O danych”: źródła, jednostki, metody liczenia i licencja (`#licencja`, link ze stopki). Zakres lat pochodzi z danych. */
-export function AboutDataPage({ yearFrom, yearTo }: { yearFrom: string; yearTo: string }) {
+export function AboutDataPage({ yearFrom, yearTo, wardRules = null }: { yearFrom: string; yearTo: string; wardRules?: { rules: WardRule[]; year: number } | null }) {
   const range = yearFrom === yearTo ? yearFrom : `${yearFrom}–${yearTo}`;
   return <main className={styles.page}>
     <header className={styles.header}>
@@ -67,6 +69,8 @@ export function AboutDataPage({ yearFrom, yearTo }: { yearFrom: string; yearTo: 
       <h2>Dojazd do oddziałów</h2>
       <p>Czas dojazdu na mapie oddziałów to trasy samochodem po drogach z OpenStreetMap, liczone dla zamieszkanych kwadratów 500 m i 1 km. Adresy oddziałów pochodzą z RPWDL, ludność z GUS. Pełny opis: <Link href={`${DASHBOARD_HREFS.wardMap}#metoda`}>Jak liczymy dojazd</Link>.</p>
     </section>
+
+    {wardRules ? <WardRulesSection {...wardRules} /> : null}
 
     <section className={styles.card} id={LICENSE_ANCHOR} aria-labelledby="licencja-h">
       <h2 id="licencja-h">Licencja</h2>

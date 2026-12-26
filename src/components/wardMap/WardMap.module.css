@@ -163,7 +163,18 @@
 
 .focus .map,
 .focus .mapPlaceholder {
-  height: min(94.6cqw, max(302.72px, calc(100vh - 170px)));
+  height: min(94.6cqw, max(302.72px, calc(100vh - var(--focus-reserve, 170px))));
+}
+
+/* Liczby nad paskiem ustawień (54 px, przy symulacji 74 px): mapa jest o tyle niższa, żeby całość mieściła się w oknie. */
+@media (min-width: 1000px) {
+  .focus {
+    --focus-reserve: 224px;
+  }
+
+  .focusSim {
+    --focus-reserve: 244px;
+  }
 }
 
 /* Proporcje kolumn jak katalog `/szpitale`: mapa 3/4, lista 1/4. */
@@ -519,19 +530,6 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-}
-
-.cornerClose {
-  border: 0;
-  background: none;
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-lg);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.cornerClose:hover {
-  color: var(--color-text);
 }
 
 /* Uwaga pod mapą, jak na mapie katalogu `/szpitale`. */

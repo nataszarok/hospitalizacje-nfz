@@ -38,4 +38,17 @@
   .kpis:has(.change) div:not(:first-child)::before { content: none; }
   .kpis .change { display: inline-block; overflow: visible; margin: 0 0 0 8px; font-size: var(--fs-base); }
 }
+/* Niskie boksy: etykieta i liczba w jednej linii, bez dopisku. */
+.kpisCompact { margin: 0 0 10px; }
+@media (min-width: 1000px) {
+  .kpisCompact div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; padding: 7px 14px; }
+  .kpisCompact dd { margin: 0; font-size: var(--fs-xl); }
+  .kpisCompact .change { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); text-align: right; }
+  .kpisCompact span { display: none; }
+}
+/* Wąskie okno: w pełnym ekranie widać wszystkie liczby (zawijają się do drugiej linii), bo zmieniają się z ustawieniami. */
+@media (max-width: 999px) {
+  .kpisCompact { max-height: none; column-gap: 16px; }
+  .kpisCompact div:not(:first-child)::before { content: none; }
+}
 @media (max-width: 550px) { .header { padding-top: 28px; } }

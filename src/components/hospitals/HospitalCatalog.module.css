@@ -36,6 +36,11 @@ ol > li.changeItem {
   color: var(--color-primary-hover);
 }
 
+/* Zakładka, która jest linkiem do drugiej strony działu: bez podkreślenia, jak zakładki-przyciski. */
+.tabLink {
+  text-decoration: none;
+}
+
 /* Zakładki Lista / Mapa jako przyciski (wygląd `.tab` z katalogu JGP). */
 .tabButton {
   border-top: 0;

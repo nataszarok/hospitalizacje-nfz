@@ -24,12 +24,17 @@ export function PageHeader({ eyebrow, title, lead, kpis, compact, actions, child
       <span className={styles.eyebrow}>{eyebrow}</span>
       {actions ? <div className={styles.titleRow}><h1 className={styles.title}>{title}</h1><div className={styles.actions}>{actions}</div></div> : <h1 className={styles.title}>{title}</h1>}
       {lead ? <div className={styles.lead}>{lead}</div> : null}
-      {kpis?.length ? <dl className={styles.kpis}>
-        {kpis.map((kpi, i) => <div key={i}><dt>{kpi.label}</dt><dd>{kpi.value}{kpi.unit ? <em className={styles.unit}> {kpi.unit}</em> : null}</dd>{kpi.change ? <strong className={styles.change}>{kpi.change}</strong> : null}{kpi.note ? <span>{kpi.note}</span> : null}</div>)}
-      </dl> : null}
+      {kpis?.length ? <PageKpis kpis={kpis} /> : null}
       {children}
     </div>
   </header>;
+}
+
+/** Pola z liczbami nagłówka. `compact`: niskie boksy bez dopisków (pełny ekran, w którym nagłówka strony nie ma). */
+export function PageKpis({ kpis, compact }: { kpis: PageHeaderKpi[]; compact?: boolean }) {
+  return <dl className={`${styles.kpis} ${compact ? styles.kpisCompact : ""}`}>
+    {kpis.map((kpi, i) => <div key={i}><dt>{kpi.label}</dt><dd>{kpi.value}{kpi.unit ? <em className={styles.unit}> {kpi.unit}</em> : null}</dd>{kpi.change ? <strong className={styles.change}>{kpi.change}</strong> : null}{kpi.note ? <span>{kpi.note}</span> : null}</div>)}
+  </dl>;
 }
 
 /** Kontener treści o szerokości nagłówka. */

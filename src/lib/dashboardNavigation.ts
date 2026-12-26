@@ -15,6 +15,9 @@ export const HOSPITAL_EXPLORER_PATH = "/szpitale/eksplorator";
 export const ARTICLES_PATH = "/artykuly";
 /** Mapa oddziałów: dojazd do najbliższego oddziału (`WardMapPage`). */
 export const WARD_MAP_PATH = "/szpitale/mapa";
+/** Które oddziały liczy mapa oddziałów: sekcja strony „O danych”. */
+export const WARD_RULES_ANCHOR = "mapa-oddzialow";
+export const WARD_RULES_HREF = `/o-danych#${WARD_RULES_ANCHOR}`;
 
 // Adresy modułów portalu używane przez stronę główną i nagłówek.
 export const DASHBOARD_HREFS = {

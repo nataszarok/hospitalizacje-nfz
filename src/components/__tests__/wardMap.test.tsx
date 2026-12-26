@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { FacilityStatsTable, FarthestUnitsList, MapCornerPanel, TravelDistributionChart, WardMapLegend, type DistributionSeries } from "@/components/wardMap/WardMapCharts";
 import { WardMapSidebar, WardTravelControls } from "@/components/wardMap/WardMapSidebar";
@@ -269,17 +269,24 @@ describe("placówki w grupach (tabela pod mapą)", () => {
     expect(rows).toEqual(["PlacówkiLiczbaHospitalizacje% hosp.", "szpital z oddziałem213091,5%", "bez oddziału, rozlicza typowe świadczenianie na mapie przy „Na oddziale”1128,5%", "Łącznie3142100%"]);
   });
 
-  it("panel w rogu mapy: domyślnie schowany, przycisk otwiera, × i Esc zamykają", () => {
+  it("panel w rogu mapy: pokazuje go najechanie i fokus, kliknięcie nie przypina, zjechanie i Esc chowają", () => {
+    vi.useFakeTimers();
     render(<MapCornerPanel label="Placówki" title="Placówki w 2025 r." help="pomoc"><p>treść</p></MapCornerPanel>);
     const toggle = screen.getByRole("button", { name: "Placówki" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText("treść")).toBeNull();
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
     fireEvent.click(toggle);
-    expect(screen.getByRole("region", { name: "Placówki w 2025 r." }).textContent).toContain("treść");
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij" }));
     expect(screen.queryByText("treść")).toBeNull();
-    fireEvent.click(toggle);
+    fireEvent.pointerEnter(toggle);
+    const card = screen.getByRole("region", { name: "Placówki w 2025 r." });
+    // Przejście z przycisku na kartę jej nie chowa.
+    fireEvent.pointerLeave(toggle); wait(50); fireEvent.pointerEnter(card); wait(500);
+    expect(screen.getByText("treść")).toBeInTheDocument();
+    fireEvent.pointerLeave(card); wait(500);
+    expect(screen.queryByText("treść")).toBeNull();
+    fireEvent.focus(toggle);
+    expect(screen.getByText("treść")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByText("treść")).toBeNull();
+    vi.useRealTimers();
   });
 });

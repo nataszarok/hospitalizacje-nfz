@@ -7,9 +7,10 @@ import { BottomSheet } from "@/components/BottomSheet";
 import catalog from "@/components/jgp/JgpCatalog.module.css";
 import { HelpLines, InfoTip } from "@/components/InfoTip";
 import { PortalIcon } from "@/components/portal/PortalIcon";
-import { PageHeader, pageContainerClass, type PageHeaderKpi } from "@/components/portal/PageHeader";
+import { HospitalTabs } from "@/components/hospitals/HospitalTabs";
+import { PageHeader, PageKpis, pageContainerClass, type PageHeaderKpi } from "@/components/portal/PageHeader";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
-import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
+import { WARD_RULES_HREF } from "@/lib/dashboardNavigation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { switchLayout } from "@/lib/viewSwitch";
 import { plural } from "@/lib/jgpDescription";
@@ -239,14 +240,15 @@ export function WardMapPage() {
       valueLabel={question.ward === "porody" ? "Porody" : question.kidsWard ? "Hosp. dzieci" : "Hosp."} />
   </MapCornerPanel> : null;
 
-  return <main className={`${catalog.page} ${focus ? styles.focus : ""}`}>
+  return <main className={`${catalog.page} ${focus ? styles.focus : ""} ${focus && sim ? styles.focusSim : ""}`}>
     {focus ? null : <PageHeader
-      eyebrow={<>Szpitale · dostęp · 2025</>}
+      eyebrow={<>Szpitale · dojazd · {files?.year ?? 2025}</>}
       title="Mapa oddziałów"
-      lead={<p>Jak daleko mieszkańcy mają do najbliższego oddziału danego rodzaju. Wybierz oddział, znajdź placówkę na mapie i sprawdź, kto ma daleko. Katalog wszystkich szpitali: <Link href={DASHBOARD_HREFS.hospitals}>Szpitale</Link>.</p>}
+      lead={<p>Gdzie są oddziały szpitalne i jak długo jedzie się do najbliższego. Wybierz oddział i sprawdź, kto ma daleko. Kliknij kropkę, aby zobaczyć, co się zmieni po zamknięciu oddziału. <Link href={WARD_RULES_HREF}>Które oddziały liczymy</Link>.</p>}
       kpis={kpis}
     />}
     <div className={`${pageContainerClass} ${styles.body}`}>
+      {focus ? <PageKpis kpis={kpis} compact /> : <HospitalTabs active="wards" />}
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {/* Komputer: pasek ustawień jak filtry katalogu, na końcu pełny ekran. Telefon: podsumowanie + arkusz z panelem (zmiany po „Pokaż wyniki”). */}
       <div className={styles.barSlot}>

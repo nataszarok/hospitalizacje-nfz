@@ -241,28 +241,41 @@ export function FacilityStatsTable({ question, stats, rel, valueLabel }: { quest
   </table>;
 }
 
+/** Tyle ms karta czeka po zjechaniu myszą: przejście z przycisku na kartę przez odstęp jej nie zamyka. */
+const CORNER_CLOSE_DELAY = 150;
+
 /**
- * Panel schowany w lewym górnym rogu mapy: przycisk (`label`) otwiera kartę z tytułem, „?” i treścią; „×” albo Esc zamyka.
- * Domyślnie zamknięty: karta zasłania część mapy.
+ * Panel schowany w lewym górnym rogu mapy: najechanie na przycisk (`label`) pokazuje kartę z tytułem, „?” i treścią, zjechanie
+ * ją chowa. Kliknięcie nic nie przypina. Klawiatura: fokus pokazuje, wyjście z panelu i Esc chowają. Dotyk: stuknięcie pokazuje,
+ * stuknięcie poza panelem chowa.
  */
 export function MapCornerPanel({ label, title, help, actions, children }: { label: string; actions?: ReactNode; title: string; help: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const show = () => { clearTimeout(timer.current); setOpen(true); };
+  const hide = (event: React.PointerEvent) => {
+    if (event.pointerType === "touch") return;
+    clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), CORNER_CLOSE_DELAY);
+  };
+  const hover = { onPointerEnter: show, onPointerLeave: hide };
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onDown = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    window.addEventListener("keydown", onKey); document.addEventListener("pointerdown", onDown, true);
+    return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("pointerdown", onDown, true); };
   }, [open]);
-  return <div className={styles.cornerPanel}>
+  return <div className={styles.cornerPanel} ref={root} onBlur={(event) => { if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false); }}>
     <div className={styles.cornerButtons}>
       {actions}
-      <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} onClick={() => setOpen((value) => !value)}>{label}</button>
+      <button type="button" className={styles.cornerToggle} aria-expanded={open} aria-controls={id} {...hover} onFocus={show}>{label}</button>
     </div>
-    {open ? <div id={id} className={styles.cornerCard} role="region" aria-label={title}>
+    {open ? <div id={id} className={styles.cornerCard} role="region" aria-label={title} {...hover}>
       <div className={styles.cornerHead}>
         <h3>{title} <InfoTip ariaLabel={`Objaśnienie: ${title}`} label={help} /></h3>
-        <button type="button" className={styles.cornerClose} aria-label="Zamknij" onClick={() => setOpen(false)}>×</button>
       </div>
       {children}
     </div> : null}
