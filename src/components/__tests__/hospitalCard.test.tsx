@@ -414,6 +414,13 @@ describe("Karta szpitala", () => {
         fireEvent.click(within(sectionOf(/Gdzie są pieniądze/)).getAllByRole("button", { name: /^E .*pokaż grupy JGP/ })[0]);
         const dialog = screen.getByRole("dialog", { name: /^E .*: grupy JGP, 2025/ });
         await waitFor(() => expect(codes(dialog)).toEqual(["E53", "E10"]));
+        // Cały wiersz otwiera to samo okno; fokus wraca na przycisk z nazwą sekcji.
+        fireEvent.keyDown(document, { key: "Escape" });
+        const button = within(sectionOf(/Gdzie są pieniądze/)).getByRole("button", { name: /^E .*pokaż grupy JGP/ });
+        fireEvent.click(button.closest("tr")!.cells[1]);
+        expect(screen.getByRole("dialog", { name: /^E .*: grupy JGP, 2025/ })).toBeInTheDocument();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(button).toHaveFocus();
       });
     });
   });

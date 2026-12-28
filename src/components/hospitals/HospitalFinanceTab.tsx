@@ -471,7 +471,7 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
   return <section className={tabs.sec} aria-labelledby="s-sekcje-nfz">
     <SectionHead id="s-sekcje-nfz" question="Gdzie są pieniądze?" context={`Sekcje JGP, ${year}`}
       helpLabel="Jak czytać kwoty sekcji" help={[
-        ["Grupy JGP sekcji", "— kliknij nazwę sekcji, żeby zobaczyć jej grupy od największej kwoty."],
+        ["Grupy JGP sekcji", "— kliknij wiersz, żeby zobaczyć jej grupy od największej kwoty."],
         ["Kwota", "— rozliczenia NFZ za grupy JGP sekcji. To przychód, nie zysk: kosztów leczenia nikt nie publikuje."],
         ["Pobyt wobec średniej", "— ile NFZ płaci za jeden pobyt w sekcji w porównaniu ze średnim pobytem w tym szpitalu (1,0× = średnio). Wynika z wyceny grup, długości pobytu i zabiegów."],
         ["Ryczałt / za wykonanie", "— pasek: ciemna część to ryczałt, jasna — za wykonanie. Na telefonie dotknij paska, żeby zobaczyć udziały."],
@@ -497,10 +497,14 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
               const tone = row.index >= INDEX_HIGH ? CHART_COLORS.signal : row.index <= INDEX_LOW ? CHART_COLORS.data : CHART_COLORS.textSecondary;
               const word = row.index >= INDEX_HIGH ? "droższy" : row.index <= INDEX_LOW ? "tańszy" : "średni";
               const [a, b] = [indexPosition(1), indexPosition(row.index)];
-              return <tr key={row.letter}>
+              const openCodes = (button: HTMLElement) => codesDialog.open({ title: `${row.letter} ${label(row.letter)}`, hospitalizations: true, keep: (_scope, _paid, code) => code[0] === row.letter }, button);
+              // Cały wiersz otwiera okno; klawiatura i czytnik ekranu używają przycisku z nazwą sekcji (fokus wraca na niego).
+              return <tr key={row.letter} className={styles.sectionRow} onClick={(event) => {
+                if (!(event.target as HTMLElement).closest("button, a, [role=dialog]")) openCodes(event.currentTarget.querySelector("button")!);
+              }}>
                 <td>
-                  <button type="button" className={styles.sectionButton} aria-haspopup="dialog" onClick={(event) => codesDialog.open({ title: `${row.letter} ${label(row.letter)}`, hospitalizations: true, keep: (_scope, _paid, code) => code[0] === row.letter }, event.currentTarget)}>
-                    <b>{row.letter}</b> {label(row.letter)}<span className={styles.sectionMore}>pokaż grupy JGP</span>
+                  <button type="button" className={styles.sectionButton} aria-haspopup="dialog" aria-label={`${row.letter} ${label(row.letter)}: pokaż grupy JGP`} onClick={(event) => openCodes(event.currentTarget)}>
+                    <b>{row.letter}</b> {label(row.letter)}{/* Twarda spacja: strzałka nie zostaje sama w nowej linii. */}<span className={styles.sectionMore} aria-hidden>{"\u00a0›"}</span>
                   </button>
                   <span className={styles.small}>{row.hospitalizations.toLocaleString("pl-PL")} hosp.</span>
                 </td>
