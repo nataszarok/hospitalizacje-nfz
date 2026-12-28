@@ -459,7 +459,7 @@ function RegionTable({ year, rows, areas, areaColor, onToggle }: {
               <td>{onToggle ? <button type="button" className={styles.cityButton} onClick={() => onToggle(row.owNfz)}>{row.name}</button> : row.name}</td>
               <td>
                 <div className={styles.barCell}>
-                  <span className={styles.bar} style={{ "--share": max ? row.per100k / max : 0 } as CSSProperties} aria-hidden />
+                  <span className={styles.bar} style={{ width: `${max ? (row.per100k / max) * 100 : 0}%` }} aria-hidden />
                   <span className={styles.barValue}>{decimal(row.per100k)}</span>
                 </div>
               </td>
@@ -504,7 +504,7 @@ function CityTable({ year, cityYear, areas, areaColor, onShowCity }: {
               <td><button type="button" className={styles.cityButton} onClick={() => onShowCity(row.city)}>{formatCityName(row.city)}</button></td>
               <td>
                 <div className={styles.barCell}>
-                  <span className={styles.bar} style={{ "--share": max ? row.hospitalizations / max : 0 } as CSSProperties} aria-hidden />
+                  <span className={styles.bar} style={{ width: `${max ? (row.hospitalizations / max) * 100 : 0}%` }} aria-hidden />
                   <span className={styles.barValue}>{integer(row.hospitalizations)}</span>
                 </div>
               </td>

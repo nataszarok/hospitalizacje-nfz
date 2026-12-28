@@ -760,6 +760,10 @@
   min-width: 0;
 }
 
+.citySection .bar {
+  max-width: calc(100% - 48px);
+}
+
 /* Kolumna „#” (województwa, miasta) w jednej linii. */
 .citySection td:first-child {
   white-space: nowrap;
@@ -1019,10 +1023,7 @@
   min-width: 180px;
 }
 
-/* `--share` (0–1) liczymy od miejsca bez liczby obok, więc najdłuższy pasek się mieści, a długości zachowują proporcje. */
 .bar {
-  flex: none;
-  width: calc(var(--share) * (100% - 56px));
   height: 10px;
   border-radius: 0 var(--radius-badge) var(--radius-badge) 0;
   background: var(--color-data);
