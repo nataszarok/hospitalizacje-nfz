@@ -17,9 +17,9 @@ vi.mock("@mantine/core", () => {
   const options = (data: (Option | Group)[]): { value: string; label: string }[] => data.flatMap((o) =>
     typeof o === "string" ? [{ value: o, label: o }] : "group" in o ? options(o.items) : [o]);
   return {
-    Select: ({ id, data, value, onChange, selectFirstOptionOnChange, disabled }: { id?: string; data: (Option | Group)[]; value: string | null; onChange: (v: string | null) => void; selectFirstOptionOnChange?: boolean; disabled?: boolean }) => (
+    Select: ({ id, data, value, onChange, selectFirstOptionOnChange, disabled, limit }: { id?: string; limit?: number; data: (Option | Group)[]; value: string | null; onChange: (v: string | null) => void; selectFirstOptionOnChange?: boolean; disabled?: boolean }) => (
       <select data-testid={id} disabled={disabled} data-first-option={selectFirstOptionOnChange ? "true" : undefined} value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
-        {options(data).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {options(data).slice(0, limit).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     ),
     MultiSelect: ({ id, value, data, onChange, maxValues }: { id?: string; value: string[]; data: (Option | Group)[]; onChange: (v: string[]) => void; maxValues?: number }) => (
@@ -84,6 +84,14 @@ describe("ExplorerSidebar", () => {
     rerender(<ExplorerSidebar {...props({ selectedProducts: selection.get(), setSelectedProducts: selection.set })} />);
     fireEvent.click(screen.getByRole("button", { name: "Usuń E10" }));
     expect(selection.get()).toEqual(["P2"]);
+  });
+
+  it("lista grup nie jest ucięta: przewijanie dochodzi do ostatniego kodu katalogu", () => {
+    const products = Array.from({ length: 700 }, (_, i) => ({ code: `P${i + 1}`, jgpCode: `K${i + 1}`, name: `GRUPA ${i + 1}`, label: `K${i + 1} — Grupa` }));
+    render(<ExplorerSidebar {...props({ reference: { ...reference, products }, selectedProducts: [] })} />);
+    const options = screen.getByTestId("products").querySelectorAll("option");
+    expect(options).toHaveLength(700);
+    expect(options[699]).toHaveTextContent("K700 — Grupa");
   });
 
   it("Enter w polu wyszukiwania dodaje pierwszą pasującą grupę (pierwsza opcja jest zaznaczona)", () => {

@@ -189,6 +189,17 @@ describe("Katalog szpitali", () => {
     expect(screen.getByRole("tooltip")).not.toHaveTextContent("Oddziały w miastach");
   });
 
+  it("mapa: legenda pokazuje kolor wybranego miasta tylko wtedy, gdy miasto jest wybrane", async () => {
+    window.history.replaceState(null, "", "/szpitale?widok=mapa");
+    render(<HospitalCatalogPage catalog={catalog} />);
+    // Klinika Oka nie ma karty: kliknięcie kropki wybiera jej miasto.
+    const dot = await screen.findByRole("button", { name: /^Klinika Oka/ });
+    const legend = screen.getByRole("list", { name: "Legenda mapy" });
+    expect(legend).not.toHaveTextContent("wybranego miasta");
+    fireEvent.click(dot);
+    expect(screen.getByRole("list", { name: "Legenda mapy" })).toHaveTextContent("szpitale wybranego miasta: Warszawa");
+  });
+
   it("mapa: kliknięcie województwa ustawia filtr województwa", async () => {
     window.history.replaceState(null, "", "/szpitale?widok=mapa");
     render(<HospitalCatalogPage catalog={catalog} />);

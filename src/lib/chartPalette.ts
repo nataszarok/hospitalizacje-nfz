@@ -35,6 +35,8 @@ export const LIGHT_TOKENS = {
   "--color-pick-4": "#B88A00",
   "--color-pick-5": "#0097A7",
   "--color-pick-6": "#9A5B13",
+  "--color-scale-on-low": "#253B3A",
+  "--color-scale-on-high": "#FFFFFF",
   "--color-point-other": "rgba(152, 162, 179, 0.5)",
   "--color-point-base": "rgba(40, 86, 163, 0.55)",
 } as const;
@@ -126,10 +128,12 @@ export function resolveChartColors<T>(value: T): T {
 }
 
 /**
- * Skala „ciemniej = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
- * (najjaśniejszy błękit). Sekwencyjna skala błękitów z DESIGN.md 6, w odwrotnej kolejności niż „więcej = ciemniej”.
+ * Skala „mocniejszy kolor = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
+ * (najjaśniejszy błękit). Sekwencyjna skala błękitów z DESIGN.md 6; w nocy odwrócona jak wykresy i kropki na mapie (2.5).
  */
 export const SEVERITY_COLORS = [CHART_COLORS.dataStrong, CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataFaint] as const;
+/** Skala obszarów na mapie (`scaleColor`): podpis na jasnym i na ciemnym końcu. */
+export const MAP_SCALE_INK = { onLow: token("--color-scale-on-low"), onHigh: token("--color-scale-on-high") } as const;
 
 /** `Plotly.react` z kolorami aktywnego motywu (zamiast `var(--color-…)`, których Plotly nie czyta). */
 export function plotlyReact(

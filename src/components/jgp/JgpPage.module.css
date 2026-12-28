@@ -409,7 +409,7 @@
 }
 
 .regionLabel {
-  fill: var(--color-on-data);
+  fill: var(--color-scale-on-high);
   font-size: var(--fs-3xl);
   font-weight: var(--fw-bold);
   text-anchor: middle;
@@ -419,7 +419,7 @@
 }
 
 .regionLabelDark {
-  fill: var(--color-text);
+  fill: var(--color-scale-on-low);
 }
 
 

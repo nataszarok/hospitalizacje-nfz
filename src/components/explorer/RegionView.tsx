@@ -9,7 +9,7 @@ import { ProviderLink } from "@/components/TableLinks";
 import { areaLabel, areaToValue, inArea, MAX_AREAS, type AnalysisArea } from "@/lib/area";
 import { CHART_COLORS, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
-import { areaScaleColor, cartogramCells, scaleColor, type CartogramCell, type RegionsMap } from "@/lib/jgpCard";
+import { areaScaleColor, cartogramCells, dotColor, scaleColor, type CartogramCell, type RegionsMap } from "@/lib/jgpCard";
 import {
   cityProviders, citySection, DOT_SCALE_FLOOR, DOT_VALUE_FLOOR, dotRadius, dotScaleMax, median, cityYearPoints, cityYearTotals, facilityDots, facilityYearDeaths, facilityYearTotals, MIN_FACILITY_HOSPITALIZATIONS, regionalBreakdown,
   type CitiesMap, type CityProviderRow, type CityYearPoint, type FacilityDot, type FacilityYearsIndex, type FacilityYearsSection, type RegionRow,
@@ -344,14 +344,14 @@ function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian,
         <div className={styles.legendTitle}>Kolor: wobec średniej placówek {dotSdScale.year} ({integer(dotSdScale.mean)})</div>
         <div className={styles.legendScale}>
           <span>−2 SD ({integer(Math.max(0, dotSdScale.mean - 2 * dotSdScale.sd))})</span>
-          <i style={{ background: `linear-gradient(90deg, ${scaleColor(-1)}, ${scaleColor(0)}, ${scaleColor(1)})` }} aria-hidden />
+          <i style={{ background: `linear-gradient(90deg, ${dotColor(-1)}, ${dotColor(0)}, ${dotColor(1)})` }} aria-hidden />
           <span>+2 SD ({integer(dotSdScale.mean + 2 * dotSdScale.sd)})</span>
         </div>
       </> : <>
         <div className={styles.legendTitle}>Kolor: wobec mediany roku ({integer(dotMedian)})</div>
         <div className={styles.legendScale}>
           <span>¼ ×</span>
-          <i style={{ background: `linear-gradient(90deg, ${scaleColor(-1)}, ${scaleColor(0)}, ${scaleColor(1)})` }} aria-hidden />
+          <i style={{ background: `linear-gradient(90deg, ${dotColor(-1)}, ${dotColor(0)}, ${dotColor(1)})` }} aria-hidden />
           <span>4 ×</span>
         </div>
       </>}
@@ -369,8 +369,8 @@ const ratio = (value: number, reference: number) => reference > 0
 
 /**
  * Mapa placówek: kontury województw i kropka na każdą placówkę z kropką w roku mapy (`facilityDots`).
- * Kolor = hospitalizacje placówki wobec mediany placówek w roku mapy; w wybranym obszarze ta sama skala w barwie obszaru
- * (`areaScaleColor`, od jasnej do ciemnej, bez obwódki), pozostałe placówki są przygaszone. Najechanie pokazuje dymek `ChartTooltip` obok kropki (bez zmiany tabeli obok);
+ * Kolor (`dotColor`) = hospitalizacje placówki wobec mediany placówek w roku mapy; w wybranym obszarze ta sama skala w barwie obszaru
+ * (`areaScaleColor`), pozostałe placówki są przygaszone. Najechanie pokazuje dymek `ChartTooltip` obok kropki (bez zmiany tabeli obok);
  * dymek może wyjść poza mapę i kartę, ale nie poza okno (DESIGN.md 6.3).
  * Większe kropki pod spodem, mniejsze na wierzchu; przy zmianie roku kropki płynnie zmieniają wielkość i miejsce.
  */
@@ -409,7 +409,7 @@ function FacilityMap({ map, dots, mapYear, areas, areaColor, median: yearMedian,
           cx={dot.x}
           cy={dot.y}
           r={dot.r}
-          fill={area ? areaScaleColor(dotPosition, areaColor(area)) : scaleColor(dotPosition)}
+          fill={area ? areaScaleColor(dotPosition, areaColor(area)) : dotColor(dotPosition)}
           opacity={outside ? DOT_OUTSIDE_OPACITY : undefined}
           className={`${styles.cityDot} ${selected ? styles.facilityDotSelected : ""}`}
           role="button"
