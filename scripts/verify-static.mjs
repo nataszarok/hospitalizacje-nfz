@@ -4,6 +4,8 @@ import { gunzipSync } from "node:zlib";
 
 const DIR = "public/data/hospitalizations";
 const MAX_PAGES_FILE_BYTES = 25 * 1024 * 1024;
+// Placówki z miastem w innym województwie niż ich OW NFZ, dla których miasto leczenia nie jest potwierdzone (zamknięte, bez jednostek w RPWDL).
+const CITY_REGION_EXCEPTIONS = new Set(["05|5252399903", "05|7781436597", "06|6342345076", "15|7851775012"]);
 const E10 = "5.51.01.0005010";
 // Punkty kontrolne: E10 w danym roku (metoda min), policzone niezależnie z pliku źródłowego (awk).
 // Każdy rok w index.json musi mieć punkt kontrolny.
@@ -338,10 +340,38 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const { data: map } = await readGzipJson("public/data/regions-map.json.gz");
   if (cities.version !== 1 || cities.viewBox.join() !== map.viewBox.join()) throw new Error("cities-map.json.gz: wrong version or viewBox differs from regions-map.json.gz.");
   const codes = new Set(map.regions.map(([ow]) => ow));
-  const bad = cities.cities.find(([name, ow, x, y, population]) => !name || !codes.has(ow) || !(x >= 0 && x <= cities.viewBox[0] && y >= 0 && y <= cities.viewBox[1]) || !(population > 0));
+  const bad = cities.cities.find(([name, ow, x, y, population]) => !name || !codes.has(ow) || !(x >= 0 && x <= cities.viewBox[0] && y >= 0 && y <= cities.viewBox[1]) || !(population === null || population > 0));
   if (bad) throw new Error(`cities-map.json.gz: invalid city ${JSON.stringify(bad)}.`);
   if (cities.cities.length < 300) throw new Error(`cities-map.json.gz: only ${cities.cities.length} cities.`);
   console.log(`Cities map OK: ${cities.cities.length} cities, ${(size / 1024).toFixed(1)} KiB.`);
+
+  // Miasto placówki leży w województwie jej OW NFZ. Rejestr NFZ podaje siedzibę firmy, więc sieci szpitali miały miasto z innego
+  // województwa; miasto leczenia wpisz do scripts/miasta_placowek.csv. Nazwa miasta bywa w kilku województwach (cities-map ma
+  // jeden punkt na nazwę), dlatego nowy wyjątek może być poprawną placówką.
+  const facilityIndex = JSON.parse(await readFile(path.join(DIR, "facilities", "index.json"), "utf8"));
+  const regionOf = new Map(cities.cities.map(([name, ow]) => [name, ow]));
+  const foreign = facilityIndex.facilities.filter(([ow, nip, , city]) => regionOf.has(city) && regionOf.get(city) !== ow && !CITY_REGION_EXCEPTIONS.has(`${ow}|${nip}`));
+  // Każda placówka ma punkt, więc żadna nie znika z map.
+  const noPoint = facilityIndex.facilities.filter(([, , , city]) => !regionOf.has(city));
+  if (noPoint.length) throw new Error(`cities-map.json.gz: no point for ${noPoint.map((item) => item.join("|")).join("; ")}. Run scripts/build_cities_map.py; add places it does not find to scripts/miejscowosci_mapa.csv.`);
+  if (foreign.length) throw new Error(`facilities/index.json: city outside the provider's voivodeship (add to scripts/miasta_placowek.csv): ${foreign.map((item) => item.join("|")).join("; ")}.`);
+  const byKey = new Map(facilityIndex.facilities.map(([ow, nip, , city]) => [`${ow}|${nip}`, city]));
+  const overrides = (await readFile("scripts/miasta_placowek.csv", "utf8")).trim().split("\n").slice(1).map((line) => line.split(","));
+  for (const [ow, nip, city] of overrides) {
+    if (byKey.get(`${ow}|${nip}`) !== city) throw new Error(`facilities/index.json: ${ow}|${nip} is in ${byKey.get(`${ow}|${nip}`)}, scripts/miasta_placowek.csv has ${city}.`);
+    if (!regionOf.has(city)) throw new Error(`cities-map.json.gz: no point for ${city} (scripts/miasta_placowek.csv).`);
+  }
+  const several = overrides.filter(([, , , many]) => many === "tak").map(([ow, nip]) => `${ow}|${nip}`).sort();
+  if (several.join() !== Object.keys(facilityIndex.shares ?? {}).sort().join()) throw new Error("facilities/index.json: shares differ from KILKA_MIAST in scripts/miasta_placowek.csv (run scripts/build_city_shares.py and build_facility_years.py).");
+  for (const [key, years] of Object.entries(facilityIndex.shares)) {
+    const active = facilityIndex.active[facilityIndex.facilities.findIndex(([ow, nip]) => `${ow}|${nip}` === key)];
+    years.forEach((shares, i) => {
+      if (Boolean(shares) !== Boolean(active & (1 << i)) || (shares && shares.reduce((sum, [, percent]) => sum + percent, 0) !== 100)) {
+        throw new Error(`facilities/index.json: wrong city shares of ${key} in ${facilityIndex.years[i]}.`);
+      }
+    });
+  }
+  console.log(`Provider cities OK: ${overrides.length} corrected, ${several.length} with wards in several cities.`);
 }
 
 // Wyceny JGP (scripts/build_valuations.py): format krotek, unikalne kody grup.
@@ -426,7 +456,13 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const { size, data } = await readGzipJson("public/data/finance/hospitals.json.gz");
   if (data.version !== 1 || !data.years.length || data.latest !== data.years.at(-1)) throw new Error("finance/hospitals.json.gz is not version 1 or has no report years.");
   if (data.hospitals.length < 0.9 * pszNips.size) throw new Error(`finance/hospitals.json.gz covers only ${data.hospitals.length} of ${pszNips.size} PSZ hospitals.`);
-  for (const [nip, name, , level, , regions, years, estimated] of data.hospitals) {
+  // Miasto jak na pozostałych mapach: firma z placówkami w jednym mieście stoi w tym mieście (facilities/index.json).
+  const { facilities } = JSON.parse(await readFile("public/data/hospitalizations/facilities/index.json", "utf8"));
+  const citiesOf = new Map();
+  for (const [, nip, , city] of facilities) citiesOf.set(nip, (citiesOf.get(nip) ?? new Set()).add(city));
+  for (const [nip, name, city, level, , regions, years, estimated] of data.hospitals) {
+    const cities = citiesOf.get(nip);
+    if (cities?.size === 1 && !cities.has(city)) throw new Error(`finance/hospitals.json.gz: ${nip} is in ${city}, facilities/index.json has ${[...cities][0]}; run scripts/build_finance_report.py.`);
     if (!pszNips.has(nip) || !name || !data.levels[level]) throw new Error(`finance/hospitals.json.gz: ${nip} is not a PSZ hospital or has no name or level.`);
     if (regions.some((ow) => !/^\d{2}$/.test(ow))) throw new Error(`finance/hospitals.json.gz: ${nip} has an invalid OW code.`);
     if (Object.values(years).some((row) => row.length !== data.fields.length)) throw new Error(`finance/hospitals.json.gz: ${nip} has a row of the wrong length.`);

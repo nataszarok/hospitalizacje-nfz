@@ -179,6 +179,16 @@ describe("Katalog szpitali", () => {
     expect(Number(within(map).getByRole("button", { name: /^Szpital Gamma/ }).getAttribute("r"))).toBeCloseTo(catalogDotRadius(30, 24500));
   });
 
+  it("mapa: dymek szpitala z oddziałami w kilku miastach pokazuje szacunek udziałów miast", async () => {
+    const rows = catalog.rows.map((item) => item.nip === "222" ? { ...item, shares: [["WARSZAWA", 70], ["PIASECZNO", 30]] as [string, number][] } : item);
+    window.history.replaceState(null, "", "/szpitale?widok=mapa");
+    render(<HospitalCatalogPage catalog={{ ...catalog, rows }} />);
+    fireEvent.mouseEnter(await screen.findByRole("button", { name: /^Szpital Beta/ }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Oddziały w miastach (szacunek udziału w hospitalizacjach 2025 z liczby łóżek): Warszawa 70%, Piaseczno 30%");
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /^Klinika Oka/ }));
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("Oddziały w miastach");
+  });
+
   it("mapa: kliknięcie województwa ustawia filtr województwa", async () => {
     window.history.replaceState(null, "", "/szpitale?widok=mapa");
     render(<HospitalCatalogPage catalog={catalog} />);

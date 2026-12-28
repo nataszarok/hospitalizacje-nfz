@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cityBreakdown, cityProviders, citySection, cityYearPoints, cityYearTotals, durationYears, facilityDots, facilityYearDeaths, facilityYearTotals, packCircles, regionalBreakdown, separateDots, median,
+  cityBreakdown, cityProviders, citySection, cityShares, cityYearPoints, cityYearTotals, durationYears, facilityDots, facilityYearDeaths, facilityYearTotals, packCircles, regionalBreakdown, separateDots, median,
   type CitiesMap, type DurationYearsSection, type FacilityYearsIndex, type FacilityYearsSection,
 } from "@/lib/regions";
 import { latestDatasetFixture as dataset, trendsFixture as trends } from "./fixtures/trendsFixture";
@@ -54,6 +54,18 @@ describe("placówki w latach", () => {
   };
   const map: CitiesMap = { version: 1, source: "test", viewBox: [1000, 946], cities: [["KATOWICE", "12", 450, 750, 200_000, "2024"], ["WARSZAWA", "07", 650, 350, 1_000_000, "2024"]] };
 
+  it("cityShares: udziały miast w roku; bez danych i z jednym miastem kropki — null", () => {
+    const shares: FacilityYearsIndex["shares"] = { "12|222": [[["GDAŃSK", 97], ["KATOWICE", 3]], [["KATOWICE", 100]]], "07|111": [null, [["PŁOCK", 100]]] };
+    expect(cityShares({ shares }, "12|222", 0, "KATOWICE")).toEqual([["GDAŃSK", 97], ["KATOWICE", 3]]);
+    expect(cityShares({ shares }, "12|222", 1, "KATOWICE")).toBeNull();
+    // Jedno miasto, ale inne niż kropka: dymek je pokazuje.
+    expect(cityShares({ shares }, "07|111", 1, "WARSZAWA")).toEqual([["PŁOCK", 100]]);
+    expect(cityShares({ shares }, "07|111", 0, "WARSZAWA")).toBeNull();
+    expect(cityShares({}, "12|222", 0, "KATOWICE")).toBeNull();
+    const dots = facilityDots({ ...index, shares }, facilityYearTotals(index, [section], ["P1"], "min"), map, 0, () => 5);
+    expect(dots.map((dot) => [dot.nip, dot.shares])).toEqual([["222", [["GDAŃSK", 97], ["KATOWICE", 3]]]]);
+  });
+
   it("facilityYearTotals i cityYearTotals: wybrane produkty w latach, sumy miast z placówek", () => {
     const totals = facilityYearTotals(index, [section], ["P1"], "min");
     expect(Object.fromEntries(totals)).toEqual({ 0: [10, 40], 1: [0, 5], 2: [0, 20] });
@@ -74,6 +86,15 @@ describe("placówki w latach", () => {
     const year2025 = cityYearPoints(totals, map, 1);
     expect(year2025.points.map((point) => [point.city, point.owNfz, point.per100k])).toEqual([["KATOWICE", "12", 20], ["WARSZAWA", "07", 2]]);
     expect(year2025.missing).toEqual([{ city: "GLIWICE", hospitalizations: 5 }]);
+  });
+
+  it("cityYearPoints: miejscowość bez liczby mieszkańców ma punkt, ale nie ma wskaźnika i nie zmienia mediany", () => {
+    const withVillage = { ...map, cities: [...map.cities, ["WIEŚ", "05", 500, 500, null, ""] as (typeof map.cities)[number]] };
+    const totals = cityYearTotals(index, facilityYearTotals(index, [section], ["P1"], "min"));
+    const { points, medianPer100k, missing } = cityYearPoints(new Map([...totals, ["WIEŚ", [3, 3]]]), withVillage, 0);
+    expect(points.find((point) => point.city === "WIEŚ")).toMatchObject({ x: 500, population: null, per100k: null });
+    expect(medianPer100k).toBe(5);
+    expect(missing).toEqual([]);
   });
 
   it("facilityDots: tylko placówki z ≥ 10 hospitalizacjami w roku i z miastem w słowniku; placówki miasta ciasno obok siebie", () => {

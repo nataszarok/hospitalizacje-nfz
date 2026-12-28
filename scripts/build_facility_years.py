@@ -11,7 +11,9 @@ Output:
   facilities/index.json:
     {"version": 1, "years": [...],
      "facilities": [[OW NFZ, NIP, nazwa, MIASTO (wielkie litery)], ...],
-     "active": [maska lat, ...]}   # bit i = placówka ma hospitalizacje (dowolne grupy) w roku years[i]
+     "active": [maska lat, ...],   # bit i = placówka ma hospitalizacje (dowolne grupy) w roku years[i]
+     "shares": {"OW|NIP": [[[MIASTO, %], ...] | null, ...]}}   # placówki z oddziałami w kilku miastach: szacunek
+                                   # w kolejnych latach (build-data/hospitals/city-shares.json ← build_city_shares.py)
   facilities/<litera>.json.gz (columns; indices into `products`, index `facilities` and `years`):
     {"version": 2, "products": [kod produktu, ...],
      "rows": {"product": [...], "facility": [...], "year": [...], "hMin": [...], "hSim": [...], "dMin": [...], "dSim": [...]}}
@@ -31,6 +33,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from build_hospitalizations import ROOT, write_json_gz
+
+
+CITY_SHARES = ROOT / "build-data" / "hospitals" / "city-shares.json"
 
 
 def main() -> None:
@@ -91,11 +96,13 @@ def main() -> None:
     for letter, codes in sorted(sections.items()):
         size += write_json_gz(out / f"{letter}.json.gz", {"version": 2, "products": codes, "rows": rows_by_section[letter]})
 
+    shares = json.loads(CITY_SHARES.read_text(encoding="utf-8"))["shares"]
     index = {
         "version": 1,
         "years": years,
         "facilities": [[ow, nip, *info[(ow, nip)]] for ow, nip in keys],
         "active": [active[key] for key in keys],
+        "shares": {key: [by_year.get(year) for year in years] for key, by_year in shares.items()},
     }
     (out / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"facilities: {len(sections)} sekcji, {len(keys)} placówek, razem {size / 1024:.0f} KiB, indeks {(out / 'index.json').stat().st_size / 1024:.0f} KiB")

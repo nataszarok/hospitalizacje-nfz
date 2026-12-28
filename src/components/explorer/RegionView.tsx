@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { CityShares } from "@/components/CityShares";
 import { InfoTip } from "@/components/InfoTip";
 import { RegionMap } from "@/components/jgp/RegionMap";
 import { ProviderLink } from "@/components/TableLinks";
@@ -189,7 +190,7 @@ export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAre
   const range = years.length > 1 ? `${years[0]}–${years.at(-1)}` : mapYear;
   const mapHelp = mode === "regions"
     ? `Hospitalizacje na 100 tys. mieszkańców województwa. Kolor względem średniej Polski z lat ${range} (${decimal(regionReference)}), wspólny dla wszystkich lat. Województwo to oddział NFZ, w którym świadczeniodawca rozlicza hospitalizacje, nie miejsce zamieszkania pacjenta. Kliknij województwo, aby dodać je do obszaru analizy (do ${MAX_AREAS} obszarów) albo usunąć.`
-    : `Kropka = placówka z co najmniej ${MIN_FACILITY_HOSPITALIZATIONS} hospitalizacjami wybranych grup w roku; placówki jednego miasta są zebrane wokół jego punktu, a kropki sąsiednich miast są rozsunięte. Pole kropki = liczba hospitalizacji (kropka 4 × większa w polu = 4 × więcej hospitalizacji). Skala jest wspólna dla lat ${range}: kończy się na największej wartości placówki w tych latach, ale nie niżej niż ${integer(DOT_SCALE_FLOOR)}, więc w małej grupie kropki są małe. Kolor = hospitalizacje placówki wobec mediany placówek na mapie w roku ${mapYear} (${integer(dotMedian)}), od ¼ × do 4 ×; mediana jest liczona osobno dla każdego roku, więc kolor pokazuje pozycję placówki w danym roku. Wybrane obszary mają obwódkę w swoim kolorze. Placówki z siedzibą poza słownikiem miast (głównie wsie) nie mają kropki. Kliknij kropkę, aby zobaczyć placówki miasta.`;
+    : `Kropka = placówka z co najmniej ${MIN_FACILITY_HOSPITALIZATIONS} hospitalizacjami wybranych grup w roku; placówki jednego miasta są zebrane wokół jego punktu, a kropki sąsiednich miast są rozsunięte. Pole kropki = liczba hospitalizacji (kropka 4 × większa w polu = 4 × więcej hospitalizacji). Skala jest wspólna dla lat ${range}: kończy się na największej wartości placówki w tych latach, ale nie niżej niż ${integer(DOT_SCALE_FLOOR)}, więc w małej grupie kropki są małe. Kolor = hospitalizacje placówki wobec mediany placówek na mapie w roku ${mapYear} (${integer(dotMedian)}), od ¼ × do 4 ×; mediana jest liczona osobno dla każdego roku, więc kolor pokazuje pozycję placówki w danym roku. Wybrane obszary mają obwódkę w swoim kolorze. Placówka z oddziałami w kilku miastach ma jedną kropkę; dymek pokazuje udziały miast. Kliknij kropkę, aby zobaczyć placówki miasta.`;
 
   return <div className={embedded ? undefined : styles.viewStack}>
     <section className={embedded ? undefined : styles.card} {...(mapOnly ? { "aria-label": "Mapa placówek" } : { "aria-labelledby": "region-map" })}>
@@ -429,6 +430,7 @@ function FacilityMap({ map, dots, mapYear, areas, areaColor, median: yearMedian,
       <TooltipLines lines={[
         <>Hospitalizacje {mapYear}: <b>{integer(hover.dot.hospitalizations)}</b> ({ratio(hover.dot.hospitalizations, yearMedian)} mediany roku)</>,
         ...(hover.dot.deaths !== null ? [<>Śmiertelność: <b>{decimal((hover.dot.deaths / hover.dot.hospitalizations) * 100)}%</b> ({integer(hover.dot.deaths)} {deathsWord(hover.dot.deaths)} na {integer(hover.dot.hospitalizations)} hosp.)</>] : []),
+        ...(hover.dot.shares ? [<CityShares key="shares" shares={hover.dot.shares} year={mapYear} />] : []),
         ...(tipArea ? [<><i className={styles.areaSwatch} style={{ background: areaColor(tipArea) }} aria-hidden /> w obszarze analizy</>] : []),
       ]} />
     </ChartTooltip> : null}
@@ -479,7 +481,7 @@ function CityTable({ year, cityYear, areas, areaColor, onShowCity }: {
   onShowCity: (city: string) => void;
 }) {
   const areaOf = (city: string, owNfz: string | null) => areas.find((area) => area.kind === "city" ? area.city.toUpperCase() === city : area.kind === "region" && area.owNfz === owNfz);
-  const located = cityYear.points.map(({ city, owNfz, hospitalizations, per100k }) => ({ city, owNfz: owNfz as string | null, hospitalizations, per100k: per100k as number | null }));
+  const located = cityYear.points.map(({ city, owNfz, hospitalizations, per100k }) => ({ city, owNfz: owNfz as string | null, hospitalizations, per100k }));
   // Siedziby bez punktu na mapie (wsie) nie mają województwa położenia: tylko w widoku całej Polski.
   const all = [...located, ...cityYear.missing.map(({ city, hospitalizations }) => ({ city, owNfz: null, hospitalizations, per100k: null }))]
     .filter((row) => !areas.length || areaOf(row.city, row.owNfz))
@@ -489,7 +491,7 @@ function CityTable({ year, cityYear, areas, areaColor, onShowCity }: {
   return <section className={styles.citySection} aria-labelledby="region-cities">
     <h3 id="region-cities" className={styles.cardTitle}>
       Miasta · {year}
-      <InfoTip label="Miasto siedziby świadczeniodawcy, od największej liczby hospitalizacji; przy wybranych obszarach tylko miasta tych obszarów. Na 100 tys.: hospitalizacje / mieszkańcy miasta (ludność z Wikidata). Szpital leczy też pacjentów spoza miasta, więc wskaźnik pokazuje rolę ośrodka. Kliknij miasto, aby zobaczyć jego placówki." ariaLabel="Jak czytać tabelę miast" />
+      <InfoTip label="Miasto, w którym świadczeniodawca leczy, od największej liczby hospitalizacji; przy wybranych obszarach tylko miasta tych obszarów. Na 100 tys.: hospitalizacje / mieszkańcy miasta (ludność z Wikidata). Szpital leczy też pacjentów spoza miasta, więc wskaźnik pokazuje rolę ośrodka. Kliknij miasto, aby zobaczyć jego placówki." ariaLabel="Jak czytać tabelę miast" />
     </h3>
     {top.length ? <div className="table-wrap">
       <table className={styles.cityTable}>
@@ -543,7 +545,7 @@ function CityProviders({ city, facility, year, point, productCodes, method, onBa
     <button type="button" className={styles.backButton} onClick={onBack}>← Wszystkie miasta</button>
     <h3 id="city-providers" className={styles.cardTitle}>{formatCityName(city)} · {year}</h3>
     <p className={styles.cityFacts}>
-      {point ? <><b>{integer(point.hospitalizations)}</b> hospitalizacji · <b>{decimal(point.per100k)}</b> na 100 tys. mieszkańców · {integer(point.population)} mieszkańców</> : "Brak hospitalizacji w tym roku."}
+      {point ? <><b>{integer(point.hospitalizations)}</b> hospitalizacji{point.population !== null && point.per100k !== null ? <> · <b>{decimal(point.per100k)}</b> na 100 tys. mieszkańców · {integer(point.population)} mieszkańców</> : " · brak danych o liczbie mieszkańców"}</> : "Brak hospitalizacji w tym roku."}
       {onAddArea ? <> · <button type="button" className={styles.cityButton} onClick={onAddArea}>Dodaj miasto do obszaru analizy</button></> : null}
     </p>
     {rows === null ? <div className="empty-chart">Ładowanie placówek…</div>

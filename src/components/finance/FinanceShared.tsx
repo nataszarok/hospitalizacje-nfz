@@ -368,7 +368,7 @@ export function LiquidityMapCard(props: YearCardProps) {
   return <DataCard id="finanse-mapa" {...FINANCE_CARD} fitText kicker={`Płynność · ${year}`} title="Gdzie są szpitale z problemem płynności?"
     lead={<>Im niższa płynność, tym <strong>większa kropka i mocniejszy kolor</strong>.</>}
     help={[
-      "Kropka: szpital w mieście siedziby; sprawozdanie obejmuje wszystkie jego placówki.",
+      "Kropka: szpital w mieście, w którym leczy, a przy placówkach w kilku miastach — w mieście siedziby; sprawozdanie obejmuje wszystkie jego placówki.",
       "Wielkość: rośnie coraz szybciej, im niższa płynność. Różnice między szpitalami z płynnością powyżej 1 są małe, a szpitale z płynnością poniżej 0,5 wyraźnie się wyróżniają.",
       `Bilans na 31 grudnia ${year} r.`,
       ...(player ? [`${SLIDER_HELP} Wielkość kropki ma jedną skalę dla wszystkich lat: od najwyższej do najniższej płynności szpitali w latach raportu.`] : []),

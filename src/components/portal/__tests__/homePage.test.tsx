@@ -169,7 +169,7 @@ describe("Strona główna", () => {
     render(<HomePage highlights={highlights} stats={stats} hospitals={hospitals} hospitalMap={hospitalMap} />);
     const section = screen.getByRole("region", { name: "Jak wyglądają szpitale." });
     expect(within(section).queryByRole("article", { name: "Jakiej wielkości są szpitale?" })).not.toBeInTheDocument();
-    expect(section).toHaveTextContent("Na mapie: każdy szpital z hospitalizacjami w 2025 r., w mieście siedziby.");
+    expect(section).toHaveTextContent("Na mapie: każdy szpital z hospitalizacjami w 2025 r., w mieście, w którym leczy.");
     expect(section).toHaveTextContent("Szpitale905");
     expect(section).toHaveTextContent("W sieci PSZ574");
     expect(section).toHaveTextContent("Oddziały SOR249");
