@@ -8,6 +8,11 @@ Inputs:
   scripts/rdf_nazwy.csv           names and cities corrected by hand (rdf_names.name_fixes)
   public/data/psz.json.gz         PSZ network: NIP and level (build_psz.py); the report covers only this network
   build-data/hospitals/index.json hospital cards: the report links a hospital to its card (build_hospital_index.py)
+  public/data/hospitalizations/facilities/index.json  city of each provider, the same as on every other map (build_facility_years.py)
+
+City: a statement covers the whole company, so it has one dot. When all providers of the NIP are in one city, it is that city
+(with the corrections of scripts/miasta_placowek.csv). A company with hospitals in several cities, or without
+hospitalizations, stays in its registered seat (szpitale_lista.csv, rdf_nazwy.csv).
 
 Output: public/data/finance/hospitals.json.gz, version 1 (read by src/lib/financeReport.ts):
   {"version": 1, "fields": [...], "levels": [...], "years": [report years], "latest": "2025",
@@ -33,6 +38,7 @@ FINANCE = ROOT / "data" / "rdf" / "finanse_rdf.json"
 HOSPITAL_LIST = ROOT / "data" / "rdf" / "szpitale_lista.csv"
 PSZ = ROOT / "public" / "data" / "psz.json.gz"
 CARDS = ROOT / "build-data" / "hospitals" / "index.json"
+FACILITIES = ROOT / "public" / "data" / "hospitalizations" / "facilities" / "index.json"
 OUT = ROOT / "public" / "data" / "finance" / "hospitals.json.gz"
 
 # Pola czytane przez raport (kolejność = kolumny w pliku). Dopisz pole tutaj i w FINANCE_FIELDS (src/lib/financeReport.ts).
@@ -47,7 +53,7 @@ FIELDS = [
 REPORT_YEAR_SHARE = 0.5
 
 
-def build(finance: dict, hospital_list: list[dict], psz: dict, cards: list, fixes: dict[str, dict]) -> dict:
+def build(finance: dict, hospital_list: list[dict], psz: dict, cards: list, fixes: dict[str, dict], facilities: list) -> dict:
     missing = [f for f in FIELDS if f not in finance["fields"]]
     if missing:
         raise SystemExit(f"finanse_rdf.json nie ma pól: {', '.join(missing)}")
@@ -58,6 +64,9 @@ def build(finance: dict, hospital_list: list[dict], psz: dict, cards: list, fixe
     for key, _slug, _kind in cards:
         ow, nip = key.split("|")
         card_regions.setdefault(nip, []).append(ow)
+    treatment_cities: dict[str, set[str]] = {}
+    for _ow, nip, _name, city in facilities:
+        treatment_cities.setdefault(nip, set()).add(city)
     hospitals = []
     for entity in finance["entities"]:
         nip = entity["nip"]
@@ -66,7 +75,9 @@ def build(finance: dict, hospital_list: list[dict], psz: dict, cards: list, fixe
         base = listed.get(nip, {})
         fix = fixes.get(entity["krs"], {})
         name = fix.get("nazwa") or pretty(base.get("nazwa") or entity["nazwa"])
-        city = (fix.get("miasto") or base.get("miasto") or "").strip().upper()
+        seat = (fix.get("miasto") or base.get("miasto") or "").strip().upper()
+        cities = treatment_cities.get(nip, set())
+        city = next(iter(cities)) if len(cities) == 1 else seat
         years = {year: [None if row.get(f) is None else round(row[f]) for f in FIELDS] for year, row in sorted(entity["lata"].items())}
         estimated = sorted(year for year, row in entity["lata"].items() if row.get("szacowane"))
         hospitals.append([nip, name, city, level_of[nip], short_form(base.get("forma", "")), sorted(card_regions.get(nip, [])),
@@ -85,7 +96,7 @@ def main() -> int:
     if not FINANCE.exists() or not HOSPITAL_LIST.exists():
         print(f"Brak lokalnych danych RDF ({FINANCE.relative_to(ROOT)}): zostaje {OUT.relative_to(ROOT)} z repo.")
         return 0 if OUT.exists() else 1
-    for path in (PSZ, CARDS):
+    for path in (PSZ, CARDS, FACILITIES):
         if not path.exists():
             print(f"Brak pliku: {path.relative_to(ROOT)}", file=sys.stderr)
             return 1
@@ -94,7 +105,8 @@ def main() -> int:
         hospital_list = list(csv.DictReader(handle))
     psz = json.loads(gzip.decompress(PSZ.read_bytes()))
     cards = json.loads(CARDS.read_text(encoding="utf-8"))["pages"]
-    data = build(finance, hospital_list, psz, cards, name_fixes())
+    facilities = json.loads(FACILITIES.read_text(encoding="utf-8"))["facilities"]
+    data = build(finance, hospital_list, psz, cards, name_fixes(), facilities)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     OUT.write_bytes(gzip.compress(payload, mtime=0))

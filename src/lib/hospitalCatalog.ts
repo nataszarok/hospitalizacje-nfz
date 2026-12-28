@@ -1,5 +1,5 @@
 import type { FinancialRecordSummary, HospitalProfileSummary } from "@/lib/hospitalHomeStats";
-import { cityShares, packCircles, separateDots, type CityShare, type FacilityYearsIndex, type FacilityYearsSection } from "@/lib/regions";
+import { cityPointsByName, cityShares, placeCityDots, type CityPoints, type CityShare, type FacilityYearsIndex, type FacilityYearsSection } from "@/lib/regions";
 
 /** Wiersz katalogu szpitali (`/szpitale`): jeden świadczeniodawca (OW NFZ + NIP), liczony podczas budowania (metoda min). */
 export interface HospitalCatalogRow {
@@ -143,8 +143,8 @@ export interface CatalogCityPoint {
  * Punkty miast mapy katalogu z wierszy po filtrach (tylko szpitale z hospitalizacjami w najnowszym roku): od największego miasta.
  * Siedziba spoza słownika miast (głównie wsie) nie ma punktu: `missing` to liczba takich szpitali.
  */
-export function catalogCityPoints(rows: HospitalCatalogRow[], cities: readonly [string, string, number, number, ...unknown[]][]): { points: CatalogCityPoint[]; missing: number } {
-  const byName = new Map(cities.map((city) => [city[0], city]));
+export function catalogCityPoints(rows: HospitalCatalogRow[], cities: CityPoints): { points: CatalogCityPoint[]; missing: number } {
+  const byName = cityPointsByName(cities);
   const points = new Map<string, CatalogCityPoint>();
   let missing = 0;
   for (const row of rows) {
@@ -171,28 +171,13 @@ export interface CatalogFacilityDot<R = HospitalCatalogRow> {
 }
 
 /**
- * Kropki świadczeniodawców z hospitalizacjami w najnowszym roku, jak mapa „Gdzie” w eksploratorze (`facilityDots`):
- * placówki jednego miasta ciasno wokół punktu miasta (`packCircles`, największa w środku), potem rozsunięcie kolizji
- * między sąsiednimi miastami (`separateDots`). Promień z `radius(hospitalizacje)`. Siedziba spoza słownika miast nie ma kropki.
+ * Kropki świadczeniodawców z hospitalizacjami w najnowszym roku, rozłożone jak na mapie „Gdzie” w eksploratorze
+ * (wspólne `placeCityDots`). Promień z `radius(hospitalizacje)`. Siedziba spoza słownika miast nie ma kropki.
  */
-export function catalogFacilityDots<R extends Pick<HospitalCatalogRow, "key" | "city" | "latest">>(rows: R[], cities: readonly [string, string, number, number, ...unknown[]][], radius: (hospitalizations: number) => number): { dots: CatalogFacilityDot<R>[]; missing: number } {
-  const byName = new Map(cities.map((city) => [city[0], city]));
-  const byCity = new Map<string, R[]>();
-  let missing = 0;
-  for (const row of rows) {
-    if (row.latest <= 0) continue;
-    if (!byName.has(row.city)) { missing += 1; continue; }
-    byCity.set(row.city, [...(byCity.get(row.city) ?? []), row]);
-  }
-  const dots: CatalogFacilityDot<R>[] = [];
-  for (const [name, list] of byCity) {
-    const [, , cx, cy] = byName.get(name)!;
-    // Od największej; przy równej wartości po kluczu (stały układ).
-    const ordered = [...list].sort((a, b) => b.latest - a.latest || a.key.localeCompare(b.key));
-    const radii = ordered.map((row) => radius(row.latest));
-    packCircles(radii).forEach((offset, i) => dots.push({ row: ordered[i], x: cx + offset.x, y: cy + offset.y, r: radii[i] }));
-  }
-  return { dots: separateDots(dots), missing };
+export function catalogFacilityDots<R extends Pick<HospitalCatalogRow, "key" | "city" | "latest">>(rows: R[], cities: CityPoints, radius: (hospitalizations: number) => number): { dots: CatalogFacilityDot<R>[]; missing: number } {
+  const items = rows.filter((row) => row.latest > 0).map((row) => ({ row, city: row.city, value: row.latest }));
+  const { dots, missing } = placeCityDots(items, cities, radius, (a, b) => a.row.key.localeCompare(b.row.key));
+  return { dots: dots.map(({ item, x, y, r }) => ({ row: item.row, x, y, r })), missing };
 }
 
 /** Promień kropki szpitala na mapie katalogu (jednostki mapy o szerokości 1000): od `min` do `max`. */

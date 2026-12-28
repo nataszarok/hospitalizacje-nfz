@@ -453,7 +453,13 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const { size, data } = await readGzipJson("public/data/finance/hospitals.json.gz");
   if (data.version !== 1 || !data.years.length || data.latest !== data.years.at(-1)) throw new Error("finance/hospitals.json.gz is not version 1 or has no report years.");
   if (data.hospitals.length < 0.9 * pszNips.size) throw new Error(`finance/hospitals.json.gz covers only ${data.hospitals.length} of ${pszNips.size} PSZ hospitals.`);
-  for (const [nip, name, , level, , regions, years, estimated] of data.hospitals) {
+  // Miasto jak na pozostałych mapach: firma z placówkami w jednym mieście stoi w tym mieście (facilities/index.json).
+  const { facilities } = JSON.parse(await readFile("public/data/hospitalizations/facilities/index.json", "utf8"));
+  const citiesOf = new Map();
+  for (const [, nip, , city] of facilities) citiesOf.set(nip, (citiesOf.get(nip) ?? new Set()).add(city));
+  for (const [nip, name, city, level, , regions, years, estimated] of data.hospitals) {
+    const cities = citiesOf.get(nip);
+    if (cities?.size === 1 && !cities.has(city)) throw new Error(`finance/hospitals.json.gz: ${nip} is in ${city}, facilities/index.json has ${[...cities][0]}; run scripts/build_finance_report.py.`);
     if (!pszNips.has(nip) || !name || !data.levels[level]) throw new Error(`finance/hospitals.json.gz: ${nip} is not a PSZ hospital or has no name or level.`);
     if (regions.some((ow) => !/^\d{2}$/.test(ow))) throw new Error(`finance/hospitals.json.gz: ${nip} has an invalid OW code.`);
     if (Object.values(years).some((row) => row.length !== data.fields.length)) throw new Error(`finance/hospitals.json.gz: ${nip} has a row of the wrong length.`);

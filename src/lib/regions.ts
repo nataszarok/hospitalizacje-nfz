@@ -244,36 +244,55 @@ export function packCircles(radii: number[], gap = 0.8): { x: number; y: number 
   return placed.map(({ x, y }) => ({ x, y }));
 }
 
+/** Miasta z `cities-map.json.gz`: nazwa, OW NFZ, x, y. */
+export type CityPoints = readonly (readonly [string, string, number, number, ...unknown[]])[];
+
+/** Punkty miast według nazwy z danych NFZ. */
+export function cityPointsByName<T extends CityPoints[number]>(cities: readonly T[]): Map<string, T> {
+  return new Map(cities.map((city) => [city[0], city]));
+}
+
+/**
+ * Położenie kropek na każdej mapie z kropkami w miastach („Gdzie”, katalog, strona główna, płynność): kropki jednego miasta ciasno
+ * wokół punktu miasta (`packCircles`, największa w środku), potem rozsunięcie kolizji między miastami (`separateDots`).
+ * Kropki przy równej wartości układa `order` (stały układ). `missing`: ile pozycji ma miasto spoza słownika (bez kropki).
+ */
+export function placeCityDots<T extends { city: string; value: number }>(items: T[], cities: CityPoints, radius: (value: number) => number, order: (a: T, b: T) => number): { dots: { item: T; x: number; y: number; r: number }[]; missing: number } {
+  const points = cityPointsByName(cities);
+  const byCity = new Map<string, T[]>();
+  let missing = 0;
+  for (const item of items) {
+    if (!points.has(item.city)) { missing += 1; continue; }
+    const list = byCity.get(item.city);
+    if (list) list.push(item); else byCity.set(item.city, [item]);
+  }
+  const dots: { item: T; x: number; y: number; r: number }[] = [];
+  for (const [city, list] of byCity) {
+    const [, , cx, cy] = points.get(city)!;
+    const ordered = [...list].sort((a, b) => b.value - a.value || order(a, b));
+    const radii = ordered.map((item) => radius(item.value));
+    packCircles(radii).forEach((offset, i) => dots.push({ item: ordered[i], x: cx + offset.x, y: cy + offset.y, r: radii[i] }));
+  }
+  return { dots: separateDots(dots), missing };
+}
+
 /**
  * Kropki placówek w roku `yearIndex`: tylko placówki z co najmniej `MIN_FACILITY_HOSPITALIZATIONS` hospitalizacji
  * wybranych grup w tym roku i z miastem w słowniku miast. Placówki jednego miasta są ciasno upakowane wokół punktu
  * miasta (`packCircles`); promień z `radius(hospitalizacje)`.
  */
 export function facilityDots(index: FacilityYearsIndex, totals: Map<number, number[]>, map: CitiesMap, yearIndex: number, radius: (hospitalizations: number) => number, deaths?: Map<number, number[]>): FacilityDot[] {
-  const cities = new Map(map.cities.map((city) => [city[0], city]));
-  const byCity = new Map<string, { facility: number; hospitalizations: number }[]>();
-  for (const [facility, values] of totals) {
-    const hospitalizations = values[yearIndex] ?? 0;
-    const city = index.facilities[facility][3];
-    if (hospitalizations < MIN_FACILITY_HOSPITALIZATIONS || !cities.has(city)) continue;
-    const list = byCity.get(city) ?? [];
-    list.push({ facility, hospitalizations });
-    byCity.set(city, list);
-  }
-  const dots: FacilityDot[] = [];
-  for (const [city, list] of byCity) {
-    const [, , cx, cy] = cities.get(city)!;
-    // Od największej; przy równej wartości kolejność indeksu (stały układ).
-    const ordered = [...list].sort((a, b) => b.hospitalizations - a.hospitalizations || a.facility - b.facility);
-    const radii = ordered.map((item) => radius(item.hospitalizations));
-    const offsets = packCircles(radii);
-    ordered.forEach((item, i) => {
-      const [owNfz, nip, name] = index.facilities[item.facility];
-      dots.push({ facility: item.facility, owNfz, nip, name, city, x: cx + offsets[i].x, y: cy + offsets[i].y, r: radii[i], hospitalizations: item.hospitalizations, deaths: deaths ? deaths.get(item.facility)?.[yearIndex] ?? 0 : null, shares: cityShares(index, `${owNfz}|${nip}`, yearIndex, city) });
-    });
-  }
-  // Pakowanie nie widzi sąsiednich miast (np. Warszawa i Konstancin-Jeziorna): rozsuwamy kolizje między miastami.
-  return separateDots(dots);
+  const items = [...totals].flatMap(([facility, values]) => {
+    const value = values[yearIndex] ?? 0;
+    return value < MIN_FACILITY_HOSPITALIZATIONS ? [] : [{ facility, city: index.facilities[facility][3], value }];
+  });
+  return placeCityDots(items, map.cities, radius, (a, b) => a.facility - b.facility).dots.map(({ item: { facility, city, value }, x, y, r }) => {
+    const [owNfz, nip, name] = index.facilities[facility];
+    return {
+      facility, owNfz, nip, name, city, x, y, r, hospitalizations: value,
+      deaths: deaths ? deaths.get(facility)?.[yearIndex] ?? 0 : null, shares: cityShares(index, `${owNfz}|${nip}`, yearIndex, city),
+    };
+  });
 }
 
 /**
@@ -391,7 +410,7 @@ export function cityYearPoints(totals: Map<string, number[]>, map: CitiesMap, ye
   maxHospitalizations: number;
   medianPer100k: number;
 } {
-  const byName = new Map(map.cities.map((city) => [city[0], city]));
+  const byName = cityPointsByName(map.cities);
   const points: CityYearPoint[] = [];
   const missing: { city: string; hospitalizations: number }[] = [];
   let maxHospitalizations = 0;

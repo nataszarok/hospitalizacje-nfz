@@ -54,7 +54,7 @@ const LIQUIDITY_LEGEND = [
 interface MapRow { key: string; city: string; latest: number; row: FinanceRow }
 
 /**
- * Mapa płynności szpitali (układ i wygląd jak mapa katalogu `/szpitale`): kropka = szpital w mieście siedziby,
+ * Mapa płynności szpitali (układ i wygląd jak mapa katalogu `/szpitale`): kropka = szpital w mieście placówek, a gdy firma ma je w kilku miastach — siedziby,
  * placówki jednego miasta upakowane wokół jego punktu (`catalogFacilityDots`).
  * Oba znaki mówią o płynności bieżącej: **im niższa, tym większa kropka** (`liquidityDotRadius`, skala log)
  * i **tym ciemniejszy kolor** (`SEVERITY_COLORS`). Szpital z płynnością 2 i więcej ma najmniejszą, najjaśniejszą kropkę.
