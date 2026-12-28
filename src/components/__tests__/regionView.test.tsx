@@ -160,7 +160,7 @@ describe("RegionView", () => {
     const map = await openCities();
     const alfa = within(map).getByRole("button", { name: /^Szpital Alfa/ });
     const beta = within(map).getByRole("button", { name: /^Szpital Beta/ });
-    expect(alfa.getAttribute("fill")).toMatch(/^color-mix\(in srgb, var\(--color-scale-/);
+    expect(alfa.getAttribute("fill")).toMatch(/^color-mix\(in srgb, var\(--color-dot-/);
     expect(alfa.getAttribute("fill")).not.toBe(beta.getAttribute("fill"));
     expect(beta).not.toHaveAttribute("opacity");
   });

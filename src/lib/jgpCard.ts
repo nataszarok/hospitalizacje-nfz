@@ -217,26 +217,34 @@ function rgbAt(position: number): number[] {
 
 const pct = (value: number) => `${Math.round(value * 10) / 10}%`;
 
-/**
- * Kolor dla położenia na skali −1…1: mieszanka tokenów `--color-scale-low` / `-mid` / `-high` (globals.css), więc w trybie
- * nocnym skala ma wartości nocne, w tym samym kierunku: ciemniej = więcej (DESIGN.md 2.5). Wynik działa w stylach i atrybutach SVG, nie w Plotly.
- */
-export function scaleColor(position: number): string {
+const mixScale = (position: number, scale: "scale" | "dot") => {
   const t = Math.min(1, Math.max(-1, position));
   return t <= 0
-    ? `color-mix(in srgb, var(--color-scale-mid) ${pct((t + 1) * 100)}, var(--color-scale-low))`
-    : `color-mix(in srgb, var(--color-scale-high) ${pct(t * 100)}, var(--color-scale-mid))`;
-}
+    ? `color-mix(in srgb, var(--color-${scale}-mid) ${pct((t + 1) * 100)}, var(--color-${scale}-low))`
+    : `color-mix(in srgb, var(--color-${scale}-high) ${pct(t * 100)}, var(--color-${scale}-mid))`;
+};
 
 /**
- * Skala jak `scaleColor`, ale w barwie wybranego obszaru (np. `var(--color-pick-1)`): od jasnego odcienia (−1, 18% barwy na `--color-scale-paper`)
- * przez sam kolor (0) do najmocniejszego (1, 45% barwy z `--color-scale-ink`: czerń).
+ * Kolor obszaru (województwo, komórka mapy ciepła) dla położenia na skali −1…1: mieszanka tokenów `--color-scale-low` / `-mid` / `-high`
+ * (globals.css). W nocy ten sam kierunek co w dzień: ciemniej = więcej (DESIGN.md 2.5). Wynik działa w stylach i atrybutach SVG, nie w Plotly.
+ */
+export const scaleColor = (position: number): string => mixScale(position, "scale");
+
+/**
+ * Kolor kropki na mapie dla położenia na skali −1…1 (tokeny `--color-dot-*`). Więcej = mocniej odcina się od lądu:
+ * w dzień ciemniej, w nocy jaśniej (DESIGN.md 2.5), bo ciemna kropka na ciemnym lądzie ginie.
+ */
+export const dotColor = (position: number): string => mixScale(position, "dot");
+
+/**
+ * Skala jak `dotColor`, ale w barwie wybranego obszaru (np. `var(--color-pick-1)`): od odcienia bliskiego tłu (−1, 18% barwy na tle)
+ * przez sam kolor (0) do najmocniejszego (1, 45% barwy z `--color-scale-ink`: czerń w dzień, biel w nocy).
  * Kropki placówek w wybranym obszarze mają jego barwę, reszta mapy zostaje niebieska.
  */
 export function areaScaleColor(position: number, color: string): string {
   const t = Math.min(1, Math.max(-1, position));
   return t <= 0
-    ? `color-mix(in srgb, ${color} ${pct(18 + 82 * (t + 1))}, var(--color-scale-paper))`
+    ? `color-mix(in srgb, ${color} ${pct(18 + 82 * (t + 1))}, var(--color-background))`
     : `color-mix(in srgb, ${color} ${pct(100 - 55 * t)}, var(--color-scale-ink))`;
 }
 

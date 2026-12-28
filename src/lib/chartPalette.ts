@@ -37,12 +37,6 @@ export const LIGHT_TOKENS = {
   "--color-pick-6": "#9A5B13",
   "--color-scale-on-low": "#253B3A",
   "--color-scale-on-high": "#FFFFFF",
-  "--color-scale-outline": "#FFFFFF",
-  "--color-severity-1": "#1B3D78",
-  "--color-severity-2": "#2856A3",
-  "--color-severity-3": "#6F8FC9",
-  "--color-severity-4": "#9DB4DB",
-  "--color-severity-5": "#E4EAF4",
   "--color-point-other": "rgba(152, 162, 179, 0.5)",
   "--color-point-base": "rgba(40, 86, 163, 0.55)",
 } as const;
@@ -134,14 +128,12 @@ export function resolveChartColors<T>(value: T): T {
 }
 
 /**
- * Skala „ciemniej = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
- * (najjaśniejszy błękit). Własne tokeny, bo ta skala jest też na mapie płynności: w nocy się nie odwraca (DESIGN.md 2.5).
+ * Skala „mocniejszy kolor = gorzej” (raport finansów: płynność, zadłużenie, marża): stopień 0 = najgorzej (granat), 4 = najlepiej
+ * (najjaśniejszy błękit). Sekwencyjna skala błękitów z DESIGN.md 6; w nocy odwrócona jak wykresy i kropki na mapie (2.5).
  */
-export const SEVERITY_COLORS = [
-  token("--color-severity-1"), token("--color-severity-2"), token("--color-severity-3"), token("--color-severity-4"), token("--color-severity-5"),
-] as const;
-/** Skala map (`scaleColor`): podpis na jasnym i na ciemnym końcu oraz obwódka kropek w kolorach skali. */
-export const MAP_SCALE_INK = { onLow: token("--color-scale-on-low"), onHigh: token("--color-scale-on-high"), outline: token("--color-scale-outline") } as const;
+export const SEVERITY_COLORS = [CHART_COLORS.dataStrong, CHART_COLORS.data, CHART_COLORS.dataMid, CHART_COLORS.dataSoft, CHART_COLORS.dataFaint] as const;
+/** Skala obszarów na mapie (`scaleColor`): podpis na jasnym i na ciemnym końcu. */
+export const MAP_SCALE_INK = { onLow: token("--color-scale-on-low"), onHigh: token("--color-scale-on-high") } as const;
 
 /** `Plotly.react` z kolorami aktywnego motywu (zamiast `var(--color-…)`, których Plotly nie czyta). */
 export function plotlyReact(
