@@ -476,7 +476,7 @@ function ExplorerApp() {
         {selectedProducts.length ? <Collapsible open={!focus}><ExplorerKpis items={kpis} /></Collapsible> : null}
 
         {activeTab === "trend" ? <TrendView productCodes={selectedProducts} method={method} regions={trendArea.regions} areaLabel={trendArea.label} areaNote={trendArea.note} durations={durations} displayMode={jgpDisplayChoice ?? "per_jgp"} onDisplayModeChange={setJgpDisplayMode} />
-          : activeTab === "regions" ? <RegionView productCodes={selectedProducts} year={reference.analysisYear} method={method} areas={areas} onAreasChange={setAreas} mode={geoMode} onModeChange={setGeoMode} regionScale="fixed" />
+          : activeTab === "regions" ? <RegionView productCodes={selectedProducts} year={reference.analysisYear} method={method} areas={areas} onAreasChange={setAreas} mode={geoMode} onModeChange={setGeoMode} />
           : activeTab === "stay" ? <StayTab
             reference={reference}
             data={stayData}

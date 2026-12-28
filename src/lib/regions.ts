@@ -497,22 +497,3 @@ export function dotRadius(hospitalizations: number, max: number, minRadius = MIN
   if (hospitalizations <= 0 || max <= 0) return 0;
   return Math.max(minRadius, MAX_DOT * Math.sqrt(Math.max(hospitalizations, DOT_VALUE_FLOOR) / max));
 }
-
-/**
- * Stała skala mapy „Gdzie” w eksploratorze: te same granice dla każdego wyboru grup i każdego roku. Mapa pokazuje sumę wybranych
- * kodów, więc dodanie kodu przyciemnia województwa i powiększa kropki, a dwa wybory można porównać wzrokiem.
- * Skala logarytmiczna (jasny koniec, środek, ciemny koniec), bo grupy różnią się o rzędy wielkości. Dane 2025, grupa × województwo:
- * mediana 7, 99% poniżej 224, maksimum 1198 na 100 tys.; górna granica zostawia miejsce na sumę do 10 kodów.
- */
-export const FIXED_REGION_SCALE = [2, 30, 500] as const;
-/** Kolor kropki placówki: hospitalizacje w roku. */
-export const FIXED_DOT_SCALE = [10, 100, 1000] as const;
-/** Wielkość kropki placówki: od tej liczby hospitalizacji kropka ma największy promień (`MAX_DOT`). */
-export const FIXED_DOT_MAX = 4000;
-
-/** Położenie wartości na stałej skali: −1 = jasny koniec i mniej, 0 = środek, 1 = ciemny koniec i więcej. */
-export function fixedScalePosition(value: number, [low, mid, high]: readonly [number, number, number]): number {
-  if (value <= low) return -1;
-  if (value >= high) return 1;
-  return value <= mid ? Math.log(value / mid) / Math.log(mid / low) : Math.log(value / mid) / Math.log(high / mid);
-}

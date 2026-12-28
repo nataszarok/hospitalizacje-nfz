@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIXED_REGION_SCALE, fixedScalePosition,
+import {
   cityBreakdown, cityProviders, citySection, cityShares, cityYearPoints, cityYearTotals, durationYears, facilityDots, facilityYearDeaths, facilityYearTotals, packCircles, regionalBreakdown, separateDots, median,
   type CitiesMap, type DurationYearsSection, type FacilityYearsIndex, type FacilityYearsSection,
 } from "@/lib/regions";
@@ -169,13 +169,5 @@ describe("durationYears", () => {
     expect(all.get("P1")).toEqual([{ year: "2024", hospitalizations: 0, deaths: 0, urgent: 0 }, { year: "2025", hospitalizations: 13, deaths: 2, urgent: 8 }]);
     const mazowieckie = durationYears([section], ["2024", "2025"], ["P1"], "min", ["0 dni", "6 i więcej dni"], ["07"]);
     expect(mazowieckie.get("P1")!.map((point) => point?.hospitalizations)).toEqual([5, 7]);
-  });
-});
-
-describe("fixedScalePosition — stała skala mapy „Gdzie”", () => {
-  it("końce i środek skali; większa suma nigdy nie jest jaśniejsza", () => {
-    expect([0, 2, 30, 500, 9000].map((value) => fixedScalePosition(value, FIXED_REGION_SCALE))).toEqual([-1, -1, 0, 1, 1]);
-    const steps = [1, 3, 10, 22, 45, 70, 130, 340, 700].map((value) => fixedScalePosition(value, FIXED_REGION_SCALE));
-    expect(steps).toEqual([...steps].sort((a, b) => a - b));
   });
 });
