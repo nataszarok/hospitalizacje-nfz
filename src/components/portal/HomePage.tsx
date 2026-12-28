@@ -196,7 +196,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
           <div className={styles.hospitalsLead}>
             <div className={styles.hospitalsText}>
               {hospitalsIntro}
-              <p>Na mapie: każdy szpital z hospitalizacjami w {hospitalMap.year} r., w mieście siedziby. Większa kropka — więcej hospitalizacji.</p>
+              <p>Na mapie: każdy szpital z hospitalizacjami w {hospitalMap.year} r., w mieście, w którym leczy. Większa kropka — więcej hospitalizacji.</p>
               <dl className={styles.compareFacts}>
                 <div><dt>Szpitale</dt><dd>{integer(hospitalMap.hospitals)}</dd></div>
                 <div><dt>W sieci PSZ</dt><dd>{integer(hospitalMap.inPsz)}</dd></div>

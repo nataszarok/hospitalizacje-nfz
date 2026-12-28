@@ -8,7 +8,7 @@ export interface HospitalCatalogRow {
   owNfz: string;
   nip: string;
   name: string;
-  /** Miasto siedziby wielkimi literami (jak w danych NFZ). */
+  /** Miasto oddziałów wielkimi literami (`scripts/miasta_placowek.csv`), bez danych w RPWDL — siedziby. */
   city: string;
   /** Udziały miast w najnowszym roku, gdy szpital leczy w kilku (`cityShares`); bez pola — jedno miasto. */
   shares?: CityShare[];

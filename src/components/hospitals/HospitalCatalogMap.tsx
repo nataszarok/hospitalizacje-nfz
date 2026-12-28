@@ -29,7 +29,7 @@ export function CityFilter({ city, onClear, overlay = false }: { city: string; o
 }
 
 /**
- * Mapa katalogu: kropka = świadczeniodawca z hospitalizacjami w najnowszym roku, w mieście siedziby; wielkość z `catalogDotRadius`
+ * Mapa katalogu: kropka = świadczeniodawca z hospitalizacjami w najnowszym roku, w mieście oddziałów; wielkość z `catalogDotRadius`
  * (od 3 do 14 jednostek mapy). Placówki miasta są upakowane wokół jego punktu, a kropki sąsiednich miast rozsunięte,
  * więc kropki nie nachodzą na siebie (`catalogFacilityDots`: `packCircles` + `separateDots`, ten sam mechanizm co w eksploratorze).
  * Kolor: szpital sieci (PSZ) — błękit danych, poza siecią — jasny błękit, szpitale wybranego miasta — sygnał.
@@ -156,9 +156,9 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
       </aside>
     </div>
     <p className={styles.mapNote}>
-      Kropka: świadczeniodawca w mieście siedziby; większa kropka — więcej hospitalizacji w {latestYear} r. (metoda konserwatywna;
+      Kropka: świadczeniodawca w mieście, w którym leczy; większa kropka — więcej hospitalizacji w {latestYear} r. (metoda konserwatywna;
       skala złagodzona, żeby duże szpitale nie zasłaniały mapy, a małe były widoczne — dokładna liczba w dymku). Placówki jednego miasta
-      są zebrane wokół jego punktu, a kropki sąsiednich miast rozsunięte. Siedziba to adres podmiotu, nie zawsze miejsce leczenia; gdy leży w innym województwie niż oddziały, kropka stoi w mieście największego oddziału.{missing ? ` ${integer(missing)} ${providersWord(missing)} bez punktu: siedziba spoza słownika miast (głównie wsie).` : ""}
+      są zebrane wokół jego punktu, a kropki sąsiednich miast rozsunięte. Szpital z oddziałami w kilku miastach ma jedną kropkę, a dymek pokazuje szacowane udziały miast.{missing ? ` ${integer(missing)} ${providersWord(missing)} bez punktu: miejscowość spoza słownika.` : ""}
     </p>
   </section>;
 }

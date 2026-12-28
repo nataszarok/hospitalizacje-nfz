@@ -76,7 +76,7 @@ VALUE_COLS = ["h_sim", "h_min", "d_sim", "d_min"]
 VALUE_KEYS = ["hSim", "hMin", "dSim", "dMin"]
 # Grupy trybu przyjęcia w trendach: indeks w tej liście zamiast litery w każdym wierszu.
 ADMISSION_GROUPS = ["p", "u", "o"]
-# Miasto leczenia placówek (OW NFZ + NIP), których siedziba w rejestrze NFZ leży w innym województwie niż oddziały.
+# Miasto leczenia placówek (OW NFZ + NIP), gdy oddziały w RPWDL są w innym mieście niż siedziba albo w kilku (zasada: build_city_shares.py).
 CITY_OVERRIDES = ROOT / "scripts" / "miasta_placowek.csv"
 ALL_YEARS = "2017,2018,2019,2020,2021,2022,2023,2024,2025"
 # Eksport wieloletni: bez nagłówka, wartości dopełnione spacjami, Windows-1250. Czytany na miejscu

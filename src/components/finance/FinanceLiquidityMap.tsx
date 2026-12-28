@@ -143,7 +143,7 @@ export function FinanceLiquidityMap({ rows, year, range = LIQUIDITY_DOT_RADIUS }
           return { label, color: SEVERITY_COLORS[level], ring: level >= 3, size: Math.max(8, liquidityDotRadius(value, range) * 1.2) };
         })} />
       </div>
-      {missing ? <p className={catalog.mapNote}>{missing} szpitali bez punktu: siedziba spoza słownika miast.</p> : null}
+      {missing ? <p className={catalog.mapNote}>{missing} szpitali bez punktu: miejscowość spoza słownika.</p> : null}
   </div>;
 }
 

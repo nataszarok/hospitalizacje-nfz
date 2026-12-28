@@ -59,7 +59,7 @@ export function ExplorerSidebar(props: ExplorerSidebarProps) {
 
       <Field label="Obszar" htmlFor="area" meta={`${shownAreas.length}/${MAX_AREAS}`} help={regionsOnly
         ? "Do 5 województw naraz; liczby to ich suma. Województwo to oddział NFZ. Widok W czasie nie ma podziału na miasta: miasta wybrane w innych widokach tu pomijamy."
-        : "Do 5 województw lub miast naraz; liczby to ich suma. Województwo to oddział NFZ, miasto to siedziba świadczeniodawcy. W widokach Kto leczy i Tryb przyjęcia wykres pokazuje wszystkich świadczeniodawców, a obszary wyróżnia kolorami; liczby nad wykresem dotyczą obszarów."}>
+        : "Do 5 województw lub miast naraz; liczby to ich suma. Województwo to oddział NFZ, miasto to miejsce oddziałów świadczeniodawcy (przy kilku miastach zwykle to z największym udziałem). W widokach Kto leczy i Tryb przyjęcia wykres pokazuje wszystkich świadczeniodawców, a obszary wyróżnia kolorami; liczby nad wykresem dotyczą obszarów."}>
         <ListPicker
           id="area"
           selected={areasToValues(shownAreas)}

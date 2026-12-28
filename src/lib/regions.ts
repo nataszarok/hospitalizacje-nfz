@@ -106,7 +106,7 @@ export interface CitiesMap {
   cities: [string, string, number, number, number | null, string][];
 }
 
-/** `facilities/index.json`: lata i placówki (OW NFZ, NIP, nazwa, miasto siedziby wielkimi literami). */
+/** `facilities/index.json`: lata i placówki (OW NFZ, NIP, nazwa, miasto oddziałów wielkimi literami, bez danych w RPWDL — siedziby). */
 export interface FacilityYearsIndex {
   version: 1;
   years: string[];

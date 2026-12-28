@@ -3,7 +3,12 @@
 
 One provider (OW NFZ + NIP) can run wards in several cities of one voivodeship. The NFZ files do not say in which
 city a patient was treated, so the map puts the whole provider in one city (scripts/miasta_placowek.csv) and its tooltip
-shows this estimate. Only rows with KILKA_MIAST = „tak” are calculated.
+shows this estimate. Only rows with KILKA_MIAST = „tak” are written.
+
+Rule for the city of every provider: the city of its wards in RPWDL (the largest estimated share in the newest year), not the
+company seat from the NFZ register. The seat stays when RPWDL has no wards of the provider in the voivodeship or when the
+largest city leads by no more than 10 percentage points. The script calculates all providers and prints those that break the
+rule or have several cities but are not in the list: check them and add them to miasta_placowek.csv.
 
 Method, for each year and ward specialty (4 digits of KOD_PRODUKTU_KONTRAKTOWEGO, e.g. 4100 = kardiologia):
 hospitalizations (<5 = 1) are divided in proportion to the beds (or day places) of that specialty in each city, weighted by the part of
@@ -29,9 +34,20 @@ from pathlib import Path
 from build_hospitalizations import ALL_YEARS, CITY_OVERRIDES, ROOT, iter_frames, source_path
 
 OUTPUT = ROOT / "build-data" / "hospitals" / "city-shares.json"
+FACILITIES = ROOT / "public" / "data" / "hospitalizations" / "facilities" / "index.json"
 RPWDL = ROOT / "data" / "rpwdl"
 # Oddział dzienny ma w rejestrze własny kod, a w umowie z NFZ kod zwykłego oddziału (dzienny oddział okulistyczny → okulistyka).
-DAY_WARD_CODES = {"4670": "4600"}
+# Oddziały płucne mają w rejestrze dwa kody na to samo (4270 i 4272), także w jednym szpitalu.
+WARD_CODES = {"4670": "4600", "4272": "4270"}
+CLOSE = 10  # punkty procentowe
+# Placówki sprawdzone ręcznie: miasto zostaje mimo innego wyniku.
+CHECKED = {
+    "05|7311968084": "ten sam adres, inna nazwa miejscowości (Kolonia Wola Zaradzyńska / Ksawerów)",
+    "07|5222595396": "ten sam adres, inna nazwa miejscowości (Nadarzyn / Kajetany)",
+    "15|9680665587": "ten sam adres, inna nazwa miejscowości (Godziesze Małe / Wolica)",
+    "09|8133714748": "świadczenia z gastroenterologii, a jedyny taki oddział był w Rzeszowie",
+}
+DISTRICT = re.compile(r"^(WARSZAWA|POZNAŃ|KRAKÓW|ŁÓDŹ|WROCŁAW)[ -].*")
 YEARS = [int(year) for year in ALL_YEARS.split(",")]
 # Oddział: specjalność (kod resortowy VIII), miasto, łóżka (None = brak liczby), od, do.
 Ward = tuple[str, str, "int | None", date, date]
@@ -46,6 +62,11 @@ def day(value: str, default: date) -> date:
     return default if value in ("NULL", "") else date.fromisoformat(value[:10])
 
 
+def town(name: str) -> str:
+    """Miejscowość wielkimi literami, bez dzielnicy („Poznań-Jeżyce” → „POZNAŃ”)."""
+    return DISTRICT.sub(r"\1", name.strip().upper())
+
+
 def load_wards(keys: set[str]) -> dict[str, list[Ward]]:
     nips = {row["ID Księgi"]: re.sub(r"\D", "", row["NIP"]) for row in rows("podmioty")}
     out: dict[str, list[Ward]] = defaultdict(list)
@@ -57,7 +78,7 @@ def load_wards(keys: set[str]) -> dict[str, list[Ward]]:
         # Kody 49xx to izba przyjęć, blok operacyjny i inne komórki bez własnych hospitalizacji.
         if key in keys and not code.startswith("49"):
             beds = max(int(row[column]) if row[column].isdigit() else 0 for column in ("Liczba łóżek ogółem", "Liczba miejsc pobytu dziennego"))
-            out[key].append((DAY_WARD_CODES.get(code, code), row["Miejscowość"].strip().upper(), beds or None,
+            out[key].append((WARD_CODES.get(code, code), town(row["Miejscowość"]), beds or None,
                              day(row["Data rozpoczęcia działalności komórki"], date(1990, 1, 1)),
                              day(row["Data zakończenia działalności komórki"], date(2100, 1, 1))))
     return out
@@ -99,29 +120,44 @@ def year_specialties(year: int, keys: set[str]) -> dict[tuple[str, str], float]:
         frame = frame.assign(key=frame["ow"] + "|" + frame["nip"], specialty=frame["scope"].str[3:7])
         frame = frame[frame["key"].isin(keys)]
         for (key, specialty), value in frame.groupby(["key", "specialty"])["h_min"].sum().items():
-            out[(key, specialty)] += value
+            out[(key, WARD_CODES.get(specialty, specialty))] += value
     return dict(out)
+
+
+def report(shares: dict[str, dict[str, list]], listed: set[str]) -> None:
+    """Placówki spoza listy, które łamią zasadę miasta albo mają kilka miast."""
+    for ow, nip, name, city in json.loads(FACILITIES.read_text(encoding="utf-8"))["facilities"]:
+        key, by_year = f"{ow}|{nip}", shares.get(f"{ow}|{nip}")
+        if not by_year or key in listed or key in CHECKED:
+            continue
+        latest = by_year[max(by_year)]
+        lead = latest[0][1] - dict(map(tuple, latest)).get(town(city), 0)
+        if any(len(cities) > 1 for cities in by_year.values()) or (latest[0][0] != town(city) and lead > CLOSE):
+            print(f"DO SPRAWDZENIA {key} {name}: na mapie {city}, RPWDL {latest}")
 
 
 def main() -> None:
     with CITY_OVERRIDES.open(encoding="utf-8", newline="") as fh:
-        keys = {f"{row['OW_NFZ']}|{row['NIP']}" for row in csv.DictReader(fh) if row["KILKA_MIAST"] == "tak"}
+        listed = {f"{row['OW_NFZ']}|{row['NIP']}": row["KILKA_MIAST"] == "tak" for row in csv.DictReader(fh)}
+    keys = {f"{ow}|{nip}" for ow, nip, *_ in json.loads(FACILITIES.read_text(encoding="utf-8"))["facilities"]}
     wards = load_wards(keys)
-    shares: dict[str, dict[str, list]] = {key: {} for key in sorted(keys)}
+    shares: dict[str, dict[str, list]] = {key: {} for key in sorted(wards)}
     with ProcessPoolExecutor(3) as pool:
-        for year, specialties in zip(YEARS, pool.map(year_specialties, YEARS, [keys] * len(YEARS))):
+        for year, specialties in zip(YEARS, pool.map(year_specialties, YEARS, [set(wards)] * len(YEARS))):
             totals: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
             for (key, specialty), value in specialties.items():
                 weights = city_weights(wards[key], specialty, year)
-                if not weights:
-                    raise SystemExit(f"{key}: brak oddziałów w RPWDL")
                 for city, weight in weights.items():
                     totals[key][city] += value * weight / sum(weights.values())
             for key, cities in sorted(totals.items()):
                 shares[key][str(year)] = percents(cities)
-    OUTPUT.write_text(json.dumps({"version": 1, "shares": shares}, ensure_ascii=False, indent=1), encoding="utf-8")
-    for key, by_year in shares.items():
-        print(key, *(f"{year}: " + ", ".join(f"{city} {value}%" for city, value in cities) for year, cities in by_year.items()), sep="\n  ")
+    missing = [key for key, many in listed.items() if many and not shares.get(key)]
+    if missing:
+        raise SystemExit(f"brak oddziałów w RPWDL: {', '.join(missing)}")
+    written = {key: by_year for key, by_year in shares.items() if listed.get(key)}
+    OUTPUT.write_text(json.dumps({"version": 1, "shares": written}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"city-shares: {len(written)} placówek z oddziałami w kilku miastach")
+    report(shares, set(listed))
 
 
 if __name__ == "__main__":
