@@ -2,22 +2,23 @@
 
 import Link from "next/link";
 import { jgpProviderHref } from "@/lib/portalLinks";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { Sparkline } from "@/components/jgp/JgpCatalog";
 import { BoxSet } from "@/components/BoxSet";
-import { CellTip } from "@/components/CellTip";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { formatPln, plnScale } from "@/lib/formatters";
 import {
-  FINANCE_BUCKETS, FINANCE_GROUPS, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, yearOverYear, levelGenitive, settledYears, wardRows, type FinanceChip,
-  type FinanceGroup, type HospitalFinance,
+  FINANCE_BUCKETS, FINANCE_GROUPS, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, settledBucket, yearOverYear, levelGenitive, settledYears, wardRows, type FinanceChip,
+  type FinanceGroup, type HospitalFinance, type WardRow,
 } from "@/lib/hospitalFinance";
 import { sectionTotals, type HospitalPageData } from "@/lib/hospitalPage";
 import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
 import { plural } from "@/lib/jgpDescription";
 import { YearStackBars, type StackPart } from "./YearStackBars";
 import { YearIndexChart } from "./YearIndexChart";
+import { JgpCodesDialog, type CodesView } from "./JgpCodesDialog";
+import { PayShare } from "./PayShare";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
 import card from "./HospitalCard.module.css";
@@ -62,6 +63,16 @@ export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: {
     <SectionsPaySection data={data} finance={finance} yearIndex={yearIndex} />
     <Explain />
   </>;
+}
+
+/** Okno z pełną listą grup JGP sekcji: `open(widok, przycisk)` i element okna. Fokus wraca na przycisk, który je otworzył. */
+function useCodesDialog(data: HospitalPageData, yearIndex: number) {
+  const [view, setView] = useState<CodesView | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    open: (next: CodesView, button: HTMLElement) => { opener.current = button; setView(next); },
+    dialog: view ? <JgpCodesDialog data={data} yearIndex={yearIndex} view={view} opener={opener} onClose={() => setView(null)} /> : null,
+  };
 }
 
 type SectionProps = { data: HospitalPageData; finance: HospitalFinance; yearIndex: number };
@@ -190,6 +201,7 @@ function LumpIndexSection({ data, finance, yearIndex, onYear }: SectionProps & {
 
 /** „Za co płaci NFZ?”: cztery drogi pieniędzy i jedna tabela pozycji umowy (plan, rozliczenie grup JGP, limit, plan w latach). */
 function PaySection({ data, finance, yearIndex }: SectionProps) {
+  const codesDialog = useCodesDialog(data, yearIndex);
   const year = data.years[yearIndex];
   const [openGroups, setOpenGroups] = useState<Set<number>>(() => new Set([0, 1, 2, 3]));
   const [openBuckets, setOpenBuckets] = useState<Set<number>>(() => new Set());
@@ -274,7 +286,8 @@ function PaySection({ data, finance, yearIndex }: SectionProps) {
                       <td className={base.num}>{scale.format(value)}</td><td /><td className="col-p2" /><td className="col-p3" />
                     </tr>)}
                     {codes?.chips.length ? <tr className={styles.sub}><td colSpan={5} className={styles.indent2}>
-                      <span className={styles.chips}>Największe grupy JGP{bucket.key === "ryczalt" ? " w ryczałcie" : ""}: <GroupChips data={data} chips={codes.chips} count={codes.count} /></span>
+                      <span className={styles.chips}>Największe grupy JGP{bucket.key === "ryczalt" ? " w ryczałcie" : ""}: <GroupChips data={data} chips={codes.chips} count={codes.count}
+                        onMore={(button) => codesDialog.open({ title: bucket.name, keep: (scope, paid) => settledBucket(...finance.scopes[scope], paid) === i }, button)} /></span>
                     </td></tr> : null}
                   </> : null}
                 </Fragment>;
@@ -284,11 +297,12 @@ function PaySection({ data, finance, yearIndex }: SectionProps) {
         </tbody>
       </table>
     </div>
+    {codesDialog.dialog}
   </section>;
 }
 
-/** Kody JGP jako linki do karty grupy z tym szpitalem; `both`: grupy obecne w obu częściach oddziału (ryczałt i za wykonanie). */
-function GroupChips({ data, chips, count }: { data: HospitalPageData; chips: FinanceChip[]; count: number }) {
+/** Największe kody JGP jako linki do karty grupy z tym szpitalem, „+n” otwiera okno ze wszystkimi; `both`: grupy obecne w obu częściach oddziału (ryczałt i za wykonanie). */
+function GroupChips({ data, chips, count, onMore }: { data: HospitalPageData; chips: FinanceChip[]; count: number; onMore: (button: HTMLElement) => void }) {
   return <>
     {chips.map(([code, thousands, both]) => <Link
       key={code}
@@ -296,18 +310,8 @@ function GroupChips({ data, chips, count }: { data: HospitalPageData; chips: Fin
       className={`${styles.chip} ${both ? styles.chipBoth : ""}`}
       title={`${code}: ${formatPln(thousands * 1000)}${both ? " · grupa także w drugiej części oddziału" : ""}`}
     >{code}</Link>)}
-    {count > chips.length ? <span className={styles.na}>+{count - chips.length}</span> : null}
+    {count > chips.length ? <button type="button" className={`${styles.chip} ${styles.chipMore}`} aria-haspopup="dialog" aria-label={`Pokaż wszystkie grupy JGP (${count})`} onClick={(event) => onMore(event.currentTarget)}>+{count - chips.length}</button> : null}
   </>;
-}
-
-/** Pasek dwóch części i oba udziały słowami. */
-function PayShare({ paid, total }: { paid: number; total: number }) {
-  const share = total ? (paid / total) * 100 : 0;
-  // Telefon: sam pasek (tekst znika w wąskiej tabeli, DESIGN.md 7.1); dotknięcie otwiera arkusz z udziałami i kwotami.
-  return <CellTip title="Ryczałt / za wykonanie" lines={[payShareText(share), `Ryczałt: ${formatPln(total - paid)}`, `Za wykonanie: ${formatPln(paid)}`]}>
-    <span className={styles.split} role="img" aria-label={payShareText(share)}><i style={{ width: `${100 - share}%` }} /><i style={{ width: `${share}%` }} /></span>
-    <span className={styles.shareText} aria-hidden>{payShareText(share)}</span>
-  </CellTip>;
 }
 
 /** Komunikat dla roku bez rozliczeń grup JGP (zestawienie świadczeń jest od 2019 r.). */
@@ -353,6 +357,13 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
   const year = data.years[yearIndex];
   const rows = useMemo(() => wardRows(finance, yearIndex), [finance, yearIndex]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const codesDialog = useCodesDialog(data, yearIndex);
+  /** Okno grup JGP oddziału; `scope` = kod zakresu wybranego na start. */
+  const wardCodes = (row: WardRow, button: HTMLElement, scope?: string) => {
+    const scopes = row.scopes.map((item) => ({ index: finance.scopes.findIndex(([code]) => code === item.code), label: `${scopeLabel(item.name)} · ${item.paid ? "za wykonanie" : "ryczałt"} · ${item.code}`, code: item.code }));
+    const own = new Set(scopes.map((item) => item.index));
+    codesDialog.open({ title: row.name, scopes, scope: scopes.find((item) => item.code === scope)?.index, keep: (index) => own.has(index) }, button);
+  };
   const first = settledYears(finance)[0];
   const scale = plnScale(rows.map((row) => row.lump + row.paid));
   const paidShare = (row: { lump: number; paid: number }) => (row.paid / (row.lump + row.paid || 1)) * 100;
@@ -367,6 +378,7 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
         ["Podział", "— pasek: ciemna część to ryczałt, jasna — za wykonanie. Na telefonie dotknij paska, żeby zobaczyć udziały."],
         ["R / W / obie", "— liczba grup JGP tylko w ryczałcie, tylko za wykonanie i w obu częściach oddziału."],
         "Oddział łączy się z zakresem NFZ przez kod resortowy (03.4450.260.02 → 4450); nazwa i łóżka z rejestru RPWDL.",
+        ["Wszystkie grupy JGP", "— rozwiń oddział i otwórz listę z wartością każdej grupy. „+n” przy zakresie otwiera listę tego zakresu."],
         "Oddziały bez rozliczeń grupami JGP (np. intensywna terapia) nie mają wiersza.",
       ]} />
     {!rows.length ? <NoSettlements year={year} from={first === undefined ? null : data.years[first]} /> : <>
@@ -404,16 +416,21 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
                   <td><PayShare paid={row.paid} total={row.lump + row.paid} /></td>
                   <td className={`${base.num} col-p3`}>{row.onlyLump} / {row.onlyPaid} / {row.both}</td>
                 </tr>
+                {isOpen ? <tr className={styles.sub}><td colSpan={7} className={styles.indent}>
+                  <button type="button" className={styles.codesButton} aria-haspopup="dialog" onClick={(event) => wardCodes(row, event.currentTarget)}>
+                    Wszystkie grupy JGP oddziału z kwotami ({row.onlyLump + row.onlyPaid + row.both})
+                  </button>
+                </td></tr> : null}
                 {isOpen ? row.scopes.map((scope) => <tr key={`${scope.code}-${scope.paid}`} className={styles.sub}>
                   <td className={styles.indent}>
                     <span className={`${card.pay} ${scope.paid ? card.payOut : card.payLump}`}>{scope.paid ? "za każdy pobyt" : "ryczałt sieci"}</span> {scopeLabel(scope.name)}
                     <span className={styles.small}>zakres {scope.code}</span>
                   </td>
-                  <td className="col-p3" />
+                  <td className={`${base.num} col-p3`} />
                   <td className={base.num}>{scale.format(scope.value)}</td>
                   <td className={`${base.num} col-p2`}>{scope.paid ? "" : scale.format(scope.value)}</td>
                   <td className={`${base.num} col-p2`}>{scope.paid ? scale.format(scope.value) : ""}</td>
-                  <td colSpan={2}><span className={styles.chips}><GroupChips data={data} chips={scope.chips} count={scope.groups} /></span></td>
+                  <td colSpan={2}><span className={styles.chips}><GroupChips data={data} chips={scope.chips} count={scope.groups} onMore={(button) => wardCodes(row, button, scope.code)} /></span></td>
                 </tr>) : null}
               </Fragment>;
             })}
@@ -426,6 +443,7 @@ function WardPaySection({ data, finance, yearIndex }: SectionProps) {
         <li><span className={`${styles.chip} ${styles.chipBoth}`}>M13</span>ta sama grupa JGP w obu częściach oddziału</li>
       </ul>
     </>}
+    {codesDialog.dialog}
   </section>;
 }
 
@@ -444,6 +462,7 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
     const totals = sectionTotals(data.groups, data.years);
     return sectionPayRows(finance, yearIndex, new Map([...totals].map(([letter, values]) => [letter, values[yearIndex]])));
   }, [data, finance, yearIndex]);
+  const codesDialog = useCodesDialog(data, yearIndex);
   const first = settledYears(finance)[0];
   const scale = plnScale(rows.map((row) => row.value));
   const label = (letter: string) => JGP_SECTION_LABELS[letter] ?? "inne";
@@ -452,6 +471,7 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
   return <section className={tabs.sec} aria-labelledby="s-sekcje-nfz">
     <SectionHead id="s-sekcje-nfz" question="Gdzie są pieniądze?" context={`Sekcje JGP, ${year}`}
       helpLabel="Jak czytać kwoty sekcji" help={[
+        ["Grupy JGP sekcji", "— kliknij nazwę sekcji, żeby zobaczyć jej grupy od największej kwoty."],
         ["Kwota", "— rozliczenia NFZ za grupy JGP sekcji. To przychód, nie zysk: kosztów leczenia nikt nie publikuje."],
         ["Pobyt wobec średniej", "— ile NFZ płaci za jeden pobyt w sekcji w porównaniu ze średnim pobytem w tym szpitalu (1,0× = średnio). Wynika z wyceny grup, długości pobytu i zabiegów."],
         ["Ryczałt / za wykonanie", "— pasek: ciemna część to ryczałt, jasna — za wykonanie. Na telefonie dotknij paska, żeby zobaczyć udziały."],
@@ -478,7 +498,12 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
               const word = row.index >= INDEX_HIGH ? "droższy" : row.index <= INDEX_LOW ? "tańszy" : "średni";
               const [a, b] = [indexPosition(1), indexPosition(row.index)];
               return <tr key={row.letter}>
-                <td><b>{row.letter}</b> {label(row.letter)}<span className={styles.small}>{row.hospitalizations.toLocaleString("pl-PL")} hosp.</span></td>
+                <td>
+                  <button type="button" className={styles.sectionButton} aria-haspopup="dialog" onClick={(event) => codesDialog.open({ title: `${row.letter} ${label(row.letter)}`, hospitalizations: true, keep: (_scope, _paid, code) => code[0] === row.letter }, event.currentTarget)}>
+                    <b>{row.letter}</b> {label(row.letter)}<span className={styles.sectionMore}>pokaż grupy JGP</span>
+                  </button>
+                  <span className={styles.small}>{row.hospitalizations.toLocaleString("pl-PL")} hosp.</span>
+                </td>
                 <td className={base.num}><span className={styles.inbar} aria-hidden><i style={{ width: `${(row.value / rows[0].value) * 100}%` }} /></span><b>{scale.format(row.value)}</b></td>
                 <td className={`${base.num} col-p2`}>{pct(row.valueShare, 1)}</td>
                 <td className={`${base.num} col-p2`}>{pct(row.hospShare, 1)}</td>
@@ -493,6 +518,7 @@ function SectionsPaySection({ data, finance, yearIndex }: SectionProps) {
         </table>
       </div>
     </>}
+    {codesDialog.dialog}
   </section>;
 }
 
