@@ -82,6 +82,21 @@ describe("RegionView", () => {
     expect(screen.queryByRole("region", { name: /Miasta · / })).not.toBeInTheDocument();
   });
 
+  it("dodanie kodu przelicza mapę i tabelę; paski są proporcjonalne do wartości", async () => {
+    const { rerender } = render(<RegionView productCodes={["P1"]} year="2025" method="min" />);
+    const labels = () => within(screen.getByRole("group", { name: /Mapa województw/ })).getAllByRole("button").map((shape) => shape.getAttribute("aria-label"));
+    await screen.findByRole("region", { name: /Województwa · 2025/ });
+    const before = labels();
+    rerender(<RegionView productCodes={["P1", "P3"]} year="2025" method="min" />);
+    expect(labels()).not.toEqual(before);
+    const rows = tableRows(/Województwa · 2025/).map((row) => ({
+      value: Number(cellText(row, 2)!.replace(/\s/g, "").replace(",", ".")),
+      share: Number(row.querySelector<HTMLElement>("[aria-hidden][style*='--share']")!.style.getPropertyValue("--share")),
+    }));
+    expect(rows[0].share).toBe(1);
+    for (const row of rows) expect(row.share).toBeCloseTo(row.value / rows[0].value, 1);
+  });
+
   it("rok mapy i tabeli przychodzi z panelu (oś czasu jest w panelu, nie w widoku)", async () => {
     const { rerender } = render(<RegionView productCodes={["P1"]} year="2025" method="min" />);
     await screen.findByRole("region", { name: /Województwa · 2025/ });

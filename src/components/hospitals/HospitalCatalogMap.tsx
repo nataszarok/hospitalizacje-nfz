@@ -137,7 +137,7 @@ export function HospitalCatalogMap({ rows, allRows, latestYear, regionName, regi
         <ul className={styles.mapLegend} aria-label="Legenda mapy">
           <li><i style={{ background: CHART_COLORS.data }} aria-hidden />szpital sieci (PSZ)</li>
           <li><i style={{ background: CHART_COLORS.dataSoft }} aria-hidden />poza siecią</li>
-          <li><i style={{ background: CHART_COLORS.signal }} aria-hidden />szpitale wybranego miasta</li>
+          {selected ? <li><i style={{ background: CHART_COLORS.signal }} aria-hidden />szpitale wybranego miasta: {formatCityName(selected.city)}</li> : null}
           {filtered ? <li><i className={styles.mapDotOffKey} aria-hidden />poza filtrami</li> : null}
         </ul>
       </div>

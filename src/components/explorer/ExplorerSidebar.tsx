@@ -130,7 +130,6 @@ function ProductPicker({ reference, known = [], selected, setSelected }: { refer
     max={MAX_PRODUCTS}
     placeholder={(count) => count >= MAX_PRODUCTS ? "Wybrano 10 grup" : count ? "Dodaj grupę: kod lub nazwa" : "Wpisz kod lub nazwę grupy"}
     listLabel="Wybrane grupy JGP"
-    limit={50}
     lead={(code) => <span className={styles.pickedCode}>{jgpOf(code)}</span>}
     label={(code) => {
       const product = products.get(code);
@@ -146,7 +145,7 @@ type PickerOption = { value: string; label: string };
  * Pole wyszukiwania i lista wybranych pozycji pod nim (wspólny wzór pól panelu: grupy JGP, obszar, długość pobytu).
  * Wybrana pozycja znika z podpowiedzi; Enter dodaje pierwszą pasującą. Lista nie zostawia pustego miejsca w polu.
  */
-function ListPicker({ id, selected, onChange, data, max, min = 0, placeholder, listLabel, limit, lead, label, detail, removeLabel }: {
+function ListPicker({ id, selected, onChange, data, max, min = 0, placeholder, listLabel, lead, label, detail, removeLabel }: {
   id: string;
   selected: string[];
   onChange: (values: string[]) => void;
@@ -156,7 +155,6 @@ function ListPicker({ id, selected, onChange, data, max, min = 0, placeholder, l
   min?: number;
   placeholder: (count: number) => string;
   listLabel: string;
-  limit?: number;
   lead?: (value: string, index: number) => ReactNode;
   label: (value: string) => string;
   detail?: (value: string) => string;
@@ -185,7 +183,6 @@ function ListPicker({ id, selected, onChange, data, max, min = 0, placeholder, l
       searchable
       // Enter dodaje pierwszą pasującą pozycję (bez wybierania strzałkami).
       selectFirstOptionOnChange
-      limit={limit}
       nothingFoundMessage="Brak wyników"
       comboboxProps={COMBOBOX}
       className="mantine-filter"

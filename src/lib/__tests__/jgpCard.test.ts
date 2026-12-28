@@ -164,8 +164,8 @@ describe("outlierCap — skala osi bez skrajnych małych ośrodków", () => {
 describe("areaScaleColor — skala kropek w barwie wybranego obszaru", () => {
   it("od jasnego odcienia przez sam kolor do ciemnego; poza zakresem jak skrajne wartości", () => {
     const pick = "var(--color-pick-1)";
-    expect(areaScaleColor(0, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 100%, var(--color-background))");
-    expect(areaScaleColor(-1, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 18%, var(--color-background))");
+    expect(areaScaleColor(0, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 100%, var(--color-scale-paper))");
+    expect(areaScaleColor(-1, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 18%, var(--color-scale-paper))");
     expect(areaScaleColor(1, pick)).toBe("color-mix(in srgb, var(--color-pick-1) 45%, var(--color-scale-ink))");
     expect(areaScaleColor(5, pick)).toBe(areaScaleColor(1, pick));
   });

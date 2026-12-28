@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { HospitalLink } from "@/components/TableLinks";
-import { CHART_COLORS, SEVERITY_COLORS } from "@/lib/chartPalette";
+import { CHART_COLORS, MAP_SCALE_INK, SEVERITY_COLORS } from "@/lib/chartPalette";
 import { bucketOf, LIQUIDITY_BUCKETS, LIQUIDITY_DOT_RADIUS, liquidityDotRadius, type FinanceRow, type LiquidityRange } from "@/lib/financeReport";
 import { formatCityName, formatPln } from "@/lib/formatters";
 import { catalogFacilityDots } from "@/lib/hospitalCatalog";
@@ -113,7 +113,7 @@ export function FinanceLiquidityMap({ rows, year, range = LIQUIDITY_DOT_RADIUS }
               cy={dot.y}
               r={dot.r}
               fill={off ? CHART_COLORS.dataNeutralFaint : SEVERITY_COLORS[level]}
-              stroke={off ? CHART_COLORS.background : light ? CHART_COLORS.dataMid : CHART_COLORS.background}
+              stroke={off ? CHART_COLORS.background : light ? CHART_COLORS.dataMid : MAP_SCALE_INK.outline}
               strokeWidth={light ? 1 : 1.2}
               className={`${styles.mapDot} ${off ? styles.mapDotOff : ""}`}
               role="button"
