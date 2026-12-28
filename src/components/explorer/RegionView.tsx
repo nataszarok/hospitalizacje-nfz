@@ -11,7 +11,7 @@ import { CHART_COLORS, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import { formatCityName } from "@/lib/formatters";
 import { areaScaleColor, cartogramCells, scaleColor, type CartogramCell, type RegionsMap } from "@/lib/jgpCard";
 import {
-  cityProviders, citySection, DOT_SCALE_FLOOR, DOT_VALUE_FLOOR, dotRadius, dotScaleMax, median, cityYearPoints, cityYearTotals, facilityDots, facilityYearDeaths, facilityYearTotals, MIN_FACILITY_HOSPITALIZATIONS, regionalBreakdown,
+  cityProviders, citySection, DOT_SCALE_FLOOR, DOT_VALUE_FLOOR, dotRadius, dotScaleMax, FIXED_DOT_MAX, FIXED_DOT_SCALE, FIXED_REGION_SCALE, fixedScalePosition, median, cityYearPoints, cityYearTotals, facilityDots, facilityYearDeaths, facilityYearTotals, MIN_FACILITY_HOSPITALIZATIONS, regionalBreakdown,
   type CitiesMap, type CityProviderRow, type CityYearPoint, type FacilityDot, type FacilityYearsIndex, type FacilityYearsSection, type RegionRow,
 } from "@/lib/regions";
 import {
@@ -47,11 +47,12 @@ export type RegionViewProps = {
   /** Sama mapa z legendą pod mapą i przełącznikiem województwa / miasta: bez tytułu karty i tabeli obok (np. artykuł z osią lat nad mapą). */
   mapOnly?: boolean;
   /**
-   * Skala koloru województw: „period” (eksplorator) — wobec średniej Polski z całego okresu, ½–2 ×, wspólna dla lat;
+   * Skala mapy: „fixed” (eksplorator) — stałe granice koloru i wielkości, te same dla każdego wyboru grup i roku (`FIXED_REGION_SCALE`);
+   * „period” (karta grupy) — kolor województw wobec średniej Polski z całego okresu, ½–2 ×, wspólna dla lat;
    * „yearSd” — wobec średniej województw (i placówek na mapie miast) w roku mapy, granice ±2 odchylenia standardowe
    * (różnice w danym roku).
    */
-  regionScale?: "period" | "yearSd";
+  regionScale?: "fixed" | "period" | "yearSd";
   /** Legenda mapy (wielkość i kolor); bez niej opis skali musi być w podpisie mapy. */
   legend?: boolean;
   /**
@@ -80,7 +81,7 @@ const NO_AREAS: AnalysisArea[] = [];
  * Widok „Gdzie”: mapa jak na karcie grupy JGP w wybranym roku z osią czasu (suwak, odtwarzanie).
  * Województwa: kolor = hospitalizacje na 100 tys. mieszkańców, obok tabela województw.
  * Miasta: kropka na placówkę przy jej mieście (pole = hospitalizacje), obok tabela miast; kliknięcie pokazuje placówki miasta.
- * Skale są wspólne dla wszystkich lat. Wybrane obszary mają kolory wyróżnień (jak na wykresach Kto leczy, Tryb przyjęcia).
+ * Kilka grup = ich suma. Skale są wspólne dla wszystkich lat, a w eksploratorze także dla każdego wyboru grup (`regionScale="fixed"`). Wybrane obszary mają kolory wyróżnień (jak na wykresach Kto leczy, Tryb przyjęcia).
  */
 export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAreasChange, initialMode = "regions", mapOnly = false, regionScale = "period", legend = true, mode: controlledMode, onModeChange, embedded = false }: RegionViewProps) {
   const [data, setData] = useState<{ trends: TrendsDataset; dataset: StaticDataset; regionsMap: RegionsMap; citiesMap: CitiesMap; facilityIndex: FacilityYearsIndex } | null>(null);
@@ -145,12 +146,13 @@ export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAre
     : null, [data, sections, sectionKey, productCodes, method]);
   // Skala wielkości wspólna dla lat: największa wartość placówki w całym okresie.
   const maxFacility = useMemo(() => facilityTotals ? Math.max(0, ...[...facilityTotals.values()].flat()) : 0, [facilityTotals]);
-  const scaleMax = dotScaleMax(maxFacility);
+  const fixed = regionScale === "fixed";
+  const scaleMax = fixed ? FIXED_DOT_MAX : dotScaleMax(maxFacility);
   const facilityDeaths = useMemo(() => data && sections?.key === sectionKey
     ? facilityYearDeaths(data.facilityIndex, sections.files, productCodes, method)
     : undefined, [data, sections, sectionKey, productCodes, method]);
   const dots = useMemo(() => data && facilityTotals
-    ? facilityDots(data.facilityIndex, facilityTotals, data.citiesMap, yearIndex, (value) => dotRadius(value, scaleMax), facilityDeaths)
+    ? facilityDots(data.facilityIndex, facilityTotals, data.citiesMap, yearIndex, (value) => dotRadius(Math.min(value, scaleMax), scaleMax), facilityDeaths)
     : null, [data, facilityTotals, yearIndex, scaleMax, facilityDeaths]);
   // Środek skali koloru kropek: mediana placówek na mapie w roku mapy (osobno dla każdego roku).
   const dotMedian = useMemo(() => median((dots ?? []).map((dot) => dot.hospitalizations)), [dots]);
@@ -186,11 +188,15 @@ export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAre
   const yearMean = yearValues.length ? yearValues.reduce((sum, value) => sum + value, 0) / yearValues.length : 0;
   const yearSd = yearValues.length ? Math.sqrt(yearValues.reduce((sum, value) => sum + (value - yearMean) ** 2, 0) / yearValues.length) : 0;
   const sdPosition = (value: number) => yearSd > 0 ? Math.max(-1, Math.min(1, (value - yearMean) / (2 * yearSd))) : 0;
-  const cells: CartogramCell[] = yearCells.map((cell) => ({ ...cell, position: regionScale === "yearSd" ? sdPosition(cell.per100k) : scalePosition(cell.per100k, regionReference) }));
+  const cells: CartogramCell[] = yearCells.map((cell) => ({ ...cell, position: fixed ? fixedScalePosition(cell.per100k, FIXED_REGION_SCALE) : regionScale === "yearSd" ? sdPosition(cell.per100k) : scalePosition(cell.per100k, regionReference) }));
   const range = years.length > 1 ? `${years[0]}–${years.at(-1)}` : mapYear;
   const mapHelp = mode === "regions"
-    ? `Hospitalizacje na 100 tys. mieszkańców województwa. Kolor względem średniej Polski z lat ${range} (${decimal(regionReference)}), wspólny dla wszystkich lat. Województwo to oddział NFZ, w którym świadczeniodawca rozlicza hospitalizacje, nie miejsce zamieszkania pacjenta. Kliknij województwo, aby dodać je do obszaru analizy (do ${MAX_AREAS} obszarów) albo usunąć.`
-    : `Kropka = placówka z co najmniej ${MIN_FACILITY_HOSPITALIZATIONS} hospitalizacjami wybranych grup w roku; placówki jednego miasta są zebrane wokół jego punktu, a kropki sąsiednich miast są rozsunięte. Pole kropki = liczba hospitalizacji (kropka 4 × większa w polu = 4 × więcej hospitalizacji). Skala jest wspólna dla lat ${range}: kończy się na największej wartości placówki w tych latach, ale nie niżej niż ${integer(DOT_SCALE_FLOOR)}, więc w małej grupie kropki są małe. Kolor = hospitalizacje placówki wobec mediany placówek na mapie w roku ${mapYear} (${integer(dotMedian)}), od ¼ × do 4 ×; mediana jest liczona osobno dla każdego roku, więc kolor pokazuje pozycję placówki w danym roku. Wybrane obszary mają obwódkę w swoim kolorze. Placówka z oddziałami w kilku miastach ma jedną kropkę; dymek pokazuje udziały miast. Kliknij kropkę, aby zobaczyć placówki miasta.`;
+    ? `Hospitalizacje na 100 tys. mieszkańców województwa${fixed ? ", suma wybranych grup" : ""}. ${fixed
+      ? `Skala koloru jest stała: ta sama dla każdego wyboru grup i każdego roku, od ${FIXED_REGION_SCALE[0]} i mniej, przez ${FIXED_REGION_SCALE[1]} w środku, do ${FIXED_REGION_SCALE[2]} i więcej (logarytmiczna). Każda dodana grupa zwiększa sumę, więc mapa ciemnieje.`
+      : `Kolor względem średniej Polski z lat ${range} (${decimal(regionReference)}), wspólny dla wszystkich lat.`} Województwo to oddział NFZ, w którym świadczeniodawca rozlicza hospitalizacje, nie miejsce zamieszkania pacjenta. Kliknij województwo, aby dodać je do obszaru analizy (do ${MAX_AREAS} obszarów) albo usunąć.`
+    : `Kropka = placówka z co najmniej ${MIN_FACILITY_HOSPITALIZATIONS} hospitalizacjami wybranych grup w roku; placówki jednego miasta są zebrane wokół jego punktu, a kropki sąsiednich miast są rozsunięte. Pole kropki = liczba hospitalizacji (kropka 4 × większa w polu = 4 × więcej hospitalizacji). ${fixed
+      ? `Skale są stałe, te same dla każdego wyboru grup i każdego roku: wielkość rośnie do ${integer(FIXED_DOT_MAX)} hospitalizacji, kolor ciemnieje od ${FIXED_DOT_SCALE[0]} do ${integer(FIXED_DOT_SCALE[2])} hospitalizacji (logarytmicznie). Kilka grup = ich suma.`
+      : `Skala jest wspólna dla lat ${range}: kończy się na największej wartości placówki w tych latach, ale nie niżej niż ${integer(DOT_SCALE_FLOOR)}, więc w małej grupie kropki są małe. Kolor = hospitalizacje placówki wobec mediany placówek na mapie w roku ${mapYear} (${integer(dotMedian)}), od ¼ × do 4 ×; mediana jest liczona osobno dla każdego roku, więc kolor pokazuje pozycję placówki w danym roku.`} Wybrane obszary mają obwódkę w swoim kolorze. Placówka z oddziałami w kilku miastach ma jedną kropkę; dymek pokazuje udziały miast. Kliknij kropkę, aby zobaczyć placówki miasta.`;
 
   return <div className={embedded ? undefined : styles.viewStack}>
     <section className={embedded ? undefined : styles.card} {...(mapOnly ? { "aria-label": "Mapa placówek" } : { "aria-labelledby": "region-map" })}>
@@ -223,7 +229,7 @@ export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAre
                   areas={areas}
                   areaColor={areaColor}
                   median={dotMedian}
-                  position={regionScale === "yearSd" ? (value) => dotStats.sd > 0 ? Math.max(-1, Math.min(1, (value - dotStats.mean) / (2 * dotStats.sd))) : 0 : undefined}
+                  position={fixed ? (value) => fixedScalePosition(value, FIXED_DOT_SCALE) : regionScale === "yearSd" ? (value) => dotStats.sd > 0 ? Math.max(-1, Math.min(1, (value - dotStats.mean) / (2 * dotStats.sd))) : 0 : undefined}
                   regionName={(ow) => reference.regions.find((region) => region.owNfz === ow)?.name ?? ow}
                   focus={focus}
                   onSelect={(dot) => { if (!mapOnly) setFocus({ city: dot.city, facility: dot.facility }); }}
@@ -232,6 +238,7 @@ export function RegionView({ productCodes, year, method, areas = NO_AREAS, onAre
             {/* Legenda w pustym lewym dolnym rogu prostokąta mapy (na wąskim ekranie pod mapą); `legend={false}` — bez legendy (opis w podpisie). */}
             {legend ? <MapLegend
               mode={mode}
+              fixed={fixed}
               range={range}
               sdScale={regionScale === "yearSd" ? { year: mapYear, mean: yearMean, sd: yearSd } : undefined}
               max={maxFacility}
@@ -288,8 +295,10 @@ function niceValue(value: number): number {
  * Województwa: skala koloru. Placówki: wielkość i kolory — kropki w skali mapy
  * (`scale` = piksele na jednostkę mapy), więc kropka legendy ma rozmiar kropki na mapie.
  */
-function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian, scale }: {
+function MapLegend({ mode, fixed, range, sdScale, dotSdScale, max, scaleMax, dotMedian, scale }: {
   mode: MapMode;
+  /** Stała skala koloru i wielkości (eksplorator). */
+  fixed: boolean;
   range: string;
   /** Skala ±2 odchylenia standardowe wokół średniej województw w roku mapy (zamiast ½–2 × średniej okresu). */
   sdScale?: { year: string; mean: number; sd: number };
@@ -313,6 +322,12 @@ function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian,
       </div>
     </div>
   </div>;
+  if (mode === "regions" && fixed) return <div className={styles.mapLegend}>
+    <div className={styles.legendGroup}>
+      <div className={styles.legendTitle}>Na 100 tys. mieszkańców, skala stała</div>
+      <FixedScale scale={FIXED_REGION_SCALE} />
+    </div>
+  </div>;
   if (mode === "regions") return <div className={styles.mapLegend}>
     <div className={styles.legendGroup}>
       <div className={styles.legendTitle}>Na 100 tys. mieszkańców wobec średniej {range}</div>
@@ -324,7 +339,7 @@ function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian,
     </div>
   </div>;
   // Wartości poniżej progu mają jedną wielkość: legenda kończy się pozycją „≤ 25”.
-  const sizes = [...new Set([niceValue(max), niceValue(max / 4), niceValue(max / 16)])].filter((value) => value > DOT_VALUE_FLOOR);
+  const sizes = (fixed ? [FIXED_DOT_MAX, 1000, 200] : [...new Set([niceValue(max), niceValue(max / 4), niceValue(max / 16)])]).filter((value) => value > DOT_VALUE_FLOOR);
   sizes.push(DOT_VALUE_FLOOR);
   return <div className={`${styles.mapLegend} ${styles.mapLegendCities}`}>
     <div className={styles.legendGroup}>
@@ -334,13 +349,16 @@ function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian,
           const r = Math.max(1.5, dotRadius(value, scaleMax) * scale);
           return <li key={value}>
             <svg width={2 * r + 2} height={2 * r + 2} aria-hidden><circle cx={r + 1} cy={r + 1} r={r} /></svg>
-            <span>{value === DOT_VALUE_FLOOR ? `≤ ${integer(value)}` : integer(value)}</span>
+            <span>{value === DOT_VALUE_FLOOR ? `≤ ${integer(value)}` : fixed && value === FIXED_DOT_MAX ? `≥ ${integer(value)}` : integer(value)}</span>
           </li>;
         })}
       </ul>
     </div>
     <div className={styles.legendGroup}>
-      {dotSdScale ? <>
+      {fixed ? <>
+        <div className={styles.legendTitle}>Kolor: hospitalizacje, skala stała</div>
+        <FixedScale scale={FIXED_DOT_SCALE} />
+      </> : dotSdScale ? <>
         <div className={styles.legendTitle}>Kolor: wobec średniej placówek {dotSdScale.year} ({integer(dotSdScale.mean)})</div>
         <div className={styles.legendScale}>
           <span>−2 SD ({integer(Math.max(0, dotSdScale.mean - 2 * dotSdScale.sd))})</span>
@@ -356,6 +374,15 @@ function MapLegend({ mode, range, sdScale, dotSdScale, max, scaleMax, dotMedian,
         </div>
       </>}
     </div>
+  </div>;
+}
+
+/** Pasek stałej skali z podpisami końców (środek skali opisuje „?”). */
+function FixedScale({ scale }: { scale: readonly [number, number, number] }) {
+  return <div className={styles.legendScale}>
+    <span>≤ {integer(scale[0])}</span>
+    <i style={{ background: `linear-gradient(90deg, ${scaleColor(-1)}, ${scaleColor(0)}, ${scaleColor(1)})` }} aria-hidden />
+    <span>≥ {integer(scale[2])}</span>
   </div>;
 }
 

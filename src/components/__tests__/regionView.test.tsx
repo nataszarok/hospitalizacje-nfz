@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DOT_SCALE_FLOOR, DOT_VALUE_FLOOR, dotRadius, dotScaleMax, MAX_DOT, RegionView } from "@/components/explorer/RegionView";
 import { latestDatasetFixture, trendsFixture } from "@/lib/__tests__/fixtures/trendsFixture";
-import type { RegionsMap } from "@/lib/jgpCard";
-import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
+import { scaleColor, type RegionsMap } from "@/lib/jgpCard";
+import { FIXED_DOT_MAX, FIXED_DOT_SCALE, FIXED_REGION_SCALE, fixedScalePosition, type CitiesMap, type FacilityYearsIndex, type FacilityYearsSection } from "@/lib/regions";
 
 vi.mock("@/components/InfoTip", () => ({ InfoTip: ({ label, ariaLabel }: { label: string; ariaLabel?: string }) => <span role="note" aria-label={ariaLabel}>{label}</span> }));
 vi.mock("@/components/TableLinks", () => ({ ProviderLink: ({ name }: { name: string }) => <span>{name}</span> }));
@@ -95,6 +95,30 @@ describe("RegionView", () => {
     }));
     expect(rows[0].share).toBe(1);
     for (const row of rows) expect(row.share).toBeCloseTo(row.value / rows[0].value, 1);
+  });
+
+  it("skala stała: dodanie kodu powiększa i przyciemnia, a wybór innych kodów nie zmienia skali", async () => {
+    const view = (codes: string[], mode: "regions" | "cities") => <RegionView productCodes={codes} year="2025" method="min" regionScale="fixed" mode={mode} />;
+    const { rerender } = render(view(["P1"], "regions"));
+    const shape = () => screen.getByRole("button", { name: /^Śląskie:/ });
+    await screen.findByRole("group", { name: /Mapa województw/ });
+    for (const codes of [["P1"], ["P1", "P3"]]) {
+      rerender(view(codes, "regions"));
+      const per100k = Number(/: ([\d\s,]+) na 100/.exec(shape().getAttribute("aria-label")!)![1].replace(/\s/g, "").replace(",", "."));
+      // Kolor zależy tylko od wartości województwa (podpis jest zaokrąglony do 0,1).
+      const share = (fill: string) => Number(/mid\) ([\d.]+)%|high\) ([\d.]+)%/.exec(fill)!.slice(1).find(Boolean));
+      expect(Math.abs(share(shape().getAttribute("fill")!) - share(scaleColor(fixedScalePosition(per100k, FIXED_REGION_SCALE))))).toBeLessThan(5);
+    }
+    expect(screen.getByText("Na 100 tys. mieszkańców, skala stała")).toBeInTheDocument();
+    rerender(view(["P1"], "cities"));
+    const beta = await screen.findByRole("button", { name: /^Szpital Beta/ });
+    // Promień i kolor zależą tylko od liczby hospitalizacji (18), nie od pozostałych placówek ani kodów.
+    const before = [beta.getAttribute("r"), beta.getAttribute("fill")];
+    expect(Number(before[0])).toBeCloseTo(dotRadius(18, FIXED_DOT_MAX));
+    expect(before[1]).toBe(scaleColor(fixedScalePosition(18, FIXED_DOT_SCALE)));
+    rerender(view(["P1", "P3"], "cities"));
+    const after = await screen.findByRole("button", { name: /^Szpital Beta/ });
+    expect([after.getAttribute("r"), after.getAttribute("fill")]).toEqual(before);
   });
 
   it("rok mapy i tabeli przychodzi z panelu (oś czasu jest w panelu, nie w widoku)", async () => {
