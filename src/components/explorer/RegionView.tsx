@@ -481,7 +481,7 @@ function CityTable({ year, cityYear, areas, areaColor, onShowCity }: {
   onShowCity: (city: string) => void;
 }) {
   const areaOf = (city: string, owNfz: string | null) => areas.find((area) => area.kind === "city" ? area.city.toUpperCase() === city : area.kind === "region" && area.owNfz === owNfz);
-  const located = cityYear.points.map(({ city, owNfz, hospitalizations, per100k }) => ({ city, owNfz: owNfz as string | null, hospitalizations, per100k: per100k as number | null }));
+  const located = cityYear.points.map(({ city, owNfz, hospitalizations, per100k }) => ({ city, owNfz: owNfz as string | null, hospitalizations, per100k }));
   // Siedziby bez punktu na mapie (wsie) nie mają województwa położenia: tylko w widoku całej Polski.
   const all = [...located, ...cityYear.missing.map(({ city, hospitalizations }) => ({ city, owNfz: null, hospitalizations, per100k: null }))]
     .filter((row) => !areas.length || areaOf(row.city, row.owNfz))
@@ -545,7 +545,7 @@ function CityProviders({ city, facility, year, point, productCodes, method, onBa
     <button type="button" className={styles.backButton} onClick={onBack}>← Wszystkie miasta</button>
     <h3 id="city-providers" className={styles.cardTitle}>{formatCityName(city)} · {year}</h3>
     <p className={styles.cityFacts}>
-      {point ? <><b>{integer(point.hospitalizations)}</b> hospitalizacji · <b>{decimal(point.per100k)}</b> na 100 tys. mieszkańców · {integer(point.population)} mieszkańców</> : "Brak hospitalizacji w tym roku."}
+      {point ? <><b>{integer(point.hospitalizations)}</b> hospitalizacji{point.population !== null && point.per100k !== null ? <> · <b>{decimal(point.per100k)}</b> na 100 tys. mieszkańców · {integer(point.population)} mieszkańców</> : " · brak danych o liczbie mieszkańców"}</> : "Brak hospitalizacji w tym roku."}
       {onAddArea ? <> · <button type="button" className={styles.cityButton} onClick={onAddArea}>Dodaj miasto do obszaru analizy</button></> : null}
     </p>
     {rows === null ? <div className="empty-chart">Ładowanie placówek…</div>

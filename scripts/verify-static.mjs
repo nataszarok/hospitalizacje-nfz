@@ -340,7 +340,7 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const { data: map } = await readGzipJson("public/data/regions-map.json.gz");
   if (cities.version !== 1 || cities.viewBox.join() !== map.viewBox.join()) throw new Error("cities-map.json.gz: wrong version or viewBox differs from regions-map.json.gz.");
   const codes = new Set(map.regions.map(([ow]) => ow));
-  const bad = cities.cities.find(([name, ow, x, y, population]) => !name || !codes.has(ow) || !(x >= 0 && x <= cities.viewBox[0] && y >= 0 && y <= cities.viewBox[1]) || !(population > 0));
+  const bad = cities.cities.find(([name, ow, x, y, population]) => !name || !codes.has(ow) || !(x >= 0 && x <= cities.viewBox[0] && y >= 0 && y <= cities.viewBox[1]) || !(population === null || population > 0));
   if (bad) throw new Error(`cities-map.json.gz: invalid city ${JSON.stringify(bad)}.`);
   if (cities.cities.length < 300) throw new Error(`cities-map.json.gz: only ${cities.cities.length} cities.`);
   console.log(`Cities map OK: ${cities.cities.length} cities, ${(size / 1024).toFixed(1)} KiB.`);
@@ -351,6 +351,9 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
   const facilityIndex = JSON.parse(await readFile(path.join(DIR, "facilities", "index.json"), "utf8"));
   const regionOf = new Map(cities.cities.map(([name, ow]) => [name, ow]));
   const foreign = facilityIndex.facilities.filter(([ow, nip, , city]) => regionOf.has(city) && regionOf.get(city) !== ow && !CITY_REGION_EXCEPTIONS.has(`${ow}|${nip}`));
+  // Każda placówka ma punkt, więc żadna nie znika z map.
+  const noPoint = facilityIndex.facilities.filter(([, , , city]) => !regionOf.has(city));
+  if (noPoint.length) throw new Error(`cities-map.json.gz: no point for ${noPoint.map((item) => item.join("|")).join("; ")}. Run scripts/build_cities_map.py; add places it does not find to scripts/miejscowosci_mapa.csv.`);
   if (foreign.length) throw new Error(`facilities/index.json: city outside the provider's voivodeship (add to scripts/miasta_placowek.csv): ${foreign.map((item) => item.join("|")).join("; ")}.`);
   const byKey = new Map(facilityIndex.facilities.map(([ow, nip, , city]) => [`${ow}|${nip}`, city]));
   const overrides = (await readFile("scripts/miasta_placowek.csv", "utf8")).trim().split("\n").slice(1).map((line) => line.split(","));

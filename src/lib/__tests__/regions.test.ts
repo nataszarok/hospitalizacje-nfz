@@ -88,6 +88,15 @@ describe("placówki w latach", () => {
     expect(year2025.missing).toEqual([{ city: "GLIWICE", hospitalizations: 5 }]);
   });
 
+  it("cityYearPoints: miejscowość bez liczby mieszkańców ma punkt, ale nie ma wskaźnika i nie zmienia mediany", () => {
+    const withVillage = { ...map, cities: [...map.cities, ["WIEŚ", "05", 500, 500, null, ""] as (typeof map.cities)[number]] };
+    const totals = cityYearTotals(index, facilityYearTotals(index, [section], ["P1"], "min"));
+    const { points, medianPer100k, missing } = cityYearPoints(new Map([...totals, ["WIEŚ", [3, 3]]]), withVillage, 0);
+    expect(points.find((point) => point.city === "WIEŚ")).toMatchObject({ x: 500, population: null, per100k: null });
+    expect(medianPer100k).toBe(5);
+    expect(missing).toEqual([]);
+  });
+
   it("facilityDots: tylko placówki z ≥ 10 hospitalizacjami w roku i z miastem w słowniku; placówki miasta ciasno obok siebie", () => {
     const totals = facilityYearTotals(index, [section], ["P1"], "min");
     const radius = (value: number) => Math.sqrt(value);

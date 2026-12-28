@@ -102,8 +102,8 @@ export interface CitiesMap {
   version: 1;
   source: string;
   viewBox: [number, number];
-  /** [nazwa wielkimi literami jak w danych NFZ, OW NFZ położenia, x, y, ludność, rok ludności] */
-  cities: [string, string, number, number, number, string][];
+  /** [nazwa wielkimi literami jak w danych NFZ, OW NFZ położenia, x, y, ludność (`null`, gdy brak aktualnej liczby), rok ludności] */
+  cities: [string, string, number, number, number | null, string][];
 }
 
 /** `facilities/index.json`: lata i placówki (OW NFZ, NIP, nazwa, miasto siedziby wielkimi literami). */
@@ -394,10 +394,11 @@ export interface CityYearPoint {
   owNfz: string;
   x: number;
   y: number;
-  population: number;
+  /** `null`: brak aktualnej liczby mieszkańców (wieś bez danych); wtedy bez wskaźnika. */
+  population: number | null;
   populationYear: string;
   hospitalizations: number;
-  per100k: number;
+  per100k: number | null;
 }
 
 /**
@@ -425,9 +426,9 @@ export function cityYearPoints(totals: Map<string, number[]>, map: CitiesMap, ye
     const [, owNfz, x, y, population, populationYear] = city;
     for (const value of values) {
       maxHospitalizations = Math.max(maxHospitalizations, value);
-      if (value > 0 && population > 0) allRates.push((value / population) * 100_000);
+      if (value > 0 && population) allRates.push((value / population) * 100_000);
     }
-    if (hospitalizations > 0) points.push({ city: name, owNfz, x, y, population, populationYear, hospitalizations, per100k: population ? (hospitalizations / population) * 100_000 : 0 });
+    if (hospitalizations > 0) points.push({ city: name, owNfz, x, y, population, populationYear, hospitalizations, per100k: population ? (hospitalizations / population) * 100_000 : null });
   }
   const medianPer100k = median(allRates);
   points.sort((a, b) => b.hospitalizations - a.hospitalizations);
