@@ -1,0 +1,32 @@
+/* Okno z pełną listą grup JGP (oddział, sekcja JGP, pozycja umowy). Przewija się treść okna: nagłówek tabeli u jej góry. */
+.tableWrap { --sticky-head-top: -16px; min-width: 0; }
+/* `top` liczy się od środka marginesu treści okna (`Dialog` .body: 16 px, na wąskim ekranie 12 px): wartość ujemna usuwa prześwit nad nagłówkiem. */
+@media (max-width: 700px) { .tableWrap { --sticky-head-top: -12px; } }
+@container (min-width: 640px) { .pay { min-width: 224px; } }
+
+.lead { margin: 0 0 14px; color: var(--color-text); font-size: var(--fs-md); line-height: 1.5; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 12px; }
+.field { display: grid; flex: 1 1 220px; gap: 4px; min-width: 0; color: var(--color-text-secondary); font-size: var(--fs-sm); }
+.field :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--fs-md);
+}
+.field :is(select, input):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+
+.value { white-space: nowrap; }
+.code { color: var(--color-primary); font-weight: var(--fw-semibold); }
+.small { display: block; color: var(--color-text-tertiary); font-size: var(--fs-sm); }
+.note { margin: 12px 0 0; color: var(--color-text-tertiary); font-size: var(--fs-sm); }
+.state { margin: 12px 0; color: var(--color-text-secondary); }
+.retry { padding: 0; border: 0; background: none; color: var(--color-primary); font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Telefon: pole ≥ 16 px, żeby iOS nie powiększał strony. */
+@media (max-width: 639px) { .field :is(select, input) { font-size: var(--fs-lg); } }

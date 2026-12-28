@@ -1,17 +1,20 @@
 /** @vitest-environment jsdom */
 
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render as baseRender, screen, waitFor, within } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import type { ReactNode } from "react";
 import { HospitalPage } from "@/components/hospitals/HospitalPage";
-import { buildHospitalPageData } from "@/lib/hospitalPage";
+import { buildHospitalPageData, type HospitalGroupRow } from "@/lib/hospitalPage";
 import { hospitalPageInput } from "@/lib/__tests__/fixtures/hospitalPageFixture";
 import { contractsFixture, paymentFixture } from "@/lib/__tests__/fixtures/hospitalFinanceFixture";
+import { buildHospitalCodes } from "@/lib/hospitalCodes";
 import { buildHospitalFinance } from "@/lib/hospitalFinance";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { statementFileFixture } from "@/lib/__tests__/fixtures/hospitalStatementFixture";
+
+type Tail = HospitalGroupRow extends [string, ...infer Rest] ? Rest : never;
 
 // Wykres „Ile?” (Plotly) zapamiętuje ślady: test sprawdza linię odniesienia „Sieć PSZ”.
 const react = vi.fn(async (...args: unknown[]) => {
@@ -368,6 +371,57 @@ describe("Karta szpitala", () => {
       expect(cardiology).toHaveTextContent("81% ryczałt · 19% za wykonanie");
       fireEvent.click(within(cardiology).getByRole("button", { name: /Kardiologia/ }));
       expect(within(section).getByText("zakres 03.4100.130.02")).toBeInTheDocument();
+    });
+
+    describe("okno ze wszystkimi grupami JGP", () => {
+      // Sekcja JGP ma wiersz, gdy szpital ma w niej hospitalizacje.
+      const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
+      const openTab = () => {
+        window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
+        render(<HospitalPage data={{ ...withFinance, groups: [...data.groups, groupE] }} />);
+      };
+      const sectionOf = (name: RegExp) => screen.getByRole("heading", { name }).closest("section")!;
+      const codes = (dialog: HTMLElement) => within(dialog).getAllByRole("link").map((link) => link.textContent);
+      beforeEach(() => vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        if (!String(url).endsWith("/kody.json")) throw new Error(`nieoczekiwany adres ${url}`);
+        return { ok: true, json: async () => buildHospitalCodes(paymentFixture) };
+      })));
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("oddział: kody od największej wartości, udział i sposób zapłaty; zakres zawęża listę; Esc zamyka i oddaje fokus", async () => {
+        openTab();
+        const section = sectionOf(/Jak NFZ płaci za oddziały/);
+        fireEvent.click(within(section).getByRole("button", { name: /Kardiologia/ }));
+        const button = within(section).getByRole("button", { name: "Wszystkie grupy JGP oddziału z kwotami (2)" });
+        fireEvent.click(button);
+        const dialog = screen.getByRole("dialog", { name: /^Kardiologia: grupy JGP, 2025/i });
+        await waitFor(() => expect(codes(dialog)).toEqual(["E53", "E10"]));
+        const row = within(dialog).getByRole("link", { name: "E53" }).closest("tr")!;
+        expect(row.textContent!.replace(/\s/g, " ")).toContain("31 000 000");
+        expect(row).toHaveTextContent("83,8%");
+        expect(within(row).getByRole("img", { name: "97% ryczałt · 3% za wykonanie" })).toBeInTheDocument();
+        expect(within(dialog).getByRole("link", { name: "E53" })).toHaveAttribute("href", "/jgp/E53?osrodek=16%7C111&rok=2025");
+        const select = within(dialog).getByRole("combobox", { name: "Zakres umowy" });
+        fireEvent.change(select, { target: { value: "1" } });
+        expect(codes(dialog)).toEqual(["E10", "E53"]);
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        expect(button).toHaveFocus();
+      });
+
+      it("„Gdzie są pieniądze?”: kliknięcie sekcji JGP pokazuje tylko jej grupy", async () => {
+        openTab();
+        fireEvent.click(within(sectionOf(/Gdzie są pieniądze/)).getAllByRole("button", { name: /^E .*pokaż grupy JGP/ })[0]);
+        const dialog = screen.getByRole("dialog", { name: /^E .*: grupy JGP, 2025/ });
+        await waitFor(() => expect(codes(dialog)).toEqual(["E53", "E10"]));
+        // Cały wiersz otwiera to samo okno; fokus wraca na przycisk z nazwą sekcji.
+        fireEvent.keyDown(document, { key: "Escape" });
+        const button = within(sectionOf(/Gdzie są pieniądze/)).getByRole("button", { name: /^E .*pokaż grupy JGP/ });
+        fireEvent.click(button.closest("tr")!.cells[1]);
+        expect(screen.getByRole("dialog", { name: /^E .*: grupy JGP, 2025/ })).toBeInTheDocument();
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(button).toHaveFocus();
+      });
     });
   });
 

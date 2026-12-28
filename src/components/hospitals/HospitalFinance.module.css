@@ -195,6 +195,30 @@
 
 .chip:hover { border-color: var(--color-primary); }
 
+/* „+n”: reszta kodów w oknie z pełną listą. */
+.chipMore { background: var(--color-primary-soft); font-family: inherit; cursor: pointer; }
+
+/* Otwarcie okna z grupami JGP: przycisk w rozwinięciu oddziału i nazwa sekcji JGP w tabeli. */
+.codesButton {
+  padding: 5px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.codesButton:hover { background: var(--color-primary-soft); }
+
+.sectionButton { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* Wiersz sekcji JGP otwiera okno: strzałka przy nazwie, po najechaniu tło i kolor strzałki. */
+.sectionMore { color: var(--color-text-tertiary); font-weight: var(--fw-bold); }
+.sectionRow { cursor: pointer; }
+.sectionRow:hover td { background: var(--color-background-soft); }
+.sectionRow:hover .sectionMore { color: var(--color-primary); }
+:is(.chipMore, .codesButton, .sectionButton):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+
 .chipBoth {
   border-color: var(--color-data);
   background: var(--color-data-faint);
