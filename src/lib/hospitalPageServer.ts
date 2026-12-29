@@ -1,4 +1,4 @@
-import { LUMP_BASE_YEAR, lumpSumByYear, lumpSumIndex, lumpSumReference, type LumpIndex } from "@/lib/hospitalFinance";
+import { contractRegions, LUMP_BASE_YEAR, lumpSumByYear, lumpSumIndex, lumpSumReference, type LumpIndex } from "@/lib/hospitalFinance";
 import { buildHospitalCards, buildHospitalPageData, type HospitalCards, type HospitalPageData } from "@/lib/hospitalPage";
 import { HOSPITAL_PAGE_KEYS, hospitalPageKey } from "@/lib/hospitalPages";
 import { hospitalStatement } from "@/lib/hospitalStatement";
@@ -103,6 +103,7 @@ async function buildFromDisk(id: string) {
   return buildHospitalPageData({
     // Umowy: zakładka „Finanse” (tylko sieć PSZ) i sposób zapłaty w zakładce „Struktura” (każdy szpital z umowami).
     key, trends, groupFiles: [], datasets: [], facilities, profile, payment, contracts, lumpIndex, rpwdlDate, wardNames, locations, structureFile,
+    regions: contractRegions(await readAllHospitalContractsFromDisk(), nip, trends.years.map(String)),
     statement: hospitalStatement(statements, nip),
     pszLevel: level === undefined ? null : psz.levels[level] ?? null,
     financial: financial.find((record) => record.nip === nip),

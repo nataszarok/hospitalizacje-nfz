@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Dialog } from "@/components/portal/Dialog";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
-import { dialogMoney, isContractTrial, payWords } from "@/lib/contractTrial";
+import { dialogMoney as money, PAY_WORDS } from "@/lib/contractWords";
 import { formatJgpName } from "@/lib/formatters";
 import { codeRows, loadHospitalCodes, type HospitalCodesFile } from "@/lib/hospitalCodes";
 import type { HospitalPageData } from "@/lib/hospitalPage";
@@ -64,9 +64,7 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
   const shown = needle ? rows.filter((row) => `${row.code} ${groups.get(row.code)?.name ?? ""}`.toLocaleLowerCase("pl-PL").includes(needle)) : rows;
   const share = (value: number) => total ? (value / total) * 100 : 0;
   const scopes = view.scopes ?? [];
-  const money = dialogMoney(data.key);
-  // Próba: kolumna w mln zł. Inne szpitale: pełne złote.
-  const column = isContractTrial(data.key) ? money.column(rows.map((row) => row.value)) : { unit: "zł", format: integer };
+  const column = money.column(rows.map((row) => row.value));
 
   return <Dialog title={`${view.title}: grupy JGP, ${year}`} onClose={onClose} onBack={onBack} returnFocus={opener}>
     {failed ? <p role="alert" className={styles.state}>
@@ -93,7 +91,7 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
             <th>Grupa JGP</th>
             <th className={base.num}>Wartość ({column.unit})</th>
             <th className={`${base.num} col-p2`}>Udział</th>
-            <th className={styles.pay}>Ryczałt / {payWords(data.key).short}</th>
+            <th className={styles.pay}>Ryczałt / {PAY_WORDS.short}</th>
           </tr></thead>
           <tbody>
             {shown.map((row) => {
@@ -105,7 +103,7 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
                 </td>
                 <td className={`${base.num} ${styles.value}`}><b>{column.format(row.value)}</b></td>
                 <td className={`${base.num} col-p2`}>{percent(share(row.value))}</td>
-                <td className={styles.pay}><PayShare paid={row.paid} total={row.value} hospital={data.key} /></td>
+                <td className={styles.pay}><PayShare paid={row.paid} total={row.value} /></td>
               </tr>;
             })}
           </tbody>

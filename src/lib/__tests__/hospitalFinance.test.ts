@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LUMP_BASE_YEAR, levelGenitive, lumpSumByYear, lumpSumIndex, lumpSumReference, yearOverYear, type HospitalContractsFile,
-  FINANCE_BUCKETS, planChanges, bucketIndex, buildHospitalFinance, classifyProduct, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, settledYears, wardRows,
+  FINANCE_BUCKETS, planChanges, bucketIndex, contractRegions, buildHospitalFinance, classifyProduct, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, settledYears, wardRows,
 } from "@/lib/hospitalFinance";
 import type { HospitalWard } from "@/lib/hospitalPage";
 import { contractsFixture, paymentFixture } from "./fixtures/hospitalFinanceFixture";
@@ -132,8 +132,8 @@ describe("tabele zakładki Finanse (zagregowane podczas budowania)", () => {
 
   it("podział słowami: zawsze obie części", () => {
     expect(payShareText(0.2)).toBe("100% ryczałt");
-    expect(payShareText(43)).toBe("57% ryczałt · 43% za pobyt");
-    expect(payShareText(99.7)).toBe("100% za pobyt");
+    expect(payShareText(43)).toBe("57% ryczałt · 43% za pacjenta");
+    expect(payShareText(99.7)).toBe("100% za pacjenta");
     expect(scopeLabel("POŁOŻNICTWO I GINEKOLOGIA - HOSPITALIZACJA III POZIOM REFERENCYJNY - N01")).toBe("III poziom referencyjny – N01");
     expect(scopeLabel("NEUROCHIRURGIA - HOSPITALIZACJA - PAKIET ONKOLOGICZNY")).toBe("Pakiet onkologiczny");
     expect(scopeLabel("KARDIOLOGIA - HOSPITALIZACJA")).toBe("zakres podstawowy oddziału");
@@ -143,13 +143,21 @@ describe("tabele zakładki Finanse (zagregowane podczas budowania)", () => {
 });
 
 describe("plan i zmiany pozycji", () => {
-  it("dopłata do ryczałtu z § 3ba osobno od środków na wynagrodzenia, tylko przy `splitTopUp`", () => {
-    const topUp = { ...contractsFixture, products: [...contractsFixture.products, ["00.9999.016.02", "KOSZTY ŚWIADCZEŃ WYNIKAJĄCE Z §3BA ROZPORZĄDZENIA OWU - PSZ"] as [string, string]],
-      plans: [...contractsFixture.plans, [1, contractsFixture.products.length, 8, 19_000_000] as [number, number, number, number]] };
-    const build = (split: boolean) => buildHospitalFinance(topUp, paymentFixture, financial, ["2024", "2025"], null, [], split)!;
-    expect(build(true).plan[bucketIndex("topup")][1]).toBe(19_000_000);
-    expect(build(false).plan[bucketIndex("topup")][1]).toBe(0);
-    expect(build(false).plan[bucketIndex("owu")][1] - build(true).plan[bucketIndex("owu")][1]).toBe(19_000_000);
+  it.each(["015", "016", "017", "018"])("dopłata do ryczałtu (00.9999.%s) osobno od środków na wynagrodzenia", (code) => {
+    const withProduct = (product: string) => buildHospitalFinance({
+      ...contractsFixture, products: [...contractsFixture.products, [product, "KOSZTY ŚWIADCZEŃ WYNIKAJĄCE Z ROZPORZĄDZENIA OWU - PSZ"] as [string, string]],
+      plans: [...contractsFixture.plans, [1, contractsFixture.products.length, 8, 19_000_000] as [number, number, number, number]],
+    }, paymentFixture, financial, ["2024", "2025"])!;
+    const [topUp, wages] = [withProduct(`00.9999.${code}.02`), withProduct("00.9999.012.02")];
+    expect(topUp.plan[bucketIndex("topup")][1]).toBe(19_000_000);
+    expect(wages.plan[bucketIndex("topup")][1]).toBe(0);
+    expect(wages.plan[bucketIndex("owu")][1] - topUp.plan[bucketIndex("owu")][1]).toBe(19_000_000);
+  });
+
+  it("liczba województw z umowami podmiotu w roku: ten sam NIP w innych OW, tylko lata z kwotą", () => {
+    const file = (years: string[], price: number) => ({ years, agreements: years.map((_, y) => [y, "03", "Leczenie szpitalne", price, "x"]), products: [], plans: [] }) as unknown as typeof contractsFixture;
+    const all = { "01|1": file(["2024", "2025"], 5), "06|1": file(["2025"], 7), "07|1": file(["2025"], 0), "01|2": file(["2024", "2025"], 9) };
+    expect(contractRegions(all, "1", ["2023", "2024", "2025"])).toEqual([0, 1, 2]);
   });
 
   it("porównanie z planem tylko na zakresach z osobną kwotą i rozliczeniem w tym roku", () => {

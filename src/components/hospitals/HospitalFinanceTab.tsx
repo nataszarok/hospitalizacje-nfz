@@ -1,22 +1,20 @@
 "use client";
 
 import { useRef, useState, type RefObject } from "react";
-import { BoxSet } from "@/components/BoxSet";
 import { FinanceBarRows, FinanceLegend, percent } from "@/components/finance/FinanceCharts";
 import { FinanceStackBars } from "@/components/finance/FinanceStackBars";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { YearLines } from "@/components/finance/FinanceYearLines";
-import { FinanceYearRows } from "@/components/finance/FinanceYearRows";
 import { TooltipLines } from "@/components/ChartTooltip";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { waterfallSteps } from "@/lib/financeReport";
-import { isContractTrial, payWords } from "@/lib/contractTrial";
-import { formatPln, plnScale } from "@/lib/formatters";
+import { PAY_WORDS as words } from "@/lib/contractWords";
+import { formatPln } from "@/lib/formatters";
 import {
-  bucketIndex, FINANCE_BUCKETS, groupSums, levelGenitive, lumpSplit, planChanges, planTotals, settledYears, wardRows, yearOverYear, type HospitalFinance,
+  bucketIndex, FINANCE_BUCKETS, FINANCE_GROUPS, groupSums, levelGenitive, lumpSplit, planChanges, planTotals, settledYears, wardRows, yearOverYear, type HospitalFinance,
 } from "@/lib/hospitalFinance";
 import type { HospitalPageData } from "@/lib/hospitalPage";
 import { plural } from "@/lib/jgpDescription";
@@ -41,9 +39,9 @@ type YearProps = SectionProps & { onYear: (year: string) => void };
 
 /**
  * Zakładka „Umowa NFZ” karty szpitala (`?widok=umowa`, docs/karta-szpitala-umowa.html), od ogółu do szczegółu: ile NFZ płaci, za co,
- * czy ryczałt nadąża za leczeniem, ile NFZ płaci za każdy pobyt i jak płaci za oddziały. Widok pokazuje wykresy; pozycje umowy,
+ * czy ryczałt rośnie jak w innych szpitalach, za których pacjentów NFZ płaci osobno i jak płaci za oddziały. Widok pokazuje wykresy; pozycje umowy,
  * zakresy i grupy JGP są w oknach (`ContractDialog`). Sekcje JGP są w zakładce „Działalność” (`SectionsMoneySection`).
- * Przychody, wynik i marża są w zakładce „Finanse”; tu tylko udział umów w przychodach z leczenia.
+ * Przychody, wynik i marża są w zakładce „Finanse”; tu same przychody w dymku roku, bez porównania w procentach (umowy nie mają POZ, a sprawozdanie obejmuje cały podmiot).
  */
 export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: {
   data: HospitalPageData; finance: HospitalFinance; yearIndex: number; onYear: (year: string) => void;
@@ -53,7 +51,7 @@ export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: {
   const open: Open = (view, element, y = yearIndex) => { opener.current = element; setShown({ view, y }); };
   const props = { data, finance, yearIndex, open };
   return <>
-    {isContractTrial(data.key) ? <PayWays /> : null}
+    <PayWays lump={finance.plan[bucketIndex("ryczalt")].some((value) => value > 0)} />
     <MoneySection {...props} onYear={onYear} />
     <PaySection {...props} />
     <LumpSection {...props} onYear={onYear} />
@@ -63,8 +61,8 @@ export function HospitalFinanceTab({ data, finance, yearIndex, onYear }: {
   </>;
 }
 
-/** Wstęp zakładki: trzy sposoby zapłaty NFZ w krótkich zdaniach; kolory i nazwy jak w wykresach niżej. */
-function PayWays() {
+/** Wstęp zakładki: trzy sposoby zapłaty NFZ w krótkich zdaniach; kolory i nazwy jak w wykresach niżej. Szpital bez ryczałtu (`lump`): bez opisu ryczałtu. */
+function PayWays({ lump }: { lump: boolean }) {
   const ways = [
     { name: "Ryczałt", colors: [WAY_COLORS[0]], text: "Stała kwota na rok za leczenie w sieci szpitali. Nie rośnie, gdy w tym roku przybywa pacjentów." },
     { name: "Za każdego pacjenta", colors: [WAY_COLORS[1]], text: "Osobna zapłata za leczenie każdej osoby, według cennika grup JGP, np. porody, dzieci, zaćma. Część ma limit." },
@@ -73,7 +71,7 @@ function PayWays() {
   return <section className={tabs.sec} aria-labelledby="s-jak-placi">
     <SectionHead id="s-jak-placi" question="Jak NFZ płaci szpitalowi?" context="Umowa w skrócie" />
     <dl className={styles.payWays}>
-      {ways.map((way) => <div key={way.name}><dt>{way.colors.map((color) => <i key={color} style={{ background: color }} aria-hidden />)}{way.name}</dt><dd>{way.text}</dd></div>)}
+      {ways.slice(lump ? 0 : 1).map((way) => <div key={way.name}><dt>{way.colors.map((color) => <i key={color} style={{ background: color }} aria-hidden />)}{way.name}</dt><dd>{way.text}</dd></div>)}
     </dl>
   </section>;
 }
@@ -82,18 +80,11 @@ function PayWays() {
 function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   const totals = planTotals(finance);
   const year = data.years[yearIndex];
-  const total = totals[yearIndex];
   const first = totals.findIndex((value) => value > 0);
   const last = totals.length - 1 - [...totals].reverse().findIndex((value) => value > 0);
-  const growth = yearOverYear(totals.map((value) => value || null));
   const revenues = statementRevenues(data, finance), revenue = revenues[yearIndex];
-  const ways = groupSums(finance.plan, yearIndex);
-  const scale = plnScale(totals);
-  // Miliardy z dwoma miejscami: przy jednym sąsiednie lata wyglądałyby na równe („0,7”, „0,7”).
-  const amount = (value: number) => scale.unit === "mld zł" ? decimal(value / 1e9, 2) : scale.format(value);
   const changes = planChanges(finance, yearIndex);
-  // Próba: bez kafli i liczb nad słupkami (kwoty są w dymku roku, na telefonie w oknie umowy); słupki wypełniają wysokość listy zmian obok.
-  const fill = isContractTrial(data.key);
+  // Kwoty roku są w dymku słupka, na telefonie w oknie umowy; słupki wypełniają wysokość listy zmian obok.
   const { ref: fillRef, height: fillHeight } = useElementHeight();
   const parts = changes?.top.map((change) => ({ key: FINANCE_BUCKETS[change.bucket].key, label: FINANCE_BUCKETS[change.bucket].name, delta: change.delta })) ?? [];
   return <section className={tabs.sec} aria-labelledby="s-umowy">
@@ -107,23 +98,20 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
     {first >= 0 && last > first ? <p className={base.lead}>
       Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b>: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
     </p> : null}
-    {fill ? null : <BoxSet label="Kwoty roku" items={[
-      { key: "plan", label: `Umowy z NFZ ${year}`, value: <b>{formatPln(total)}</b>, what: growth[yearIndex] === null ? "pierwszy rok w danych" : `${signedPct(growth[yearIndex]!)} r/r` },
-      { key: "lump", label: "Ryczałt i dopłaty", value: <b>{percent(share(ways[0], total))}</b>, what: formatPln(ways[0]) },
-      { key: "paid", label: payWords(data.key).Each, value: <b>{percent(share(ways[1], total))}</b>, what: formatPln(ways[1]) },
-      { key: "share", label: "Umowy / przychody z leczenia", value: <b>{revenue ? percent(total / revenue) : "—"}</b>, what: revenue ? `z ${formatPln(revenue)}` : `brak sprawozdania za ${year} r.` },
-    ]} />}
-    {fill && finance.pozWithoutPlan.includes(yearIndex) ? <p className={base.note}>
-      <b>Umowy nie pokazują pieniędzy za POZ.</b> Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł. To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy.
+    {finance.pozWithoutPlan.includes(yearIndex) ? <p className={base.note}>
+      <b>Umowy nie pokazują pieniędzy za POZ.</b> Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł.{revenue && revenue > totals[yearIndex] ? " To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy." : ""}
     </p> : null}
-    <div className={`${statement.resultPair} ${fill ? styles.stretchPair : ""}`}>
-      <div className={fill ? styles.fillColumn : undefined}>
+    {finance.regions[yearIndex] > 1 ? <p className={base.note}>
+      <b>Ta karta pokazuje umowy z jednego województwa: {data.region}.</b> Ten sam podmiot (NIP) ma umowy szpitalne w {finance.regions[yearIndex]} województwach. Przychody w sprawozdaniu finansowym dotyczą całego podmiotu. Nie porównuj ich z umowami tej karty.
+    </p> : null}
+    <div className={`${statement.resultPair} ${styles.stretchPair}`}>
+      <div className={styles.fillColumn}>
         <h3 className={base.chartTitle}>Umowy razem</h3>
-        <div ref={fillRef} className={fill ? styles.fillBox : statement.chartGap}><div><FinanceStackBars height={fill ? fillHeight : undefined} selected={year} onPick={onYear} format={formatPln} label={`Umowy z NFZ razem w latach ${data.years[0]}–${data.years.at(-1)}`}
+        <div ref={fillRef} className={styles.fillBox}><div><FinanceStackBars height={fillHeight} selected={year} onPick={onYear} format={formatPln} label={`Umowy z NFZ razem w latach ${data.years[0]}–${data.years.at(-1)}`}
           parts={[{ key: "plan", label: "Umowy z NFZ", color: CHART_COLORS.data }]}
-          rows={data.years.map((key, y) => ({ key, values: [totals[y] || null], total: totals[y] || null, note: totals[y] && !fill ? amount(totals[y]) : undefined, sub: fill || growth[y] === null ? undefined : signedPct(growth[y]!) }))}
+          rows={data.years.map((key, y) => ({ key, values: [totals[y] || null], total: totals[y] || null }))}
           hint="Kliknij słupek, żeby zobaczyć umowę tego roku."
-          extra={fill ? (row) => <TooltipLines lines={contractFacts(finance, revenues, data.years.indexOf(row.key), data.key).map(({ label, value, what }) => <>{label}: <b>{value}</b>{what ? ` ${what}` : ""}</>)} /> : undefined}
+          extra={(row) => <TooltipLines lines={contractFacts(finance, revenues, data.years.indexOf(row.key)).map(({ label, value, what }) => <>{label}: <b>{value}</b>{what ? ` ${what}` : ""}</>)} />}
           onOpen={(key, element) => open({ kind: "positions" }, element, data.years.indexOf(key))} openLabel={(row) => `Umowa w ${row.key} r.: pozycje`} /></div></div>
       </div>
       <div>
@@ -139,16 +127,15 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   </section>;
 }
 
-/** „Za co płaci NFZ?”: mapa pozycji umowy na całą szerokość, pod nią cztery sposoby zapłaty w latach. */
+/** „Za co płaci NFZ?”: mapa pozycji umowy na całą szerokość. */
 function PaySection({ data, finance, yearIndex, open }: SectionProps) {
   const year = data.years[yearIndex];
   const sums = data.years.map((_, y) => groupSums(finance.plan, y));
   const now = sums[yearIndex];
   const total = now.reduce((sum, value) => sum + value, 0);
   const items = FINANCE_BUCKETS.map((bucket, i) => ({
-    key: bucket.key, label: bucket.name, value: finance.plan[i][yearIndex], color: WAY_COLORS[bucket.group], dark: bucket.group === 0, group: payWords(data.key).groups[bucket.group],
+    key: bucket.key, label: bucket.name, value: finance.plan[i][yearIndex], color: WAY_COLORS[bucket.group], dark: bucket.group === 0, group: FINANCE_GROUPS[bucket.group],
   })).filter((item) => item.value > 0);
-  const trial = isContractTrial(data.key), words = payWords(data.key);
   const biggest = [...items].sort((a, b) => b.value - a.value).slice(0, 3);
   return <section className={tabs.sec} aria-labelledby="s-za-co">
     <SectionHead id="s-za-co" question="Za co płaci NFZ?" context={`Pozycje umowy, ${year}`}
@@ -161,26 +148,20 @@ function PaySection({ data, finance, yearIndex, open }: SectionProps) {
         "Kliknij pozycję albo sposób zapłaty, żeby zobaczyć szczegóły.",
       ]} />
     {biggest.length ? <p className={base.lead}>
-      Największe pozycje: {biggest.map((item, i) => <span key={item.key}>{i ? ", " : ""}{lower(item.label).replace("psz", "PSZ").replace("sor", "SOR")} <b>{percent(share(item.value, total))}</b></span>)}.
+      Największe pozycje: {biggest.map((item, i) => <span key={item.key}>{i ? ", " : ""}{lower(item.label).replace("psz", "PSZ").replace("sor", "SOR").replace("kos-", "KOS-")} <b>{percent(share(item.value, total))}</b></span>)}.
     </p> : null}
     <div className={statement.chartPad}>
-      <FinanceLegend items={words.groups.map((label, i) => ({ label, color: WAY_COLORS[i] })).filter((_, i) => now[i] > 0)} />
+      <FinanceLegend items={FINANCE_GROUPS.map((label, i) => ({ label, color: WAY_COLORS[i] })).filter((_, i) => now[i] > 0)} />
       <div className={styles.mapGap}>
         <FinanceTreemap items={items} format={formatPln} label={`Pozycje umowy z NFZ, ${year}`} base={{ total, label: "Udział w umowach" }}
           hint="Kliknij, żeby zobaczyć szczegóły pozycji." onOpen={(key, element) => open({ kind: "position", bucket: bucketIndex(key) }, element)} />
       </div>
     </div>
     <button type="button" className={card.more} aria-haspopup="dialog" onClick={(event) => open({ kind: "positions" }, event.currentTarget)}>Wszystkie pozycje umowy ({items.length})</button>
-    {trial ? null : <><h3 className={base.chartTitle}>Cztery sposoby zapłaty w latach</h3>
-    <div className={statement.chartPad}>
-      <FinanceYearRows years={data.years} selected={year} format={formatPln} label="Umowy z NFZ według sposobu zapłaty w latach"
-        items={words.groups.map((label, i) => ({ key: String(i), label, color: WAY_COLORS[i], values: sums.map((sum) => sum[i] || null) }))}
-        onOpen={(key, element) => open({ kind: "positions", way: Number(key) }, element)} />
-    </div></>}
   </section>;
 }
 
-/** „Czy ryczałt nadąża za leczeniem?”: indeks ryczałtu wobec sieci obok kwoty ryczałtu i wartości grup JGP w ryczałcie; bez ryczałtu — bez sekcji. */
+/** Ryczałt: indeks wobec sieci, a bez indeksu kwota ryczałtu obok wartości grup JGP; bez ryczałtu — bez sekcji. */
 function LumpSection({ data, finance, yearIndex, onYear }: YearProps) {
   const lump = finance.plan[bucketIndex("ryczalt")];
   if (!lump.some((value) => value > 0)) return null;
@@ -192,9 +173,8 @@ function LumpSection({ data, finance, yearIndex, onYear }: YearProps) {
   const mean = index?.levelMean[yearIndex] ?? null;
   const change = (value: number) => `${value >= 100 ? "+" : "−"}${Math.abs(Math.round(value - 100))}%`;
   const chart = index ? <LumpIndexChart data={data} finance={finance} yearIndex={yearIndex} onYear={onYear} /> : null;
-  // Próba: sam indeks na całą szerokość; wartość leczenia w ryczałcie jest w zdaniu i w dymku roku.
-  const trial = isContractTrial(data.key);
-  const value = rows.length && !(trial && chart) ? <div>
+  // Wartość leczenia w ryczałcie jest w zdaniu i w dymku roku; osobny wykres tylko bez indeksu.
+  const value = rows.length && !chart ? <div>
     <h3 className={base.chartTitle}>Ryczałt a wartość leczenia</h3>
     <YearLines rows={rows} selected={year} onPick={onYear} format={formatPln} label={`Ryczałt i wartość grup JGP w ryczałcie, ${rows[0].key}–${rows.at(-1)!.key}`}
       series={[
@@ -206,7 +186,7 @@ function LumpSection({ data, finance, yearIndex, onYear }: YearProps) {
     <p className={base.note}>Nad rokiem: wartość grup JGP jako procent ryczałtu.</p>
   </div> : null;
   return <section className={tabs.sec} aria-labelledby="s-ryczalt">
-    <SectionHead id="s-ryczalt" question={trial ? "Czy ryczałt rośnie jak w innych szpitalach?" : "Czy ryczałt nadąża za leczeniem?"} context={`Ryczałt sieci szpitali, ${year}`}
+    <SectionHead id="s-ryczalt" question={index ? "Czy ryczałt rośnie jak w innych szpitalach?" : "Czy ryczałt nadąża za leczeniem?"} context={`Ryczałt sieci szpitali, ${year}`}
       helpLabel="Jak czytać ryczałt" help={[
         ["Ryczałt", "— stała kwota za leczenie w oddziałach i poradniach sieci. Liczba pacjentów wpływa na ryczałt w kolejnych okresach."],
         ["Wartość grup JGP", "— wycena pobytów wykazanych w ryczałcie. To miara pracy, nie przelew. Ryczałt płaci też za poradnie, więc wartość poniżej 100% nie oznacza niewykonania."],
@@ -221,7 +201,7 @@ function LumpSection({ data, finance, yearIndex, onYear }: YearProps) {
       {index && own !== null && mean !== null && year > index.baseYear ? <> Od {index.baseYear} r.: <b>{change(own)}</b>; średnia szpitali {levelGenitive(index.level)}: {change(mean)}.</> : null}
       {now ? <> Pobyty w ryczałcie były warte <b>{formatPln(now.jgp)}</b>, czyli {percent(share(now.jgp, now.lump))} jego kwoty.</> : null}
     </p>
-    {chart && value ? <div className={statement.debtPair}>{chart}{value}</div> : chart ?? value}
+    {chart ?? value}
   </section>;
 }
 
@@ -237,9 +217,9 @@ function LumpIndexChart({ data, finance, yearIndex, onYear }: Omit<YearProps, "o
   ];
   const changes = lines.map((line) => yearOverYear(line.values));
   const count = index.levelCount.at(-1) ?? 0;
-  /** Próba: wiersz dymka z wartością grup JGP w ryczałcie (zamiast osobnego wykresu); rok bez rozliczeń — bez wiersza. */
+  /** Wiersz dymka z wartością grup JGP w ryczałcie (zamiast osobnego wykresu); rok bez rozliczeń — bez wiersza. */
   const treated = (y: number) => {
-    const jgp = isContractTrial(data.key) && settledYears(finance).includes(y) ? lumpSplit(finance, y).lump : 0;
+    const jgp = settledYears(finance).includes(y) ? lumpSplit(finance, y).lump : 0;
     return jgp && index.ownValues[y] ? [<>Leczenie w ryczałcie warte: {formatPln(jgp)} ({percent(share(jgp, index.ownValues[y]))} ryczałtu)</>] : [];
   };
   return <div>
@@ -268,7 +248,7 @@ function NoSettlements({ data, finance, yearIndex }: Omit<SectionProps, "open">)
   return <p className={card.empty} role="status"><b>Brak rozliczeń grup JGP w {data.years[yearIndex]} r.</b> NFZ podaje kwoty grup JGP od {first === undefined ? "2019" : data.years[first]} r. Wybierz późniejszy rok.</p>;
 }
 
-/** „Ile NFZ płaci za każdy pobyt?”: plan i rozliczenie pozycji poza ryczałtem, na całą szerokość, tylko na tych samych zakresach. */
+/** „Za których pacjentów NFZ płaci osobno?”: plan i rozliczenie pozycji poza ryczałtem, na całą szerokość, tylko na tych samych zakresach. */
 function PerStaySection({ data, finance, yearIndex, open }: SectionProps) {
   if (!settledYears(finance).length) return null;
   const rows = FINANCE_BUCKETS.map((bucket, i) => ({ bucket, i, plan: finance.matchedPlan[i][yearIndex], settled: finance.matchedSettled[i][yearIndex] }))
@@ -278,7 +258,7 @@ function PerStaySection({ data, finance, yearIndex, open }: SectionProps) {
   const settled = rows.reduce((sum, row) => sum + row.settled, 0);
   const over = rows.filter((row) => row.settled > row.plan);
   return <section className={tabs.sec} aria-labelledby="s-za-pobyt">
-    <SectionHead id="s-za-pobyt" question={isContractTrial(data.key) ? "Za których pacjentów NFZ płaci osobno?" : "Ile NFZ płaci za każdy pobyt?"} context={`Poza ryczałtem, ${data.years[yearIndex]}`}
+    <SectionHead id="s-za-pobyt" question="Za których pacjentów NFZ płaci osobno?" context={`Poza ryczałtem, ${data.years[yearIndex]}`}
       helpLabel="Jak czytać plan i rozliczenie" help={[
         ["Gruby pasek", "— rozliczone grupy JGP (zestawienie świadczeń NFZ)."],
         ["Cienki pasek", "— plan umowy. Porównujemy tylko zakresy, które NFZ rozlicza grupami JGP."],
@@ -306,15 +286,11 @@ function PerStaySection({ data, finance, yearIndex, open }: SectionProps) {
   </section>;
 }
 
-/** Oddziały widoczne przed „Wszystkie oddziały”. */
-const WARDS_SHOWN = 8;
-
-/** „Jak NFZ płaci za oddziały?”: udział ryczałtu w wartości grup JGP w latach (wąsko) obok największych oddziałów roku. */
+/** „Jak NFZ płaci za oddziały?”: podział wartości grup JGP w roku (lata w dymku) i przewijana lista oddziałów. */
 function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
   const years = settledYears(finance);
   if (!years.length) return null;
   const rows = wardRows(finance, yearIndex);
-  const trial = isContractTrial(data.key), words = payWords(data.key);
   const parts = [
     { key: "lump", label: "w ryczałcie", className: styles.swatchStrong, dark: true },
     { key: "paid", label: words.each, className: styles.swatchSoft },
@@ -338,10 +314,10 @@ function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
     {!rows.length ? <NoSettlements data={data} finance={finance} yearIndex={yearIndex} /> : <>
       <p className={base.lead}>
         Najwięcej daje <b>{lower(rows[0].name)}</b>: {formatPln(rows[0].lump + rows[0].paid)}, czyli {percent(share(rows[0].lump + rows[0].paid, lump + paid))} wartości grup JGP.
-        {" "}W całym szpitalu {percent(share(lump, lump + paid))} wartości jest w ryczałcie{trial && years[0] < yearIndex ? ` (w ${data.years[years[0]]} r.: ${percent(share(first.lump, first.lump + first.paid))})` : ""}.
+        {" "}W całym szpitalu {percent(share(lump, lump + paid))} wartości jest w ryczałcie{years[0] < yearIndex ? ` (w ${data.years[years[0]]} r.: ${percent(share(first.lump, first.lump + first.paid))})` : ""}.
       </p>
       <ShareLegend parts={[...parts]} />
-      {trial ? <div className={styles.mapGap}>
+      <div className={styles.mapGap}>
         <ShareBars labels ariaLabel={`Wartość grup JGP w ${data.years[yearIndex]} r.: w ryczałcie i ${words.each}`} rows={[{
           key: data.years[yearIndex], label: data.years[yearIndex], on: true,
           parts: parts.map((part) => ({ ...part, value: part.key === "lump" ? lump : paid, short: percent(share(part.key === "lump" ? lump : paid, lump + paid)) })),
@@ -357,24 +333,8 @@ function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
           },
         }]} />
         <h3 className={`${base.chartTitle} ${styles.wardTitle}`}>Oddziały od największej kwoty ({rows.length})</h3>
-        <div className={styles.wardScroll}><WardBars hospital={data.key} rows={rows} onOpen={(code, element) => open({ kind: "ward", code }, element)} /></div>
-      </div> : <div className={styles.wardPair}>
-        <div>
-          <h3 className={base.chartTitle}>Podział w latach</h3>
-          <ShareBars labels ariaLabel="Wartość grup JGP w latach: w ryczałcie i za każdy pobyt" rows={years.map((y) => {
-            const split = lumpSplit(finance, y);
-            return {
-              key: data.years[y], label: data.years[y], on: y === yearIndex,
-              parts: parts.map((part) => ({ ...part, value: split[part.key], short: percent(share(split[part.key], split.lump + split.paid)) })),
-            };
-          })} />
-        </div>
-        <div>
-          <h3 className={base.chartTitle}>{rows.length > WARDS_SHOWN ? "Największe oddziały" : "Oddziały"}</h3>
-          <WardBars hospital={data.key} rows={rows.slice(0, WARDS_SHOWN)} onOpen={(code, element) => open({ kind: "ward", code }, element)} />
-          {rows.length > WARDS_SHOWN ? <button type="button" className={card.more} aria-haspopup="dialog" onClick={(event) => open({ kind: "wards" }, event.currentTarget)}>Wszystkie oddziały ({rows.length})</button> : null}
-        </div>
-      </div>}
+        <div className={styles.wardScroll}><WardBars rows={rows} onOpen={(code, element) => open({ kind: "ward", code }, element)} /></div>
+      </div>
     </>}
   </section>;
 }

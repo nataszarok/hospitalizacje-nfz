@@ -23,7 +23,7 @@ export interface HospitalContractsFile {
 /** Cztery sposoby zapłaty (grupy pozycji umowy), od ryczałtu do świadczeń poza leczeniem szpitalnym (poradnie, dializy, opieka paliatywna, psychiatria, opieka długoterminowa…). */
 export const FINANCE_GROUPS = [
   "Ryczałt sieci szpitali i dopłaty",
-  "Za każdy pobyt (grupy JGP)",
+  "Za każdego pacjenta (grupy JGP)",
   "Leki, SOR i inne szpitalne",
   "Poza leczeniem szpitalnym",
 ] as const;
@@ -38,7 +38,7 @@ export interface FinanceBucket { key: string; name: string; description: string;
 export const FINANCE_BUCKETS: readonly FinanceBucket[] = [
   { key: "ryczalt", name: "Ryczałt sieci szpitali (PSZ)", description: "stała kwota za oddziały sieci; grupy JGP z tych oddziałów to wartość sprawozdana", group: 0, limit: ["fix", "stała kwota"] },
   { key: "owu", name: "Dopłaty do wynagrodzeń", description: "środki z rozporządzeń o podwyżkach", group: 0, limit: ["fix", "dopłata"] },
-  { key: "topup", name: "Dopłata do ryczałtu", description: "jednorazowo w 2024 r., po podwyżce ryczałtu (§ 3ba ogólnych warunków umów)", group: 0, limit: ["fix", "dopłata"] },
+  { key: "topup", name: "Dopłata do ryczałtu", description: "wyrównanie po podwyżce ryczałtu w ciągu roku i zapłata za część leczenia ponad ryczałt (§ 3b, 3ba, 3d i 3da ogólnych warunków umów)", group: 0, limit: ["fix", "dopłata"] },
   { key: "kidsward", name: "Oddziały dziecięce", description: "pediatria i oddziały dziecięce, wyjęte z ryczałtu w 2021 r.", group: 1, limit: ["free", "bez limitu od 2021 r."] },
   { key: "birth", name: "Porody i noworodki", description: "położnictwo i neonatologia, np. ciąża wysokiego ryzyka, wcześniaki", group: 1, limit: ["contract", "w kwocie umowy*"] },
   { key: "onko", name: "Onkologia: hospitalizacje", description: "pakiet onkologiczny i leczenie poza pakietem (karta DiLO)", group: 1, limit: ["free", "bez limitu z kartą DiLO"] },
@@ -167,6 +167,8 @@ export interface HospitalFinance {
   matchedSettled: number[][];
   /** Lata (indeksy), w których umowa obejmuje lekarza, pielęgniarkę albo położną POZ z planem 0 zł: NFZ płaci stawkę za zapisanego pacjenta, kwoty nie ma w planie. */
   pozWithoutPlan: number[];
+  /** Liczba województw (OW NFZ), w których podmiot (NIP) ma umowy w roku; więcej niż 1 = przychody ze sprawozdania obejmują też inne województwa. */
+  regions: number[];
   /** Nazwy produktów planu (słownik dla `items`). */
   names: string[];
   /** Pozycje planu: [indeks grupy pozycji, rok, indeks nazwy, zł]; w grupie i roku największe, reszta jako „pozostałe pozycje (n)”. */
@@ -184,16 +186,25 @@ export interface HospitalFinance {
   years: (FinanceYear | null)[];
 }
 
-/** Produkt planu „Koszty świadczeń wynikające z § 3ba rozporządzenia OWU – PSZ”. */
-const LUMP_TOP_UP = "00.9999.016.";
+/**
+ * Produkty planu „Koszty świadczeń wynikające z § … rozporządzenia OWU – PSZ”: § 3b (Dz.U. 2023 poz. 837), § 3ba i § 3d (Dz.U. 2024 poz. 730),
+ * § 3da (Dz.U. 2025 poz. 768). Kod mają jak środki na wynagrodzenia, ale zależą od ryczałtu.
+ */
+const LUMP_TOP_UP = /^00\.9999\.01[5-8]\./;
 
 /** Świadczenia lekarza, pielęgniarki i położnej POZ (stawka za zapisanego pacjenta). */
 const POZ_CAPITATION: ReadonlySet<string> = new Set(["01.0010.094.01", "01.0032.147.01", "01.0034.010.01"]);
 
-/** Zakładka „Umowa NFZ” dla szpitala; `null` bez umów. `splitTopUp`: dopłata do ryczałtu jako osobna pozycja (próba, `isContractTrial`). `wards`: oddziały RPWDL (nazwa i łóżka w tabeli oddziałów). */
+/** W ilu województwach podmiot (NIP) ma umowy w każdym roku; tylko umowy szpitali z kartą. */
+export function contractRegions(all: Record<string, HospitalContractsFile>, nip: string, years: readonly string[]): number[] {
+  const own = Object.entries(all).filter(([key]) => key.split("|")[1] === nip).map(([, file]) => file);
+  return years.map((year) => own.filter((file) => file.agreements.some(([y, , , price]) => file.years[y] === year && price > 0)).length);
+}
+
+/** Zakładka „Umowa NFZ” dla szpitala; `null` bez umów. `regions`: liczba województw z umowami podmiotu w latach (`contractRegions`). `wards`: oddziały RPWDL (nazwa i łóżka w tabeli oddziałów). */
 export function buildHospitalFinance(
   contracts: HospitalContractsFile | null, payment: HospitalPaymentFile | null, financial: FinancialRecordSummary | undefined, years: string[],
-  lumpIndex: LumpIndex | null = null, wards: readonly HospitalWard[] = [], splitTopUp = false,
+  lumpIndex: LumpIndex | null = null, wards: readonly HospitalWard[] = [], regions: number[] = [],
 ): HospitalFinance | null {
   if (!contracts) return null;
   const zeros = () => years.map(() => 0);
@@ -211,8 +222,7 @@ export function buildHospitalFinance(
     const [code, name] = contracts.products[product];
     if (POZ_CAPITATION.has(code)) addTo(pozPlan, y, price);
     if (!price) continue;
-    // Dopłata z § 3ba (Dz.U. 2024 poz. 730) ma kod jak środki na wynagrodzenia, ale zależy od zmiany ryczałtu.
-    const bucket = bucketIndex(splitTopUp && code.startsWith(LUMP_TOP_UP) ? "topup" : classifyProduct(code, name));
+    const bucket = bucketIndex(LUMP_TOP_UP.test(code) ? "topup" : classifyProduct(code, name));
     plan[bucket][y] += price;
     addTo(planByCode, `${y}|${code}`, price);
     const id = `${bucket}|${y}|${code}`;
@@ -271,7 +281,7 @@ export function buildHospitalFinance(
     plan: plan.map((values) => values.map(Math.round)), settled: settled.map((values) => values.map(Math.round)),
     matchedPlan: matchedPlan.map((values) => values.map(Math.round)), matchedSettled: matchedSettled.map((values) => values.map(Math.round)), names, items,
     pozWithoutPlan: [...pozPlan].filter(([, value]) => !value).map(([y]) => y).sort((a, b) => a - b),
-    lumpIndex,
+    regions, lumpIndex,
     revenue: years.map((year) => record(year)?.revenue ?? null),
     net: years.map((year) => record(year)?.net_result ?? null),
     scopes, wards: wardList,
@@ -390,8 +400,8 @@ export function lumpSplit(finance: HospitalFinance, y: number): { lump: number; 
 /** Lata z rozliczeniami grup JGP (zestawienie świadczeń jest od 2019 r.). */
 export const settledYears = (finance: HospitalFinance) => finance.years.flatMap((year, y) => year && year.lump + year.paid > 0 ? [y] : []);
 
-/** Podział kwoty na ryczałt i za wykonanie słowami: zawsze obie części, nigdy samo „13% za pobyt”. */
-export function payShareText(paidPct: number, short = "za pobyt"): string {
+/** Podział kwoty na ryczałt i za wykonanie słowami: zawsze obie części, nigdy samo „13% za pacjenta”. */
+export function payShareText(paidPct: number, short = "za pacjenta"): string {
   const paid = Math.round(paidPct);
   if (paid <= 0) return "100% ryczałt";
   if (paid >= 100) return `100% ${short}`;

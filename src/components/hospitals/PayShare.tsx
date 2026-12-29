@@ -1,11 +1,10 @@
 import { CellTip } from "@/components/CellTip";
-import { dialogMoney, payWords } from "@/lib/contractTrial";
+import { dialogMoney as money, PAY_WORDS as words } from "@/lib/contractWords";
 import { payShareText } from "@/lib/hospitalFinance";
 import styles from "./HospitalFinance.module.css";
 
-/** Ryczałt i zapłata poza ryczałtem: pasek dwóch części i oba udziały słowami. `hospital`: klucz szpitala (nazwy i zapis kwot). */
-export function PayShare({ paid, total, hospital }: { paid: number; total: number; hospital: string }) {
-  const words = payWords(hospital), money = dialogMoney(hospital);
+/** Ryczałt i zapłata poza ryczałtem: pasek dwóch części i oba udziały słowami. */
+export function PayShare({ paid, total }: { paid: number; total: number }) {
   const share = total ? (paid / total) * 100 : 0;
   // Telefon: sam pasek (tekst znika w wąskiej tabeli, DESIGN.md 7.1); dotknięcie otwiera arkusz z udziałami i kwotami.
   return <CellTip title={`Ryczałt / ${words.short}`} lines={[payShareText(share, words.short), `Ryczałt: ${money.text(total - paid)}`, `${words.Each}: ${money.text(paid)}`]}>

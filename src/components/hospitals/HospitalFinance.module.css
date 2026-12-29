@@ -180,35 +180,6 @@
   background: var(--color-data-faint);
 }
 
-/* Kwota za pobyt wobec średniej: skala logarytmiczna od ¼× do 4×, środek = średnia szpitala. */
-.idx {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.idxBar {
-  position: relative;
-  width: 70px;
-  height: 8px;
-  border-radius: var(--radius-badge);
-  background: var(--color-background-muted);
-}
-
-.idxBar i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--radius-badge);
-}
-
-.idxBar .mid {
-  left: 50%;
-  width: 1px;
-  background: var(--color-text-tertiary);
-}
-
 .inbar {
   display: inline-block;
   width: 50px;
@@ -254,11 +225,6 @@
     margin-right: 0;
   }
 }
-
-/* „Jak NFZ płaci za oddziały?”: wąski podział w latach i szerokie oddziały; do 900 px jeden pod drugim. */
-.wardPair { display: grid; grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); gap: 16px 32px; align-items: start; }
-
-@media (max-width: 900px) { .wardPair { grid-template-columns: minmax(0, 1fr); } }
 
 .mapGap { margin-top: 12px; }
 

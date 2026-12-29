@@ -1,4 +1,3 @@
-import { isContractTrial } from "@/lib/contractTrial";
 import type { HospitalStatement } from "@/lib/hospitalStatement";
 import type { FinancialRecordSummary } from "@/lib/hospitalHomeStats";
 import { latestNetResult } from "@/lib/hospitalCatalog";
@@ -167,6 +166,8 @@ export interface HospitalPageInput {
   payment?: HospitalPaymentFile | null;
   /** Umowy z NFZ (zakładka „Finanse” — tylko szpitale sieci PSZ; sposób zapłaty w zakładce „Struktura”). */
   contracts?: HospitalContractsFile | null;
+  /** Liczba województw z umowami podmiotu w latach danych (`contractRegions`). */
+  regions?: number[];
   /** Struktura szpitali (`build-data/hospitals/structure.json.gz`). */
   structureFile?: HospitalStructureFile | null;
   /** Sprawozdanie finansowe podmiotu (zakładka „Finanse”) albo `null`. */
@@ -300,7 +301,7 @@ export function buildHospitalPageData(input: HospitalPageInput, cards?: Hospital
     rpwdlYear: rpwdlDate?.slice(0, 4) ?? null,
     resources: hospitalResources(profile, input.locations),
     structure: buildHospitalStructure(key, input.structureFile ?? null, contracts, years, profile),
-    finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards, isContractTrial(key)) : null,
+    finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards, input.regions) : null,
     statement: input.statement ?? null,
   };
 }
