@@ -288,6 +288,13 @@ function splitStreet(label) {
         throw new Error(`structure.json.gz: ${key} has one address written twice: ${hospital.addr[i][0]} / ${hospital.addr[j][0]}.`);
       }
     }
+    // Adres bez ulicy („27-29”, Świdnica), gdy dokładnie jeden adres z ulicą w tym mieście ma ten sam numer: to ten sam budynek (`_address_aliases`).
+    const numbersOf = (text) => [...new Set(text.split(/[-–/,]/).map((part) => normAddress(part).replaceAll(" ", "")).filter(Boolean))].sort().join();
+    hospital.addr.forEach(([street], i) => {
+      if (!/^\d+\s?[a-z]?([-/]\d+\s?[a-z]?)*$/i.test(street)) return;
+      const same = seen.filter((other, j) => j !== i && other.city === seen[i].city && other.numbers.length && [...new Set(other.numbers)].sort().join() === numbersOf(street));
+      if (same.length === 1) throw new Error(`structure.json.gz: ${key} has an address without a street that matches another one: ${street}, ${hospital.addr[i][1]}.`);
+    });
     for (const [name, addresses] of hospital.complexes ?? []) if (addresses.length < 2 || addresses.some((a) => !hospital.addr[a])) throw new Error(`structure.json.gz: ${key} complex ${name} has a missing address.`);
   }
   console.log(`Hospital structure OK: ${Object.keys(structure.hospitals).length} hospitals, ${(size / 1024).toFixed(1)} KiB.`);

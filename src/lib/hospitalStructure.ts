@@ -5,6 +5,7 @@
  */
 import { LIGHT_TOKENS } from "@/lib/chartPalette";
 import { CHART_COLORS } from "@/lib/chartPalette";
+import { bedWord } from "@/lib/jgpDescription";
 import { isLumpSumProduct, type HospitalContractsFile } from "@/lib/hospitalFinance";
 
 // ── Dane z buildu ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -28,15 +29,16 @@ export interface HospitalStructureFile {
   }>;
 }
 
-/** Rodzaje miejsc bez łóżek spoza poradni: POZ, nocna i świąteczna opieka, ratownictwo, dializy, leczenie jednego dnia, sala porodowa, inne. */
-export type OtherKind = "poz" | "npl" | "zrm" | "dialysis" | "day" | "delivery" | "misc";
-/** Miejsce bez łóżek: adres, rodzaj, nazwa w rejestrze, stanowiska dializ albo miejsca dzienne (inaczej 0). */
+/** Rodzaje miejsc bez łóżek spoza poradni: POZ, gabinety pielęgniarki szkolnej, nocna i świąteczna opieka, ratownictwo, dializy, leczenie jednego dnia, sala porodowa, inne. */
+export type OtherKind = "poz" | "school" | "npl" | "zrm" | "dialysis" | "day" | "delivery" | "misc";
+/** Miejsce bez łóżek: adres, rodzaj, nazwa w rejestrze, stanowiska dializ albo miejsca dzienne; POZ: 1 = gabinet lekarza (inaczej 0). */
 export type StructureOther = [addr: number, kind: OtherKind, name: string, units: number];
 
 /** Nazwa rodzaju na liście „Inne miejsca” i w dymku; liczebnik jednostek (komórka rejestru = gabinet, punkt, zespół…). */
 /** Rodzaje miejsc bez łóżek; `short` — podpis kwadratów w budynku; `search` — inne nazwy dla wyszukiwarki („nocna pomoc”, „lekarz rodzinny”). */
 export const OTHER_KINDS: Record<OtherKind, { label: string; short: string; unit: [string, string, string]; capacity?: [string, string, string]; search?: string[] }> = {
   poz: { label: "Podstawowa opieka zdrowotna (POZ)", short: "POZ", unit: ["gabinet", "gabinety", "gabinetów"], search: ["lekarz rodzinny", "przychodnia"] },
+  school: { label: "Gabinety pielęgniarki szkolnej", short: "Gabinet szkolny", unit: ["gabinet", "gabinety", "gabinetów"], search: ["szkoła", "medycyna szkolna", "profilaktyka zdrowotna"] },
   npl: { label: "Nocna i świąteczna opieka", short: "Nocna pomoc", unit: ["punkt", "punkty", "punktów"], search: ["nocna pomoc lekarska", "NPL"] },
   zrm: { label: "Zespoły ratownictwa medycznego", short: "Ratownictwo", unit: ["zespół", "zespoły", "zespołów"], search: ["karetka", "ratownictwo", "ZRM"] },
   dialysis: { label: "Stacja dializ", short: "Dializy", unit: ["stacja", "stacje", "stacji"], search: ["dializa", "hemodializa"], capacity: ["stanowisko", "stanowiska", "stanowisk"] },
@@ -67,14 +69,10 @@ export interface HospitalStructure {
   beds: StructureBed[];
   clinics: StructureClinic[];
   other: StructureOther[];
-  /** Budynek (indeks adresu) → placówki (indeksy `sites`). */
-  buildingSites: Record<string, number[]>;
   /** Kompleksy: budynki pod różnymi adresami na jednym terenie (np. wejścia od innych ulic). */
   complexes: StructureComplex[];
   /** Kod → sposób zapłaty w latach karty (`null` = brak umów w roku). */
   pay: Record<string, (ContractPay | null)[]>;
-  /** Poradnie AOS z profilu RPWDL (dziedziny, lokalizacje). */
-  outpatient: { cells: number; fields: number; locations: number } | null;
   /** Lokalizacje i miasta podmiotu (z profilu). */
   registry: { locations: number; cities: number } | null;
 }
@@ -249,19 +247,6 @@ export function mergeOtherNames(other: StructureOther[]): StructureOther[] {
   return other.map((row) => row[1] === "misc" ? [row[0], row[1], best.get(key(row[2]))!, row[3]] : row);
 }
 
-/**
- * Nazwa budynku bez łóżek. Zwykle nazwa placówki z rejestru. Gdy placówka nazywa się przychodnią, poradnią albo
- * ambulatorium, a w budynku nie ma poradni ani POZ (np. tylko punkt pobrań — UCK, Kilińskiego 4), nazwa placówki
- * myli: budynek nazywamy według tego, co w nim jest (nazwy miejsc „Inne”, rodzaje miejsc), najwyżej 2 nazwy.
- */
-export function placeOnlyNames(structure: Pick<HospitalStructure, "clinics" | "other" | "sites" | "buildingSites">, addr: number): string[] {
-  const sites = (structure.buildingSites[addr] ?? []).map((site) => structure.sites[site]);
-  const other = structure.other.filter((row) => row[0] === addr);
-  const outpatient = structure.clinics.some((row) => row[0] === addr) || other.some((row) => row[1] === "poz" || row[1] === "npl");
-  if (outpatient || !other.length || !sites.some((site) => /poradni|przychodni|ambulatori/i.test(site))) return sites;
-  return [...new Set(other.map((row) => row[1] === "misc" ? row[2] : OTHER_KINDS[row[1]].label))].slice(0, 2);
-}
-
 /** Słownik skrótów nazw placówek (telefon, DESIGN.md 7.1b). */
 export const PLACE_ABBREVIATIONS: [long: string, short: string][] = [
   ["Zakład Opiekuńczo-Leczniczy", "ZOL"], ["Zakład Pielęgnacyjno-Opiekuńczy", "ZPO"], ["Szpitalny Oddział Ratunkowy", "SOR"],
@@ -333,7 +318,7 @@ export function contractPay(code: string, items: PlanItem[], nfzCodes: HospitalS
 /** Dane zakładki z pliku buildu i umów (build karty). `null`, gdy szpital nie ma miejsc z łóżkami ani poradni. */
 export function buildHospitalStructure(
   key: string, file: HospitalStructureFile | null, contracts: HospitalContractsFile | null, years: string[],
-  profile: { outpatient?: { cell_count?: number; field_count?: number; location_count?: number } | null; registry?: { location_count?: number; city_count?: number } | null } | null,
+  profile: { registry?: { location_count?: number; city_count?: number } | null } | null,
 ): HospitalStructure | null {
   const raw = file?.hospitals[key];
   if (!file || !raw) return null;
@@ -342,7 +327,6 @@ export function buildHospitalStructure(
   const sites = remap(file.sites), fields = remap(file.fields);
   const beds = raw.beds.map(([a, s, category, code, name, n, icu, f]): StructureBed => [a, sites.at(s), category, code, name, n, icu, f.map(fields.at)]);
   const clinics = raw.clinics.map(([a, code, f]): StructureClinic => [a, code, f.map(fields.at)]);
-  const buildingSites = Object.fromEntries(Object.entries(raw.sites ?? {}).map(([a, s]) => [a, s.map(sites.at)]));
   const codes = new Set([...beds.map((row) => row[3]), ...clinics.map((row) => row[1])]);
   const names = Object.fromEntries([...codes].filter((code) => file.names[code]).map((code) => [code, file.names[code]]));
   const clinicCodes = new Set(clinics.map((row) => row[1]));
@@ -355,11 +339,10 @@ export function buildHospitalStructure(
       pay[code] = byYear.map((items) => items && items.length ? contractPay(code, items, file.nfzCodes, clinicCodes.has(code) && !beds.some((row) => row[3] === code)) : null);
     }
   }
-  const out = profile?.outpatient, reg = profile?.registry;
+  const reg = profile?.registry;
   return {
-    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []), buildingSites,
+    addresses: raw.addr, sites: sites.list(), fields: fields.list(), names, beds, clinics, other: mergeOtherNames(raw.other ?? []),
     complexes: (raw.complexes ?? []).map(([name, addresses]) => ({ name, addresses })), pay,
-    outpatient: out?.cell_count ? { cells: out.cell_count, fields: out.field_count ?? 0, locations: out.location_count ?? 0 } : null,
     registry: reg?.location_count ? { locations: reg.location_count, cities: reg.city_count ?? 0 } : null,
   };
 }
@@ -411,27 +394,14 @@ export const BOX_MIN = 150;
 export const BOX_GAP = 10;
 export const isCompactBoxSet = (width: number, count: number) => width > 0 && count > 1 && width < count * BOX_MIN + (count - 1) * BOX_GAP;
 
-export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10, buildingHead: 69, placeCard: 78 } as const;
+export const PLAN = { bedArea: 520, pad: 6, wingGap: 5, roomGap: 1.5, buildingGap: 12, minRow: 110, minLast: 64, minBuilding: 140, roomRatio: 2.6, wingRatio: 1.6, complexPad: 10 } as const;
 
 /**
  * Kolumny wiersza rzutu (CSS `grid-template-columns`). Ramka budynku wypełnia szerokość wiersza: wolne miejsce dzielimy
  * według szerokości ramek (`minmax(<px>, <fr>)`), a rzut w ramce zostaje w skali łóżek — rośnie tylko biała ramka.
- * `places` — kolumna na budynki bez łóżek w wolnym miejscu (wtedy ona bierze wolne miejsce, ramki zostają przy swojej szerokości).
  */
-export function rowColumns(widths: number[], places: boolean): string {
-  if (places) return [...widths.map((w) => `${w}px`), `minmax(${PLAN.minBuilding}px, 1fr)`].join(" ");
+export function rowColumns(widths: number[]): string {
   return widths.map((w) => `minmax(${w}px, ${Math.round(w)}fr)`).join(" ");
-}
-
-/**
- * Czy budynki bez łóżek (`count`) mieszczą się w wolnym miejscu ostatniego wiersza: kolumny po `minBuilding`, rzędy kart
- * wysokości `placeCard` w wysokości wiersza (rzut `height` + nagłówek budynku `buildingHead`). Wiersz może urosnąć o jeden
- * rząd kart: to mniej pustego miejsca niż osobny wiersz kart na całą szerokość.
- */
-export function placesFit(count: number, free: number, height: number): boolean {
-  const columns = Math.floor((free + PLAN.buildingGap) / (PLAN.minBuilding + PLAN.buildingGap));
-  const rows = Math.floor((height + PLAN.buildingHead + PLAN.buildingGap) / (PLAN.placeCard + PLAN.buildingGap)) + 1;
-  return count > 0 && columns > 0 && Math.ceil(count / columns) <= rows;
 }
 
 /** Budynek w wierszu: `width` — ramka (co najmniej `minBuilding`), `plan` — szerokość rzutu ze skali łóżek (z ramką 1 px). */
@@ -442,7 +412,7 @@ export interface PlanBuilding<B> { building: B; width: number; plan: number; hei
  * Budynki w wierszu mają tę samą wysokość, szerokość według łóżek; mały budynek dołącza do wiersza, dopóki wiersz nie ma
  * `minRow` — pełny wiersz zajmuje całą szerokość. Ten sam układ na telefonie (nazwy krótkie). Wymiary z ramką 1 px.
  * Ramka ma co najmniej `minBuilding` (miejsce na nagłówek; inaczej nazwa łamie się znak po znaku i podnosi nagłówki całego
- * wiersza). Rzut w szerszej ramce zostaje w skali łóżek. Wiersz ma tyle budynków, ile ramek `minBuilding` się w nim mieści.
+ * wiersza). Kolejność budynków = kolejność wejścia (`planOrder`). Rzut w szerszej ramce zostaje w skali łóżek. Wiersz ma tyle budynków, ile ramek `minBuilding` się w nim mieści.
  */
 export function layoutBuildings<B extends { beds: number }>(buildings: B[], width: number, scaleWidth = width): PlanBuilding<B>[][] {
   // `scaleWidth` — szerokość całego rzutu: budynki w ramce kompleksu (węższej) mają to samo pole łóżka co reszta.
@@ -465,7 +435,7 @@ export function layoutBuildings<B extends { beds: number }>(buildings: B[], widt
   };
   const rows: { row: B[]; full: boolean }[] = [];
   let current: B[] = [];
-  for (const building of [...buildings].sort((a, b) => b.beds - a.beds)) {
+  for (const building of buildings) {
     if (current.length && !fits(current.length + 1)) { rows.push({ row: current, full: false }); current = []; }
     current.push(building);
     if (rowHeight(current) >= PLAN.minRow) { rows.push({ row: current, full: true }); current = []; }
@@ -481,6 +451,43 @@ export function layoutBuildings<B extends { beds: number }>(buildings: B[], widt
       return { building, height: h + 2 * PLAN.pad, plan, width: Math.max(PLAN.minBuilding, plan) };
     });
   });
+}
+
+/**
+ * Część, od której zależy kolejność budynków: leczenie szpitalne. Wyjątek: szpital psychiatryczny, rehabilitacyjny albo
+ * uzdrowisko (ponad 2 razy więcej łóżek psychiatrii albo rehabilitacji niż leczenia szpitalnego). Opieka długoterminowa
+ * prowadzi tylko wtedy, gdy nie ma niczego innego. SOR, izba i blok się nie liczą.
+ */
+export function leadingPart(beds: StructureBed[]): StructurePart {
+  const sum = (part: StructurePart) => beds.reduce((total, row) => total + (leads(row, part) ? row[5] : 0), 0);
+  const acute = sum("acute"), other: StructurePart = sum("psych") > sum("rehab") ? "psych" : "rehab";
+  if (sum(other) > 2 * acute) return other;
+  return acute ? "acute" : "care";
+}
+const leads = (row: StructureBed, part: StructurePart) => { const group = groupOf(row[3], row[2]); return group !== "support" && STRUCTURE_GROUPS[group].part === part; };
+
+/**
+ * Kolejność na rzucie: od budynku albo kompleksu z największą liczbą łóżek części wiodącej (`leadingPart`), potem według
+ * wszystkich łóżek. Zgorzelec: szpital (286 łóżek) przed psychiatrią z ZOL (305 łóżek). Kompleks jest osobnym odcinkiem,
+ * budynki między kompleksami tworzą wspólne odcinki; budynki w kompleksie mają tę samą kolejność.
+ */
+export function planOrder<B extends { rows: StructureBed[]; beds: number }, C extends { buildings: B[]; beds: number }>(rest: B[], complexes: C[], part: StructurePart):
+  ({ complex: C; index: number } | { buildings: B[] })[] {
+  const lead = (rows: StructureBed[]) => rows.reduce((sum, row) => sum + (leads(row, part) ? row[5] : 0), 0);
+  const first = (a: { lead: number; beds: number }, b: { lead: number; beds: number }) => b.lead - a.lead || b.beds - a.beds;
+  const ranked = (buildings: B[]) => buildings.map((building) => ({ building, lead: lead(building.rows), beds: building.beds })).sort(first);
+  const units = [
+    ...complexes.map((complex, index) => ({ lead: lead(complex.buildings.flatMap((b) => b.rows)), beds: complex.beds, index, complex: { ...complex, buildings: ranked(complex.buildings).map((x) => x.building) } as C })),
+    ...ranked(rest),
+  ].sort(first);
+  const out: ({ complex: C; index: number } | { buildings: B[] })[] = [];
+  for (const unit of units) {
+    const last = out.at(-1);
+    if ("complex" in unit) out.push({ complex: unit.complex, index: unit.index });
+    else if (last && "buildings" in last) last.buildings.push(unit.building);
+    else out.push({ buildings: [unit.building] });
+  }
+  return out;
 }
 
 /**
@@ -506,7 +513,7 @@ export const inset = <T extends Rect>(rect: T, gap: number): T => {
 
 /** Podpis oddziału: dwie linie, jedna linia albo brak (gdy pełna nazwa się nie mieści; nazw nie skracamy). */
 export function roomLabel(rect: Rect, name: string, beds: number, measure: (text: string, bold: boolean) => number): "two" | "one" | null {
-  if (rect.h >= 36 && rect.w >= Math.max(measure(name, true), measure(`${beds} łóżek`, false)) + 12) return "two";
+  if (rect.h >= 36 && rect.w >= Math.max(measure(name, true), measure(`${beds} ${bedWord(beds)}`, false)) + 12) return "two";
   if (rect.h >= 19 && rect.w >= measure(name, true) + measure(` ${beds}`, false) + 12) return "one";
   return null;
 }
@@ -593,17 +600,39 @@ export function clinicEntries(structure: HospitalStructure): ClinicEntry[] {
     .sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
-export interface OtherEntry { kind: OtherKind; name: string; count: number; units: number; addresses: [string, number][] }
+export interface OtherEntry { kind: OtherKind; name: string; unit: [string, string, string]; count: number; units: number; addresses: [string, number][] }
 
-/** Lista „Inne miejsca”: na rodzaj (rodzaj „misc” — na nazwę), liczba miejsc, suma stanowisk lub miejsc dziennych, adresy. */
+/**
+ * Rodzaje liczone na adres, nie na wpis rejestru: lekarz, pielęgniarka, położna i gabinet zabiegowy pod jednym adresem to
+ * osobne wpisy tej samej przychodni (tak samo lekarz i pielęgniarka nocnej opieki). Liczba wpisów nie jest liczbą gabinetów.
+ */
+export const PER_ADDRESS_KINDS: readonly OtherKind[] = ["poz", "school", "npl"];
+
+/** POZ pod adresem: z gabinetem lekarza — przychodnia, bez niego — punkt (pielęgniarka, położna, szczepienia). */
+export const POZ_PLACES = {
+  doctor: { name: "Przychodnie POZ (lekarz rodzinny)", short: "POZ", unit: ["przychodnia", "przychodnie", "przychodni"] as [string, string, string] },
+  nurse: { name: "Punkty POZ bez gabinetu lekarza", short: "POZ bez lekarza", unit: ["punkt", "punkty", "punktów"] as [string, string, string] },
+};
+/** Adresy z gabinetem lekarza POZ. */
+const doctorAddresses = (other: StructureOther[]) => new Set(other.filter((row) => row[1] === "poz" && row[3] > 0).map((row) => row[0]));
+
+/** Podpis miejsc jednego rodzaju w budynku: rodzaje „na adres” bez liczby, pozostałe z liczbą („Ratownictwo 2”). */
+export function otherLabel(kind: OtherKind, rows: StructureOther[]): string {
+  if (kind === "poz") return POZ_PLACES[doctorAddresses(rows).size ? "doctor" : "nurse"].short;
+  return PER_ADDRESS_KINDS.includes(kind) ? OTHER_KINDS[kind].short : `${OTHER_KINDS[kind].short} ${rows.length}`;
+}
+
+/** Lista „Inne miejsca”: na rodzaj („misc” — na nazwę, POZ — z lekarzem i bez), liczba miejsc, suma stanowisk lub miejsc dziennych, adresy. */
 export function otherEntries(structure: Pick<HospitalStructure, "other" | "addresses">): OtherEntry[] {
-  const byKey = new Map<string, OtherEntry>();
+  const byKey = new Map<string, OtherEntry>(), doctors = doctorAddresses(structure.other), counted = new Set<string>();
   for (const [a, kind, name, units] of structure.other) {
-    const key = kind === "misc" ? `misc|${name}` : kind;
+    const poz = kind === "poz" ? (doctors.has(a) ? "doctor" : "nurse") : null;
+    const key = kind === "misc" ? `misc|${name}` : poz ? `poz|${poz}` : kind;
+    if (PER_ADDRESS_KINDS.includes(kind)) { if (counted.has(`${key}|${a}`)) continue; counted.add(`${key}|${a}`); }
     let entry = byKey.get(key);
-    if (!entry) byKey.set(key, entry = { kind, name: kind === "misc" ? name : OTHER_KINDS[kind].label, count: 0, units: 0, addresses: [] });
+    if (!entry) byKey.set(key, entry = { kind, name: poz ? POZ_PLACES[poz].name : kind === "misc" ? name : OTHER_KINDS[kind].label, unit: poz ? POZ_PLACES[poz].unit : OTHER_KINDS[kind].unit, count: 0, units: 0, addresses: [] });
     entry.count += 1;
-    entry.units += units;
+    if (!poz) entry.units += units;
     const address = structure.addresses[a].join(", ");
     const known = entry.addresses.find(([x]) => x === address);
     if (known) known[1] += 1; else entry.addresses.push([address, 1]);

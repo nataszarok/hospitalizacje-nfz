@@ -19,9 +19,9 @@ Output (gzip JSON, read only by the build, not served):
    "hospitals": {"OW|NIP": {"addr": [[street building, city]], "beds": [[addr, site, category, code, name, beds, icu, [field]]],
                             "clinics": [[addr, code, [field]]], "other": [[addr, kind, name, units]],
                             "sites": {addr: [site]}, "complexes": [[name, [addr]]] (only when listed)}}}
-  other: places without beds outside specialist clinics (kind: poz, npl, zrm, dialysis, day, delivery, misc — other cells
-  of a building with nothing else, e.g. a vaccination point; units: dialysis
-  stations or day places, otherwise 0). sites: facility names of every building (also without beds).
+  other: places without beds outside specialist clinics (kind: poz, school, npl, zrm, dialysis, day, delivery, misc — other
+  cells of a building with nothing else, e.g. a vaccination point; units: dialysis stations, day places or, for poz,
+  1 = the office of a primary care doctor; otherwise 0). sites: facility names of every building (also without beds).
 
 Usage:
   python3 scripts/build_hospital_structure.py
@@ -49,11 +49,21 @@ CODES = ROOT / "scripts" / "rpwdl_nfz_kody.csv"
 COMPLEXES = ROOT / "scripts" / "rpwdl_kompleksy.csv"
 OUT = ROOT / "build-data" / "hospitals" / "structure.json.gz"
 ICU_COL = "Liczba łóżek intensywnej terapii"
+# Kody części VIII: gabinet lekarza POZ (także dla dzieci i lekarza rodzinnego) — po nim poznajemy przychodnię POZ;
+# gabinet profilaktyki zdrowotnej i pomocy przedlekarskiej — pielęgniarka szkolna, zwykle w budynku szkoły.
+POZ_DOCTOR_CODES = {"0010", "0011", "0012", "0013", "0014", "0015"}
+SCHOOL_CODES = {"0040", "0041"}
+# Komórki, które nie są POZ, nawet gdy należą do jednostki z „POZ” w nazwie: transport medyczny, izba przyjęć, SOR.
+NOT_POZ_CODES = {"9250", "4900", "4902"}
 
 
 def other_kind(cell: dict) -> str | None:
     """Miejsce bez łóżek spoza poradni AOS (te same reguły co „Zaplecze” w build_rpwdl_summary_profiles.py):
-    POZ, nocna i świąteczna opieka, zespół ratownictwa, dializy, leczenie jednego dnia, sala porodowa."""
+    POZ, nocna i świąteczna opieka, zespół ratownictwa, dializy, leczenie jednego dnia, sala porodowa. Gabinety pielęgniarki
+    szkolnej są osobnym rodzajem (`school`): nie są przychodniami POZ, a jeden podmiot może ich mieć kilkadziesiąt."""
+    code = str(cell.get("viii") or "")
+    if code in SCHOOL_CODES:
+        return "school"
     category = str(cell.get("category") or "")
     if category == "dialysis":
         return "dialysis"
@@ -66,6 +76,8 @@ def other_kind(cell: dict) -> str | None:
         return "npl"
     if "zespol ratownictwa medycznego" in text or (str(cell.get("viii") or "") == "3112" and "ratownictw" in text):
         return "zrm"
+    if code in NOT_POZ_CODES:
+        return None
     if "podstawowej opieki zdrowotnej" in text or "podstawowa opieka zdrowotna" in text:
         return "poz"
     return None
@@ -83,6 +95,11 @@ def street_label(address: dict) -> str:
     """„Smoluchowskiego 17”: ulica bez pełnego imienia patrona nie jest potrzebna; skracamy tylko „Aleja” → „Al.”."""
     street = " ".join(x for x in (address.get("street"), address.get("building")) if x)
     return re.sub(r"^Aleja ", "Al. ", street)
+
+
+def city_name(city: str) -> str:
+    """Miasto zapisane wielkimi literami („ZGORZELEC”) jak w innych adresach — inaczej jest osobną miejscowością."""
+    return city.title() if len(city) > 2 and city == city.upper() else city
 
 
 def code_names(wanted: set[str]) -> dict[str, str]:
@@ -133,7 +150,7 @@ def main() -> None:
         facilities = record.get("registry_facilities") or []
         groups = _physical_locations(facilities)
         group_of = {key: i for i, g in enumerate(groups) for key in g["keys"]}
-        addr = [[street_label(g["address"]), g["address"].get("city", "")] for g in groups]
+        addr = [[street_label(g["address"]), city_name(g["address"].get("city", ""))] for g in groups]
         beds, clinics, other, point_sites, unmatched = [], [], [], defaultdict(Counter), defaultdict(list)
         for location in facilities:
             a = group_of[_address_key(location.get("primary_address") or {})]
@@ -155,7 +172,7 @@ def main() -> None:
                         fallback.setdefault(code, str(cell["specialty"]))
                     clinics.append([a, code, [index(fields, f) for f in cell_fields]])
                 elif kind := other_kind(cell):
-                    units = int(capacity.get(DIALYSIS_COL) or 0) if kind == "dialysis" else int(capacity.get(DAY_PLACES_COL) or 0) if kind == "day" else 0
+                    units = int(capacity.get(DIALYSIS_COL) or 0) if kind == "dialysis" else int(capacity.get(DAY_PLACES_COL) or 0) if kind == "day" else int(kind == "poz" and code in POZ_DOCTOR_CODES)
                     other.append([a, kind, str(cell.get("name") or "").strip(), units])
                 elif cell.get("name") and str(cell["name"]).strip() not in unmatched[a]:
                     unmatched[a].append(str(cell["name"]).strip())
