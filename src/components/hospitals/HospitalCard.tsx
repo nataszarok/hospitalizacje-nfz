@@ -174,6 +174,7 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
         <span>Dane: <b>{data.years[0]}–{data.years.at(-1)}</b></span>
         <span><Link href={hospitalComparisonHref(owNfz, nip)}>Porównanie z podobnymi szpitalami →</Link></span>
       </p>
+      {data.notes.map((note) => <p key={note} className={styles.headNote}>{note}</p>)}
     </div>
     <CardKpis label="Liczby szpitala" items={[
       { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: [change === null ? "pierwszy rok" : `${signedPct(change)} r/r`, hosp[yearIndex] ? `${pctWord(share(urgent[yearIndex], hosp[yearIndex]))} nagłych` : null].filter(Boolean).join(" · ") },

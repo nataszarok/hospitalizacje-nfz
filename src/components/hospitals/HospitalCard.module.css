@@ -180,3 +180,6 @@ button.tabSoon[aria-disabled="true"] {
   background: transparent;
 }
 
+
+/* Uwaga pod nagłówkiem karty (karta z kilku województw, nowy podmiot prowadzący szpital). */
+.headNote { max-width: 80ch; margin: 8px 0 0; color: var(--color-text-tertiary); font-size: var(--fs-sm); }

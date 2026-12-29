@@ -40,10 +40,11 @@ PLAN_CODE, PLAN_NAME, PLAN_UNITS, PLAN_PRICE, PLAN_FROM, PLAN_TO = range(6)
 
 
 def page_keys() -> list[str]:
-    """Keys „OW|NIP” of hospitals with a card (build-data/hospitals/index.json from build_hospital_index.py)."""
+    """Keys „OW|NIP” of hospitals with a card and of branches shown on another card (index.json from build_hospital_index.py)."""
     if not PAGES_INDEX.exists():
         raise SystemExit(f"Brak {PAGES_INDEX.relative_to(ROOT)} — uruchom scripts/build_hospital_index.py")
-    return [key for key, _, _ in json.loads(PAGES_INDEX.read_text(encoding="utf-8"))["pages"]]
+    index = json.loads(PAGES_INDEX.read_text(encoding="utf-8"))
+    return sorted([key for key, _, _ in index["pages"]] + [part for part, _ in index["merged"]])
 
 
 def get_json(url: str, attempts: int = 8) -> dict:

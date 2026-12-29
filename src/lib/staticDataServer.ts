@@ -7,6 +7,8 @@ import type { JgpGroupFile, JgpPagesIndex, JgpPeerPair } from "@/lib/jgpPage";
 import type { JgpProfilesFile } from "@/lib/jgpDescription";
 import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
 import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from "@/lib/hospitalPage";
+import { cardProviderKeys, MERGED_CARD_KEYS } from "@/lib/hospitalPages";
+import { mergeContracts, mergePayments } from "@/lib/mergedCards";
 import type { HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import type { StatementFile } from "@/lib/hospitalStatement";
@@ -217,14 +219,19 @@ export async function readHospitalPaymentFromDisk(key: string, file = join(BUILD
     return null;
   }
   const data = await readGzipJson<{ hospitals: Record<string, HospitalPaymentFile> }>(file);
-  return data.hospitals[key] ?? null;
+  return mergePayments(cardProviderKeys(key).map((provider) => data.hospitals[provider]));
 }
 
 /** Umowy szpitala z NFZ (`scripts/build_nfz_contracts.py`) albo `null` bez pliku lub szpitala. Plik czytany raz na proces. */
 let contractsPromise: Promise<Record<string, HospitalContractsFile> | null> | null = null;
 export async function readHospitalContractsFromDisk(key: string, file = join(BUILD_DATA_DIR, "hospitals", "contracts.json.gz")): Promise<HospitalContractsFile | null> {
   contractsPromise ??= access(file).then(
-    async () => (await readGzipJson<{ hospitals: Record<string, HospitalContractsFile> }>(file)).hospitals,
+    async () => {
+      const { hospitals } = await readGzipJson<{ hospitals: Record<string, HospitalContractsFile> }>(file);
+      // Umowy części karty (`MERGED_CARD_KEYS`) są w umowach szpitala.
+      return Object.fromEntries(Object.keys(hospitals).filter((provider) => !MERGED_CARD_KEYS.has(provider))
+        .map((provider) => [provider, mergeContracts(cardProviderKeys(provider).map((part) => hospitals[part]))!]));
+    },
     () => null,
   );
   return (await contractsPromise)?.[key] ?? null;

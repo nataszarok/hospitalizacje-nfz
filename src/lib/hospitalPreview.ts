@@ -18,15 +18,17 @@ export interface HospitalPreviewInput {
  * Dane obrazu z plików placówek (`facilities/`): suma hospitalizacji (min) wszystkich produktów placówki w roku.
  * Te same liczby co nagłówek karty (pliki grup), ale bez części wszystkich kart: obraz buduje się w osobnym pakiecie
  * trasy, a druga kopia części kart w workerze przekracza limit pamięci buildu. `null`, gdy placówki nie ma w indeksie.
+ * `providers`: świadczeniodawcy karty łączącej kilka OW NFZ (`cardProviderKeys`).
  */
-export function hospitalPreviewInput(key: string, index: FacilityYearsIndex, sections: FacilityYearsSection[], region: string): HospitalPreviewInput | null {
+export function hospitalPreviewInput(key: string, index: FacilityYearsIndex, sections: FacilityYearsSection[], region: string, providers: readonly string[] = [key]): HospitalPreviewInput | null {
   const [owNfz, nip] = key.split("|");
   const facility = index.facilities.findIndex(([ow, n]) => ow === owNfz && n === nip);
   if (facility < 0) return null;
+  const own = new Set(index.facilities.flatMap(([ow, n], i) => providers.includes(`${ow}|${n}`) ? [i] : []));
   const hospitalizations = index.years.map(() => 0);
   for (const { rows } of sections) {
     rows.facility.forEach((value, i) => {
-      if (value === facility) hospitalizations[rows.year[i]] += rows.hMin[i];
+      if (own.has(value)) hospitalizations[rows.year[i]] += rows.hMin[i];
     });
   }
   const [, , name, city] = index.facilities[facility];

@@ -1,6 +1,6 @@
 import { contractRegions, LUMP_BASE_YEAR, lumpSumByYear, lumpSumIndex, lumpSumReference, type LumpIndex } from "@/lib/hospitalFinance";
 import { buildHospitalCards, buildHospitalPageData, type HospitalCards, type HospitalPageData } from "@/lib/hospitalPage";
-import { HOSPITAL_PAGE_KEYS, hospitalPageKey } from "@/lib/hospitalPages";
+import { cardProviderKeys, HOSPITAL_PAGE_KEYS, hospitalPageKey, MERGED_CARD_KEYS } from "@/lib/hospitalPages";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { hospitalPreviewCard, hospitalPreviewInput } from "@/lib/hospitalPreview";
 import type { PreviewCard } from "@/lib/socialPreview";
@@ -17,7 +17,7 @@ function allCards() {
   cardsPromise ??= (async () => {
     const [trends, { groups }, datasets, psz] = await Promise.all([readTrendsFromDisk(), readJgpPagesIndexFromDisk(), readAllStaticDatasetsFromDisk(), readPszLevelsFromDisk()]);
     const groupFiles = (await Promise.all(groups.map((code) => readJgpGroupFileFromDisk(code)))).filter((file) => file !== null);
-    return buildHospitalCards(HOSPITAL_PAGE_KEYS, trends, groupFiles, datasets, new Set(psz.byNip.keys()));
+    return buildHospitalCards(HOSPITAL_PAGE_KEYS, trends, groupFiles, datasets, new Set(psz.byNip.keys()), MERGED_CARD_KEYS);
   })();
   return cardsPromise;
 }
@@ -84,7 +84,7 @@ async function previewFromDisk(id: string) {
   const key = hospitalPageKey(id);
   if (!key) return null;
   const [{ index, sections }, map] = await Promise.all([readFacilityYearsFromDisk(), readRegionsMapFromDisk()]);
-  const input = hospitalPreviewInput(key, index, sections, map?.regions.find(([ow]) => ow === key.split("|")[0])?.[1] ?? "");
+  const input = hospitalPreviewInput(key, index, sections, map?.regions.find(([ow]) => ow === key.split("|")[0])?.[1] ?? "", cardProviderKeys(key));
   return input ? hospitalPreviewCard(input) : null;
 }
 
@@ -107,6 +107,7 @@ async function buildFromDisk(id: string) {
     statement: hospitalStatement(statements, nip),
     pszLevel: level === undefined ? null : psz.levels[level] ?? null,
     financial: financial.find((record) => record.nip === nip),
+    mergedRegions: cardProviderKeys(key).map((provider) => map?.regions.find(([ow]) => ow === provider.split("|")[0])?.[1] ?? "").filter(Boolean),
     regionName: map?.regions.find(([ow]) => ow === owNfz)?.[1] ?? "",
   }, cards);
 }

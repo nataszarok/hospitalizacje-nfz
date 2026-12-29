@@ -196,11 +196,17 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
   console.log(`H55 article OK: ${article.providers.length} providers, ${(size / 1024).toFixed(0)} KiB.`);
 }
 
+/** Klucze „OW|NIP” szpitali z kartą i ich części z innego OW NFZ (`karty_polaczone.csv`): pliki umów i rozliczeń mają je osobno. */
+async function hospitalKeys() {
+  const { pages, merged } = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8"));
+  return [...pages.map(([key]) => key), ...merged.map(([part]) => part)];
+}
+
 // Ryczałt / za wykonanie kart szpitali (scripts/build_hospital_payment.py): każdy szpital z kartą. Hospitalizacje zakresów
 // w roku = hospitalizacje szpitala w plikach placówek (metoda min); kwoty zakresów = kwoty szpitala w plikach grup
 // (tolerancja 0,1% na zaokrąglenia i kody spoza katalogu grup).
 {
-  const keys = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8")).pages.map(([key]) => key);
+  const keys = await hospitalKeys();
   const { size, data: payment } = await readGzipJson("build-data/hospitals/payment.json.gz");
   const pagesIndex = JSON.parse(await readFile("build-data/jgp/index.json", "utf8"));
   const facilityIndex = JSON.parse(await readFile(path.join(DIR, "facilities", "index.json"), "utf8"));
@@ -238,7 +244,7 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
 // Umowy NFZ kart szpitali (scripts/build_nfz_contracts.py, API NFZ „Umowy”): każdy szpital z kartą ma umowy przynajmniej
 // w jednym roku, a pozycje planu wskazują istniejące umowy i produkty.
 {
-  const keys = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8")).pages.map(([key]) => key);
+  const keys = await hospitalKeys();
   const { size, data: contracts } = await readGzipJson("build-data/hospitals/contracts.json.gz");
   for (const key of keys) {
     const hospital = contracts.hospitals[key];

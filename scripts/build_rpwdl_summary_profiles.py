@@ -21,16 +21,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
 
+from rpwdl_records import load_source
+
 
 BED_COL = "Liczba łóżek ogółem"
 DIALYSIS_COL = "Liczba stanowisk dializacyjnych"
 DAY_PLACES_COL = "Liczba miejsc pobytu dziennego"
-
-
-def _open_json(path: Path) -> dict[str, Any]:
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="utf-8") as fh:
-        return json.load(fh)
 
 
 def _write_json_gz(path: Path, payload: dict[str, Any]) -> None:
@@ -546,6 +542,8 @@ def _build_record(record: dict[str, Any]) -> dict[str, Any]:
             "location_types": location_types,
         },
         "capabilities": capabilities,
+        # Świadczeniodawca z `rpwdl_uzupelnienie.csv`: dzień stanu rejestru i notka na karcie szpitala.
+        **{key: record[key] for key in ("register_date", "register_note") if record.get(key)},
     }
 
 
@@ -585,7 +583,7 @@ def main() -> None:
 
     source_path = Path(args.input)
     output_path = Path(args.output)
-    source = _open_json(source_path)
+    source = load_source(source_path)
     payload, locations = build_payload(source)
     _write_json_gz(output_path, payload)
     _write_json_gz(Path(args.locations_output), locations)

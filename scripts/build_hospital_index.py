@@ -9,8 +9,10 @@ Who gets a card:
   - a fixed random sample of mid-size providers outside the network, active in every year (hospitalizations in each year,
     all years together between the STEADY_RANGE percentiles of such providers): SAMPLE_SIZE providers ("steady").
 One NIP can have hospitalizations in several OW NFZ: every pair gets its own card, the slug is "<NIP>-<OW>".
+Exception: a branch from scripts/karty_polaczone.csv has no card of its own, it is a part of the card of its hospital ("merged").
 
-Output: {"version": 1, "pages": [["OW|NIP", "<NIP>-<OW>", "psz" | "sample" | "steady"], ...]} sorted by key.
+Output: {"version": 1, "pages": [["OW|NIP", "<NIP>-<OW>", "psz" | "sample" | "steady"], ...],
+         "merged": [["OW|NIP" of a branch, "OW|NIP" of the card], ...]} sorted by key.
 Read by src/lib/hospitalPages.ts (links and generateStaticParams) and by scripts/nfz_contracts.py (page_keys).
 
 Usage:
@@ -22,6 +24,8 @@ import gzip
 import json
 import random
 from pathlib import Path
+
+from merged_cards import merged_cards
 
 ROOT = Path(__file__).resolve().parents[1]
 FACILITIES = ROOT / "public" / "data" / "hospitalizations" / "facilities"
@@ -46,7 +50,10 @@ def main() -> None:
     psz = {nip for nip, _ in json.load(gzip.open(PSZ))["rows"]}
     keys = [(f"{ow}|{nip}", total) for (ow, nip, _, _), total in zip(index["facilities"], totals) if total > 0]
     every_year = {f"{ow}|{nip}" for (ow, nip, _, _), years in zip(index["facilities"], active_years) if len(years) == len(index["years"])}
-    network = sorted(key for key, _ in keys if key.split("|")[1] in psz)
+    merged = merged_cards()
+    network = sorted(key for key, _ in keys if key.split("|")[1] in psz and key not in merged)
+    if missing := sorted(set(merged.values()) - set(network)):
+        raise SystemExit(f"karty_polaczone.csv: brak karty {', '.join(missing)}")
     small = sorted(key for key, total in keys if total <= SMALL_MAX and key.split("|")[1] not in psz)
     sample = sorted(random.Random(SAMPLE_SEED).sample(small, min(SAMPLE_SIZE, len(small))))
     # Średnie placówki spoza sieci aktywne w każdym roku: środek rozkładu sum wszystkich lat.
@@ -57,7 +64,7 @@ def main() -> None:
     slug = lambda key: f"{key.split('|')[1]}-{key.split('|')[0]}"
     pages = sorted([[key, slug(key), "psz"] for key in network] + [[key, slug(key), "sample"] for key in sample] + [[key, slug(key), "steady"] for key in steady])
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"version": 1, "pages": pages}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    OUT.write_text(json.dumps({"version": 1, "pages": pages, "merged": sorted(merged.items())}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
     print(f"Karty szpitali: {len(network)} z sieci PSZ ({len(psz)} NIP w wykazie), {len(sample)} próbka z małą liczbą danych (≤ {SMALL_MAX} hosp.), {len(steady)} średnich spoza sieci aktywnych w każdym roku -> {OUT.relative_to(ROOT)}")
 
 
