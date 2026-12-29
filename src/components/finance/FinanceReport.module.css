@@ -119,6 +119,8 @@
 .treemapCell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
 .treemapCell span { font-size: var(--fs-sm); line-height: 1.3; }
 .treemapCell small { font-size: var(--fs-xs); opacity: .85; }
+/* Pole bez podpisu: bez odstępu wewnętrznego, bo odstęp byłby większy niż samo pole. */
+.treemapTiny { padding: 0; }
 .treemapDark { color: var(--color-on-data); }
 
 /* Wodospad: pasek od skumulowanej sumy; linia zera; wiersz „razem” oddzielony. */

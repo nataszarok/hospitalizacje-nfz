@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { showYearLabel } from "@/components/hospitals/YearIndexChart";
+import { showYearLabel } from "@/lib/yearLabels";
 
 const shown = (count: number, selected: number, step: number) => Array.from({ length: count }, (_, y) => y).filter((y) => showYearLabel(y, count, selected, step));
 

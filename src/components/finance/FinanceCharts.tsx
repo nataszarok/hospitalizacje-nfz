@@ -36,6 +36,8 @@ export interface FinanceBarRow {
   /** Rok poprzedni (cienki pasek pod spodem), 0–1. */
   previous?: number | null;
   color: string;
+  /** Pasek z kilku części jedna za drugą (0–1), np. ryczałt i za pobyt; zastępuje `value` i `color`. */
+  parts?: { value: number; color: string }[];
   valueText: ReactNode;
   valueSub?: ReactNode;
   tooltip: { title: ReactNode; context?: ReactNode; lines: ReactNode[] };
@@ -64,7 +66,9 @@ export function FinanceBarRows({ rows, label, onOpen, openable, openLabel, hint 
         <div className={styles.rowLabel}>{row.label}{row.sub ? <small>{row.sub}</small> : null}</div>
         <div className={styles.rowBar} aria-hidden>
           {row.previous != null ? <i className={styles.rowPrev} style={{ width: `${row.previous * 100}%` }} /> : null}
-          <i className={styles.rowCur} style={{ width: `${Math.max(0, row.value) * 100}%`, background: row.color }} />
+          {row.parts ? row.parts.map((part, i) => part.value > 0 ? <i key={i} className={styles.rowCur}
+            style={{ left: `${row.parts!.slice(0, i).reduce((sum, p) => sum + p.value, 0) * 100}%`, width: `${part.value * 100}%`, background: part.color }} /> : null)
+            : <i className={styles.rowCur} style={{ width: `${Math.max(0, row.value) * 100}%`, background: row.color }} />}
         </div>
         <div className={styles.rowValue}>{row.valueText}{row.valueSub ? <small>{row.valueSub}</small> : null}</div>
         {open ? <button type="button" className={styles.rowOpen} aria-label={openLabel?.(row) ?? "Szczegóły"}
@@ -217,5 +221,12 @@ export function FinancePaceBars({ items, label }: { items: CostRevenuePace[]; la
 
 export const percent = (value: number | null, digits = 0) => value === null || !Number.isFinite(value) ? "—"
   : `${(value * 100).toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace("-", "−")}%`;
-export const signedPercent = (value: number | null, digits = 1) => value === null ? "—" : `${value > 0 ? "+" : ""}${percent(value, digits)}`;
+/** Procent ze znakiem; wartość, która zaokrągla się do zera, nie ma znaku („0,0%”, nie „−0,0%”). */
+export const signedPercent = (value: number | null, digits = 1) => {
+  if (value === null) return "—";
+  const text = percent(value, digits);
+  return /[1-9]/.test(text) ? `${value > 0 ? "+" : ""}${text}` : text.replace("−", "");
+};
+/** Zmiana kwoty od poprzedniego roku (ułamek). Wzrost ponad 10-krotny słowami: przy kwocie bliskiej zera procent nic nie mówi. */
+export const changePercent = (value: number | null) => value !== null && value > 9 ? "ponad 10×" : signedPercent(value);
 export const ratio = (value: number | null) => value === null || !Number.isFinite(value) ? "—" : value.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

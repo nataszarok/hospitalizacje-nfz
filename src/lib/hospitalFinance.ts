@@ -20,11 +20,11 @@ export interface HospitalContractsFile {
   plans: [number, number, number, number][];
 }
 
-/** Cztery drogi pieniędzy (grupy pozycji umowy), od ryczałtu do świadczeń poza leczeniem szpitalnym (poradnie, dializy, opieka paliatywna, psychiatria, opieka długoterminowa…). */
+/** Cztery sposoby zapłaty (grupy pozycji umowy), od ryczałtu do świadczeń poza leczeniem szpitalnym (poradnie, dializy, opieka paliatywna, psychiatria, opieka długoterminowa…). */
 export const FINANCE_GROUPS = [
   "Ryczałt sieci szpitali i dopłaty",
-  "Szpital za wykonanie: grupy JGP",
-  "Szpital za wykonanie: bez grup JGP",
+  "Za każdy pobyt (grupy JGP)",
+  "Leki, SOR i inne szpitalne",
   "Poza leczeniem szpitalnym",
 ] as const;
 export type FinanceGroup = 0 | 1 | 2 | 3;
@@ -48,9 +48,10 @@ export const FINANCE_BUCKETS: readonly FinanceBucket[] = [
   { key: "vascular", name: "Chirurgia naczyniowa", description: "np. Q01, Q52", group: 1, limit: ["contract", "w kwocie umowy*"] },
   { key: "otherjgp", name: "Inne zakresy z grupami JGP", description: "zakresy oddziałów z osobną kwotą w umowie", group: 1, limit: ["contract", "w kwocie umowy*"] },
   { key: "lekowe", name: "Programy lekowe", description: "drogie leki podawane w programach NFZ", group: 2, limit: ["contract", "w kwocie umowy*"] },
-  { key: "sor", name: "SOR", description: "szpitalny oddział ratunkowy", group: 2, limit: ["contract", "ryczałt dobowy*"] },
+  { key: "sor", name: "SOR i izba przyjęć", description: "szpitalny oddział ratunkowy albo izba przyjęć, stawka za dobę", group: 2, limit: ["contract", "ryczałt dobowy*"] },
   { key: "chemio", name: "Chemioterapia", description: "podanie i substancje czynne", group: 2, limit: ["contract", "w kwocie umowy*"] },
   { key: "oit", name: "Intensywna terapia", description: "anestezjologia i intensywna terapia z osobną kwotą", group: 2, limit: ["contract", "w kwocie umowy*"] },
+  { key: "heart", name: "Operacje serca i przeszczepienia", description: "świadczenia wysokospecjalistyczne: wady serca, zastawki, przeszczepienia narządów", group: 2, limit: ["contract", "w kwocie umowy*"] },
   { key: "othernonjgp", name: "Inne świadczenia szpitalne", description: "np. leczenie pęcherzowego oddzielania naskórka", group: 2, limit: ["contract", "w kwocie umowy*"] },
   { key: "aos", name: "Poradnie i badania", description: "poradnie specjalistyczne, TK, diagnostyka onkologiczna", group: 3, limit: ["part", "TK i MR bez limitu od IV 2019 r."] },
   { key: "dializy", name: "Dializy", description: "hemodializa i dializa otrzewnowa (świadczenia kontraktowane odrębnie)", group: 3, limit: ["contract", "w kwocie umowy*"] },
@@ -86,11 +87,13 @@ export function classifyProduct(code: string, name: string): string {
   if (isLumpSumProduct(code)) return "ryczalt";
   if (ward.startsWith("999")) return "owu";
   if (kind === "03") {
-    if (ward === "3300" || upper.includes("RATUNKOW")) return "sor";
+    if (ward === "3300" || ward === "4900" || upper.includes("RATUNKOW")) return "sor";
     if (upper.includes("PROGRAM LEKOW") || upper.includes("PROGRAMIE LEKOW") || upper.includes("TECHNOLOGII LEKOW")) return "lekowe";
     if (upper.includes("CHEMIOTERAPI")) return "chemio";
     if (ward.startsWith("426")) return "oit";
     if (upper.includes("PĘCHERZOW")) return "othernonjgp";
+    // Świadczenia wysokospecjalistyczne mają kody 46xx jak okulistyka i laryngologia (4601 to też okulistyka dziecięca): decyduje nazwa.
+    if (ward.startsWith("46") && /SERCA|ZASTAW|PRZESZCZEPIENIE|KARDIOLOGICZNE ZABIEGI/.test(upper)) return "heart";
     if (/^4\d{3}$/.test(ward)) return hospitalScopeBucket(ward, upper);
     return "othernonjgp";
   }
@@ -155,6 +158,12 @@ export interface HospitalFinance {
   plan: number[][];
   /** Rozliczone grupy JGP: [indeks grupy pozycji][rok] zł (ryczałt = wartość sprawozdana w zakresach bez osobnej kwoty). */
   settled: number[][];
+  /**
+   * Plan i rozliczenie na tych samych zakresach: [indeks grupy pozycji][rok] zł, tylko zakresy z osobną kwotą, które w tym roku
+   * mają rozliczone grupy JGP. Pełny plan obejmuje też zakresy bez grup JGP, więc „rozliczono X% planu” byłoby zaniżone.
+   */
+  matchedPlan: number[][];
+  matchedSettled: number[][];
   /** Nazwy produktów planu (słownik dla `items`). */
   names: string[];
   /** Pozycje planu: [indeks grupy pozycji, rok, indeks nazwy, zł]; w grupie i roku największe, reszta jako „pozostałe pozycje (n)”. */
@@ -181,6 +190,10 @@ export function buildHospitalFinance(
   const zeros = () => years.map(() => 0);
   const plan = FINANCE_BUCKETS.map(zeros);
   const settled = FINANCE_BUCKETS.map(zeros);
+  const matchedPlan = FINANCE_BUCKETS.map(zeros);
+  const matchedSettled = FINANCE_BUCKETS.map(zeros);
+  /** Plan zakresu w roku („rok|kod produktu”): do porównania z rozliczeniem tego samego zakresu. */
+  const planByCode = new Map<string, number>();
   const positions = new Map<string, { bucket: number; year: number; name: string; value: number }>();
   for (const [agreement, product, , price] of contracts.plans) {
     const y = years.indexOf(contracts.years[contracts.agreements[agreement][0]]);
@@ -188,6 +201,7 @@ export function buildHospitalFinance(
     const [code, name] = contracts.products[product];
     const bucket = bucketIndex(classifyProduct(code, name));
     plan[bucket][y] += price;
+    addTo(planByCode, `${y}|${code}`, price);
     const id = `${bucket}|${y}|${code}`;
     const item = positions.get(id) ?? { bucket, year: y, name, value: 0 };
     item.value += price;
@@ -214,11 +228,23 @@ export function buildHospitalFinance(
   // Wiersze grup JGP (rok, zakres, za wykonanie, kod, zł) tylko podczas budowania: do przeglądarki idą tabele roku.
   const rows: JgpRow[] = [];
   if (payment) {
+    const paidByCode = new Map<string, number>();
     for (const [yearIndex, scopeIndex, paid, value] of payment.value) {
       const y = years.indexOf(payment.years[yearIndex]);
       if (y < 0) continue;
       const [code, name] = payment.scopes[scopeIndex];
       settled[settledBucket(code, name, paid)][y] += value;
+      if (paid) addTo(paidByCode, `${y}|${code}`, value);
+    }
+    const names = new Map(payment.scopes);
+    for (const [id, value] of paidByCode) {
+      const planned = planByCode.get(id);
+      if (!planned || value <= 0) continue;
+      const [y, code] = id.split("|");
+      const bucket = bucketIndex(classifyProduct(code, names.get(code)!));
+      if (FINANCE_BUCKETS[bucket].group !== 1) continue;
+      matchedPlan[bucket][Number(y)] += planned;
+      matchedSettled[bucket][Number(y)] += value;
     }
     for (const [yearIndex, scopeIndex, paid, codeIndex, value] of payment.jgp ?? []) {
       const y = years.indexOf(payment.years[yearIndex]);
@@ -229,7 +255,8 @@ export function buildHospitalFinance(
   const wardList: HospitalFinance["wards"] = [];
   const record = (year: string) => financial?.years.find((item) => String(item.year) === year);
   return {
-    plan: plan.map((values) => values.map(Math.round)), settled: settled.map((values) => values.map(Math.round)), names, items, lumpIndex,
+    plan: plan.map((values) => values.map(Math.round)), settled: settled.map((values) => values.map(Math.round)),
+    matchedPlan: matchedPlan.map((values) => values.map(Math.round)), matchedSettled: matchedSettled.map((values) => values.map(Math.round)), names, items, lumpIndex,
     revenue: years.map((year) => record(year)?.revenue ?? null),
     net: years.map((year) => record(year)?.net_result ?? null),
     scopes, wards: wardList,
@@ -348,12 +375,12 @@ export function lumpSplit(finance: HospitalFinance, y: number): { lump: number; 
 /** Lata z rozliczeniami grup JGP (zestawienie świadczeń jest od 2019 r.). */
 export const settledYears = (finance: HospitalFinance) => finance.years.flatMap((year, y) => year && year.lump + year.paid > 0 ? [y] : []);
 
-/** Podział kwoty na ryczałt i za wykonanie słowami: zawsze obie części, nigdy samo „13% za wykonanie”. */
+/** Podział kwoty na ryczałt i za wykonanie słowami: zawsze obie części, nigdy samo „13% za pobyt”. */
 export function payShareText(paidPct: number): string {
   const paid = Math.round(paidPct);
   if (paid <= 0) return "100% ryczałt";
-  if (paid >= 100) return "100% za wykonanie";
-  return `${100 - paid}% ryczałt · ${paid}% za wykonanie`;
+  if (paid >= 100) return "100% za pobyt";
+  return `${100 - paid}% ryczałt · ${paid}% za pobyt`;
 }
 
 /** Słowa zostawiane wielkimi literami w nazwach NFZ: kody grup i rozpoznań (N01, E12G), liczby rzymskie i skróty. */
@@ -368,7 +395,7 @@ export function sentenceCase(name: string): string {
 
 /** Nazwa zakresu bez nazwy oddziału: „POŁOŻNICTWO I GINEKOLOGIA - HOSPITALIZACJA III POZIOM … - N01” → „III poziom … – N01”. */
 export function scopeLabel(name: string): string {
-  const rest = name.split(/\s+-\s+/).slice(1).join(" – ").replace(/^HOSPITALIZACJA\s*-?\s*/i, "").trim();
+  const rest = name.split(/\s+-\s+/).slice(1).join(" – ").replace(/^HOSPITALIZACJA\s*[-–]?\s*/i, "").trim();
   return rest ? sentenceCase(rest) : "zakres podstawowy oddziału";
 }
 
@@ -453,4 +480,21 @@ export function lumpSumReference(hospitals: readonly { level: string; index: (nu
   const levels = new Map<string, ReturnType<typeof mean>>();
   for (const level of new Set(hospitals.map((hospital) => hospital.level))) levels.set(level, mean(hospitals.filter((hospital) => hospital.level === level)));
   return { levels, all: mean(hospitals) };
+}
+
+/** Zmiana planu jednej pozycji umowy od roku poprzedniego. */
+export interface PlanChange { bucket: number; before: number; now: number; delta: number }
+
+/** Zmiany planu pozycji od poprzedniego roku: `limit` największych (od wzrostów do spadków) i suma reszty z liczbą pozycji; `null` bez poprzedniego roku. */
+export function planChanges(finance: HospitalFinance, y: number, limit = 6): { top: PlanChange[]; rest: { delta: number; count: number }; total: number } | null {
+  const totals = planTotals(finance);
+  if (y < 1 || !totals[y - 1]) return null;
+  const all = finance.plan.map((values, bucket) => ({ bucket, before: values[y - 1], now: values[y], delta: values[y] - values[y - 1] }))
+    .filter((change) => change.delta !== 0).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const rest = all.slice(limit);
+  return {
+    top: all.slice(0, limit).sort((a, b) => b.delta - a.delta),
+    rest: { delta: rest.reduce((sum, change) => sum + change.delta, 0), count: rest.length },
+    total: totals[y] - totals[y - 1],
+  };
 }

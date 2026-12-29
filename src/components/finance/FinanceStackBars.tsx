@@ -5,6 +5,7 @@ import { ChartTooltip, TooltipHead, TooltipLines, TooltipNote } from "@/componen
 import { plnAxis } from "@/lib/formatters";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { niceTicks } from "@/lib/ridge";
+import { showYearLabel } from "@/lib/yearLabels";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { useHoverTip, signedPercent } from "./FinanceCharts";
 import lines from "./FinanceYearLines.module.css";
@@ -93,7 +94,7 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
               style={{ top: y(row.total!) - 4, bottom }}
               aria-label={openLabel?.(row) ?? `${row.key}: szczegóły`}
               onClick={(event) => { event.stopPropagation(); close(); onOpen(row.key, event.currentTarget); }} /> : null}
-            {onPick && !on
+            {!showYearLabel(rows.indexOf(row), rows.length, rows.findIndex((r) => r.key === selected), step) ? null : onPick && !on
               ? <button type="button" className={lines.yearLabel} onClick={(event) => { event.stopPropagation(); onPick(row.key); }}>{row.key}</button>
               : <span className={lines.yearLabel}>{row.key}</span>}
           </div>;

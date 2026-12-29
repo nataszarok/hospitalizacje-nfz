@@ -1,7 +1,5 @@
 /* Okno z pełną listą grup JGP (oddział, sekcja JGP, pozycja umowy). Przewija się treść okna: nagłówek tabeli u jej góry. */
-.tableWrap { --sticky-head-top: -16px; min-width: 0; }
-/* `top` liczy się od środka marginesu treści okna (`Dialog` .body: 16 px, na wąskim ekranie 12 px): wartość ujemna usuwa prześwit nad nagłówkiem. */
-@media (max-width: 700px) { .tableWrap { --sticky-head-top: -12px; } }
+.tableWrap { min-width: 0; }
 @container (min-width: 640px) { .pay { min-width: 224px; } }
 
 .lead { margin: 0 0 14px; color: var(--color-text); font-size: var(--fs-md); line-height: 1.5; }

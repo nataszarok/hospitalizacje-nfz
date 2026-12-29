@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   LUMP_BASE_YEAR, levelGenitive, lumpSumByYear, lumpSumIndex, lumpSumReference, yearOverYear, type HospitalContractsFile,
-  bucketIndex, buildHospitalFinance, classifyProduct, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, settledYears, wardRows,
+  FINANCE_BUCKETS, planChanges, bucketIndex, buildHospitalFinance, classifyProduct, groupSums, lumpSplit, payShareText, planTotals, scopeLabel, sectionPayRows, sentenceCase, settledYears, wardRows,
 } from "@/lib/hospitalFinance";
 import type { HospitalWard } from "@/lib/hospitalPage";
-import { niceAxis } from "@/components/hospitals/YearStackBars";
 import { contractsFixture, paymentFixture } from "./fixtures/hospitalFinanceFixture";
 
 const financial = { nip: "111", years: [{ year: 2025, revenue: 200_000_000, net_result: -4_000_000, net_margin: null }] };
@@ -29,6 +28,11 @@ describe("classifyProduct — grupa pozycji umowy z kodu produktu", () => {
     ["03.0001.306.02", "LEKI W PROGRAMIE LEKOWYM - LECZENIE CHORYCH NA RAKA PŁUCA", "lekowe"],
     ["03.0000.370.02", "PROGRAM LEKOWY - LECZENIE PACJENTÓW Z CHOROBAMI SIATKÓWKI", "lekowe"],
     ["03.3300.009.03", "ŚWIADCZENIA W SZPITALNYM ODDZIALE RATUNKOWYM (SOR)", "sor"],
+    ["03.4900.008.03", "IZBA PRZYJĘĆ", "sor"],
+    ["03.4601.033.02", "OPERACJE WAD SERCA I AORTY PIERSIOWEJ W KRĄŻENIU POZAUSTROJOWYM U DOROSŁYCH", "heart"],
+    ["03.4605.033.02", "PRZEZCEWNIKOWA NIEOPERACYJNA NAPRAWA ZASTAWKI MITRALNEJ U CHORYCH WYSOKIEGO RYZYKA", "heart"],
+    ["03.4654.033.02", "PRZESZCZEPIENIE WĄTROBY", "heart"],
+    ["03.4601.030.02", "OKULISTYKA DZIECIĘCA - HOSPITALIZACJA", "eye"],
     ["03.0000.112.02", "CHEMIOTERAPIA W TRYBIE JEDNODNIOWYM", "chemio"],
     ["03.4261.050.02", "ANESTEZJOLOGIA I INTENSYWNA TERAPIA DLA DZIECI", "oit"],
     ["03.4401.130.02", "PEDIATRIA - HOSPITALIZACJA - LECZENIE PĘCHERZOWEGO ODDZIELANIA NASKÓRKA", "othernonjgp"],
@@ -114,18 +118,36 @@ describe("tabele zakładki Finanse (zagregowane podczas budowania)", () => {
 
   it("podział słowami: zawsze obie części", () => {
     expect(payShareText(0.2)).toBe("100% ryczałt");
-    expect(payShareText(43)).toBe("57% ryczałt · 43% za wykonanie");
-    expect(payShareText(99.7)).toBe("100% za wykonanie");
+    expect(payShareText(43)).toBe("57% ryczałt · 43% za pobyt");
+    expect(payShareText(99.7)).toBe("100% za pobyt");
     expect(scopeLabel("POŁOŻNICTWO I GINEKOLOGIA - HOSPITALIZACJA III POZIOM REFERENCYJNY - N01")).toBe("III poziom referencyjny – N01");
+    expect(scopeLabel("NEUROCHIRURGIA - HOSPITALIZACJA - PAKIET ONKOLOGICZNY")).toBe("Pakiet onkologiczny");
     expect(scopeLabel("KARDIOLOGIA - HOSPITALIZACJA")).toBe("zakres podstawowy oddziału");
     expect(sentenceCase("KARDIOLOGIA - HOSPITALIZACJA E10, E11,E12G ,E15")).toBe("Kardiologia - hospitalizacja E10, E11,E12G ,E15");
     expect(sentenceCase("ŚWIADCZENIA W SZPITALNYM ODDZIALE RATUNKOWYM (SOR)")).toBe("Świadczenia w szpitalnym oddziale ratunkowym (SOR)");
   });
 });
 
-describe("niceAxis — oś słupków w latach", () => {
-  it.each([[272e6, 300e6, 100e6], [462e6, 500e6, 100e6], [86e6, 100e6, 20e6], [9, 10, 2], [0, 1, 0.25]])("%d → max %d, krok %d", (value, max, step) => {
-    expect(niceAxis(value)).toEqual({ max, step });
+describe("plan i zmiany pozycji", () => {
+  it("porównanie z planem tylko na zakresach z osobną kwotą i rozliczeniem w tym roku", () => {
+    // Kardiologia: plan 8 mln, rozliczono 7 mln; pediatria: 12 i 11 mln. 2024 bez rozliczeń, więc bez porównania.
+    expect([finance.matchedPlan[bucketIndex("cardio")], finance.matchedSettled[bucketIndex("cardio")]]).toEqual([[0, 8_000_000], [0, 7_000_000]]);
+    expect([finance.matchedPlan[bucketIndex("kidsward")], finance.matchedSettled[bucketIndex("kidsward")]]).toEqual([[0, 12_000_000], [0, 11_000_000]]);
+    // Zakres w ryczałcie nie wchodzi do porównania.
+    expect(finance.matchedPlan[bucketIndex("ryczalt")]).toEqual([0, 0]);
+    // Zakres z planem bez rozliczeń (neurologia) nie zaniża wyniku.
+    const extra = { ...contractsFixture, products: [...contractsFixture.products, ["03.4220.130.02", "NEUROLOGIA - HOSPITALIZACJA - A48"] as [string, string]], plans: [...contractsFixture.plans, [1, 8, 1, 9_000_000] as [number, number, number, number]] };
+    const wider = buildHospitalFinance(extra, paymentFixture, financial, ["2024", "2025"])!;
+    expect(wider.plan[bucketIndex("otherjgp")][1]).toBe(9_000_000);
+    expect(wider.matchedPlan[bucketIndex("otherjgp")]).toEqual([0, 0]);
+  });
+
+  it("zmiany od poprzedniego roku: największe od wzrostu do spadku, reszta razem; suma się zgadza", () => {
+    const { top, rest, total } = planChanges(finance, 1, 2)!;
+    expect(top.map((change) => [FINANCE_BUCKETS[change.bucket].key, change.delta])).toEqual([["ryczalt", 20_000_000], ["sor", 20_000_000]]);
+    expect(top.reduce((sum, change) => sum + change.delta, 0) + rest.delta).toBe(total);
+    expect(total).toBe(84_000_000);
+    expect(planChanges(finance, 0)).toBeNull();
   });
 });
 

@@ -11,6 +11,7 @@ import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { GroupsSection } from "./HospitalGroupsSection";
 import { HospitalFinanceTab } from "./HospitalFinanceTab";
+import { SectionsMoneySection } from "./HospitalSectionsMoney";
 import { HospitalStatementTab } from "./HospitalStatementTab";
 import { HospitalStructureTab } from "./HospitalStructureTab";
 import { acuteSummary } from "@/lib/hospitalStructure";
@@ -124,6 +125,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
     </div> : <div role="tabpanel" id="panel-przeglad" aria-labelledby="tab-przeglad" className={tabs.panel}>
       <HowManySection data={data} year={state.year} period={state.period} onPeriod={(period) => write({ period })} />
       <TreatsSection data={data} yearIndex={yearIndex} />
+      {data.finance ? <SectionsMoneySection data={data} finance={data.finance} yearIndex={yearIndex} /> : null}
       <GroupsSection data={data} yearIndex={yearIndex} />
       {/* Jeden wiersz: koncentracja (3/5 szerokości) i długość pobytu (2/5); na wąskim ekranie jedna pod drugą.
           Sekcja bez sensu dla małej placówki (mało grup, mało lat) znika; druga zajmuje wtedy cały wiersz. */}

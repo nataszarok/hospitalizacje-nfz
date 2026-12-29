@@ -2,6 +2,7 @@
 
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { CHART_COLORS } from "@/lib/chartPalette";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useHoverTip, signedPercent } from "./FinanceCharts";
 import report from "./FinanceReport.module.css";
 import styles from "./FinanceYearRows.module.css";
@@ -15,6 +16,8 @@ export interface YearRowsItem {
   context?: string;
   /** Dopisek roku w dymku (np. „12 z 40”), indeks jak `values`. */
   detail?: (string | null)[];
+  /** Próbka koloru przy nazwie, gdy pozycja ma kolor na sąsiednim wykresie. */
+  color?: string;
 }
 
 /**
@@ -25,15 +28,18 @@ export interface YearRowsItem {
  * `change`: zapis zmiany od roku poprzedniego (domyślnie różnica w `format` pod liczbą i zmiana procentowa r/r w dymku;
  * dla odsetków — różnica w punktach procentowych).
  */
-export function FinanceYearRows({ items, years, selected, format, change, label }: {
+export function FinanceYearRows({ items, years, selected, format, change, label, onOpen }: {
   items: YearRowsItem[];
   years: string[];
   selected: string;
   format: (value: number) => string;
   change?: (now: number, prev: number) => string;
   label: string;
+  /** Wiersz jest przyciskiem, który otwiera szczegóły pozycji; na telefonie bez arkusza dymka. */
+  onOpen?: (key: string, opener: HTMLElement) => void;
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
+  const phone = useMediaQuery(PHONE_QUERY) === true;
   const shown = items.filter((item) => item.values.some((v) => (v ?? 0) > 0));
   const max = Math.max(1, ...shown.flatMap((item) => item.values.map((v) => v ?? 0)));
   const at = years.indexOf(selected);
@@ -48,9 +54,9 @@ export function FinanceYearRows({ items, years, selected, format, change, label 
     <div role="list" aria-label={label}>
       {shown.map((item) => {
         const now = item.values[at] ?? null, prev = at > 0 ? item.values[at - 1] ?? null : null;
-        return <div key={item.key} role="listitem" className={report.row} {...bind(item.key)}
+        return <div key={item.key} role="listitem" className={`${report.row} ${onOpen ? report.rowOpenable : ""}`} {...(onOpen && phone ? {} : bind(item.key))} tabIndex={onOpen ? -1 : 0}
           aria-label={`${item.label}: ${years.map((y, i) => `${y} ${item.values[i] === null ? "brak" : format(item.values[i]!)}`).join(", ")}`}>
-          <div className={report.rowLabel}>{item.label}</div>
+          <div className={report.rowLabel}>{item.color ? <i className={styles.swatch} style={{ background: item.color }} aria-hidden /> : null}{item.label}</div>
           <div className={`${report.rowBar} ${styles.years}`} aria-hidden>
             {item.values.map((v, i) => <span key={years[i]}>
               <i style={{ height: `${Math.max(v ? 4 : 0, ((v ?? 0) / max) * 100)}%`, background: i === at ? CHART_COLORS.dataStrong : CHART_COLORS.dataSoft }} />
@@ -60,6 +66,8 @@ export function FinanceYearRows({ items, years, selected, format, change, label 
             {now === null ? "—" : format(now)}
             {now !== null && prev !== null ? <small>{change ? change(now, prev) : signed(now - prev)}</small> : null}
           </div>
+          {onOpen ? <button type="button" className={report.rowOpen} aria-label={`${item.label}: szczegóły`}
+            onClick={(event) => { event.stopPropagation(); close(); onOpen(item.key, event.currentTarget); }} /> : null}
         </div>;
       })}
     </div>

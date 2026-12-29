@@ -2,8 +2,9 @@
 
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { CHART_COLORS } from "@/lib/chartPalette";
+import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import type { WaterfallStep } from "@/lib/financeReport";
-import { useHoverTip, signedPercent } from "./FinanceCharts";
+import { useHoverTip, changePercent } from "./FinanceCharts";
 import styles from "./FinanceReport.module.css";
 
 const REST_NOTE = "Różnica między kosztami operacyjnymi razem a sumą kosztów według rodzaju (np. zmiana stanu produktów).";
@@ -13,7 +14,7 @@ const REST_NOTE = "Różnica między kosztami operacyjnymi razem a sumą kosztó
  * to suma (pełny pasek od zera). Spadek idzie w lewo, jaśniejszym błękitem. Największy krok granatem (jedno wyróżnienie).
  * HTML, więc etykiety łamią się na telefonie.
  */
-export function FinanceWaterfall({ steps, total, details = {}, format, label, totalLabel, restNote = REST_NOTE, totalVerb = "Przyrost razem" }: {
+export function FinanceWaterfall({ steps, total, details = {}, format, label, totalLabel, restNote = REST_NOTE, totalVerb = "Przyrost razem", onOpen }: {
   steps: WaterfallStep[];
   total: number;
   /** Do dymka: wartości w obu latach i zmiana procentowa pozycji. */
@@ -25,34 +26,41 @@ export function FinanceWaterfall({ steps, total, details = {}, format, label, to
   format: (value: number) => string;
   label: string;
   totalLabel: string;
+  /** Wiersz pozycji (bez „rest” i sumy) jest przyciskiem, który otwiera jej szczegóły; na telefonie bez arkusza dymka. */
+  onOpen?: (key: string, opener: HTMLElement) => void;
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
+  const phone = useMediaQuery(PHONE_QUERY) === true;
   const ends = [0, total, ...steps.flatMap((s) => [s.from, s.to])];
   const lo = Math.min(...ends), hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
   const top = steps.reduce((a, s) => (s.delta > a.delta ? s : a), steps[0]);
   const signed = (v: number) => `${v > 0 ? "+" : ""}${format(v)}`;
-  const row = (key: string, text: string, from: number, to: number, color: string, value: string, sub?: string) =>
-    <div key={key} role="listitem" className={styles.row} {...bind(key)}>
+  const row = (key: string, text: string, from: number, to: number, color: string, value: string, sub?: string) => {
+    const open = onOpen && key !== "rest" && key !== "total";
+    return <div key={key} role="listitem" className={`${styles.row} ${open ? styles.rowOpenable : ""}`} {...(open && phone ? {} : bind(key))} tabIndex={open ? -1 : 0}>
       <div className={styles.rowLabel}>{text}</div>
       <div className={styles.rowBar} aria-hidden>
         <i className={styles.waterfallBar} style={{ left: `${pos(Math.min(from, to))}%`, width: `${Math.max(0.4, Math.abs(pos(to) - pos(from)))}%`, background: color }} />
         <i className={styles.waterfallZero} style={{ left: `${pos(0)}%` }} />
       </div>
       <div className={styles.rowValue}>{value}{sub ? <small>{sub}</small> : null}</div>
+      {open ? <button type="button" className={styles.rowOpen} aria-label={`${text}: szczegóły`}
+        onClick={(event) => { event.stopPropagation(); close(); onOpen(key, event.currentTarget); }} /> : null}
     </div>;
+  };
   const active = steps.find((s) => s.key === hover?.key);
   const detail = active ? details[active.key] : null;
   return <div ref={wrapRef} className={styles.rows}>
     <div role="list" aria-label={label}>
       {steps.map((s) => row(s.key, s.label, s.from, s.to, s.delta < 0 ? CHART_COLORS.dataSoft : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data,
-        signed(s.delta), details[s.key]?.change != null ? `${signedPercent(details[s.key].change)} r/r` : undefined))}
+        signed(s.delta), details[s.key]?.change != null ? `${changePercent(details[s.key].change)} r/r` : undefined))}
       <div className={styles.waterfallTotal}>{row("total", totalLabel, 0, total, CHART_COLORS.dataMid, signed(total))}</div>
     </div>
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close}>
       {active ? <>
         <TooltipHead title={active.label} context={signed(active.delta)} />
-        <TooltipLines lines={detail ? [<>Wcześniej: {format(detail.before)}</>, <>Teraz: {format(detail.now)}</>, <>Zmiana: <b>{signedPercent(detail.change)}</b></>]
+        <TooltipLines lines={detail ? [<>Wcześniej: {format(detail.before)}</>, <>Teraz: {format(detail.now)}</>, <>Zmiana: <b>{changePercent(detail.change)}</b></>]
           : active.key === "rest" ? [restNote] : [<>Po tym kroku: <b>{signed(active.to)}</b></>]} />
       </> : <>
         <TooltipHead title={totalLabel} />

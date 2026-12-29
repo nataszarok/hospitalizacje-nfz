@@ -11,12 +11,14 @@ import styles from "./Dialog.module.css";
  * a bez niego tam, gdzie był. `size`: „modal” — szerokość do 760 px, na telefonie arkusz od dołu;
  * „wide” — prawie cały ekran (powiększenie wykresu), na telefonie cały ekran.
  */
-export function Dialog({ title, onClose, closeLabel = "Zamknij", size = "modal", footer, returnFocus, children }: {
+export function Dialog({ title, onClose, closeLabel = "Zamknij", size = "modal", onBack, footer, returnFocus, children }: {
   title: ReactNode;
   returnFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
   closeLabel?: string;
   size?: "modal" | "wide";
+  /** Okno otwarte z innego okna: przycisk „Wróć” przed tytułem. */
+  onBack?: () => void;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -44,6 +46,7 @@ export function Dialog({ title, onClose, closeLabel = "Zamknij", size = "modal",
   return <div className={`${styles.backdrop} ${size === "wide" ? styles.wide : styles.modal}`} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <header className={styles.head}>
+        {onBack ? <button type="button" className={styles.close} onClick={onBack} aria-label="Wróć"><span aria-hidden>‹</span></button> : null}
         <h2 id={titleId} className={styles.title}>{title}</h2>
         <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label={closeLabel}>
           <PortalIcon name="close" size={18} />

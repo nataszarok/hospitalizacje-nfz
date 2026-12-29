@@ -1,4 +1,4 @@
-/* Zakładka „Finanse” karty szpitala: wykres słupków w latach, cztery drogi pieniędzy, tabele z rozwijanymi wierszami. */
+/* Wspólne style zakładki „Umowa NFZ”, jej okien i tabeli „Gdzie są pieniądze?”. */
 
 .chartWrap {
   position: relative;
@@ -11,7 +11,9 @@
 }
 
 .band { fill: var(--color-background-muted); }
+
 .grid { stroke: var(--color-border); stroke-width: 1; }
+
 .axis { stroke: var(--color-border-strong); stroke-width: 1.5; }
 
 .tickY {
@@ -32,24 +34,6 @@
   font-weight: var(--fw-bold);
 }
 
-.total {
-  fill: var(--color-text);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  text-anchor: middle;
-}
-
-.segmentDark,
-.segmentLight {
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-semibold);
-  text-anchor: middle;
-  pointer-events: none;
-}
-
-.segmentDark { fill: var(--color-on-data); }
-.segmentLight { fill: var(--color-data-strong); }
-
 .yearHit {
   cursor: pointer;
   outline: none;
@@ -60,27 +44,11 @@
   stroke-width: 2;
 }
 
-/* Kreskowanie w legendzie: pozycje szpitalne bez grup JGP (sam plan umowy). */
-.hatch {
-  border: 1px solid var(--color-data-soft);
-  background: repeating-linear-gradient(135deg, var(--color-data-soft) 0 2px, var(--color-background) 2px 5px);
-}
-
-.faint {
-  border: 1px solid var(--color-data-soft);
-  background: var(--color-data-faint);
-}
-
-.markerKey {
-  height: 3px !important;
-  background: var(--color-signal);
-  align-self: center;
-}
-
 /* Liczba ujemna (strata, ujemny fundusz) w boksach. */
 .negative { color: var(--color-deviation-up) !important; }
 
 .swatchStrong { background: var(--color-data-strong); }
+
 .swatchSoft { background: var(--color-data-soft); }
 
 /* Tabele z rozwijanymi wierszami: grupa (pogrubiona), pozycja (wcięta), szczegół (szary, wcięty). */
@@ -101,22 +69,8 @@
   text-decoration: underline;
 }
 
-.caret {
-  display: inline-block;
-  width: 10px;
-  color: var(--color-text-tertiary);
-}
-
 .groupRow td {
   background: var(--color-background-soft);
-}
-
-.indent { padding-left: 22px !important; }
-.indent2 { padding-left: 40px !important; }
-
-.sub td {
-  color: var(--color-text-secondary);
-  font-size: var(--fs-sm);
 }
 
 .small {
@@ -124,11 +78,6 @@
   color: var(--color-text-tertiary);
   font-size: var(--fs-sm);
   font-weight: var(--fw-regular);
-}
-
-.na {
-  color: var(--color-text-tertiary);
-  font-size: var(--fs-sm);
 }
 
 .groupSwatch {
@@ -149,11 +98,14 @@
 }
 
 .limit-fix { background: var(--color-data-faint); color: var(--color-data-strong); }
+
 .limit-free { background: var(--color-primary-soft); color: var(--color-positive); }
+
 .limit-part { border: 1px solid var(--color-positive); color: var(--color-positive); }
+
 .limit-contract { background: var(--color-background-muted); color: var(--color-text-secondary); }
 
-/* Podział ryczałt / za wykonanie: pasek dwóch części i oba udziały słowami. */
+/* Podział ryczałt / za pobyt: pasek dwóch części i oba udziały słowami. */
 .split {
   display: inline-flex;
   width: 64px;
@@ -166,6 +118,7 @@
 }
 
 .split i:first-child { background: var(--color-data-strong); }
+
 .split i:last-child { background: var(--color-data-soft); }
 
 .shareText {
@@ -195,9 +148,6 @@
 
 .chip:hover { border-color: var(--color-primary); }
 
-/* „+n”: reszta kodów w oknie z pełną listą. */
-.chipMore { background: var(--color-primary-soft); font-family: inherit; cursor: pointer; }
-
 /* Otwarcie okna z grupami JGP: przycisk w rozwinięciu oddziału i nazwa sekcji JGP w tabeli. */
 .codesButton {
   padding: 5px 12px;
@@ -206,18 +156,24 @@
   background: var(--color-background);
   color: var(--color-primary);
   font: inherit;
+  font-size: var(--fs-base);
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
+
 .codesButton:hover { background: var(--color-primary-soft); }
 
 .sectionButton { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+
 /* Wiersz sekcji JGP otwiera okno: strzałka przy nazwie, po najechaniu tło i kolor strzałki. */
 .sectionMore { color: var(--color-text-tertiary); font-weight: var(--fw-bold); }
+
 .sectionRow { cursor: pointer; }
+
 .sectionRow:hover td { background: var(--color-background-soft); }
+
 .sectionRow:hover .sectionMore { color: var(--color-primary); }
-:is(.chipMore, .codesButton, .sectionButton):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+:is(.codesButton, .sectionButton):focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 .chipBoth {
   border-color: var(--color-data);
@@ -270,41 +226,6 @@
   background: var(--color-data);
 }
 
-.explain {
-  padding: 12px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  background: var(--color-background);
-}
-
-.explain summary {
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-
-.explain dl {
-  margin: 10px 0 0;
-  font-size: var(--fs-sm);
-  line-height: 1.5;
-}
-
-.explain dt {
-  margin-top: 8px;
-  font-weight: var(--fw-semibold);
-}
-
-.explain dd {
-  margin: 2px 0 0;
-  color: var(--color-text-secondary);
-}
-
-.intro {
-  margin: 0 0 14px;
-  color: var(--color-text-secondary);
-  font-size: var(--fs-md);
-  line-height: 1.5;
-}
-
 /* Wartość na końcu linii indeksu: szpital pogrubiony, odniesienia drugorzędne. */
 .endLabel,
 .endLabelStrong {
@@ -322,7 +243,7 @@
   border-top: 1.5px dashed var(--color-border-strong) !important;
 }
 
-/* Wąska tabela (DESIGN.md 7.1): w kolumnie podziału sam pasek (udziały w arkuszu `CellTip`), opis pozycji w 2 liniach. */
+/* Wąska tabela (DESIGN.md 7.1): w kolumnie podziału sam pasek (udziały w arkuszu `CellTip`). */
 @container (max-width: 639px) {
   .shareText {
     display: none;
@@ -332,11 +253,18 @@
     width: 48px;
     margin-right: 0;
   }
-
-  .indent .small {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
 }
+
+/* „Jak NFZ płaci za oddziały?”: wąski podział w latach i szerokie oddziały; do 900 px jeden pod drugim. */
+.wardPair { display: grid; grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); gap: 16px 32px; align-items: start; }
+
+@media (max-width: 900px) { .wardPair { grid-template-columns: minmax(0, 1fr); } }
+
+.mapGap { margin-top: 12px; }
+
+.dialogRow { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 12px; }
+
+/* Liczby w tabelach okna w jednej linii (globalna reguła wąskich tabel łamie długie słowa). */
+.dialogTable tbody td:not(:first-child) { white-space: nowrap; }
+
+.dialogTable .chips { white-space: normal; }

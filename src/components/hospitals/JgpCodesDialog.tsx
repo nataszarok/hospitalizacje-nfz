@@ -37,8 +37,8 @@ export interface CodesView {
  * Okno ze wszystkimi grupami JGP wybranej części rozliczeń (oddział, sekcja JGP, pozycja umowy), od największej kwoty:
  * kwota w zł, udział i sposób zapłaty. Kod prowadzi do karty grupy z tym szpitalem.
  */
-export function JgpCodesDialog({ data, yearIndex, view, opener, onClose }: {
-  data: HospitalPageData; yearIndex: number; view: CodesView; opener: RefObject<HTMLElement | null>; onClose: () => void;
+export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack }: {
+  data: HospitalPageData; yearIndex: number; view: CodesView; opener: RefObject<HTMLElement | null>; onClose: () => void; onBack?: () => void;
 }) {
   const year = data.years[yearIndex];
   const slug = hospitalSlug(data.key);
@@ -64,7 +64,7 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose }: {
   const share = (value: number) => total ? (value / total) * 100 : 0;
   const scopes = view.scopes ?? [];
 
-  return <Dialog title={`${view.title}: grupy JGP, ${year}`} onClose={onClose} returnFocus={opener}>
+  return <Dialog title={`${view.title}: grupy JGP, ${year}`} onClose={onClose} onBack={onBack} returnFocus={opener}>
     {failed ? <p role="alert" className={styles.state}>
       Nie udało się wczytać grup JGP. <button type="button" className={styles.retry} onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Spróbuj ponownie</button>
     </p> : !file ? <><LoadingStatus>Wczytywanie grup JGP</LoadingStatus><Skeleton height={280} /></> : <>
@@ -89,7 +89,7 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose }: {
             <th>Grupa JGP</th>
             <th className={base.num}>Wartość (zł)</th>
             <th className={`${base.num} col-p2`}>Udział</th>
-            <th className={styles.pay}>Ryczałt / za wykonanie</th>
+            <th className={styles.pay}>Ryczałt / za pobyt</th>
           </tr></thead>
           <tbody>
             {shown.map((row) => {

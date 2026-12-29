@@ -17,6 +17,8 @@
 .result { text-align: center; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .result b { display: block; font-size: var(--fs-md); color: var(--color-text); }
 .result small { font-size: var(--fs-xs); color: var(--color-text-tertiary); }
+/* Wąski krok lat (telefon, dużo lat): mniejsza liczba, żeby sąsiednie się nie stykały. */
+.tight.tight b { font-size: var(--fs-xs); }
 .loss.loss { color: var(--color-deviation-up); }
 .yearLabel { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0 auto; width: max-content; padding: 0 4px; border: 0; background: none; font: inherit; font-size: var(--fs-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
 /* Podpis innego roku wybiera ten rok: jest przyciskiem, ale nie wygląda jak link (bez podkreślenia i zieleni linku). */

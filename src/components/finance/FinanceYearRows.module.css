@@ -9,3 +9,4 @@
 .head .years span { font-size: var(--fs-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .head .years span.on { font-weight: var(--fw-semibold); color: var(--color-text); }
 .head:hover { background: none; }
+.swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: var(--radius-badge); }
