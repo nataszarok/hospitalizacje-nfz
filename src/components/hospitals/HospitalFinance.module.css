@@ -269,8 +269,8 @@
 
 .dialogTable .chips { white-space: normal; }
 
-/* Dwa sposoby zapłaty słowami: dwie kolumny, na telefonie jedna pod drugą. */
-.payWays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0 12px 16px; font-size: var(--fs-base); line-height: 1.5; }
+/* Sposoby zapłaty słowami: trzy kolumny, na wąskim ekranie jedna pod drugą. */
+.payWays { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; margin: 8px 12px 4px; font-size: var(--fs-base); line-height: 1.5; }
 
 .payWays dt { display: flex; align-items: center; gap: 6px; font-weight: var(--fw-semibold); }
 
@@ -278,7 +278,7 @@
 
 .payWays dd { margin: 2px 0 0; color: var(--color-text-secondary); }
 
-@media (max-width: 639px) { .payWays { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .payWays { grid-template-columns: minmax(0, 1fr); } }
 
 /* Lista oddziałów z własnym przewijaniem: wysokość ucina wiersz w połowie, żeby było widać ciąg dalszy. */
 .wardScroll { max-height: 415px; overflow-y: auto; scrollbar-width: thin; }
@@ -287,3 +287,12 @@
 .averageValue { display: inline-block; min-width: 2.6em; }
 
 .wardTitle.wardTitle { margin-top: 20px; }
+
+/* Wykres o wysokości sąsiedniej kolumny: treść poza układem (`absolute`), więc zmierzona wysokość nie zależy od samego wykresu. */
+.stretchPair.stretchPair { align-items: stretch; }
+
+.fillColumn { display: flex; flex-direction: column; min-width: 0; }
+
+.fillBox { position: relative; flex: 1; min-height: 300px; margin-top: 8px; }
+
+.fillBox > div { position: absolute; inset: 0; }

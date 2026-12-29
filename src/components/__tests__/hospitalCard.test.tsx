@@ -408,7 +408,10 @@ describe("Karta szpitala", () => {
         openContract(trial);
         const panel = screen.getByRole("tabpanel");
         expect(panel).not.toHaveTextContent(/za (każdy )?pobyt(?! pacjenta)/i);
-        expect(region(/Za co płaci NFZ/)).toHaveTextContent("Stała kwota na rok.");
+        // Wstęp jest pierwszą sekcją zakładki.
+        expect(within(panel).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Jak NFZ płaci szpitalowi?");
+        expect(region(/Jak NFZ płaci szpitalowi/)).toHaveTextContent("Stała kwota na rok");
+        expect(within(panel).queryByRole("heading", { name: "Cztery sposoby zapłaty w latach" })).not.toBeInTheDocument();
         expect(region(/Za których pacjentów NFZ płaci osobno/)).toBeInTheDocument();
         const wards = region(/Jak NFZ płaci za oddziały/);
         expect(within(wards).queryByRole("heading", { name: "Podział w latach" })).not.toBeInTheDocument();
@@ -420,6 +423,25 @@ describe("Karta szpitala", () => {
         fireEvent.mouseLeave(bar);
         expect(within(wards).queryByRole("button", { name: /Wszystkie oddziały/ })).not.toBeInTheDocument();
         expect(within(within(wards).getByRole("list", { name: "Oddziały według wartości grup JGP" })).getAllByRole("listitem")).toHaveLength(wardRows(finance, 1).length);
+      });
+
+      it("ryczałt: sam indeks, wartość leczenia w dymku", () => {
+        const lumpIndex = { baseYear: "2024", ownValues: [93_800_000, 100_000_000], own: [100, 107], level: "III stopnia", levelMean: [100, 116], levelCount: [63, 63], allMean: [100, 129], allCount: [554, 554] };
+        openContract({ ...trial, finance: { ...finance, lumpIndex } });
+        const section = region(/Czy ryczałt rośnie jak w innych szpitalach/);
+        expect(within(section).queryByRole("heading", { name: "Ryczałt a wartość leczenia" })).not.toBeInTheDocument();
+        fireEvent.mouseEnter(within(section).getByRole("button", { name: /^2025: Ten szpital 107/ }));
+        expect(within(section).getByRole("tooltip")).toHaveTextContent("Leczenie w ryczałcie warte: 30,0 mln zł (30% ryczałtu)");
+      });
+
+      it("okno pozycji: słupki bez liczb, kwota roku w dymku", () => {
+        openContract(trial);
+        fireEvent.click(within(region(/Za co płaci NFZ/)).getByRole("button", { name: "Wszystkie pozycje umowy (8)" }));
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Kardiologia inwazyjna/ }));
+        const bar = within(within(screen.getByRole("dialog")).getByRole("list", { name: /plan w latach/ })).getAllByRole("listitem")[1];
+        expect(bar).toHaveTextContent(/^2025$/);
+        fireEvent.mouseEnter(bar);
+        expect(screen.getByRole("tooltip")).toHaveTextContent("8,00 mln zł");
       });
 
       it("okna: kwoty zawsze w mln zł", () => {

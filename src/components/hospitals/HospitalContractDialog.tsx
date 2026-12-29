@@ -107,7 +107,7 @@ function Position({ data, finance, yearIndex, go, bucket }: ViewProps & { bucket
       {sentenceStart(description).replace(/\.$/, "")}. Plan: <b>{money.text(values[yearIndex])}</b>{before ? ` (${changePercent((values[yearIndex] - before) / before)} r/r)` : ""}. <Limit bucket={bucket} />
     </p>
     <h3 className={base.chartTitle}>Plan w latach</h3>
-    <FinanceStackBars rows={data.years.map((key, y) => ({ key, values: [values[y] || null], total: values[y] || null, note: values[y] ? scale.format(values[y]) : undefined }))}
+    <FinanceStackBars rows={data.years.map((key, y) => ({ key, values: [values[y] || null], total: values[y] || null, note: values[y] && !isContractTrial(data.key) ? scale.format(values[y]) : undefined }))}
       parts={[{ key: "plan", label: "Plan", color: WAY_COLORS[group] }]} selected={data.years[yearIndex]} format={money.text} unit={isContractTrial(data.key) ? "mln zł" : undefined} label={`${name}: plan w latach`} />
     {items.length ? <div className={`priority-table ${card.tableWrap}`}>
       <table className={`${base.table} ${styles.dialogTable} sticky-head`}>

@@ -26,7 +26,7 @@ export interface StackRow { key: string; values: (number | null)[]; total: numbe
  * `onOpen`: słupek jest przyciskiem, który otwiera szczegóły roku (np. okno z podziałem). Na telefonie taki słupek nie
  * otwiera arkusza dymka (arkusz przejąłby dotknięcie), tylko od razu okno: okno ma wszystkie liczby dymka.
  */
-export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label, unit }: {
+export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label, unit, height: fixedHeight }: {
   rows: StackRow[];
   parts: StackPart[];
   selected: string;
@@ -39,13 +39,15 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
   label: string;
   /** Jednostka osi narzucona (domyślnie z największej wartości). */
   unit?: PlnScale["unit"];
+  /** Wysokość rysunku (px), gdy wykres ma wypełnić miejsce obok wyższego sąsiada; domyślnie z szerokości. */
+  height?: number;
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
   const { ref: sizeRef, width: measured } = useElementWidth();
   const phone = useMediaQuery(PHONE_QUERY) === true;
   const notes = rows.some((r) => r.note);
   const width = measured || 480, narrow = width < 420;
-  const height = narrow ? 250 : 300, left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
+  const height = fixedHeight || (narrow ? 250 : 300), left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
   const max = Math.max(...rows.map((r) => r.total ?? 0), 1);
   const ticks = niceTicks(0, max * 1.04, 8);
   const hi = Math.max(ticks.at(-1) ?? max, max);
