@@ -198,19 +198,17 @@ describe("Karta szpitala", () => {
     render(<HospitalPage data={data} />);
     const parts = within(screen.getByRole("heading", { name: /Z czego składa się szpital/ }).closest("section")!);
     // Leczenie szpitalne: interna, kardiologia i SOR (73 łóżka z 85); opieka długoterminowa: ZOL (12).
-    expect(parts.getByText("Leczenie szpitalne").closest("div")).toHaveTextContent("73 łóżek · 86%2 oddziaływ tym SOR 13 (nie oddziały)");
+    expect(parts.getByText("Leczenie szpitalne").closest("div")).toHaveTextContent("73 łóżka · 86%2 oddziaływ tym SOR 13 (nie oddziały)");
     expect(parts.getByText("Opieka długoterminowa i paliatywna").closest("div")).toHaveTextContent("12 łóżek · 14%ZOL");
-    expect(parts.getByText("Poradnie (AOS)").closest("div")).toHaveTextContent("12 poradni9 dziedzin · w 2 lokalizacjach");
     // Miejsca bez łóżek są w sekcji budynków i na liście „Inne miejsca”, nie w częściach szpitala.
     expect(parts.queryByText(/Poza oddziałami|Bez łóżek/)).not.toBeInTheDocument();
     // Nagłówek karty: te same łóżka i oddziały co boks „Leczenie szpitalne”.
     const kpis = within(document.querySelector<HTMLElement>('dl[aria-label="Liczby szpitala"]')!);
     expect(kpis.getByText("Łóżka szpitalne (stan 2026)").parentElement).toHaveTextContent("73 łóżka2 oddziały");
     const buildings = screen.getByRole("heading", { name: /Budynki i oddziały/ }).closest("section")!;
-    // Budynek bez łóżek Polna 3 (punkt pobrań): ramka z paskiem miejsc bez łóżek. Budynki z łóżkami rysuje przeglądarka po pomiarze
-    // szerokości (jsdom ma szerokość 0) — ich układ sprawdza hospitalStructure.test.ts.
-    expect(within(buildings).getByRole("button", { name: "Bez łóżek: Inne 1" })).toHaveTextContent("Inne 1");
-    expect(within(buildings).getByText("Polna 3, Katowice")).toBeInTheDocument();
+    // Budynek bez łóżek Polna 3 (punkt pobrań) nie ma ramki: jest w kaflu „Inne miejsca”. Budynki z łóżkami rysuje przeglądarka
+    // po pomiarze szerokości (jsdom ma szerokość 0) — ich układ sprawdza hospitalStructure.test.ts.
+    expect(within(buildings).getByRole("button", { name: /^Inne miejsca/ })).toHaveTextContent("Polna 3, Katowice");
     for (const table of document.querySelectorAll("#panel-struktura table")) expect(table).toHaveClass("sticky-head");
   });
 
@@ -221,11 +219,11 @@ describe("Karta szpitala", () => {
     expect([...details].map((item) => item.open)).toEqual([false]);
     const tabCounts = () => within(screen.getByRole("tablist", { name: "Listy" })).getAllByRole("tab").map((tab) => [tab.textContent, tab.getAttribute("aria-selected")]);
     // Domyślnie oddziały.
-    expect(tabCounts()).toEqual([["Oddziały3", "true"], ["Poradnie3", "false"], ["Inne miejsca3", "false"]]);
+    expect(tabCounts()).toEqual([["Oddziały3", "true"], ["Poradnie i pracownie3", "false"], ["Inne miejsca3", "false"]]);
     const search = screen.getByRole("searchbox", { name: /Szukaj oddziału/ });
     fireEvent.change(search, { target: { value: "kardiologiczna" } });
     expect(details[0].open).toBe(true);
-    expect(tabCounts()).toEqual([["Oddziały1", "true"], ["Poradnie2", "false"], ["Inne miejsca0", "false"]]);
+    expect(tabCounts()).toEqual([["Oddziały1", "true"], ["Poradnie i pracownie2", "false"], ["Inne miejsca0", "false"]]);
     fireEvent.click(screen.getByRole("tab", { name: /Poradnie/ }));
     // Trafienie podświetlone (<mark>), więc nazwa jest w kilku elementach: szukamy wiersza po tekście.
     const clinic = screen.getAllByRole("row").find((row) => row.textContent?.startsWith("Poradnia kardiologiczna"))!;
@@ -251,18 +249,108 @@ describe("Karta szpitala", () => {
     // Rzut rysuje przeglądarka po pomiarze szerokości: jsdom ma 0, więc szerokość ustawiamy na czas testu.
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
     try {
-      render(<HospitalPage data={{ ...data, structure: { ...data.structure!, complexes: [{ name: "Szpital Alfa", addresses: [0, 2] }] } }} />);
+      render(<HospitalPage data={{ ...data, structure: { ...data.structure!, complexes: [{ name: "Szpital Alfa", addresses: [0, 1] }] } }} />);
       const complex = await screen.findByRole("group", { name: "Kompleks Szpital Alfa: 2 budynki na jednym terenie, Katowice" });
-      expect(within(complex).getByRole("heading", { name: /^Szpital Alfa · 73 łóżek/ })).toHaveTextContent("Jeden kompleks: 2 budynki na jednym terenie, Katowice");
-      // Budynki kompleksu nazywa ulica (bez powtórzonej nazwy placówki i miasta); budynek spoza kompleksu — jak dotąd.
-      expect(within(complex).getByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżek" })).toBeInTheDocument();
-      expect(within(complex).getByRole("heading", { name: /^Szpitalna 1 · 73 łóżek/ })).not.toHaveTextContent("Katowice");
-      // Budynek bez łóżek w kompleksie też nazywa sama ulica: nazwa jest w nagłówku kompleksu.
-      const place = within(complex).getByRole("heading", { name: /^Polna 3/ });
-      expect(place).not.toHaveTextContent("Szpital Alfa");
-      expect(place).not.toHaveTextContent("Katowice");
-      expect(within(complex).queryByRole("img", { name: /Leśna 2/ })).not.toBeInTheDocument();
-      expect(screen.getByRole("img", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
+      expect(within(complex).getByRole("heading", { name: /^Szpital Alfa · 85 łóżek/ })).toHaveTextContent("Jeden kompleks: 2 budynki na jednym terenie, Katowice");
+      // Budynki kompleksu nazywa ulica (bez powtórzonej nazwy placówki i miasta).
+      expect(within(complex).getByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
+      expect(within(complex).getByRole("heading", { name: /^Szpitalna 1 · 73 łóżka/ })).not.toHaveTextContent("Katowice");
+      expect(within(complex).getByRole("img", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("„Struktura”: kompleks z jednym budynkiem z łóżkami to zwykły budynek (pozostałe adresy są w kaflach)", async () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    try {
+      render(<HospitalPage data={{ ...data, structure: { ...data.structure!, complexes: [{ name: "Szpital Alfa", addresses: [0, 2] }] } }} />);
+      expect(await screen.findByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: /^Kompleks/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /Polna 3/ })).not.toBeInTheDocument();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("„Struktura”: kafle miejsc bez łóżek zamiast boksów i ramek, okno z tabelą adresów", () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    render(<HospitalPage data={data} />);
+    expect(screen.queryByText("Poradnie (AOS)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Polna 3, Katowice", { selector: "h3 small" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Podstawowa opieka zdrowotna" })).not.toBeInTheDocument();
+    const tile = screen.getByRole("button", { name: /^Poradnie specjalistyczne/ });
+    expect(tile).toHaveTextContent(/3 poradnieSzpitalna 1$/);
+    // Kafle są na dole części „Budynki i oddziały”; od trzech kategorii rząd wypełnia szerokość karty.
+    expect(screen.getByRole("region", { name: /^Budynki i oddziały/ })).toContainElement(tile);
+    const list = tile.closest("ul")!;
+    expect(list.style.getPropertyValue("--places-wide")).toBe(String(list.children.length));
+    expect(list.children.length).toBeGreaterThan(2);
+    expect(list.className).not.toMatch(/few/);
+    fireEvent.click(tile);
+    const dialog = screen.getByRole("dialog", { name: "Poradnie specjalistyczne (AOS)" });
+    expect(within(dialog).getByRole("row", { name: /Szpitalna 1/ })).toHaveTextContent("diabetologiczna, kardiologiczna (2)");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zamknij" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("„Struktura”: jeden albo dwa kafle nie rozciągają się na całą szerokość", () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    render(<HospitalPage data={{ ...data, structure: { ...data.structure!, other: [] } }} />);
+    const list = screen.getByRole("button", { name: /^Poradnie specjalistyczne/ }).closest("ul")!;
+    expect(list.children.length).toBeLessThan(3);
+    expect(list.className).toMatch(/few/);
+  });
+
+  it("„Struktura”, jeden budynek z łóżkami: kafel w budynku z oddziałami bez powtórzonego adresu, adres w oknie; inny adres bez zmian", () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    render(<HospitalPage data={{ ...data, structure: { ...data.structure!, beds: data.structure!.beds.filter((row) => row[0] === 0) } }} />);
+    const tile = screen.getByRole("button", { name: /^Poradnie specjalistyczne/ });
+    expect(tile).toHaveTextContent("3 poradniew budynku szpitala");
+    expect(screen.getByRole("button", { name: /^Inne miejsca/ })).toHaveTextContent("Polna 3, Katowice");
+    fireEvent.click(tile);
+    expect(screen.getByRole("dialog")).toHaveTextContent("3 poradnie · Szpitalna 1, Katowice");
+  });
+
+  it("„Struktura”, jeden budynek z łóżkami: linia pod adresem bez miejsc, które mają kafel", async () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    const structure = data.structure!, beds = structure.beds.filter((row) => row[0] === 0);
+    const other: typeof structure.other = [[0, "npl", "Lekarz", 0], [0, "zrm", "Zespół P", 0], [0, "poz", "Punkt szczepień", 0]];
+    try {
+      const { unmount } = render(<HospitalPage data={{ ...data, structure: { ...structure, beds, other, clinics: [...structure.clinics, [0, "1472", []]], names: { ...structure.names, 1472: "Szkoła rodzenia" } } }} />);
+      expect(await screen.findByRole("button", { name: "Bez łóżek: Szkoła rodzenia · Nocna pomoc" })).toBeInTheDocument();
+      // „POZ bez lekarza” znika z linii, więc informacja jest na kaflu.
+      expect(screen.getByRole("button", { name: /^Podstawowa opieka/ })).toHaveTextContent("1 punktw budynku szpitala · bez lekarza");
+      unmount();
+      // Kilka budynków z łóżkami: ta sama linia, kafel z ulicą budynku.
+      const several = render(<HospitalPage data={{ ...data, structure: { ...structure, other } }} />);
+      expect(await screen.findByRole("button", { name: "Bez łóżek: Nocna pomoc" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Podstawowa opieka/ })).toHaveTextContent(/1 punktSzpitalna 1 · bez lekarza$/);
+      several.unmount();
+      // Wszystko ma kafel: linii nie ma.
+      render(<HospitalPage data={{ ...data, structure: { ...structure, beds, other: [] } }} />);
+      expect(await screen.findByRole("img", { name: /^Budynek Szpitalna 1/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Bez łóżek:/ })).not.toBeInTheDocument();
+    } finally {
+      width.mockRestore();
+    }
+  });
+
+  it("„Struktura”, kilka budynków z łóżkami: krótka linia, ulica na kaflu, w oknie budynki z oddziałami osobno", async () => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    const structure = data.structure!;
+    const other: typeof structure.other = [[2, "poz", "Lekarz POZ", 1], [1, "poz", "Lekarz POZ", 1], [0, "npl", "Lekarz", 0]];
+    try {
+      render(<HospitalPage data={{ ...data, structure: { ...structure, other } }} />);
+      expect(await screen.findByRole("button", { name: "Bez łóżek: Nocna pomoc" })).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /^Bez łóżek:/ })).toHaveLength(1);
+      expect(screen.getByRole("button", { name: /^Poradnie specjalistyczne/ })).toHaveTextContent(/3 poradnieSzpitalna 1$/);
+      fireEvent.click(screen.getByRole("button", { name: /^Podstawowa opieka/ }));
+      const rows = within(screen.getByRole("dialog")).getAllByRole("row").slice(1).map((row) => row.textContent);
+      expect(rows).toEqual(["Budynek z oddziałami", expect.stringContaining("Leśna 2"), "Pozostałe adresy", expect.stringContaining("Polna 3")]);
     } finally {
       width.mockRestore();
     }

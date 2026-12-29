@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  buildingName, hospitalShortName, matchesSearch, placesFit, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, placeOnlyNames, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, leadingPart, otherLabel, planOrder, type StructureBed, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -106,12 +106,11 @@ describe("sposób zapłaty z umów NFZ", () => {
 });
 
 describe("dane zakładki z pliku buildu", () => {
-  const structure = buildHospitalStructure("16|111", structureFixture, contractsFixture, ["2024", "2025"], { outpatient: { cell_count: 3 }, registry: { location_count: 3, city_count: 2 } })!;
+  const structure = buildHospitalStructure("16|111", structureFixture, contractsFixture, ["2024", "2025"], { registry: { location_count: 3, city_count: 2 } })!;
 
   it("łóżka razem i słowniki tylko z wartościami szpitala", () => {
     expect(structure.beds.reduce((sum, row) => sum + row[5], 0)).toBe(85);
     expect(structure.fields).toEqual(["Choroby wewnętrzne", "Kardiologia", "Kardiologia dziecięca", "Diabetologia"]);
-    expect(structure.outpatient).toEqual({ cells: 3, fields: 0, locations: 0 });
     expect(buildHospitalStructure("99|999", structureFixture, null, [], null)).toBeNull();
   });
 
@@ -205,9 +204,10 @@ describe("rzut", () => {
   });
 
   it("lista innych miejsc: na rodzaj, z jednostkami i adresami", () => {
-    const entries = otherEntries({ addresses: [["Szpitalna 1", "Katowice"], ["Polna 3", "Katowice"]], other: [[0, "poz", "Gabinet POZ", 0], [1, "poz", "Gabinet POZ", 0], [0, "dialysis", "Stacja dializ", 18], [1, "misc", "Punkt pobrań", 0]] });
+    const entries = otherEntries({ addresses: [["Szpitalna 1", "Katowice"], ["Polna 3", "Katowice"]], other: [[0, "poz", "Lekarz POZ", 1], [0, "poz", "Pielęgniarka POZ", 0], [0, "poz", "Położna POZ", 0], [1, "poz", "Położna POZ", 0], [0, "npl", "Lekarz", 0], [0, "npl", "Pielęgniarka", 0], [0, "dialysis", "Stacja dializ", 18], [1, "misc", "Punkt pobrań", 0]] });
+    // Lekarz, pielęgniarka i położna pod jednym adresem to jedna przychodnia; tak samo nocna opieka.
     expect(entries.map((entry) => [entry.name, entry.count, entry.units, entry.addresses.length])).toEqual([
-      ["Podstawowa opieka zdrowotna (POZ)", 2, 0, 2], ["Stacja dializ", 1, 18, 1], ["Punkt pobrań", 1, 0, 1],
+      ["Przychodnie POZ (lekarz rodzinny)", 1, 0, 1], ["Punkty POZ bez gabinetu lekarza", 1, 0, 1], ["Nocna i świąteczna opieka", 1, 0, 1], ["Stacja dializ", 1, 18, 1], ["Punkt pobrań", 1, 0, 1],
     ]);
   });
 
@@ -277,31 +277,41 @@ describe("miejsca bez łóżek: nazwy", () => {
     expect(entries.find((entry) => entry.kind === "misc")).toMatchObject({ name: "Punkt pobrań materiałów do badań", count: 2 });
   });
 
-  it("budynek „Poradnie” bez poradni i POZ nazywa według zawartości", () => {
-    const structure = { sites: ["UCK – Poradnie", "Przychodnia Rejonowa"], buildingSites: { 0: [0], 1: [1], 2: [0] }, clinics: [[2, "1100", []]] as [number, string, number[]][],
-      other: [[0, "misc", "Punkt pobrań", 0], [1, "poz", "Gabinet POZ", 0], [2, "misc", "Punkt szczepień", 0]] as [number, "misc" | "poz", string, number][] };
-    expect(placeOnlyNames(structure, 0)).toEqual(["Punkt pobrań"]);
-    // POZ albo poradnia w budynku: nazwa placówki zostaje.
-    expect(placeOnlyNames(structure, 1)).toEqual(["Przychodnia Rejonowa"]);
-    expect(placeOnlyNames(structure, 2)).toEqual(["UCK – Poradnie"]);
-  });
-});
-
-describe("budynki bez łóżek w wolnym miejscu ostatniego wiersza", () => {
-  it("kolumny po 140 px i rzędy w wysokości wiersza; wiersz może urosnąć o jeden rząd kart", () => {
-    // 363 px wolnego miejsca = 2 kolumny; wiersz 76 px rzutu = 1 rząd + 1 rząd zapasu → 4 karty, nie 5.
-    expect(placesFit(3, 363, 76)).toBe(true);
-    expect(placesFit(4, 363, 76)).toBe(true);
-    expect(placesFit(5, 363, 76)).toBe(false);
-    // Za wąsko na jedną kolumnę albo brak kart.
-    expect(placesFit(1, 139, 200)).toBe(false);
-    expect(placesFit(0, 600, 200)).toBe(false);
-  });
 });
 
 describe("kolumny wiersza rzutu", () => {
-  it("ramka budynku wypełnia wiersz według swojej szerokości; z kolumną budynków bez łóżek ramki zostają przy swojej szerokości", () => {
-    expect(rowColumns([600, 200], false)).toBe("minmax(600px, 600fr) minmax(200px, 200fr)");
-    expect(rowColumns([600], true)).toBe("600px minmax(140px, 1fr)");
+  it("ramka budynku wypełnia wiersz według swojej szerokości", () => {
+    expect(rowColumns([600, 200])).toBe("minmax(600px, 600fr) minmax(200px, 200fr)");
   });
+});
+
+describe("kolejność budynków: od głównego szpitala", () => {
+  const bed = (addr: number, code: string, category: string, n: number): StructureBed => [addr, 0, category, code, "", n, 0, []];
+  const building = (addr: number, ...rows: StructureBed[]) => ({ addr, rows, beds: rows.reduce((sum, row) => sum + row[5], 0) });
+  const order = (rest: ReturnType<typeof building>[], complexes: { name: string; addresses: number[]; buildings: ReturnType<typeof building>[]; beds: number }[] = []) =>
+    planOrder(rest, complexes, leadingPart([...rest, ...complexes.flatMap((c) => c.buildings)].flatMap((b) => b.rows)))
+      .map((segment) => "complex" in segment ? `K${segment.index}:${segment.complex.buildings.map((b) => b.addr)}` : segment.buildings.map((b) => b.addr).join(","));
+
+  it("Zgorzelec: szpital przed większą psychiatrią z ZOL i przed kompleksem rehabilitacji", () => {
+    const hospital = building(13, bed(13, "4000", "hospital_4xxx", 279), bed(13, "4902", "emergency_department", 7));
+    const psych = building(7, bed(7, "4700", "psychiatry_addiction", 160), bed(7, "5172", "long_term_care", 145));
+    const rehab = building(15, bed(15, "4300", "rehabilitation", 91)), zol = building(14, bed(14, "5170", "long_term_care", 80));
+    expect(order([psych, zol, hospital], [{ name: "Rehabilitacja", addresses: [15], buildings: [rehab], beds: 91 }])).toEqual(["13,7", "K0:15", "14"]);
+  });
+  it("kompleks z największym szpitalem jest pierwszy, budynki w nim też od największego", () => {
+    const a = building(0, bed(0, "4000", "hospital_4xxx", 50)), b = building(1, bed(1, "4000", "hospital_4xxx", 200)), c = building(2, bed(2, "4000", "hospital_4xxx", 100));
+    expect(order([c], [{ name: "K", addresses: [0, 1], buildings: [a, b], beds: 250 }])).toEqual(["K0:1,0", "2"]);
+  });
+  it("psychiatryk i uzdrowisko: decydują łóżka psychiatrii albo rehabilitacji; sam ZOL — wszystkie łóżka", () => {
+    expect(order([building(0, bed(0, "4000", "hospital_4xxx", 20)), building(1, bed(1, "4700", "psychiatry_addiction", 300))])).toEqual(["1,0"]);
+    expect(order([building(0, bed(0, "4000", "hospital_4xxx", 60)), building(1, bed(1, "4300", "rehabilitation", 100))])).toEqual(["0,1"]);
+    expect(order([building(0, bed(0, "5170", "long_term_care", 20)), building(1, bed(1, "5170", "long_term_care", 90))])).toEqual(["1,0"]);
+  });
+});
+
+it("podpis miejsc bez łóżek: POZ i nocna pomoc bez liczby wpisów rejestru, zespoły z liczbą", () => {
+  expect(otherLabel("poz", [[0, "poz", "Lekarz", 1], [0, "poz", "Pielęgniarka", 0]])).toBe("POZ");
+  expect(otherLabel("poz", [[0, "poz", "Punkt szczepień", 0]])).toBe("POZ bez lekarza");
+  expect(otherLabel("npl", [[0, "npl", "Lekarz", 0], [0, "npl", "Pielęgniarka", 0]])).toBe("Nocna pomoc");
+  expect(otherLabel("zrm", [[0, "zrm", "P1", 0], [0, "zrm", "P2", 0]])).toBe("Ratownictwo 2");
 });
