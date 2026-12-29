@@ -401,7 +401,7 @@ describe("Karta szpitala", () => {
     });
 
     const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
-    describe("próba opisów na karcie szpitala w Koszalinie (`isContractTrial`)", () => {
+    describe("próba opisów na kartach wybranych szpitali (`isContractTrial`)", () => {
       const trial = { ...withFinance, key: "16|6691044410" };
 
       it("Umowa NFZ: „za każdego pacjenta” z wyjaśnieniem na stronie, bez wykresu podziału w latach, wszystkie oddziały na jednej liście", () => {
@@ -432,6 +432,14 @@ describe("Karta szpitala", () => {
         expect(within(section).queryByRole("heading", { name: "Ryczałt a wartość leczenia" })).not.toBeInTheDocument();
         fireEvent.mouseEnter(within(section).getByRole("button", { name: /^2025: Ten szpital 107/ }));
         expect(within(section).getByRole("tooltip")).toHaveTextContent("Leczenie w ryczałcie warte: 30,0 mln zł (30% ryczałtu)");
+      });
+
+      it("POZ z planem 0 zł: zdanie, dlaczego umowy są niższe niż przychody; bez POZ — bez zdania", () => {
+        const { unmount } = openContract({ ...trial, finance: { ...finance, pozWithoutPlan: [1] } });
+        expect(region(/Ile NFZ płaci szpitalowi/)).toHaveTextContent("Umowy nie pokazują pieniędzy za POZ.");
+        unmount();
+        openContract(trial);
+        expect(region(/Ile NFZ płaci szpitalowi/)).not.toHaveTextContent("POZ");
       });
 
       it("okno pozycji: słupki bez liczb, kwota roku w dymku", () => {

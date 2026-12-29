@@ -117,6 +117,9 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
       { key: "paid", label: payWords(data.key).Each, value: <b>{percent(share(ways[1], total))}</b>, what: formatPln(ways[1]) },
       { key: "share", label: "Umowy / przychody z leczenia", value: <b>{revenue ? percent(total / revenue) : "—"}</b>, what: revenue ? `z ${formatPln(revenue)}` : `brak sprawozdania za ${year} r.` },
     ]} />
+    {fill && finance.pozWithoutPlan.includes(yearIndex) ? <p className={base.note}>
+      <b>Umowy nie pokazują pieniędzy za POZ.</b> Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł. To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy.
+    </p> : null}
     <div className={`${statement.resultPair} ${fill ? styles.stretchPair : ""}`}>
       <div className={fill ? styles.fillColumn : undefined}>
         <h3 className={base.chartTitle}>Umowy razem</h3>

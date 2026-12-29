@@ -81,6 +81,20 @@ describe("buildHospitalFinance — dane zakładki Finanse", () => {
   });
 });
 
+describe("POZ bez kwoty w planie", () => {
+  const withPoz = (price: number) => buildHospitalFinance({
+    ...contractsFixture,
+    products: [...contractsFixture.products, ["01.0010.094.01", "ŚWIADCZENIA LEKARZA POZ"]],
+    plans: [...contractsFixture.plans, [contractsFixture.agreements.findIndex(([y]) => contractsFixture.years[y] === "2025"), contractsFixture.products.length, 0, price]],
+  }, paymentFixture, financial, ["2024", "2025"])!;
+
+  it("rok z lekarzem POZ i planem 0 zł jest na liście; z kwotą albo bez POZ — nie", () => {
+    expect(withPoz(0).pozWithoutPlan).toEqual([1]);
+    expect(withPoz(1000).pozWithoutPlan).toEqual([]);
+    expect(finance.pozWithoutPlan).toEqual([]);
+  });
+});
+
 describe("tabele zakładki Finanse (zagregowane podczas budowania)", () => {
   const wards: HospitalWard[] = [["4100", "Oddział kardiologiczny", 40, [], "Kardiologia"]];
   const withWards = buildHospitalFinance(contractsFixture, paymentFixture, financial, ["2024", "2025"], null, wards)!;

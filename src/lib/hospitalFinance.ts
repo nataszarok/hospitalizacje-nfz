@@ -165,6 +165,8 @@ export interface HospitalFinance {
    */
   matchedPlan: number[][];
   matchedSettled: number[][];
+  /** Lata (indeksy), w których umowa obejmuje lekarza, pielęgniarkę albo położną POZ z planem 0 zł: NFZ płaci stawkę za zapisanego pacjenta, kwoty nie ma w planie. */
+  pozWithoutPlan: number[];
   /** Nazwy produktów planu (słownik dla `items`). */
   names: string[];
   /** Pozycje planu: [indeks grupy pozycji, rok, indeks nazwy, zł]; w grupie i roku największe, reszta jako „pozostałe pozycje (n)”. */
@@ -185,6 +187,9 @@ export interface HospitalFinance {
 /** Produkt planu „Koszty świadczeń wynikające z § 3ba rozporządzenia OWU – PSZ”. */
 const LUMP_TOP_UP = "00.9999.016.";
 
+/** Świadczenia lekarza, pielęgniarki i położnej POZ (stawka za zapisanego pacjenta). */
+const POZ_CAPITATION: ReadonlySet<string> = new Set(["01.0010.094.01", "01.0032.147.01", "01.0034.010.01"]);
+
 /** Zakładka „Umowa NFZ” dla szpitala; `null` bez umów. `splitTopUp`: dopłata do ryczałtu jako osobna pozycja (próba, `isContractTrial`). `wards`: oddziały RPWDL (nazwa i łóżka w tabeli oddziałów). */
 export function buildHospitalFinance(
   contracts: HospitalContractsFile | null, payment: HospitalPaymentFile | null, financial: FinancialRecordSummary | undefined, years: string[],
@@ -198,11 +203,14 @@ export function buildHospitalFinance(
   const matchedSettled = FINANCE_BUCKETS.map(zeros);
   /** Plan zakresu w roku („rok|kod produktu”): do porównania z rozliczeniem tego samego zakresu. */
   const planByCode = new Map<string, number>();
+  const pozPlan = new Map<number, number>();
   const positions = new Map<string, { bucket: number; year: number; name: string; value: number }>();
   for (const [agreement, product, , price] of contracts.plans) {
     const y = years.indexOf(contracts.years[contracts.agreements[agreement][0]]);
-    if (y < 0 || !price) continue;
+    if (y < 0) continue;
     const [code, name] = contracts.products[product];
+    if (POZ_CAPITATION.has(code)) addTo(pozPlan, y, price);
+    if (!price) continue;
     // Dopłata z § 3ba (Dz.U. 2024 poz. 730) ma kod jak środki na wynagrodzenia, ale zależy od zmiany ryczałtu.
     const bucket = bucketIndex(splitTopUp && code.startsWith(LUMP_TOP_UP) ? "topup" : classifyProduct(code, name));
     plan[bucket][y] += price;
@@ -261,7 +269,9 @@ export function buildHospitalFinance(
   const record = (year: string) => financial?.years.find((item) => String(item.year) === year);
   return {
     plan: plan.map((values) => values.map(Math.round)), settled: settled.map((values) => values.map(Math.round)),
-    matchedPlan: matchedPlan.map((values) => values.map(Math.round)), matchedSettled: matchedSettled.map((values) => values.map(Math.round)), names, items, lumpIndex,
+    matchedPlan: matchedPlan.map((values) => values.map(Math.round)), matchedSettled: matchedSettled.map((values) => values.map(Math.round)), names, items,
+    pozWithoutPlan: [...pozPlan].filter(([, value]) => !value).map(([y]) => y).sort((a, b) => a - b),
+    lumpIndex,
     revenue: years.map((year) => record(year)?.revenue ?? null),
     net: years.map((year) => record(year)?.net_result ?? null),
     scopes, wards: wardList,

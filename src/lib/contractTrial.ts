@@ -2,10 +2,10 @@ import { FINANCE_GROUPS } from "@/lib/hospitalFinance";
 import { formatPln, plnScale } from "@/lib/formatters";
 
 /**
- * Próba nowych opisów karty szpitala (sposób zapłaty NFZ, kwoty w oknach, tabela sekcji, lista oddziałów): na razie jeden szpital.
+ * Próba nowych opisów karty szpitala (sposób zapłaty NFZ, kwoty w oknach, tabela sekcji, lista oddziałów): na razie szpitale w Koszalinie i Kłobucku.
  * Po akceptacji: usuń ten warunek i dawne warianty (szukaj `isContractTrial`).
  */
-const TRIAL_KEYS: ReadonlySet<string> = new Set(["16|6691044410"]);
+const TRIAL_KEYS: ReadonlySet<string> = new Set(["16|6691044410", "12|5741778741"]);
 export const isContractTrial = (key: string) => TRIAL_KEYS.has(key);
 
 /** Nazwy zapłaty poza ryczałtem: „za każdego pacjenta” (próba) albo „za każdy pobyt”. */
