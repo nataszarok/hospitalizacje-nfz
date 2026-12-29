@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Dialog } from "@/components/portal/Dialog";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
-import { formatJgpName, formatPln } from "@/lib/formatters";
+import { dialogMoney, isContractTrial, payWords } from "@/lib/contractTrial";
+import { formatJgpName } from "@/lib/formatters";
 import { codeRows, loadHospitalCodes, type HospitalCodesFile } from "@/lib/hospitalCodes";
 import type { HospitalPageData } from "@/lib/hospitalPage";
 import { hospitalSlug } from "@/lib/hospitalPages";
@@ -63,13 +64,16 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
   const shown = needle ? rows.filter((row) => `${row.code} ${groups.get(row.code)?.name ?? ""}`.toLocaleLowerCase("pl-PL").includes(needle)) : rows;
   const share = (value: number) => total ? (value / total) * 100 : 0;
   const scopes = view.scopes ?? [];
+  const money = dialogMoney(data.key);
+  // Próba: kolumna w mln zł. Inne szpitale: pełne złote.
+  const column = isContractTrial(data.key) ? money.column(rows.map((row) => row.value)) : { unit: "zł", format: integer };
 
   return <Dialog title={`${view.title}: grupy JGP, ${year}`} onClose={onClose} onBack={onBack} returnFocus={opener}>
     {failed ? <p role="alert" className={styles.state}>
       Nie udało się wczytać grup JGP. <button type="button" className={styles.retry} onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Spróbuj ponownie</button>
     </p> : !file ? <><LoadingStatus>Wczytywanie grup JGP</LoadingStatus><Skeleton height={280} /></> : <>
       <p className={styles.lead}>
-        <b>{rows.length}</b> {plural(rows.length, "grupa JGP", "grupy JGP", "grup JGP")} za <b>{formatPln(total)}</b>.
+        <b>{rows.length}</b> {plural(rows.length, "grupa JGP", "grupy JGP", "grup JGP")} za <b>{money.text(total)}</b>.
         {rows.length > TOP ? <> {TOP} największych daje <b>{Math.round(share(rows.slice(0, TOP).reduce((sum, row) => sum + row.value, 0)))}%</b> tej kwoty.</> : null}
       </p>
       {scopes.length > 1 || rows.length >= SEARCH_FROM ? <div className={styles.filters}>
@@ -87,9 +91,9 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
         <table className={`${base.table} sticky-head`}>
           <thead><tr>
             <th>Grupa JGP</th>
-            <th className={base.num}>Wartość (zł)</th>
+            <th className={base.num}>Wartość ({column.unit})</th>
             <th className={`${base.num} col-p2`}>Udział</th>
-            <th className={styles.pay}>Ryczałt / za pobyt</th>
+            <th className={styles.pay}>Ryczałt / {payWords(data.key).short}</th>
           </tr></thead>
           <tbody>
             {shown.map((row) => {
@@ -99,9 +103,9 @@ export function JgpCodesDialog({ data, yearIndex, view, opener, onClose, onBack 
                   <Link href={jgpProviderHref(row.code, data.key, year)} className={styles.code}>{row.code}</Link> {group?.name}
                   {view.hospitalizations && group?.hospitalizations ? <span className={styles.small}>{integer(group.hospitalizations)} hosp.</span> : null}
                 </td>
-                <td className={`${base.num} ${styles.value}`}><b>{integer(row.value)}</b></td>
+                <td className={`${base.num} ${styles.value}`}><b>{column.format(row.value)}</b></td>
                 <td className={`${base.num} col-p2`}>{percent(share(row.value))}</td>
-                <td className={styles.pay}><PayShare paid={row.paid} total={row.value} /></td>
+                <td className={styles.pay}><PayShare paid={row.paid} total={row.value} hospital={data.key} /></td>
               </tr>;
             })}
           </tbody>

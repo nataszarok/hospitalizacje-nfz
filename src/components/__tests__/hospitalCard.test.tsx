@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import "@testing-library/jest-dom/vitest";
+import { dialogMoney } from "@/lib/contractTrial";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render as baseRender, screen, waitFor, within } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
@@ -10,7 +11,7 @@ import { buildHospitalPageData, type HospitalGroupRow } from "@/lib/hospitalPage
 import { hospitalPageInput } from "@/lib/__tests__/fixtures/hospitalPageFixture";
 import { contractsFixture, paymentFixture } from "@/lib/__tests__/fixtures/hospitalFinanceFixture";
 import { buildHospitalCodes } from "@/lib/hospitalCodes";
-import { buildHospitalFinance } from "@/lib/hospitalFinance";
+import { buildHospitalFinance, wardRows } from "@/lib/hospitalFinance";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { statementFileFixture } from "@/lib/__tests__/fixtures/hospitalStatementFixture";
 
@@ -399,9 +400,48 @@ describe("Karta szpitala", () => {
       expect(dialog).toHaveTextContent("za każdy pobyt · zakres 03.4100.130.02");
     });
 
+    const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
+    describe("próba opisów na karcie szpitala w Koszalinie (`isContractTrial`)", () => {
+      const trial = { ...withFinance, key: "16|6691044410" };
+
+      it("Umowa NFZ: „za każdego pacjenta” z wyjaśnieniem na stronie, bez wykresu podziału w latach, wszystkie oddziały na jednej liście", () => {
+        openContract(trial);
+        const panel = screen.getByRole("tabpanel");
+        expect(panel).not.toHaveTextContent(/za (każdy )?pobyt(?! pacjenta)/i);
+        expect(region(/Za co płaci NFZ/)).toHaveTextContent("Stała kwota na rok.");
+        expect(region(/Za których pacjentów NFZ płaci osobno/)).toBeInTheDocument();
+        const wards = region(/Jak NFZ płaci za oddziały/);
+        expect(within(wards).queryByRole("heading", { name: "Podział w latach" })).not.toBeInTheDocument();
+        expect(within(wards).queryByRole("button", { name: /Wszystkie oddziały/ })).not.toBeInTheDocument();
+        expect(within(within(wards).getByRole("list", { name: "Oddziały według wartości grup JGP" })).getAllByRole("listitem")).toHaveLength(wardRows(finance, 1).length);
+      });
+
+      it("okna: kwoty zawsze w mln zł", () => {
+        openContract(trial);
+        fireEvent.click(within(region(/Jak NFZ płaci za oddziały/)).getByRole("button", { name: /^Kardiologia: szczegóły/ }));
+        const dialog = screen.getByRole("dialog", { name: "Kardiologia, 2025" });
+        expect(within(dialog).getByRole("columnheader", { name: "Wartość (mln zł)" })).toBeInTheDocument();
+        expect(dialog).not.toHaveTextContent("tys. zł");
+        expect(dialogMoney(trial.key).text(464_000)).toBe("0,46 mln zł");
+        expect(dialogMoney(trial.key).text(900)).toBe("<0,01 mln zł");
+        expect(dialogMoney(trial.key).column([2_030_080, 900]).format(2_030_080)).toBe("2,03");
+        expect(dialogMoney("16|111").text(464_000)).toBe("464 tys. zł");
+      });
+
+      it("Działalność: średnia kwota na pacjenta zamiast krotności; inny szpital bez zmian", () => {
+        window.history.replaceState(null, "", "/szpitale/111");
+        const { unmount } = render(<HospitalPage data={{ ...trial, groups: [...data.groups, groupE] }} />);
+        const section = region(/Gdzie są pieniądze/);
+        expect(within(section).getByRole("columnheader", { name: "Średnio na pacjenta (tys. zł)" })).toBeInTheDocument();
+        expect(within(section).queryByRole("columnheader", { name: "Pobyt wobec średniej" })).not.toBeInTheDocument();
+        unmount();
+        render(<HospitalPage data={{ ...withFinance, groups: [...data.groups, groupE] }} />);
+        expect(within(region(/Gdzie są pieniądze/)).getByRole("columnheader", { name: "Pobyt wobec średniej" })).toBeInTheDocument();
+      });
+    });
+
     describe("okno ze wszystkimi grupami JGP", () => {
       // Sekcja JGP ma wiersz, gdy szpital ma w niej hospitalizacje.
-      const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
       const openTab = () => {
         window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
         render(<HospitalPage data={{ ...withFinance, groups: [...data.groups, groupE] }} />);

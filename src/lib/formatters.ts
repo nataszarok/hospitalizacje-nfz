@@ -83,10 +83,11 @@ export function plnScale(values: readonly number[]): PlnScale {
 /**
  * Podziałka osi kwot (DESIGN.md 3.1, 6.4): wspólna jednostka z największej wartości podziałki, przy podziałce same liczby
  * (bez „zł”), jednostka idzie do tytułu osi. Miejsca dziesiętne z kroku podziałki: 20 · 40 · 60, ale 0 · 0,5 · 1,0 · 1,5 (zero zawsze „0”).
+ * `fixed`: jednostka narzucona, gdy cały widok ma jedną (np. okna w mln zł).
  */
-export function plnAxis(ticks: readonly number[]): PlnScale {
+export function plnAxis(ticks: readonly number[], fixed?: PlnScale["unit"]): PlnScale {
   const maxAbs = Math.max(0, ...ticks.map((value) => Math.abs(value)));
-  const unit = plnUnit(maxAbs);
+  const unit = fixed ?? plnUnit(maxAbs);
   const divisor = PLN_DIVISORS[unit];
   const places = (value: number) => [0, 1, 2].find((d) => Math.abs(value * 10 ** d - Math.round(value * 10 ** d)) < 1e-6) ?? 2;
   const digits = Math.max(0, ...ticks.map((value) => places(Math.abs(value) / divisor)));

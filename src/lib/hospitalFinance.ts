@@ -38,6 +38,7 @@ export interface FinanceBucket { key: string; name: string; description: string;
 export const FINANCE_BUCKETS: readonly FinanceBucket[] = [
   { key: "ryczalt", name: "Ryczałt sieci szpitali (PSZ)", description: "stała kwota za oddziały sieci; grupy JGP z tych oddziałów to wartość sprawozdana", group: 0, limit: ["fix", "stała kwota"] },
   { key: "owu", name: "Dopłaty do wynagrodzeń", description: "środki z rozporządzeń o podwyżkach", group: 0, limit: ["fix", "dopłata"] },
+  { key: "topup", name: "Dopłata do ryczałtu", description: "jednorazowo w 2024 r., po podwyżce ryczałtu (§ 3ba ogólnych warunków umów)", group: 0, limit: ["fix", "dopłata"] },
   { key: "kidsward", name: "Oddziały dziecięce", description: "pediatria i oddziały dziecięce, wyjęte z ryczałtu w 2021 r.", group: 1, limit: ["free", "bez limitu od 2021 r."] },
   { key: "birth", name: "Porody i noworodki", description: "położnictwo i neonatologia, np. ciąża wysokiego ryzyka, wcześniaki", group: 1, limit: ["contract", "w kwocie umowy*"] },
   { key: "onko", name: "Onkologia: hospitalizacje", description: "pakiet onkologiczny i leczenie poza pakietem (karta DiLO)", group: 1, limit: ["free", "bez limitu z kartą DiLO"] },
@@ -181,10 +182,13 @@ export interface HospitalFinance {
   years: (FinanceYear | null)[];
 }
 
-/** Zakładka „Finanse” dla szpitala; `null` bez umów. `wards`: oddziały RPWDL (nazwa i łóżka w tabeli oddziałów). */
+/** Produkt planu „Koszty świadczeń wynikające z § 3ba rozporządzenia OWU – PSZ”. */
+const LUMP_TOP_UP = "00.9999.016.";
+
+/** Zakładka „Umowa NFZ” dla szpitala; `null` bez umów. `splitTopUp`: dopłata do ryczałtu jako osobna pozycja (próba, `isContractTrial`). `wards`: oddziały RPWDL (nazwa i łóżka w tabeli oddziałów). */
 export function buildHospitalFinance(
   contracts: HospitalContractsFile | null, payment: HospitalPaymentFile | null, financial: FinancialRecordSummary | undefined, years: string[],
-  lumpIndex: LumpIndex | null = null, wards: readonly HospitalWard[] = [],
+  lumpIndex: LumpIndex | null = null, wards: readonly HospitalWard[] = [], splitTopUp = false,
 ): HospitalFinance | null {
   if (!contracts) return null;
   const zeros = () => years.map(() => 0);
@@ -199,7 +203,8 @@ export function buildHospitalFinance(
     const y = years.indexOf(contracts.years[contracts.agreements[agreement][0]]);
     if (y < 0 || !price) continue;
     const [code, name] = contracts.products[product];
-    const bucket = bucketIndex(classifyProduct(code, name));
+    // Dopłata z § 3ba (Dz.U. 2024 poz. 730) ma kod jak środki na wynagrodzenia, ale zależy od zmiany ryczałtu.
+    const bucket = bucketIndex(splitTopUp && code.startsWith(LUMP_TOP_UP) ? "topup" : classifyProduct(code, name));
     plan[bucket][y] += price;
     addTo(planByCode, `${y}|${code}`, price);
     const id = `${bucket}|${y}|${code}`;
@@ -376,11 +381,11 @@ export function lumpSplit(finance: HospitalFinance, y: number): { lump: number; 
 export const settledYears = (finance: HospitalFinance) => finance.years.flatMap((year, y) => year && year.lump + year.paid > 0 ? [y] : []);
 
 /** Podział kwoty na ryczałt i za wykonanie słowami: zawsze obie części, nigdy samo „13% za pobyt”. */
-export function payShareText(paidPct: number): string {
+export function payShareText(paidPct: number, short = "za pobyt"): string {
   const paid = Math.round(paidPct);
   if (paid <= 0) return "100% ryczałt";
-  if (paid >= 100) return "100% za pobyt";
-  return `${100 - paid}% ryczałt · ${paid}% za pobyt`;
+  if (paid >= 100) return `100% ${short}`;
+  return `${100 - paid}% ryczałt · ${paid}% ${short}`;
 }
 
 /** Słowa zostawiane wielkimi literami w nazwach NFZ: kody grup i rozpoznań (N01, E12G), liczby rzymskie i skróty. */

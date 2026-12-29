@@ -1,5 +1,6 @@
 "use client";
 
+import { payWords } from "@/lib/contractTrial";
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { BoxSet } from "@/components/BoxSet";
@@ -378,16 +379,18 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
   const otherCount = otherHits.reduce((sum, entry) => sum + entry.count, 0);
   const wardCount = wards.filter((entry) => !entry.support).length;
 
+  const pay = payWords(data.key);
+  const payLabel = (status: WardPaymentStatus) => PAYMENT_BADGES[status].label.replace("za każdy pobyt", pay.each).replace("za pobyty", pay.many);
   // Plakietka: oddział z pobytami JGP — udział hospitalizacji w ryczałcie; inne — pozycje umów NFZ.
   const badge = (code: string, support: boolean): { label: string; tone: string; detail: string; share?: string } | null => {
     const jgp = support ? null : wardPaymentStatus(code, data.wardPayment, yearIndex);
     if (jgp) {
       const paid = Math.round(jgp.paidPct);
-      const share = `${100 - paid}% w ryczałcie · ${paid}% za pobyty`;
-      return { ...PAYMENT_BADGES[jgp.status], detail: `${integer(jgp.total)} hospitalizacji oddziału w ${year} r.: ${share}`, share: jgp.status === "czesciowo" ? share : undefined };
+      const share = `${100 - paid}% w ryczałcie · ${paid}% ${pay.many}`;
+      return { ...PAYMENT_BADGES[jgp.status], label: payLabel(jgp.status), detail: `${integer(jgp.total)} hospitalizacji oddziału w ${year} r.: ${share}`, share: jgp.status === "czesciowo" ? share : undefined };
     }
-    const pay = structure.pay[code]?.[yearIndex];
-    return pay ? { ...CONTRACT_BADGES[pay[0]], detail: contractDetail(pay, year) } : null;
+    const item = structure.pay[code]?.[yearIndex];
+    return item ? { ...CONTRACT_BADGES[item[0]], detail: contractDetail(item, year) } : null;
   };
   const Badge = ({ code, support }: { code: string; support: boolean }) => {
     const shown = badge(code, support);
@@ -454,7 +457,7 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
           {legend.map(([label, tone]) => <li key={label}><span className={`${card.pay} ${TONE_CLASS[tone]}`}>{label}</span></li>)}
           <li className={styles.payNote}>sposób zapłaty NFZ w {year} r. <InfoTip ariaLabel="Jak czytać sposób zapłaty" label={<HelpLines lines={[
             ["Ryczałt sieci", "— stała roczna kwota sieci szpitali, niezależna od liczby pacjentów."],
-            ["Za każdy pobyt", "— NFZ płaci za każdą hospitalizację. Ryczałt + za pobyty — oba sposoby naraz; udziały są pod plakietką."],
+            [pay.Each, `— NFZ płaci za każdą hospitalizację. Ryczałt + ${pay.many} — oba sposoby naraz; udziały są pod plakietką.`],
             ["Stawka dobowa", "— stała kwota za każdy dzień gotowości (SOR, izba przyjęć)."],
             ["Osobna kwota", "— zakres poza ryczałtem, opłacany do kwoty z planu umowy (np. psychiatria, ZOL, hospicjum). W poradni: za porady, do limitu."],
             ["Szara plakietka", "— sposób zapłaty niepotwierdzony: umowa z NFZ wymienia ten oddział lub poradnię bez kwoty albo w ogóle go nie wymienia."],

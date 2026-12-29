@@ -129,6 +129,15 @@ describe("tabele zakładki Finanse (zagregowane podczas budowania)", () => {
 });
 
 describe("plan i zmiany pozycji", () => {
+  it("dopłata do ryczałtu z § 3ba osobno od środków na wynagrodzenia, tylko przy `splitTopUp`", () => {
+    const topUp = { ...contractsFixture, products: [...contractsFixture.products, ["00.9999.016.02", "KOSZTY ŚWIADCZEŃ WYNIKAJĄCE Z §3BA ROZPORZĄDZENIA OWU - PSZ"] as [string, string]],
+      plans: [...contractsFixture.plans, [1, contractsFixture.products.length, 8, 19_000_000] as [number, number, number, number]] };
+    const build = (split: boolean) => buildHospitalFinance(topUp, paymentFixture, financial, ["2024", "2025"], null, [], split)!;
+    expect(build(true).plan[bucketIndex("topup")][1]).toBe(19_000_000);
+    expect(build(false).plan[bucketIndex("topup")][1]).toBe(0);
+    expect(build(false).plan[bucketIndex("owu")][1] - build(true).plan[bucketIndex("owu")][1]).toBe(19_000_000);
+  });
+
   it("porównanie z planem tylko na zakresach z osobną kwotą i rozliczeniem w tym roku", () => {
     // Kardiologia: plan 8 mln, rozliczono 7 mln; pediatria: 12 i 11 mln. 2024 bez rozliczeń, więc bez porównania.
     expect([finance.matchedPlan[bucketIndex("cardio")], finance.matchedSettled[bucketIndex("cardio")]]).toEqual([[0, 8_000_000], [0, 7_000_000]]);

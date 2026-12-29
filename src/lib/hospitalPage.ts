@@ -1,3 +1,4 @@
+import { isContractTrial } from "@/lib/contractTrial";
 import type { HospitalStatement } from "@/lib/hospitalStatement";
 import type { FinancialRecordSummary } from "@/lib/hospitalHomeStats";
 import { latestNetResult } from "@/lib/hospitalCatalog";
@@ -299,7 +300,7 @@ export function buildHospitalPageData(input: HospitalPageInput, cards?: Hospital
     rpwdlYear: rpwdlDate?.slice(0, 4) ?? null,
     resources: hospitalResources(profile, input.locations),
     structure: buildHospitalStructure(key, input.structureFile ?? null, contracts, years, profile),
-    finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards) : null,
+    finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards, isContractTrial(key)) : null,
     statement: input.statement ?? null,
   };
 }

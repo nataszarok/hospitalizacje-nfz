@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
-import { plnAxis } from "@/lib/formatters";
+import { plnAxis, type PlnScale } from "@/lib/formatters";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { niceTicks } from "@/lib/ridge";
 import { showYearLabel } from "@/lib/yearLabels";
@@ -26,7 +26,7 @@ export interface StackRow { key: string; values: (number | null)[]; total: numbe
  * `onOpen`: słupek jest przyciskiem, który otwiera szczegóły roku (np. okno z podziałem). Na telefonie taki słupek nie
  * otwiera arkusza dymka (arkusz przejąłby dotknięcie), tylko od razu okno: okno ma wszystkie liczby dymka.
  */
-export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label }: {
+export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label, unit }: {
   rows: StackRow[];
   parts: StackPart[];
   selected: string;
@@ -37,6 +37,8 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
   hint?: ReactNode;
   format: (value: number) => string;
   label: string;
+  /** Jednostka osi narzucona (domyślnie z największej wartości). */
+  unit?: PlnScale["unit"];
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
   const { ref: sizeRef, width: measured } = useElementWidth();
@@ -48,7 +50,7 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
   const ticks = niceTicks(0, max * 1.04, 8);
   const hi = Math.max(ticks.at(-1) ?? max, max);
   // Oś kwot: przy podziałce same liczby, jednostka nad osią (DESIGN.md 3.1).
-  const axis = plnAxis(ticks);
+  const axis = plnAxis(ticks, unit);
   const step = (width - left - right) / Math.max(rows.length, 1);
   const bar = Math.min(56, step * 0.5);
   const x = (i: number) => left + step * (i + 0.5);
