@@ -8,6 +8,7 @@ import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
 import { YearLines } from "@/components/finance/FinanceYearLines";
 import { FinanceYearRows } from "@/components/finance/FinanceYearRows";
+import { TooltipLines } from "@/components/ChartTooltip";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { CHART_COLORS } from "@/lib/chartPalette";
@@ -19,7 +20,7 @@ import {
 } from "@/lib/hospitalFinance";
 import type { HospitalPageData } from "@/lib/hospitalPage";
 import { plural } from "@/lib/jgpDescription";
-import { ContractDialog, WardBars, WAY_COLORS, type ContractView } from "./HospitalContractDialog";
+import { ContractDialog, contractFacts, statementRevenues, WardBars, WAY_COLORS, type ContractView } from "./HospitalContractDialog";
 import { useElementHeight } from "@/lib/useElementWidth";
 import { YearIndexChart } from "./YearIndexChart";
 import base from "@/components/jgp/JgpPage.module.css";
@@ -77,11 +78,6 @@ function PayWays() {
   </section>;
 }
 
-/** Przychody z leczenia w latach karty: sprawozdanie z KRS, a gdy go nie ma za rok — dawny plik wyników (`financial_results`). */
-export function statementRevenues(data: HospitalPageData, finance: HospitalFinance): (number | null)[] {
-  return data.years.map((year, y) => data.statement?.byYear[year]?.all.przychody_netto ?? finance.revenue[y]);
-}
-
 /** „Ile NFZ płaci szpitalowi?”: umowy razem w latach (jeden słupek na rok) obok zmiany pozycji od poprzedniego roku. */
 function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   const totals = planTotals(finance);
@@ -90,13 +86,13 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   const first = totals.findIndex((value) => value > 0);
   const last = totals.length - 1 - [...totals].reverse().findIndex((value) => value > 0);
   const growth = yearOverYear(totals.map((value) => value || null));
-  const revenue = statementRevenues(data, finance)[yearIndex];
+  const revenues = statementRevenues(data, finance), revenue = revenues[yearIndex];
   const ways = groupSums(finance.plan, yearIndex);
   const scale = plnScale(totals);
   // Miliardy z dwoma miejscami: przy jednym sąsiednie lata wyglądałyby na równe („0,7”, „0,7”).
   const amount = (value: number) => scale.unit === "mld zł" ? decimal(value / 1e9, 2) : scale.format(value);
   const changes = planChanges(finance, yearIndex);
-  // Próba: słupki wypełniają wysokość listy zmian obok, bez pustego miejsca pod wykresem.
+  // Próba: bez kafli i liczb nad słupkami (kwoty są w dymku roku, na telefonie w oknie umowy); słupki wypełniają wysokość listy zmian obok.
   const fill = isContractTrial(data.key);
   const { ref: fillRef, height: fillHeight } = useElementHeight();
   const parts = changes?.top.map((change) => ({ key: FINANCE_BUCKETS[change.bucket].key, label: FINANCE_BUCKETS[change.bucket].name, delta: change.delta })) ?? [];
@@ -111,12 +107,12 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
     {first >= 0 && last > first ? <p className={base.lead}>
       Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b>: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
     </p> : null}
-    <BoxSet label="Kwoty roku" items={[
+    {fill ? null : <BoxSet label="Kwoty roku" items={[
       { key: "plan", label: `Umowy z NFZ ${year}`, value: <b>{formatPln(total)}</b>, what: growth[yearIndex] === null ? "pierwszy rok w danych" : `${signedPct(growth[yearIndex]!)} r/r` },
       { key: "lump", label: "Ryczałt i dopłaty", value: <b>{percent(share(ways[0], total))}</b>, what: formatPln(ways[0]) },
       { key: "paid", label: payWords(data.key).Each, value: <b>{percent(share(ways[1], total))}</b>, what: formatPln(ways[1]) },
       { key: "share", label: "Umowy / przychody z leczenia", value: <b>{revenue ? percent(total / revenue) : "—"}</b>, what: revenue ? `z ${formatPln(revenue)}` : `brak sprawozdania za ${year} r.` },
-    ]} />
+    ]} />}
     {fill && finance.pozWithoutPlan.includes(yearIndex) ? <p className={base.note}>
       <b>Umowy nie pokazują pieniędzy za POZ.</b> Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł. To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy.
     </p> : null}
@@ -125,8 +121,9 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
         <h3 className={base.chartTitle}>Umowy razem</h3>
         <div ref={fillRef} className={fill ? styles.fillBox : statement.chartGap}><div><FinanceStackBars height={fill ? fillHeight : undefined} selected={year} onPick={onYear} format={formatPln} label={`Umowy z NFZ razem w latach ${data.years[0]}–${data.years.at(-1)}`}
           parts={[{ key: "plan", label: "Umowy z NFZ", color: CHART_COLORS.data }]}
-          rows={data.years.map((key, y) => ({ key, values: [totals[y] || null], total: totals[y] || null, note: totals[y] ? amount(totals[y]) : undefined, sub: growth[y] === null ? undefined : signedPct(growth[y]!) }))}
+          rows={data.years.map((key, y) => ({ key, values: [totals[y] || null], total: totals[y] || null, note: totals[y] && !fill ? amount(totals[y]) : undefined, sub: fill || growth[y] === null ? undefined : signedPct(growth[y]!) }))}
           hint="Kliknij słupek, żeby zobaczyć umowę tego roku."
+          extra={fill ? (row) => <TooltipLines lines={contractFacts(finance, revenues, data.years.indexOf(row.key), data.key).map(({ label, value, what }) => <>{label}: <b>{value}</b>{what ? ` ${what}` : ""}</>)} /> : undefined}
           onOpen={(key, element) => open({ kind: "positions" }, element, data.years.indexOf(key))} openLabel={(row) => `Umowa w ${row.key} r.: pozycje`} /></div></div>
       </div>
       <div>

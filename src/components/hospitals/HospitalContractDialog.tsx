@@ -10,7 +10,7 @@ import { CHART_COLORS } from "@/lib/chartPalette";
 import { dialogMoney, isContractTrial, payWords } from "@/lib/contractTrial";
 import { formatPln } from "@/lib/formatters";
 import {
-  FINANCE_BUCKETS, planTotals, scopeLabel, sentenceCase, settledBucket, settledYears, wardRows, type FinanceChip, type FinanceGroup, type HospitalFinance, type WardRow,
+  FINANCE_BUCKETS, groupSums, planTotals, scopeLabel, sentenceCase, settledBucket, settledYears, wardRows, type FinanceChip, type FinanceGroup, type HospitalFinance, type WardRow,
 } from "@/lib/hospitalFinance";
 import type { HospitalPageData } from "@/lib/hospitalPage";
 import { jgpProviderHref } from "@/lib/portalLinks";
@@ -58,6 +58,24 @@ export function ContractDialog({ data, finance, yearIndex, start, opener, onClos
   </Dialog>;
 }
 
+/** Przychody z leczenia w latach karty: sprawozdanie z KRS, a gdy go nie ma za rok — dawny plik wyników (`financial_results`). */
+export function statementRevenues(data: HospitalPageData, finance: HospitalFinance): (number | null)[] {
+  return data.years.map((year, y) => data.statement?.byYear[year]?.all.przychody_netto ?? finance.revenue[y]);
+}
+
+/** Liczby roku umowy (dymek słupka „Umowy razem” i okno umowy): ryczałt, za każdego pacjenta i udział umów w przychodach z leczenia. */
+export function contractFacts(finance: HospitalFinance, revenues: readonly (number | null)[], y: number, hospital: string): { label: string; value: string; what?: string }[] {
+  const total = planTotals(finance)[y], revenue = revenues[y];
+  if (!total) return [];
+  const [lump, paid] = groupSums(finance.plan, y);
+  return [
+    { label: "Ryczałt i dopłaty", value: formatPln(lump), what: `(${percent(lump / total)})` },
+    { label: payWords(hospital).Each, value: formatPln(paid), what: `(${percent(paid / total)})` },
+    { label: "Przychody z leczenia", value: revenue ? formatPln(revenue) : "brak sprawozdania" },
+    ...(revenue ? [{ label: "Umowy / przychody z leczenia", value: percent(total / revenue) }] : []),
+  ];
+}
+
 /** Pozycje umowy w roku: plan, zmiana r/r i limit; od największej w swoim sposobie zapłaty. */
 function Positions({ data, finance, yearIndex, go, way }: ViewProps & { way?: number }) {
   const rows = FINANCE_BUCKETS.map((bucket, i) => ({ bucket, i, value: finance.plan[i][yearIndex], before: yearIndex ? finance.plan[i][yearIndex - 1] : 0 }))
@@ -69,6 +87,9 @@ function Positions({ data, finance, yearIndex, go, way }: ViewProps & { way?: nu
   if (!rows.length) return <p className={base.lead}>W {data.years[yearIndex]} r. umowa nie ma takich pozycji.</p>;
   return <>
     <p className={base.lead}>Plan: <b>{money.text(sum)}</b>{way === undefined ? "." : <>, czyli {percent(sum / total)} umów.</>}</p>
+    {way === undefined && isContractTrial(data.key) ? <p className={base.note}>
+      {contractFacts(finance, statementRevenues(data, finance), yearIndex, data.key).map(({ label, value, what }) => `${label}: ${value}${what ? ` ${what}` : ""}`).join(" · ")}
+    </p> : null}
     <div className={`priority-table ${card.tableWrap}`}>
       <table className={`${base.table} ${styles.dialogTable} sticky-head`}>
         <thead><tr><th>Pozycja umowy</th><th className={base.num}>Plan ({scale.unit})</th><th className={base.num}>r/r</th><th className="col-p2">Limit</th></tr></thead>

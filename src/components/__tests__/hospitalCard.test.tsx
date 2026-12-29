@@ -425,6 +425,23 @@ describe("Karta szpitala", () => {
         expect(within(within(wards).getByRole("list", { name: "Oddziały według wartości grup JGP" })).getAllByRole("listitem")).toHaveLength(wardRows(finance, 1).length);
       });
 
+      it("„Ile NFZ płaci szpitalowi?”: bez kafli i liczb nad słupkami; kwoty w dymku roku i w oknie umowy", () => {
+        openContract(trial);
+        const section = region(/Ile NFZ płaci szpitalowi/);
+        expect(within(section).queryByText("Umowy / przychody z leczenia")).not.toBeInTheDocument();
+        const bar = within(within(section).getByRole("list", { name: /Umowy z NFZ razem w latach/ })).getAllByRole("listitem")[1];
+        expect(bar).toHaveTextContent(/^2025$/);
+        fireEvent.mouseEnter(bar);
+        const tooltip = within(section).getByRole("tooltip");
+        expect(tooltip).toHaveTextContent("razem 170 mln zł (+97,7% r/r)");
+        expect(tooltip).toHaveTextContent(/Ryczałt i dopłaty: .* mln zł \(\d+%\)/);
+        expect(tooltip).toHaveTextContent(/Za każdego pacjenta: .* mln zł \(\d+%\)/);
+        expect(tooltip).toHaveTextContent("Przychody z leczenia: 200 mln zł");
+        expect(tooltip).toHaveTextContent("Umowy / przychody z leczenia: 85%");
+        fireEvent.click(within(section).getByRole("button", { name: "Umowa w 2025 r.: pozycje" }));
+        expect(screen.getByRole("dialog")).toHaveTextContent("Przychody z leczenia: 200 mln zł · Umowy / przychody z leczenia: 85%");
+      });
+
       it("ryczałt: sam indeks, wartość leczenia w dymku", () => {
         const lumpIndex = { baseYear: "2024", ownValues: [93_800_000, 100_000_000], own: [100, 107], level: "III stopnia", levelMean: [100, 116], levelCount: [63, 63], allMean: [100, 129], allCount: [554, 554] };
         openContract({ ...trial, finance: { ...finance, lumpIndex } });
