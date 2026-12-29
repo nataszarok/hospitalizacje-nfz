@@ -118,7 +118,9 @@ def _same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
 
 
 def _address_aliases(registry_facilities: list[dict[str, Any]]) -> dict[str, str]:
-    """Klucz adresu (`_address_key`) → klucz grupy: zapisy jednego adresu (`_same_place`) dostają klucz pierwszego zapisu."""
+    """Klucz adresu (`_address_key`) → klucz grupy: zapisy jednego adresu (`_same_place`) dostają klucz pierwszego zapisu.
+    Adres bez ulicy (puste pole w rejestrze, np. „27-29, Świdnica”) to adres z ulicą i tym samym numerem w tym mieście, gdy jest dokładnie
+    jeden taki. Bez pasującego numeru to zwykle wieś bez ulic, a przy kilku pasujących nie zgadujemy: adres zostaje osobno."""
     canonical: dict[str, str] = {}
     seen: list[tuple[str, dict[str, Any]]] = []
     for location in registry_facilities:
@@ -128,6 +130,14 @@ def _address_aliases(registry_facilities: list[dict[str, Any]]) -> dict[str, str
             continue
         canonical[key] = next((known for known, other in seen if _same_place(address, other)), key)
         seen.append((canonical[key], address))
+    for key, address in seen:
+        if _street_words(address):
+            continue
+        numbers = _building_numbers(address.get("building"))
+        matches = {known for known, other in seen if _street_words(other) and _norm(other.get("city")) == _norm(address.get("city"))
+                   and numbers and _building_numbers(other.get("building")) == numbers}
+        if len(matches) == 1:
+            canonical[key] = matches.pop()
     return canonical
 
 

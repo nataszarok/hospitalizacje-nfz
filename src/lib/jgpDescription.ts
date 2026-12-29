@@ -46,6 +46,9 @@ export function plural(value: number, one: string, few: string, many: string): s
   return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 }
 
+/** „łóżko / łóżka / łóżek” po liczbie. Każdy tekst z liczbą łóżek korzysta z tej funkcji (pilnuje tego `bedWord.test.ts`). */
+export const bedWord = (value: number): string => plural(value, "łóżko", "łóżka", "łóżek");
+
 function days(value: number): string {
   if (value === 1) return "1 dzień";
   return `${integer(value)} dni`;

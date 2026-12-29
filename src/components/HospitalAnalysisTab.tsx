@@ -1,4 +1,5 @@
 "use client";
+import { bedWord } from "@/lib/jgpDescription";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { plotlyReact, plotlyRestyle } from "@/lib/chartPalette";
 
@@ -715,14 +716,14 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
     : "";
   const hospitalProfileSummary=analysis
     ? (rpwdlSummaryProfile
-      ? `Placówka ${hospitalScaleLabel}. Ma ${hospitalTreatmentLabel}, ${nf.format(analysis.uniqueJgpOver10)} aktywnych JGP, ${nf.format(rpwdlSummaryProfile.core.ward_count)} główne oddziały i ${nf.format(rpwdlSummaryProfile.core.beds)} łóżka na głównych oddziałach.`
+      ? `Placówka ${hospitalScaleLabel}. Ma ${hospitalTreatmentLabel}, ${nf.format(analysis.uniqueJgpOver10)} aktywnych JGP, ${nf.format(rpwdlSummaryProfile.core.ward_count)} główne oddziały i ${nf.format(rpwdlSummaryProfile.core.beds)} ${bedWord(rpwdlSummaryProfile.core.beds)} na głównych oddziałach.`
       : `Placówka ${hospitalScaleLabel}. Ma ${hospitalTreatmentLabel} i ${nf.format(analysis.uniqueJgpOver10)} aktywnych JGP.`)
     : "";
 
   const rpwdlStats = useMemo(()=>{
     if(!rpwdlSummaryProfile) return null;
     const capability=rpwdlSummaryProfile.capabilities??{};
-    const bedDetail=(key:string)=>capability[key]?.beds ? `${nf.format(capability[key]!.beds!)} łóżek` : "";
+    const bedDetail=(key:string)=>capability[key]?.beds ? `${nf.format(capability[key]!.beds!)} ${bedWord(capability[key]!.beds!)}` : "";
     const countDetail=(key:string,label:string)=>capability[key]?.count ? `${nf.format(capability[key]!.count!)} ${label}` : "";
     const capabilities=[
       {key:"sor",label:"SOR",present:!!capability.sor,detail:bedDetail("sor")},
@@ -918,7 +919,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
             <div className="hospital-profile-stat">
               <span>Główne oddziały</span>
               <strong>{rpwdlSummaryProfile ? nf.format(rpwdlSummaryProfile.core.ward_count) : "—"}</strong>
-              <small>{rpwdlSummaryProfile ? `${nf.format(rpwdlSummaryProfile.core.beds)} łóżek na głównych oddziałach` : "Brak danych RPWDL"}</small>
+              <small>{rpwdlSummaryProfile ? `${nf.format(rpwdlSummaryProfile.core.beds)} ${bedWord(rpwdlSummaryProfile.core.beds)} na głównych oddziałach` : "Brak danych RPWDL"}</small>
             </div>
           </div>
         </section>
@@ -943,7 +944,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
           <div className="hospital-rpwdl-kpis">
             <div className="hospital-rpwdl-kpi">
               <span className="hospital-rpwdl-kpi-icon"><ProfileGlyph name="bed"/></span>
-              <div><b>{nf.format(rpwdlSummaryProfile.core.ward_count)}</b><span>Główne oddziały</span><small>{nf.format(rpwdlSummaryProfile.core.beds)} łóżek na głównych oddziałach</small></div>
+              <div><b>{nf.format(rpwdlSummaryProfile.core.ward_count)}</b><span>Główne oddziały</span><small>{nf.format(rpwdlSummaryProfile.core.beds)} {bedWord(rpwdlSummaryProfile.core.beds)} na głównych oddziałach</small></div>
             </div>
             <div className="hospital-rpwdl-kpi">
               <span className="hospital-rpwdl-kpi-icon"><ProfileGlyph name="building"/></span>
@@ -970,7 +971,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
                 <span className="hospital-rpwdl-kpi-label">Lokalizacje RPWDL
                   <RpwdlHelp label="Pokaż strukturę lokalizacji RPWDL" table>
                     <strong>Struktura lokalizacji</strong>
-                    <small>{nf.format(rpwdlSummaryProfile.registry.location_count)} lokalizacji · {nf.format(rpwdlSummaryProfile.registry.city_count)} miejscowości · {nf.format(rpwdlSummaryProfile.registry.total_beds)} łóżek łącznie</small>
+                    <small>{nf.format(rpwdlSummaryProfile.registry.location_count)} lokalizacji · {nf.format(rpwdlSummaryProfile.registry.city_count)} miejscowości · {nf.format(rpwdlSummaryProfile.registry.total_beds)} {bedWord(rpwdlSummaryProfile.registry.total_beds)} łącznie</small>
                     <span className="hospital-rpwdl-location-table-wrap">
                       <table className="hospital-rpwdl-location-table">
                         <thead><tr><th>Typ działalności</th><th>Lokalizacje</th><th>Skala</th></tr></thead>
@@ -979,7 +980,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
                           const scale=row.key==="outpatient"
                             ? `${nf.format(aosCells)} komórek AOS`
                             : row.beds!=null && row.beds>0
-                              ? `${nf.format(row.beds)} łóżek`
+                              ? `${nf.format(row.beds)} ${bedWord(row.beds)}`
                               : "brak liczby łóżek";
                           return <tr key={row.key}>
                             <td>{row.label}</td>
@@ -992,7 +993,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
                     <small className="hospital-rpwdl-help-note">Dla AOS „skala” oznacza liczbę aktywnych komórek AOS (zwykle poradni lub gabinetów). Dla działalności łóżkowej pokazuje liczbę łóżek.</small>
                   </RpwdlHelp>
                 </span>
-                <small>{nf.format(rpwdlSummaryProfile.registry.city_count)} miejscowości · {nf.format(rpwdlSummaryProfile.registry.total_beds)} łóżek łącznie</small>
+                <small>{nf.format(rpwdlSummaryProfile.registry.city_count)} miejscowości · {nf.format(rpwdlSummaryProfile.registry.total_beds)} {bedWord(rpwdlSummaryProfile.registry.total_beds)} łącznie</small>
               </div>
             </div>
           </div>
@@ -1011,7 +1012,7 @@ export function HospitalAnalysisTab({ method, products, hospitalKey, setHospital
           <div className="hospital-rpwdl-disclosures">
             <div className={`hospital-rpwdl-disclosure ${rpwdlOpen.core ? "is-open" : ""}`}>
               <button type="button" aria-expanded={rpwdlOpen.core} onClick={()=>setRpwdlOpen(v=>({...v,core:!v.core}))}>
-                <span><strong>Główne oddziały i dziedziny</strong><small>{nf.format(rpwdlStats.fields.length)} dziedzin · {nf.format(rpwdlSummaryProfile.core.ward_count)} oddziałów · {nf.format(rpwdlSummaryProfile.core.beds)} łóżek</small></span>
+                <span><strong>Główne oddziały i dziedziny</strong><small>{nf.format(rpwdlStats.fields.length)} dziedzin · {nf.format(rpwdlSummaryProfile.core.ward_count)} oddziałów · {nf.format(rpwdlSummaryProfile.core.beds)} {bedWord(rpwdlSummaryProfile.core.beds)}</small></span>
                 <i aria-hidden="true">⌄</i>
               </button>
               {rpwdlOpen.core ? <div className="hospital-rpwdl-disclosure-body hospital-rpwdl-table-wrap">
