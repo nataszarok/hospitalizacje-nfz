@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -22,8 +22,8 @@ export interface SharePart { key: string; label: string; value: number; classNam
 export const MIN_LABEL_SHARE = 6;
 /** Przybliżona szerokość podpisu w odcinku (`--fs-xs`, półgruby) z marginesem 6 px. */
 export const shareLabelWidth = (text: string) => text.length * 6.6 + 6;
-/** Wiersz: etykieta (np. rok), części, czy wiersz jest wybrany (rok karty) i opcjonalna suma po prawej (np. „59 680”). */
-export interface ShareRow { key: string; label: string; parts: SharePart[]; on?: boolean; total?: string }
+/** Wiersz: etykieta (np. rok), części, czy wiersz jest wybrany (rok karty) i opcjonalna suma po prawej (np. „59 680”). `tip`: kontekst i dodatkowe wiersze dymka. */
+export interface ShareRow { key: string; label: string; parts: SharePart[]; on?: boolean; total?: string; tip?: { context?: string; lines: ReactNode[] } }
 
 /**
  * Legenda części słupków (kolor + nazwa); klasy kolorów jak w słupkach. `detail` (np. „: 14 316”) znika na telefonie
@@ -89,10 +89,11 @@ export function ShareBars({ rows, ariaLabel, labels = false, totalUnit }: {
       })}
     </ul>
     {tip && open ? <ChartTooltip anchor={tip.anchor} container={wrapRef} kind="bar-horizontal" onClose={() => setTip(null)}>
-      <TooltipHead title={open.label} context={open.total && totalUnit ? `${open.total} ${totalUnit}` : open.total} />
+      <TooltipHead title={open.label} context={open.tip?.context ?? (open.total && totalUnit ? `${open.total} ${totalUnit}` : open.total)} />
       <TooltipLines lines={open.parts.map((part) => <span key={part.key} className={own.tipLine}>
         <i className={`${base.swatch} ${part.className}`} style={part.color ? { background: part.color } : undefined} aria-hidden />{part.label}<b>{pct(shares(open)(part.value))}</b>
       </span>)} />
+      {open.tip?.lines.length ? <TooltipLines lines={open.tip.lines} /> : null}
     </ChartTooltip> : null}
   </div>;
 }

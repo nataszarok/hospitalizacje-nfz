@@ -305,6 +305,12 @@ function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
   ] as const;
   const { lump, paid } = lumpSplit(finance, yearIndex);
   const first = lumpSplit(finance, years[0]);
+  // Dymek paska podziału: zmiana od poprzedniego roku i udział ryczałtu w każdym roku (zamiast słupków lat na stronie).
+  const before = years.includes(yearIndex - 1) ? lumpSplit(finance, yearIndex - 1) : null;
+  const amountNote = (key: "lump" | "paid") => {
+    const [now, was] = [key === "lump" ? lump : paid, before?.[key]];
+    return `${formatPln(now)}${was ? ` (${signedPct(((now - was) / was) * 100)} r/r)` : ""}`;
+  };
   return <section className={tabs.sec} aria-labelledby="s-oddzialy-nfz">
     <SectionHead id="s-oddzialy-nfz" question="Jak NFZ płaci za oddziały?" context={`Wartość grup JGP, ${data.years[yearIndex]}`}
       helpLabel="Jak czytać oddziały" help={[
@@ -320,7 +326,21 @@ function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
       </p>
       <ShareLegend parts={[...parts]} />
       {trial ? <div className={styles.mapGap}>
-        <h3 className={base.chartTitle}>Oddziały od największej kwoty ({rows.length})</h3>
+        <ShareBars labels ariaLabel={`Wartość grup JGP w ${data.years[yearIndex]} r.: w ryczałcie i ${words.each}`} rows={[{
+          key: data.years[yearIndex], label: data.years[yearIndex], on: true,
+          parts: parts.map((part) => ({ ...part, value: part.key === "lump" ? lump : paid, short: percent(share(part.key === "lump" ? lump : paid, lump + paid)) })),
+          tip: {
+            context: `wartość grup JGP: ${formatPln(lump + paid)}`,
+            lines: [
+              `W ryczałcie: ${amountNote("lump")}`, `${words.Each}: ${amountNote("paid")}`,
+              `Udział ryczałtu w latach: ${years.map((y) => {
+                const split = lumpSplit(finance, y);
+                return `${data.years[y]}\u00a0–\u00a0${percent(share(split.lump, split.lump + split.paid))}`;
+              }).join(", ")}.`,
+            ],
+          },
+        }]} />
+        <h3 className={`${base.chartTitle} ${styles.wardTitle}`}>Oddziały od największej kwoty ({rows.length})</h3>
         <div className={styles.wardScroll}><WardBars hospital={data.key} rows={rows} onOpen={(code, element) => open({ kind: "ward", code }, element)} /></div>
       </div> : <div className={styles.wardPair}>
         <div>

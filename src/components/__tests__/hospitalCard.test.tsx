@@ -412,6 +412,12 @@ describe("Karta szpitala", () => {
         expect(region(/Za których pacjentów NFZ płaci osobno/)).toBeInTheDocument();
         const wards = region(/Jak NFZ płaci za oddziały/);
         expect(within(wards).queryByRole("heading", { name: "Podział w latach" })).not.toBeInTheDocument();
+        const bar = within(within(wards).getByRole("list", { name: "Wartość grup JGP w 2025 r.: w ryczałcie i za każdego pacjenta" })).getByRole("listitem");
+        fireEvent.mouseEnter(bar);
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent("wartość grup JGP: 48,0 mln zł");
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent("W ryczałcie: 30,0 mln zł");
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent(/Udział ryczałtu w latach: 2025\s–\s63%\./);
+        fireEvent.mouseLeave(bar);
         expect(within(wards).queryByRole("button", { name: /Wszystkie oddziały/ })).not.toBeInTheDocument();
         expect(within(within(wards).getByRole("list", { name: "Oddziały według wartości grup JGP" })).getAllByRole("listitem")).toHaveLength(wardRows(finance, 1).length);
       });

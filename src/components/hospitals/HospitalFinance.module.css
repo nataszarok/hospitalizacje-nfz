@@ -285,3 +285,5 @@
 
 /* Liczba za paskiem o stałej szerokości: paski kolumny zaczynają się w jednym miejscu. */
 .averageValue { display: inline-block; min-width: 2.6em; }
+
+.wardTitle.wardTitle { margin-top: 20px; }
