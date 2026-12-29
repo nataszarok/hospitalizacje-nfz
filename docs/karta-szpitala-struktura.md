@@ -16,8 +16,8 @@ Przed zmianą przeczytaj `CLAUDE.md` (zasady pracy) i `DESIGN.md`: 6.3 (dymki, �
 - Sekcja „Czym dysponuje?” **zniknęła z Działalności** — jej treść jest w Strukturze (oddziały, łóżka, poradnie,
   lokalizacje, zasoby bez łóżek, plakietki zapłaty). Nagłówek karty (KPI „Łóżka na oddziałach”) bez zmian.
 - Zakładka ma 3 sekcje (karty `tabs.sec`):
-  1. **„Z czego składa się szpital?”** — pasek łóżek, boksy części szpitala, zasoby bez łóżek.
-  2. **„Rzut szpitala”** · budynki i oddziały według łóżek — przełącznik koloru w nagłówku, legenda, rzut, lokalizacje bez łóżek.
+  1. **„Z czego składa się szpital?”** — pasek łóżek, boksy części szpitala.
+  2. **„Rzut szpitala”** · budynki i oddziały według łóżek — przełącznik koloru w nagłówku, legenda, rzut, kafle „Miejsca bez łóżek” z adresami w oknie.
   3. **„Oddziały i poradnie”** — wyszukiwarka i dwie listy, **domyślnie schowane** (`<details>`).
 - Objaśnienia: ikona **„?” (`InfoTip`) tuż za tytułem sekcji**, nie akapit pod tytułem i nie prawy górny róg.
 
@@ -66,11 +66,9 @@ Kod: `src/components/hospitals/HospitalStructureTab.tsx` (+ `HospitalStructure.m
 
 - **Pasek** (14 px): długość = łóżka; odcinek na grupę, odstęp 3 px między częściami. Dymek odcinka: grupa, część,
   „N łóżek · X% wszystkich łóżek”, „Cała część: …”, gdy część ma kilka grup.
-- **Boksy**: część z łóżkami (najwyżej 4) + **Poradnie (AOS)**. Boks części: łóżka · udział; „N oddziałów” (leczenie
+- **Boksy**: tylko części z łóżkami (najwyżej 4); poradnie i POZ są w kaflach w części „Budynki i oddziały”. Boks części: łóżka · udział; „N oddziałów” (leczenie
   szpitalne zawsze, inne części, gdy mają więcej niż 2 nazwy — inaczej nazwy, np. „Medycyny paliatywnej, ZOL”);
   „w tym SOR 16, Blok operacyjny 15 (nie oddziały)”; adresy, gdy łóżka są w kilku budynkach.
-- **Bez łóżek**: zasoby z profilu RPWDL bez łóżek — sala porodowa, dializy, leczenie jednego dnia, zespoły ratownictwa,
-  POZ, nocna i świąteczna opieka (miejsca z łóżkami są na rzucie).
 - Telefon: boksy jako zwarta lista (DESIGN.md 7.1a).
 
 ## 5. „Rzut szpitala”
@@ -83,6 +81,21 @@ Kod: `src/components/hospitals/HospitalStructureTab.tsx` (+ `HospitalStructure.m
   Telefon: ten sam układ wierszy (budynek sam w wierszu byłby cienkim paskiem), nazwy krótkie.
   Ramka budynku ma co najmniej 140 px (`PLAN.minBuilding`, miejsce na nagłówek); rzut małego budynku zostaje w skali łóżek,
   węższy niż ramka. Wiersz ma najwyżej tyle budynków, ile ramek 140 px się mieści.
+- **Kolejność** (`planOrder`, `leadingPart`): od budynku albo kompleksu z największą liczbą łóżek leczenia szpitalnego (bez SOR,
+  izby i bloku), potem według wszystkich łóżek. Gdy łóżek psychiatrii albo rehabilitacji jest ponad 2 razy więcej niż leczenia
+  szpitalnego (psychiatryk, uzdrowisko), decyduje ta część.
+- **Liczby miejsc bez łóżek**: POZ, nocna pomoc i gabinet szkolny bez liczby (`PER_ADDRESS_KINDS`): lekarz, pielęgniarka, położna i gabinet
+  zabiegowy to osobne wpisy rejestru, nie liczba gabinetów. Lista „Inne miejsca” liczy je na adres.
+- **„Miejsca bez łóżek”** (`HospitalPlaces`, `src/lib/hospitalPlaces.ts`): kafel na kategorię
+  (AOS, rehabilitacja, POZ, gabinety szkolne, ratownictwo, inne; bez nocnej pomocy, dializ, sali porodowej i leczenia jednego dnia) na dole części „Budynki i oddziały”; kafle
+  wypełniają całą szerokość od trzech kategorii, telefon — lista wierszy. Kliknięcie otwiera okno `Dialog` z tabelą adresów.
+  Jeden albo dwa kafle nie rozciągają się: mają szerokość jak w rzędzie trzech (średni ekran — połowa).
+  Kategoria w całości w budynkach z oddziałami: kafel ma tekst „w budynku szpitala” (szpital z jednym takim budynkiem), ulicę budynku
+  albo „w 2 budynkach szpitala” (`bedBuildingsLabel`). W oknie budynki z oddziałami są nad pozostałymi adresami.
+  Linia pod adresem budynku wymienia tylko miejsca bez kafla (`hasTile`: nocna pomoc, dializy, sala porodowa, leczenie jednego dnia, szkoła rodzenia).
+  Kafel POZ liczy adresy z gabinetem lekarza (kody 0010–0015); adresy bez lekarza są w dopisku i w tabeli. Budynek bez łóżek nie ma ramki na rzucie; kompleks z jednym budynkiem z łóżkami to zwykły budynek.
+- **Adres bez ulicy** (puste pole w RPWDL, np. „27-29”, Świdnica): `_address_aliases` łączy go z adresem o tym samym numerze w tym mieście,
+  gdy jest dokładnie jeden taki. Kilka pasujących (Puławy, nr 1) albo żaden (wieś bez ulic): adres zostaje osobno. Pilnuje tego `verify-static.mjs`.
 - **Skrzydła i oddziały**: `squarifyRatio` — skrzydła proporcja 1,6, oddziały 2,6 (szerokie i niskie jak podpis).
 - **Podpis** (`roomLabel`, pomiar canvas 11 px): dwie linie, jedna linia albo brak — nazw nie skracamy; brak podpisu = dymek.
 - **Nagłówek budynku**: nazwa placówki (`placeName`) · łóżka, adres. Nazwa = `unit_name` albo `zoz_name` z rejestru;
@@ -91,7 +104,6 @@ Kod: `src/components/hospitals/HospitalStructureTab.tsx` (+ `HospitalStructure.m
 - **Przełącznik** „Rodzaj oddziału | Dzieci / dorośli” w nagłówku sekcji (telefon: „Rodzaj | Dzieci”).
 - **Legenda**: „Leczenie szpitalne:” + krótkie etykiety obecnych grup, pozostałe części po jednej pozycji.
 - **Dymek oddziału**: nazwa z rejestru, nazwa urzędowa kodu (gdy inna), łóżka (OIT), placówka i adres, część · grupa.
-- **Lokalizacje bez łóżek**: nazwa placówki · adres · rodzaj (telefon: samo miasto).
 
 ## 6. Sposób zapłaty NFZ
 
