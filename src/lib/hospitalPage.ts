@@ -4,6 +4,7 @@ import { latestNetResult } from "@/lib/hospitalCatalog";
 import type { JgpGroupFile } from "@/lib/jgpPage";
 import type { FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
 import { isProceduralJgpName, type StaticDataset, type TrendsDataset } from "@/lib/staticData";
+import { sumByYear } from "@/lib/jgpCard";
 import { buildHospitalFinance, type HospitalContractsFile, type HospitalFinance, type LumpIndex } from "@/lib/hospitalFinance";
 import { buildHospitalStructure, type HospitalStructure, type HospitalStructureFile } from "@/lib/hospitalStructure";
 
@@ -54,6 +55,10 @@ export interface HospitalPageData {
   notes: string[];
   /** Poziom sieci szpitali (PSZ) albo `null` poza siecią. */
   pszLevel: string | null;
+  /** Karta spoza wykazu PSZ swojego województwa, ale ten sam podmiot (NIP) jest w sieci w innym. */
+  pszElsewhere: boolean;
+  /** Czy model par ma podobne szpitale (link do porównania). */
+  hasPeers: boolean;
   years: string[];
   /** Miesiące „RRRR-MM” wszystkich lat. */
   months: string[];
@@ -165,6 +170,8 @@ export interface HospitalPageInput {
   datasets: StaticDataset[];
   facilities: { index: FacilityYearsIndex; sections: FacilityYearsSection[] };
   pszLevel: string | null;
+  pszElsewhere?: boolean;
+  hasPeers?: boolean;
   profile: HospitalRpwdlRecord | null;
   financial: FinancialRecordSummary | undefined;
   regionName: string;
@@ -307,7 +314,7 @@ export function buildHospitalCards(keys: readonly string[], trends: TrendsDatase
 
 /** Karta szpitala; `null`, gdy szpitala nie ma w danych. `cards`: części policzone wcześniej dla wielu kart (build). */
 export function buildHospitalPageData(input: HospitalPageInput, cards?: HospitalCards): HospitalPageData | null {
-  const { key, trends, groupFiles, datasets, facilities, pszLevel, profile, financial, regionName, payment = null, contracts = null, lumpIndex = null, rpwdlDate = null, wardNames = {} } = input;
+  const { key, trends, groupFiles, datasets, facilities, pszLevel, pszElsewhere = false, profile, financial, regionName, payment = null, contracts = null, lumpIndex = null, rpwdlDate = null, wardNames = {} } = input;
   const [owNfz, nip] = key.split("|");
   const facilityIndex = facilities.index.facilities.findIndex(([ow, n]) => ow === owNfz && n === nip);
   if (facilityIndex < 0) return null;
@@ -318,23 +325,36 @@ export function buildHospitalPageData(input: HospitalPageInput, cards?: Hospital
   const own = byKey.get(key) ?? { monthly: { hospitalizations: zeros(), deaths: zeros(), urgent: zeros() }, groups: [], durations: years.map(() => labels.map(() => 0)) };
   const wards: HospitalWard[] = (profile?.core?.wards ?? []).map((ward) => [ward.code, wardNames[ward.code] ?? ward.name, ward.beds ?? 0, ward.fields ?? [], ward.name] as HospitalWard).sort((a, b) => b[2] - a[2]);
   return {
-    key, owNfz, nip, name: name.trim(), city, region: regionName, notes: cardNotes(input), pszLevel, years, months, monthly: own.monthly, network: pszLevel ? network : null,
+    key, owNfz, nip, name: name.trim(), city, region: regionName, notes: cardNotes(input, years, months, own.monthly.hospitalizations), pszLevel, pszElsewhere, hasPeers: input.hasPeers ?? true, years, months, monthly: own.monthly, network: pszLevel || pszElsewhere ? network : null,
     groups: own.groups, durations: { labels, values: own.durations }, wards, beds: profile?.core?.beds ?? null, net: latestNetResult(financial),
     wardPayment: payment ? wardPaymentByYear(payment, years) : null,
     rpwdlYear: (profile?.register_date ?? rpwdlDate)?.slice(0, 4) ?? null,
     resources: hospitalResources(profile, input.locations),
     structure: buildHospitalStructure(key, input.structureFile ?? null, contracts, years, profile),
-    finance: pszLevel ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards, input.regions) : null,
+    finance: pszLevel || pszElsewhere ? buildHospitalFinance(contracts, payment, financial, years, lumpIndex, wards, input.regions) : null,
     statement: input.statement ?? null,
   };
 }
 
-/** Uwagi pod nagłówkiem karty: kilka województw na jednej karcie i notka z `rpwdl_uzupelnienie.csv`. */
-function cardNotes({ mergedRegions = [], profile }: HospitalPageInput): string[] {
+/** Uwagi pod nagłówkiem karty: kilka województw na jednej karcie, notka z `rpwdl_uzupelnienie.csv`, brak leczenia szpitalnego. */
+function cardNotes({ mergedRegions = [], profile, contracts }: HospitalPageInput, years: string[], months: string[], monthly: number[]): string[] {
+  const inactive = inactiveNote(years, sumByYear(months, monthly), contracts);
   return [
     ...(mergedRegions.length > 1 ? [`Karta łączy dane tego szpitala z ${mergedRegions.length} województw: ${mergedRegions.join(" i ")}. NFZ zapisuje je osobno.`] : []),
     ...(profile?.register_note ? [profile.register_note] : []),
+    ...(inactive ? [inactive] : []),
   ];
+}
+
+/** Szpital bez hospitalizacji w najnowszym roku: ostatni rok leczenia i rodzaje umów, które jeszcze ma. */
+export function inactiveNote(years: string[], hospitalizations: readonly number[], contracts?: HospitalContractsFile | null): string | null {
+  const latest = years.at(-1), last = hospitalizations.reduce((found, value, i) => value > 0 ? i : found, -1);
+  if (!latest || last < 0 || last === years.length - 1) return null;
+  const kinds = [...new Set((contracts?.agreements ?? []).filter(([y, , , amount]) => contracts!.years[y] === latest && amount > 0).map(([, , name]) => name.toLocaleLowerCase("pl-PL")))];
+  return [
+    `W ${latest} r. NFZ nie wykazuje tu hospitalizacji. Ostatni rok z hospitalizacjami: ${years[last]}.`,
+    kinds.length ? `Umowy z NFZ w ${latest} r.: ${kinds.join(", ")}.` : "Szpital mógł przejąć inny podmiot: jego dane są wtedy pod innym numerem NIP.",
+  ].join(" ");
 }
 
 /** Hospitalizacje oddziałów (kod oddziału z kodu zakresu) w latach karty: [w ryczałcie, za wykonanie]. */

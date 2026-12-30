@@ -3,12 +3,13 @@ import { HomePage } from "@/components/portal/HomePage";
 import { buildFinanceHomeStats } from "@/lib/financeHomeStats";
 import { buildHomeStats } from "@/lib/homeStats";
 import { buildHospitalHomeStats, buildHospitalMapStats } from "@/lib/hospitalHomeStats";
+import { MERGED_CARD_KEYS } from "@/lib/hospitalPages";
 import { pageMetadata } from "@/lib/pageMetadata";
 import { SITE_NAME } from "@/lib/site";
 import { datasetHighlights } from "@/lib/staticData";
 import {
   readAllStaticDatasetsFromDisk, readCitiesMapFromDisk, readFacilityYearsFromDisk, readFinanceReportFromDisk, readHospitalProfilesFromDisk,
-  readPeerPairsFromDisk, readPszNipsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk,
+  readPeerPairsFromDisk, readPszLevelsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk,
 } from "@/lib/staticDataServer";
 
 export const metadata: Metadata = pageMetadata({
@@ -20,7 +21,7 @@ export const metadata: Metadata = pageMetadata({
 export default async function Home() {
   const [datasets, trends, map, profiles, pairs, psz, facilityYears, cities, finance] = await Promise.all([
     readAllStaticDatasetsFromDisk(), readTrendsFromDisk(), readRegionsMapFromDisk(),
-    readHospitalProfilesFromDisk(), readPeerPairsFromDisk(), readPszNipsFromDisk(),
+    readHospitalProfilesFromDisk(), readPeerPairsFromDisk(), readPszLevelsFromDisk(),
     readFacilityYearsFromDisk(), readCitiesMapFromDisk(),
     // Bez pliku raportu finansów strona główna nie pokazuje sekcji finansów.
     readFinanceReportFromDisk().then(buildFinanceHomeStats, () => null),
@@ -30,7 +31,7 @@ export default async function Home() {
     highlights={datasetHighlights(datasets)}
     stats={buildHomeStats(trends, latest, map)}
     hospitals={buildHospitalHomeStats(profiles, pairs, latest.facilities)}
-    hospitalMap={buildHospitalMapStats(facilityYears.index, facilityYears.sections, cities, map, psz)}
+    hospitalMap={buildHospitalMapStats(facilityYears.index, facilityYears.sections, cities, map, (key) => psz.byKey.has(MERGED_CARD_KEYS.get(key) ?? key))}
     finance={finance}
   />;
 }

@@ -127,6 +127,12 @@ describe("HospitalSimilarityTab — porównanie modelu par", () => {
     expect(mocks.hospitalPeerBenchmarkFromDataset).not.toHaveBeenCalled();
   });
 
+  it("szpital wyłączony z modelu par: podaje powód zamiast ogólnego komunikatu", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ version: 1, grades: [], excluded: { [key]: "Powód wyłączenia." }, rows: [foreignPair] }))));
+    render(<HospitalSimilarityTab {...props} />);
+    expect(await screen.findByText("Powód wyłączenia.")).toBeInTheDocument();
+  });
+
   it("wyświetla błąd pobrania danych bez renderowania benchmarku", async () => {
     mocks.loadStaticDataset.mockRejectedValueOnce(new Error("Nie można załadować datasetu"));
     render(<HospitalSimilarityTab {...props} />);

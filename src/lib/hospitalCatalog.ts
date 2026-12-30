@@ -43,7 +43,7 @@ export interface HospitalCatalog {
 export interface HospitalCatalogInput {
   index: FacilityYearsIndex;
   sections: FacilityYearsSection[];
-  /** NIP → poziom sieci (indeks w `pszLevels`). */
+  /** „OW|NIP” → poziom sieci w tym województwie (indeks w `pszLevels`). */
   psz: Map<string, number>;
   pszLevels: string[];
   profiles: HospitalProfileSummary[];
@@ -105,7 +105,7 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
       name: name.trim(),
       city,
       ...(shares ? { shares } : {}),
-      psz: psz.get(nip) ?? null,
+      psz: psz.get(`${owNfz}|${nip}`) ?? null,
       series,
       latest,
       previous,

@@ -147,7 +147,7 @@ export function buildHospitalMapStats(
   sections: FacilityYearsSection[],
   cities: CitiesMap,
   map: RegionsMap | null,
-  pszNips: ReadonlySet<string>,
+  inPsz: (key: string) => boolean,
 ): HospitalMapStats | null {
   const last = index.years.length - 1;
   if (!map || last < 0) return null;
@@ -157,7 +157,7 @@ export function buildHospitalMapStats(
     for (let i = 0; i < facility.length; i += 1) if (year[i] === last) latest[facility[i]] += hMin[i];
   }
   const rows = index.facilities.flatMap(([owNfz, nip, , city], i) => latest[i] > 0
-    ? [{ key: `${owNfz}|${nip}`, city, latest: latest[i], psz: pszNips.has(nip) }]
+    ? [{ key: `${owNfz}|${nip}`, city, latest: latest[i], psz: inPsz(`${owNfz}|${nip}`) }]
     : []);
   const max = Math.max(1, ...rows.map((row) => row.latest));
   const { dots, missing } = catalogFacilityDots(rows, cities.cities, (value) => catalogDotRadius(value, max));

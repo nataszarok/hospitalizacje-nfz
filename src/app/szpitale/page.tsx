@@ -18,5 +18,5 @@ export default async function HospitalCatalogRoute() {
     readFacilityYearsFromDisk(), readPszLevelsFromDisk(), readHospitalProfilesFromDisk(), readFinancialResultsFromDisk(), readRegionsMapFromDisk(),
   ]);
   const regions = Object.fromEntries((map?.regions ?? []).map(([ow, name]) => [ow, name]));
-  return <HospitalCatalogPage catalog={buildHospitalCatalog({ index, sections, psz: psz.byNip, pszLevels: psz.levels, profiles, financial, regions, merged: MERGED_CARD_KEYS })} />;
+  return <HospitalCatalogPage catalog={buildHospitalCatalog({ index, sections, psz: psz.byKey, pszLevels: psz.levels, profiles, financial, regions, merged: MERGED_CARD_KEYS })} />;
 }

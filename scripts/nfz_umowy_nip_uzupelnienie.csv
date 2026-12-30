@@ -1,3 +1,5 @@
-OW_NFZ,NIP,NIP_API,UWAGI
-01,6121542507,8993067225,"ZOZ w Bolesławcu: plik hospitalizacji używa starego NIP; API NFZ „Umowy” ma umowy pod NIP z pliku świadczeniodawców 2025"
-08,8942814132,6711817537,"Szpital św. Rocha w Ozimku (kod 08R/20352): plik hospitalizacji podaje NIP EMC Instytut Medyczny; API NFZ „Umowy” ma umowy kodu pod NIP PROALTUM"
+OW_NFZ,NIP,NIP_API,KOD_SWIADCZENIODAWCY,UWAGI
+01,6121542507,8993067225,3401024,"ZOZ w Bolesławcu: plik hospitalizacji używa starego NIP; API NFZ „Umowy” ma umowy pod wspólnym NIP zespołu Bolesławiec-Zgorzelec, szpital rozróżnia kod świadczeniodawcy"
+01,6151706942,8993067225,3401029,"Szpital w Zgorzelcu: jak wyżej, drugi kod wspólnego NIP"
+01,8942814132,6342972382,3202053,"Szpital św. Antoniego w Ząbkowicach Śląskich: plik hospitalizacji podaje NIP EMC Instytut Medyczny; API NFZ „Umowy” ma umowy kodu pod NIP PHPL Wrocław"
+08,8942814132,6711817537,,"Szpital św. Rocha w Ozimku (kod 08R/20352): plik hospitalizacji podaje NIP EMC Instytut Medyczny; API NFZ „Umowy” ma umowy kodu pod NIP PROALTUM"

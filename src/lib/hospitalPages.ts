@@ -1,3 +1,4 @@
+import { formatCityName } from "@/lib/formatters";
 import pagesIndex from "../../build-data/hospitals/index.json";
 
 /**
@@ -16,6 +17,20 @@ export const MERGED_CARD_KEYS: ReadonlyMap<string, string> = new Map(pagesIndex.
 
 /** Klucze świadczeniodawców karty: klucz karty i jej części. */
 export const cardProviderKeys = (key: string): string[] => [key, ...[...MERGED_CARD_KEYS].filter(([, card]) => card === key).map(([part]) => part)];
+
+const CARDS_BY_NIP = new Map<string, number>();
+for (const key of HOSPITAL_PAGE_KEYS) CARDS_BY_NIP.set(key.split("|")[1], (CARDS_BY_NIP.get(key.split("|")[1]) ?? 0) + 1);
+
+/**
+ * Tytuł karty: nazwa szpitala, a gdy podmiot ma kilka kart — z miastem („American Heart of Poland S.A. · Ustroń”). Nazwa
+ * z danych NFZ bywa nazwą całej spółki albo szpitala z innego miasta. Miasta z nazwy (też w odmianie) nie powtarzamy.
+ */
+export function hospitalCardTitle(key: string, name: string, city: string, cards = CARDS_BY_NIP.get(key.split("|")[1]) ?? 0): string {
+  const word = city.split(/[\s-]/)[0].toLocaleUpperCase("pl-PL");
+  // Bez dwóch ostatnich liter: „Lublin” pasuje do „w Lublinie”, a „Polanica” nie pasuje do „Poland”.
+  const stem = word.slice(0, Math.max(3, word.length - 2));
+  return cards < 2 || !stem || name.toLocaleUpperCase("pl-PL").includes(stem) ? name : `${name} · ${formatCityName(city)}`;
+}
 
 /** Fragment adresu karty: „<NIP>-<OW>”, np. „6691044410-16”. */
 export const hospitalSlug = (key: string) => {

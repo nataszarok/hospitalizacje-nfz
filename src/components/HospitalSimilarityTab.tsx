@@ -26,7 +26,7 @@ import {
 import { formatSigned as signed } from "@/lib/formatters";
 import { peerPairsResource } from "@/lib/hospitalData";
 
-type PeerPairsPayload={version:number;grades:PeerGrade[];rows:PeerPair[]};
+type PeerPairsPayload={version:number;grades:PeerGrade[];excluded?:Record<string,string>;rows:PeerPair[]};
 // Pary A/B: jeden plik na wizytę (`peerPairsResource`, też pobierany z wyprzedzeniem po najechaniu na link).
 const loadPeerPairs=()=>peerPairsResource.load() as Promise<PeerPairsPayload>;
 const peekPeerPairs=()=>peerPairsResource.peek() as PeerPairsPayload|null;
@@ -38,6 +38,7 @@ function comparisonResult(query:{hospitalKey:string;method:EstimationMethod;grad
     key:query.queryKey,scopeKey:query.scopeKey,peerPairs:pairsPayload.rows,valuations,
     benchmark:selection.size ? hospitalPeerBenchmarkFromDataset(dataset,query.hospitalKey,query.method,{},query.peerThreshold,selection) : null,
     error:null as string|null,
+    excluded:pairsPayload.excluded?.[query.hospitalKey] ?? null,
   };
 }
 
@@ -395,7 +396,7 @@ export function HospitalSimilarityTab({
   // Pliki już w pamięci (pobrane z wyprzedzeniem): porównanie w pierwszym renderze, bez „Ładowanie…”.
   const [result,setResult]=useState<{
     key:string;scopeKey:string;benchmark:HospitalPeerBenchmark|null;peerPairs:PeerPair[];
-    valuations:JgpValuation[];error:string|null;
+    valuations:JgpValuation[];error:string|null;excluded?:string|null;
   }|null>(()=>{
     const dataset=peekStaticDataset(), pairs=peekPeerPairs(), valuations=peekJgpValuations();
     return hospitalKey && dataset && pairs && valuations ? comparisonResult(query,dataset,pairs,valuations) : null;
@@ -433,7 +434,7 @@ export function HospitalSimilarityTab({
 
   if(loading) return <div className="hospital-empty">Ładowanie analizy porównawczej…</div>;
   if(error) return <div className="alert">{error}</div>;
-  if(!benchmark?.peers.length) return <div className="hospital-empty">Dla tej placówki nie znaleziono par spełniających aktualne kryteria.</div>;
+  if(!benchmark?.peers.length) return <div className="hospital-empty">{currentResult?.excluded ?? "Dla tej placówki nie znaleziono par spełniających aktualne kryteria."}</div>;
 
   return <div className={`hospital-comparison-subtab${updating ? " is-updating" : ""}`} aria-busy={updating}>
     <PairBenchmarkPanel

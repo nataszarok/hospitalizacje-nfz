@@ -457,8 +457,15 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
 {
   const { size, data: psz } = await readGzipJson("public/data/psz.json.gz");
   const nips = psz.rows.map(([nip]) => nip);
-  if (psz.version !== 1 || nips.length < 400 || new Set(nips).size !== nips.length) throw new Error("psz.json.gz is not version 1, has too few rows or duplicate NIPs.");
+  if (psz.version !== 2 || nips.length < 400 || new Set(nips).size !== nips.length) throw new Error("psz.json.gz is not version 2, has too few rows or duplicate NIPs.");
   if (psz.rows.some(([nip, level]) => !/^\d{10}$/.test(nip) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid NIP or level.");
+  // Każdy podmiot ma poziom w co najmniej jednym województwie.
+  const known = new Set(nips);
+  if (psz.regional.length < nips.length || psz.regional.some(([key, level]) => !/^(0[1-9]|1[0-6])\|\d{10}$/.test(key) || !known.has(key.slice(3)) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid regional level.");
+  // Wykaz bez żadnego szpitala ogólnopolskiego w województwie to zwykle pominięty nagłówek tabeli NFZ (scripts/psz_poziomy_uzupelnienie.csv).
+  const national = psz.levels.indexOf("ogólnopolski");
+  const without = [...new Set(psz.regional.map(([key]) => key.slice(0, 2)))].filter((ow) => !psz.regional.some(([key, level]) => key.startsWith(ow) && level === national));
+  if (without.length) throw new Error(`psz.json.gz: no nationwide hospital in NFZ branches ${without.join(", ")} (a table heading was probably missed).`);
   console.log(`PSZ OK: ${nips.length} providers (list ${psz.listDate}), ${(size / 1024).toFixed(1)} KiB.`);
 }
 

@@ -20,6 +20,7 @@ import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
 import { kindsByYear, sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
 import type { ChartPeriod } from "@/lib/jgpCard";
 import { plural } from "@/lib/jgpDescription";
+import { hospitalCardTitle } from "@/lib/hospitalPages";
 import { hospitalComparisonHref, jgpProviderHref } from "@/lib/portalLinks";
 import { TREND_METRICS, type TrendMetric } from "@/lib/trendMetrics";
 import base from "@/components/jgp/JgpPage.module.css";
@@ -166,13 +167,13 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
   return <header className={tabs.head}>
     <div className={tabs.headText}>
       <nav className={base.breadcrumbs} aria-label="Ścieżka"><Link href="/szpitale">Szpitale</Link> <span aria-hidden>›</span> <span>{formatCityName(data.city)}</span></nav>
-      <div className={base.eyebrow}>Szpital · {data.pszLevel ? `sieć szpitali (PSZ): ${data.pszLevel}` : "poza siecią szpitali"}</div>
-      <h1 className={tabs.title}>{data.name}</h1>
+      <div className={base.eyebrow}>Szpital · {data.pszLevel ? `sieć szpitali (PSZ): ${data.pszLevel}` : data.pszElsewhere ? "poza siecią szpitali w tym województwie" : "poza siecią szpitali"}</div>
+      <h1 className={tabs.title}>{hospitalCardTitle(data.key, data.name, data.city)}</h1>
       <p className={tabs.meta}>
         <span>{formatCityName(data.city)} · woj. {data.region}</span>
         <span>NIP {nip}</span>
         <span>Dane: <b>{data.years[0]}–{data.years.at(-1)}</b></span>
-        <span><Link href={hospitalComparisonHref(owNfz, nip)}>Porównanie z podobnymi szpitalami →</Link></span>
+        {data.hasPeers ? <span><Link href={hospitalComparisonHref(owNfz, nip)}>Porównanie z podobnymi szpitalami →</Link></span> : null}
       </p>
       {data.notes.map((note) => <p key={note} className={styles.headNote}>{note}</p>)}
     </div>

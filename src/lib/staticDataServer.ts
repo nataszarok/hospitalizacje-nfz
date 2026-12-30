@@ -248,16 +248,13 @@ export async function readFinanceReportFromDisk(file = join(DATA_DIR, "finance",
   return readGzipJson<FinanceReport, FinanceReportFile>(file, decodeFinanceReport);
 }
 
-/** NIP-y szpitali z sieci PSZ (`scripts/build_psz.py`). */
-export async function readPszNipsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<Set<string>> {
-  const data = await readGzipJson<{ rows: [string, number][] }>(file);
-  return new Set(data.rows.map(([nip]) => nip));
-}
-
-/** Poziomy sieci szpitali (PSZ): nazwy poziomów i NIP → indeks poziomu (`scripts/build_psz.py`). */
-export async function readPszLevelsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<{ levels: string[]; byNip: Map<string, number> }> {
-  const data = await readGzipJson<{ levels: string[]; rows: [string, number][] }>(file);
-  return { levels: data.levels, byNip: new Map(data.rows) };
+/**
+ * Poziomy sieci szpitali (PSZ, `scripts/build_psz.py`): nazwy poziomów i „OW|NIP” → indeks poziomu. Podmiot ze szpitalami
+ * w kilku województwach ma w każdym własny poziom albo w ogóle nie jest tam w sieci. `nips`: podmioty z siecią gdziekolwiek.
+ */
+export async function readPszLevelsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<{ levels: string[]; byKey: Map<string, number>; nips: Set<string> }> {
+  const data = await readGzipJson<{ levels: string[]; rows: [string, number][]; regional: [string, number][] }>(file);
+  return { levels: data.levels, byKey: new Map(data.regional), nips: new Set(data.rows.map(([nip]) => nip)) };
 }
 
 /** Hospitalizacje placówek w latach (`scripts/build_facility_years.py`): indeks i wszystkie pliki sekcji. */
