@@ -131,11 +131,19 @@ describe("DiloArticle", () => {
     }
     const cited = new Set([...container.querySelectorAll('a[href^="#przypis-"]')].map((link) => link.getAttribute("href")));
     expect(cited.size).toBe(DILO_SOURCES.length);
+    const sections = [...container.querySelectorAll("article > section")].map((section) => section.id);
+    expect(sections.indexOf("dane")).toBeLessThan(sections.indexOf("przegladarka"));
+    expect(container.querySelector("#dane")).not.toHaveTextContent("NFZ nie podaje liczb od 1 do 4");
+    fireEvent.click(screen.getByRole("button", { name: /co znaczy „<5”/ }));
+    expect(await screen.findByText(/od 155[\s\u00a0]418 do 159[\s\u00a0]186 kart/)).toBeInTheDocument();
     const regions = screen.getByRole("table", { name: /według oddziału NFZ/ });
     expect(within(regions).getAllByRole("rowheader")).toHaveLength(16);
     expect(within(regions).getAllByRole("rowheader")[0]).toHaveTextContent("Pomorskie");
-    const towns = within(screen.getByRole("table", { name: /Miejscowości z najwyższą/ })).getAllByRole("rowheader").map((cell) => cell.firstChild?.textContent);
-    expect(towns).toEqual(["Kościerzyna", "Reda", "Sopot", "Bydgoszcz", "Lębork"]);
+    const towns = within(screen.getByRole("table", { name: /50 miejscowości z najwyższą/ })).getAllByRole("rowheader").map((cell) => cell.firstChild?.textContent);
+    expect(towns).toHaveLength(50);
+    expect(new Set(towns).size).toBe(50);
+    expect(towns).not.toContain("Mokotów");
+    expect(towns.slice(0, 5)).toEqual(["Kościerzyna", "Reda", "Sopot", "Bydgoszcz", "Lębork"]);
     // Placówki z tekstu wskazujemy kodem: po zmianie danych akapit nie może zniknąć po cichu.
     expect(container.querySelector("#miejsca")).toHaveTextContent(/130 kart przy 1588 pacjentach, czyli 81,9 na 1000.*50,1 na 1000 \(265 kart\)/);
   });

@@ -135,11 +135,12 @@ export function diloRegions(providers: DiloProvider[]): DiloRegion[] {
 
 export interface DiloTown extends DiloTotals { town: string; region: string }
 
-/** Miejscowości (adres świadczeniodawcy) od najwyższej liczby kart na 1000 pacjentów; tylko z listami od `minPatients` osób. */
+/** Miejscowości (adres świadczeniodawcy) od najwyższej liczby kart na 1000 pacjentów; tylko z listami od `minPatients` osób.
+ * Bez placówek z siedzibą poza województwem oddziału (sieci): „Warszawa” z oddziału Dolnośląskiego to nie wynik Warszawy. */
 export function diloTowns(providers: DiloProvider[], minPatients: number): DiloTown[] {
   const groups = new Map<string, DiloProvider[]>();
   for (const provider of providers) {
-    if (provider.patients === null || !provider.town) continue;
+    if (provider.patients === null || !provider.town || !provider.county) continue;
     const key = townKey(provider);
     groups.set(key, [...(groups.get(key) ?? []), provider]);
   }

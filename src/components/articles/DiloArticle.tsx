@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { ARTICLES_PATH } from "@/lib/articles";
 import { diloRegions, diloSizes, diloTotals, diloTowns, formatCards, formatRate, type DiloProvider } from "@/lib/diloArticle";
@@ -12,8 +13,8 @@ import own from "./DiloExplorer.module.css";
 const TOC = [
   { id: "wstep", label: "Najważniejsze liczby" },
   { id: "karta", label: "Czym jest karta DiLO" },
-  { id: "przegladarka", label: "Sprawdź placówkę" },
   { id: "dane", label: "Co jest w danych" },
+  { id: "przegladarka", label: "Sprawdź placówkę" },
   { id: "oddzialy", label: "Różnice między oddziałami" },
   { id: "miejsca", label: "Gdzie kart jest najwięcej" },
   { id: "wielkosc", label: "Czy wielkość ma znaczenie" },
@@ -23,12 +24,14 @@ const TOC = [
 
 /** Tabela miejscowości: przy mniejszej liczbie pacjentów o wyniku decyduje jedna przychodnia. */
 const TOWN_MIN_PATIENTS = 20_000;
-const TOWN_ROWS = 5;
+const TOWN_ROWS = 50;
 /** Placówki opisane w tekście (oddział|kod). */
 const KRYNICA = "Pomorskie|000368", KAPUSCISKA = "Kujawsko-pomorskie|20002152";
 
 const count = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const signed = (value: number, digits = 0) =>
+  value.toLocaleString("pl-PL", { minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: "exceptZero" });
 const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
 const thousands = (value: number) => `${Math.round(value / 1000).toLocaleString("pl-PL")} tys.`;
 const millions = (value: number) => `${decimal(value / 1_000_000)} mln`;
@@ -68,7 +71,7 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </p>
           <p>
             NFZ zestawił liczbę kart i liczbę pacjentów dla każdej placówki POZ. Możesz sprawdzić swoją przychodnię
-            w <a href="#przegladarka">przeglądarce placówek</a>. Najpierw krótko wyjaśniamy, czym jest karta.
+            w <a href="#przegladarka">przeglądarce placówek</a>. Najpierw wyjaśniamy, czym jest karta i co te liczby znaczą.
           </p>
         </section>
 
@@ -89,6 +92,20 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </p>
         </section>
 
+        <section id="dane" aria-labelledby="dane-h">
+          <h2 id="dane-h">Co jest w danych?</h2>
+          <p>Zestawienie NFZ podaje dla każdej placówki POZ dwie liczby.<Ref id="dane" /> Trzecią liczymy sami.</p>
+          <dl className={styles.glossary}>
+            <div><dt>Pacjenci na liście</dt><dd>Osoby zapisane do lekarzy POZ placówki w grudniu {year} r. Razem {millions(total.patients)}.</dd></div>
+            <div><dt>Karty DiLO <InfoTip ariaLabel="Objaśnienie: co znaczy „&lt;5”" label={`NFZ nie podaje liczb od 1 do 4. W zestawieniu jest wtedy „<5”. Dotyczy to ${count(masked)} placówek, dlatego sumę znamy jako zakres: od ${count(total.low)} do ${count(total.high)} kart. Ministerstwo Zdrowia podało ${count(place.poz)}, czyli liczbę z tego zakresu.`} /></dt><dd>Karty wystawione w placówce w całym {year} r. Karta to nie to samo co pacjent: jedna osoba może dostać kolejną kartę, np. przy drugim nowotworze.</dd></div>
+            <div><dt>Karty na 1000 pacjentów</dt><dd>Karty podzielone przez pacjentów z listy, razy 1000. Dzięki temu można zestawić małą przychodnię z dużą.</dd></div>
+          </dl>
+          <p>
+            Placówka to tutaj świadczeniodawca z umową z jednym oddziałem NFZ. Sieć przychodni może więc mieć jeden wiersz dla wielu adresów
+            i osobny wiersz w każdym oddziale.
+          </p>
+        </section>
+
         <section id="przegladarka" aria-labelledby="przegladarka-h">
           <h2 id="przegladarka-h">Sprawdź placówkę</h2>
           <p>
@@ -105,25 +122,6 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </p>
         </section>
 
-        <section id="dane" aria-labelledby="dane-h">
-          <h2 id="dane-h">Co jest w danych?</h2>
-          <p>Zestawienie NFZ podaje dla każdej placówki POZ dwie liczby.<Ref id="dane" /> Trzecią liczymy sami.</p>
-          <dl className={styles.glossary}>
-            <div><dt>Pacjenci na liście</dt><dd>Osoby zapisane do lekarzy POZ placówki w grudniu {year} r. Razem {millions(total.patients)}.</dd></div>
-            <div><dt>Karty DiLO</dt><dd>Karty wystawione w placówce w całym {year} r. Karta to nie to samo co pacjent: jedna osoba może dostać kolejną kartę, np. przy drugim nowotworze.</dd></div>
-            <div><dt>Karty na 1000 pacjentów</dt><dd>Karty podzielone przez pacjentów z listy, razy 1000. Dzięki temu można zestawić małą przychodnię z dużą.</dd></div>
-          </dl>
-          <p>
-            Placówka to tutaj świadczeniodawca z umową z jednym oddziałem NFZ. Sieć przychodni może więc mieć jeden wiersz dla wielu adresów
-            i osobny wiersz w każdym oddziale.
-          </p>
-          <p>
-            NFZ nie podaje liczb od 1 do 4. W zestawieniu jest wtedy „&lt;5”. Dotyczy to {count(masked)} placówek, dlatego sumę znamy
-            jako zakres: od {count(total.low)} do {count(total.high)} kart. Ministerstwo Zdrowia podało {count(place.poz)}, czyli liczbę z tego zakresu.<Ref id="mz" />
-            {" "}Sumy oddziałów porównaliśmy z interaktywnym raportem NFZ: różnią się o mniej niż 1% albo mieszczą się w zakresie.<Ref id="raport" />
-          </p>
-        </section>
-
         <section id="oddzialy" aria-labelledby="oddzialy-h">
           <h2 id="oddzialy-h">Różnice między oddziałami NFZ</h2>
           <p>
@@ -137,7 +135,6 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
               <thead><tr>
                 <th scope="col">Oddział NFZ</th>
                 <th scope="col">Karty na 1000 pacjentów</th>
-                <th scope="col" className={styles.num}>Placówki z mniej niż 5 kartami</th>
               </tr></thead>
               <tbody>{regions.map((r) => <tr key={r.region}>
                 <th scope="row">{r.region}</th>
@@ -145,12 +142,11 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
                   <span className={own.track} aria-hidden><span className={own.fill} style={{ width: `${(r.rate / top.rate) * 100}%` }} /></span>
                   <span className={styles.num}>{decimal(r.rate)}</span>
                 </span></td>
-                <td className={styles.num}>{percent(r.fewOrNone, r.providers)}</td>
               </tr>)}</tbody>
             </table>
           </div>
           <p className={styles.tableNote}>
-            Wartości „&lt;5” liczymy jako 2,5 karty. Ostatnia kolumna obejmuje też placówki, których nie ma w wykazie kart.
+            Wartości „&lt;5” liczymy jako 2,5 karty.
           </p>
           <p>
             Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W {place.year} r. w Podkarpackiem z POZ pochodziło 10% kart,
@@ -165,30 +161,32 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             Wśród miejscowości, w których na listach POZ jest co najmniej {count(TOWN_MIN_PATIENTS)} osób, na pierwszym miejscu
             jest {towns[0].town}: {decimal(towns[0].rate)} karty na 1000 pacjentów, czyli {decimal(towns[0].rate / total.rate)} raza tyle, ile wynosi średnia kraju.
           </p>
-          <div className="priority-table">
+          <div className={`priority-table ${own.townScroll}`} role="region" aria-label="Miejscowości z najwyższą liczbą kart, lista przewijana" tabIndex={0}>
             <table className={`${styles.table} ${own.towns} sticky-head`}>
-              <caption>Miejscowości z najwyższą liczbą kart DiLO z POZ na 1000 pacjentów w {year} r.</caption>
+              <caption>{towns.length} miejscowości z najwyższą liczbą kart DiLO z POZ na 1000 pacjentów w {year} r.</caption>
               <thead><tr>
                 <th scope="col">Miejscowość</th>
                 <th scope="col" className={`${styles.num} col-p2`}>Pacjenci</th>
-                <th scope="col" className={styles.num}>Karty DiLO</th>
+                <th scope="col" className={`${styles.num} col-p2`}>Karty DiLO</th>
                 <th scope="col" className={styles.num}>Na 1000 pacjentów</th>
+                <th scope="col" className={styles.num}>Różnica od średniej kraju</th>
               </tr></thead>
               <tbody>{towns.map((t) => <tr key={`${t.region}|${t.town}`}>
-                <th scope="row">{t.town}<span className={styles.cellNote}>{t.region} · {t.providers} {plural(t.providers, "placówka", "placówki", "placówek")}<span className="col-p2-fallback"> · {count(t.patients)} pacj.</span></span></th>
+                <th scope="row">{t.town}<span className={styles.cellNote}>{t.region} · {t.providers} {plural(t.providers, "placówka", "placówki", "placówek")}<span className="col-p2-fallback"> · {count(t.patients)} pacj. · karty: {formatCards(t)}</span></span></th>
                 <td className={`${styles.num} col-p2`}>{count(t.patients)}</td>
-                <td className={styles.num}>{formatCards(t)}</td>
+                <td className={`${styles.num} col-p2`}>{formatCards(t)}</td>
                 <td className={styles.num}>{decimal(t.rate)}</td>
+                <td className={styles.num}>{signed(Math.round((t.rate / total.rate - 1) * 100))}%<span className={styles.cellNote}>{signed(t.rate - total.rate, 1)} karty</span></td>
               </tr>)}</tbody>
             </table>
           </div>
           <p className={styles.tableNote}>
-            Tylko miejscowości z co najmniej {count(TOWN_MIN_PATIENTS)} pacjentów na listach. Liczy się adres świadczeniodawcy, a nie pacjenta. Sieć przychodni
-            z wieloma adresami jest przypisana do jednego miasta. Dzielnice największych miast łączymy z miastem. Powiat siedziby ustaliliśmy na podstawie rejestru RPWDL.
+            Średnia kraju: {decimal(total.rate)} karty na 1000 pacjentów. Tabela obejmuje tylko miejscowości z co najmniej {count(TOWN_MIN_PATIENTS)} pacjentów na listach. Liczy się adres świadczeniodawcy, a nie pacjenta. Sieć przychodni
+            z wieloma adresami jest przypisana do jednego miasta, a sieci z siedzibą w innym województwie pomijamy. Dzielnice największych miast łączymy z miastem.
           </p>
           <p>
-            Raport NFZ liczy karty z POZ, poradni i szpitali razem. Powiat {DILO_COUNTY_RECORD.county} też jest w nim na pierwszym miejscu w Polsce:
-            {" "}{count(DILO_COUNTY_RECORD.cards)} kart, czyli {decimal(DILO_COUNTY_RECORD.rate)} na 1000 mieszkańców. Średnia kraju to {decimal(DILO_COUNTY_RECORD.country)}.
+            Powiat {DILO_COUNTY_RECORD.county} jest na pierwszym miejscu w Polsce także wtedy, gdy liczymy razem karty z POZ, poradni i szpitali. W {place.year} r. było
+            ich {count(DILO_COUNTY_RECORD.cards)}, czyli {decimal(DILO_COUNTY_RECORD.rate)} na 1000 mieszkańców. Średnia kraju to {decimal(DILO_COUNTY_RECORD.country)}.
             Lekarze POZ wystawili w tym powiecie {count(DILO_COUNTY_RECORD.poz)} z tych kart.<Ref id="raport" />
           </p>
           {krynica && kapusciska ? <p>
