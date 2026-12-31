@@ -2,7 +2,7 @@ import Link from "next/link";
 import { InfoTip } from "@/components/InfoTip";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { ARTICLES_PATH } from "@/lib/articles";
-import { diloRegions, diloSizes, diloTotals, diloTowns, formatCards, formatRate, type DiloProvider } from "@/lib/diloArticle";
+import { diloRegions, diloTotals, diloTowns, formatCards, formatRate, type DiloProvider } from "@/lib/diloArticle";
 import { plural } from "@/lib/jgpDescription";
 import { ArticleToc } from "./ArticleToc";
 import { DiloExplorer } from "./DiloExplorer";
@@ -17,7 +17,6 @@ const TOC = [
   { id: "przegladarka", label: "Sprawdź placówkę" },
   { id: "oddzialy", label: "Różnice między oddziałami" },
   { id: "miejsca", label: "Gdzie kart jest najwięcej" },
-  { id: "wielkosc", label: "Czy wielkość ma znaczenie" },
   { id: "granice", label: "Czego dane nie mówią" },
   { id: "przypisy", label: "Źródła" },
 ];
@@ -45,7 +44,6 @@ function Ref({ id }: { id: DiloSourceId }) {
 export function DiloArticle({ providers, year, title, kicker }: { providers: DiloProvider[]; year: number; title: string; kicker: string }) {
   const total = diloTotals(providers);
   const regions = diloRegions(providers);
-  const sizes = diloSizes(providers);
   const top = regions[0], lowest = regions.slice(-3).reverse();
   const listed = providers.filter((p) => p.patients !== null);
   const both = listed.filter((p) => p.low !== null).length;
@@ -197,31 +195,6 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           <p>
             Z tych danych nie wynika, skąd biorą się tak wysokie liczby. Możliwe powody to starsi pacjenci, badania przesiewowe
             albo zwyczaj, że kartę wystawia lekarz POZ, a nie specjalista. Wysoki wynik nie jest dowodem nieprawidłowości ani lepszej opieki.
-          </p>
-        </section>
-
-        <section id="wielkosc" aria-labelledby="wielkosc-h">
-          <h2 id="wielkosc-h">Czy wielkość placówki ma znaczenie?</h2>
-          <p>
-            Mniejsze niż położenie. Placówki z co najmniej 10 000 pacjentów wystawiają średnio {decimal(sizes[3].rate)} karty na 1000 pacjentów,
-            a placówki do 2500 pacjentów {decimal(sizes[0].rate)}. Między oddziałami NFZ ta różnica jest kilkunastokrotna.
-          </p>
-          <div className="priority-table">
-            <table className={`${styles.table} ${own.sizes} sticky-head`}>
-              <caption>Karty DiLO z POZ w {year} r. według liczby pacjentów na liście</caption>
-              <thead><tr>
-                <th scope="col">Wielkość placówki</th>
-                <th scope="col" className={styles.num}>Placówki</th>
-                <th scope="col" className={styles.num}>Karty na 1000 pacjentów</th>
-              </tr></thead>
-              <tbody>{sizes.map((size) => <tr key={size.id}>
-                <th scope="row">{size.label}</th><td className={styles.num}>{count(size.providers)}</td><td className={styles.num}>{decimal(size.rate)}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-          <p>
-            W małej placówce wynik jednego roku jest niepewny. Przy 1500 pacjentach średnia kraju to ok. {count(total.rate * 1.5)} kart rocznie,
-            więc kilka kart więcej albo mniej mocno zmienia wskaźnik.
           </p>
         </section>
 

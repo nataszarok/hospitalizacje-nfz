@@ -38,7 +38,6 @@
 .barCell { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: 10px; }
 .track { height: 10px; }
 .fill { display: block; height: 100%; min-width: 2px; border-radius: var(--radius-badge); background: var(--color-data); }
-.sizes { margin-bottom: 16px; }
 /* Lista 50 miejscowości w pudełku o wysokości ok. 5 wierszy; nazwy kolumn trzymają się góry pudełka (DESIGN.md 7.1). */
 .townScroll { --sticky-head-top: 0px; max-height: 312px; overflow-y: auto; overscroll-behavior: auto; border-bottom: 1px solid var(--color-border); }
 .townScroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }

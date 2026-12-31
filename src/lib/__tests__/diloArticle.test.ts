@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  decodeDilo, diloPointSize, diloRegions, diloSizes, diloPlaces, diloTotals, diloTowns, filterDilo, formatCards, formatRate, isMasked, isPlotted, matchPlaces, median, shareBelow, townName, type DiloFile,
+  decodeDilo, diloPointSize, diloRegions, diloPlaces, diloTotals, diloTowns, filterDilo, formatCards, formatRate, isMasked, isPlotted, matchPlaces, median, shareBelow, townName, type DiloFile,
 } from "@/lib/diloArticle";
 import { readDiloFileFromDisk } from "@/lib/diloArticleServer";
 import { DILO_CARDS_BY_PLACE } from "@/components/articles/diloSources";
@@ -42,7 +42,6 @@ describe("dane artykułu o kartach DiLO", () => {
     expect(totals).toMatchObject({ providers: 3, patients: 6000, low: 18, high: 24, rate: 3.5, medianRate: 2.5, fewOrNone: 2 });
     expect(median([])).toBe(0);
     expect(diloRegions(all).map((r) => r.region)).toEqual(["Pomorskie", "Podlaskie"]);
-    expect(diloSizes(all).map((s) => s.providers)).toEqual([4, 1, 0, 1]);
   });
 
   it("sumuje miejscowości i łączy dzielnice z miastem", () => {

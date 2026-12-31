@@ -54,6 +54,8 @@ describe("DiloExplorer", () => {
   it("pokazuje największe placówki i dokłada kolejne", async () => {
     renderExplorer();
     const table = await screen.findByRole("table");
+    // Plik z pamięci podręcznej bez pytania serwera mógłby mieć stary format.
+    expect(fetch).toHaveBeenCalledWith("/data/articles/dilo-poz.json.gz", { cache: "no-cache" });
     expect(within(table).getAllByRole("row")).toHaveLength(16);
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("ZDROWIE");
     fireEvent.click(screen.getByRole("button", { name: "Pokaż kolejne 9" }));

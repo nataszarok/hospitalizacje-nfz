@@ -18,8 +18,9 @@ import styles from "./Article.module.css";
 import expandable from "./ExpandableTable.module.css";
 import own from "./DiloExplorer.module.css";
 
+/** `no-cache`: przeglądarka pyta serwer, czy plik się zmienił (304, gdy nie). Stary plik z pamięci podręcznej nie pasowałby do nowego kodu. */
 export const diloResource = cachedResource<DiloProvider[]>(() =>
-  fetch(DILO_DATA_PATH, { cache: "force-cache" }).then(parseMaybeGzip).then((file: DiloFile) => decodeDilo(file)));
+  fetch(DILO_DATA_PATH, { cache: "no-cache" }).then(parseMaybeGzip).then((file: DiloFile) => decodeDilo(file)));
 
 const PAGE = 15;
 const CHART_HEIGHT = 440;

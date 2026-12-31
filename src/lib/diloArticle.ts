@@ -150,7 +150,7 @@ export function diloTowns(providers: DiloProvider[], minPatients: number): DiloT
     .sort((a, b) => b.rate - a.rate);
 }
 
-/** Wielkość placówki (pacjenci na liście) w filtrze i w tabeli artykułu. */
+/** Wielkość placówki (pacjenci na liście) w filtrze. */
 export const DILO_SIZES = [
   { id: "s", label: "do 2500 pacjentów", from: 0, to: 2500 },
   { id: "m", label: "2500–5000 pacjentów", from: 2500, to: 5000 },
@@ -163,9 +163,6 @@ const inSize = (p: DiloProvider, id: DiloSizeId) => {
   const size = DILO_SIZES.find((item) => item.id === id)!;
   return p.patients !== null && p.patients >= size.from && p.patients < size.to;
 };
-
-export const diloSizes = (providers: DiloProvider[]) =>
-  DILO_SIZES.map((size) => ({ ...size, ...diloTotals(providers.filter((p) => inSize(p, size.id))) }));
 
 /** Wybór w polu „Miejscowość lub powiat”: `m|oddział|powiat|miejscowość` albo `p|oddział|powiat`. */
 export const townKey = (p: DiloProvider) => `m|${p.region}|${p.county ?? ""}|${p.town}`;
