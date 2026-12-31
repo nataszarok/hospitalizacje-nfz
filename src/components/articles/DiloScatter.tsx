@@ -67,7 +67,7 @@ export function DiloScatter({ providers, shown, selected, countryRate, height, o
       // Dużo kropek: przezroczystość pokazuje zagęszczenie. Mało kropek (jedno województwo, miasto): pełny kolor.
       const opacity = active.length > 1500 ? 0.6 : filtered ? 0.9 : 1;
       const markers = [
-        { color: OTHER_POINT, opacity: 0.4 },
+        { color: OTHER_POINT, opacity: 0.4, line: { color: CHART_COLORS.background, width: 0 } },
         { color, opacity, line: { color: CHART_COLORS.background, width: filtered ? 1 : 0.5 } },
         { color, opacity, symbol: "circle-open", line: { width: filtered ? 2 : 1 } },
         { color: CHART_COLORS.signal, symbol: "star", line: { color: CHART_COLORS.background, width: 1.5 } },
