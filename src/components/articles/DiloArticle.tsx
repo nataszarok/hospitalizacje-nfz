@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/portal/PageHeader";
 import { ARTICLES_PATH } from "@/lib/articles";
-import { diloRegions, diloSizes, diloTotals, type DiloProvider } from "@/lib/diloArticle";
+import { diloRegions, diloSizes, diloTotals, diloTowns, formatCards, formatRate, type DiloProvider } from "@/lib/diloArticle";
+import { plural } from "@/lib/jgpDescription";
 import { ArticleToc } from "./ArticleToc";
 import { DiloExplorer } from "./DiloExplorer";
-import { DILO_CARDS_BY_PLACE, DILO_SOURCES, type DiloSourceId } from "./diloSources";
+import { DILO_CARDS_BY_PLACE, DILO_COUNTY_RECORD, DILO_SOURCES, type DiloSourceId } from "./diloSources";
 import styles from "./Article.module.css";
 import own from "./DiloExplorer.module.css";
 
@@ -14,10 +15,17 @@ const TOC = [
   { id: "dane", label: "Co jest w danych" },
   { id: "przegladarka", label: "Sprawdź placówkę" },
   { id: "oddzialy", label: "Różnice między oddziałami" },
+  { id: "miejsca", label: "Gdzie kart jest najwięcej" },
   { id: "wielkosc", label: "Czy wielkość ma znaczenie" },
   { id: "granice", label: "Czego dane nie mówią" },
   { id: "przypisy", label: "Źródła" },
 ];
+
+/** Tabela miejscowości: przy mniejszej liczbie pacjentów o wyniku decyduje jedna przychodnia. */
+const TOWN_MIN_PATIENTS = 20_000;
+const TOWN_ROWS = 5;
+/** Placówki opisane w tekście (oddział|kod). */
+const KRYNICA = "Pomorskie|000368", KAPUSCISKA = "Kujawsko-pomorskie|20002152";
 
 const count = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -39,6 +47,8 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
   const listed = providers.filter((p) => p.patients !== null);
   const both = listed.filter((p) => p.low !== null).length;
   const masked = providers.filter((p) => p.low !== p.high).length;
+  const towns = diloTowns(providers, TOWN_MIN_PATIENTS).slice(0, TOWN_ROWS);
+  const krynica = providers.find((p) => p.key === KRYNICA), kapusciska = providers.find((p) => p.key === KAPUSCISKA);
   const place = DILO_CARDS_BY_PLACE;
   const regionNames = regions.map((r) => r.region).sort((a, b) => a.localeCompare(b, "pl"));
 
@@ -143,6 +153,48 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W {place.year} r. w Podkarpackiem z POZ pochodziło 10% kart,
             a ze szpitali 40%. W Lubelskiem było to 14% i 37%, a w Lubuskiem 23% i 34%. W Podlaskiem 63% kart wydały poradnie specjalistyczne.
             Najwyższy udział POZ mają Kujawsko-pomorskie (54%), Pomorskie (53%) i Dolnośląskie (47%).<Ref id="raport" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
+          </p>
+        </section>
+
+        <section id="miejsca" aria-labelledby="miejsca-h">
+          <h2 id="miejsca-h">Gdzie kart jest najwięcej?</h2>
+          <p>
+            Wśród miejscowości, w których na listach POZ jest co najmniej {count(TOWN_MIN_PATIENTS)} osób, na pierwszym miejscu
+            jest {towns[0].town}: {decimal(towns[0].rate)} karty na 1000 pacjentów, czyli {decimal(towns[0].rate / total.rate)} raza tyle, ile wynosi średnia kraju.
+          </p>
+          <div className="priority-table">
+            <table className={`${styles.table} ${own.towns} sticky-head`}>
+              <caption>Miejscowości z najwyższą liczbą kart DiLO z POZ na 1000 pacjentów w {year} r.</caption>
+              <thead><tr>
+                <th scope="col">Miejscowość</th>
+                <th scope="col" className={`${styles.num} col-p2`}>Pacjenci</th>
+                <th scope="col" className={styles.num}>Karty DiLO</th>
+                <th scope="col" className={styles.num}>Na 1000 pacjentów</th>
+              </tr></thead>
+              <tbody>{towns.map((t) => <tr key={`${t.region}|${t.town}`}>
+                <th scope="row">{t.town}<span className={styles.cellNote}>{t.region} · {t.providers} {plural(t.providers, "placówka", "placówki", "placówek")}<span className="col-p2-fallback"> · {count(t.patients)} pacj.</span></span></th>
+                <td className={`${styles.num} col-p2`}>{count(t.patients)}</td>
+                <td className={styles.num}>{formatCards(t)}</td>
+                <td className={styles.num}>{decimal(t.rate)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className={styles.tableNote}>
+            Tylko miejscowości z co najmniej {count(TOWN_MIN_PATIENTS)} pacjentów na listach. Liczy się adres świadczeniodawcy, a nie pacjenta. Sieć przychodni
+            z wieloma adresami jest przypisana do jednego miasta. Dzielnice największych miast łączymy z miastem.
+          </p>
+          <p>
+            Wynik Kościerzyny pasuje do raportu NFZ, który obejmuje też karty z poradni i szpitali. Powiat {DILO_COUNTY_RECORD.county} ma w nim najwięcej kart
+            w Polsce: {DILO_COUNTY_RECORD.rate} na 10 tys. mieszkańców. Średnia kraju to {DILO_COUNTY_RECORD.country}.<Ref id="raport" />
+          </p>
+          {krynica && kapusciska ? <p>
+            Pojedyncza placówka może mieć jeszcze wyższy wynik. Jedyna placówka POZ z adresem w Krynicy Morskiej wystawiła {formatCards(krynica)} kart
+            przy {count(krynica.patients!)} pacjentach, czyli {formatRate(krynica)} na 1000. Przychodnia „Kapuściska” w Bydgoszczy ma {formatRate(kapusciska)} na 1000
+            ({formatCards(kapusciska)} kart).
+          </p> : null}
+          <p>
+            Z tych danych nie wynika, skąd biorą się tak wysokie liczby. Możliwe powody to starsi pacjenci, badania przesiewowe
+            albo zwyczaj, że kartę wystawia lekarz POZ, a nie specjalista. Wysoki wynik nie jest dowodem nieprawidłowości ani lepszej opieki.
           </p>
         </section>
 

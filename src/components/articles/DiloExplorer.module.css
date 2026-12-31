@@ -39,6 +39,10 @@
 .track { height: 10px; }
 .fill { display: block; height: 100%; min-width: 2px; border-radius: var(--radius-badge); background: var(--color-data); }
 .sizes { margin-bottom: 16px; }
+.towns thead th:nth-child(1) { width: auto; }
+.towns thead th:nth-child(2) { width: 18%; }
+.towns thead th:nth-child(3) { width: 20%; }
+.towns thead th:nth-child(4) { width: 22%; }
 .regions tbody th, .regions tbody td { vertical-align: middle; }
 .regions thead th:nth-child(1) { width: 32%; }
 .regions thead th:nth-child(2) { width: auto; }
@@ -52,6 +56,8 @@
   .name::after { content: ""; position: absolute; inset: -10px 0; }
   .table thead th:nth-child(3) { width: 21%; }
   .table thead th:nth-child(4) { width: 29%; }
+  .towns thead th:nth-child(3) { width: 24%; }
+  .towns thead th:nth-child(4) { width: 29%; }
   .regions thead th:nth-child(1) { width: 39%; }
   .regions thead th:nth-child(3) { width: 24%; }
   .barCell { grid-template-columns: minmax(0, 1fr) 34px; gap: 6px; }

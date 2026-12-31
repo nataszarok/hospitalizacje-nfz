@@ -118,5 +118,9 @@ describe("DiloArticle", () => {
     const regions = screen.getByRole("table", { name: /według oddziału NFZ/ });
     expect(within(regions).getAllByRole("rowheader")).toHaveLength(16);
     expect(within(regions).getAllByRole("rowheader")[0]).toHaveTextContent("Pomorskie");
+    const towns = within(screen.getByRole("table", { name: /Miejscowości z najwyższą/ })).getAllByRole("rowheader").map((cell) => cell.firstChild?.textContent);
+    expect(towns).toEqual(["Kościerzyna", "Reda", "Sopot", "Bydgoszcz", "Lębork"]);
+    // Placówki z tekstu wskazujemy kodem: po zmianie danych akapit nie może zniknąć po cichu.
+    expect(container.querySelector("#miejsca")).toHaveTextContent(/130 kart przy 1588 pacjentach, czyli 81,9 na 1000.*50,1 na 1000 \(265 kart\)/);
   });
 });

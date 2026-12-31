@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  decodeDilo, diloPointSize, diloRegions, diloSizes, diloTotals, filterDilo, formatCards, formatRate, isMasked, isPlotted, median, shareBelow, type DiloFile,
+  decodeDilo, diloPointSize, diloRegions, diloSizes, diloTotals, diloTowns, filterDilo, formatCards, formatRate, isMasked, isPlotted, median, shareBelow, townName, type DiloFile,
 } from "@/lib/diloArticle";
 import { readDiloFileFromDisk } from "@/lib/diloArticleServer";
 import { DILO_CARDS_BY_PLACE } from "@/components/articles/diloSources";
@@ -43,6 +43,12 @@ describe("dane artykułu o kartach DiLO", () => {
     expect(median([])).toBe(0);
     expect(diloRegions(all).map((r) => r.region)).toEqual(["Pomorskie", "Podlaskie"]);
     expect(diloSizes(all).map((s) => s.providers)).toEqual([4, 1, 0, 1]);
+  });
+
+  it("sumuje miejscowości i łączy dzielnice z miastem", () => {
+    expect(["Wrocław-Krzyki", "Warszawa Ochota", "Wrocław", "Bielsko-Biała", "Stara Kiszewa"].map(townName))
+      .toEqual(["Wrocław", "Warszawa", "Wrocław", "Bielsko-Biała", "Stara Kiszewa"]);
+    expect(diloTowns(all, 2000).map((t) => [t.town, t.providers, t.patients])).toEqual([["Słupsk", 1, 2000], ["Gdańsk", 1, 10_000], ["Suwałki", 2, 5000]]);
   });
 
   it("filtruje bez polskich znaków, według oddziału i wielkości", () => {

@@ -118,6 +118,26 @@ export function diloRegions(providers: DiloProvider[]): DiloRegion[] {
   return [...groups].map(([region, list]) => ({ region, ...diloTotals(list) })).sort((a, b) => b.rate - a.rate);
 }
 
+/** Zestawienie NFZ rozdziela część największych miast na dzielnice („Wrocław-Krzyki”, „Warszawa Ochota”): łączymy je z miastem. */
+const DISTRICT = /^(Warszawa|Kraków|Łódź|Wrocław|Poznań)[\s-].+$/;
+export const townName = (city: string) => city.replace(DISTRICT, "$1");
+
+export interface DiloTown extends DiloTotals { town: string; region: string }
+
+/** Miejscowości (adres świadczeniodawcy) od najwyższej liczby kart na 1000 pacjentów; tylko z listami od `minPatients` osób. */
+export function diloTowns(providers: DiloProvider[], minPatients: number): DiloTown[] {
+  const groups = new Map<string, DiloProvider[]>();
+  for (const provider of providers) {
+    if (provider.patients === null) continue;
+    const key = `${provider.region}|${townName(provider.city)}`;
+    groups.set(key, [...(groups.get(key) ?? []), provider]);
+  }
+  return [...groups.values()]
+    .map((list) => ({ town: townName(list[0].city), region: list[0].region, ...diloTotals(list) }))
+    .filter((town) => town.patients >= minPatients)
+    .sort((a, b) => b.rate - a.rate);
+}
+
 /** Wielkość placówki (pacjenci na liście) w filtrze i w tabeli artykułu. */
 export const DILO_SIZES = [
   { id: "s", label: "do 2500 pacjentów", from: 0, to: 2500 },
