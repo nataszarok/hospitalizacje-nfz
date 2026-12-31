@@ -20,10 +20,10 @@ export const DILO_SOURCES = [
     href: "https://www.nfz.gov.pl/aktualnosci/aktualnosci-centrali/masz-podejrzenie-nowotworu-sprawdz-czym-jest-szybka-sciezka-onkologiczna-i-karta-dilo,8976.html",
   },
   {
-    id: "wasko",
-    title: "TVN24, „Coraz większe opóźnienia w onkologii”, 12 marca 2026 r. (posiedzenie w Sejmie)",
-    note: "wypowiedź dyrektora NIZP PZH – PIB o udziale kart z POZ i ze szpitali w województwach",
-    href: "https://tvn24.pl/zdrowie/coraz-wieksze-opoznienia-w-onkologii-skala-problemu-jest-znacznie-wieksza-st8944826",
+    id: "raport",
+    title: "NFZ, interaktywny raport „Diagnostyka i Leczenie Onkologiczne” (Zdrowe Dane), statystyki regionalne za 2025 r., stan na 3 grudnia 2026 r.",
+    note: "liczba kart i udział POZ, poradni specjalistycznych i szpitali według województwa wydania karty",
+    href: "https://shiny.nfz.gov.pl/app/dilo_dash",
   },
 ] as const satisfies readonly ArticleSource[];
 

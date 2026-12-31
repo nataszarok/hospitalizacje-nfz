@@ -7,10 +7,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { DiloArticle } from "@/components/articles/DiloArticle";
 import { DiloExplorer, diloResource } from "@/components/articles/DiloExplorer";
 import { DILO_SOURCES } from "@/components/articles/diloSources";
+import { LIGHT_TOKENS } from "@/lib/chartPalette";
 import { decodeDilo, type DiloFile } from "@/lib/diloArticle";
 import { readDiloFileFromDisk } from "@/lib/diloArticleServer";
 
-type Trace = { x: number[]; customdata?: string[]; marker?: { symbol?: string } };
+type Trace = { x: number[]; customdata?: string[]; marker?: { symbol?: string; color?: string } };
 const { react, handlers } = vi.hoisted(() => ({
   react: vi.fn(),
   handlers: {} as Record<string, (event: unknown) => void>,
@@ -65,8 +66,13 @@ describe("DiloExplorer", () => {
     expect(screen.getByRole("rowheader")).toHaveTextContent("PRZYCHODNIA MORSKA");
     await waitFor(() => expect(lastTraces()[1].customdata).toEqual(["Pomorskie|001"]));
     expect(lastTraces()[0].x).toHaveLength(rows.length - 2);
+    expect(lastTraces()[1].marker?.color).toBe(LIGHT_TOKENS["--color-pick-1"]);
+    expect(lastTraces()[0].marker?.color).toBe(LIGHT_TOKENS["--color-point-other"]);
+    expect(screen.getByText("placówki z filtra (1)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
     await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(15));
+    await waitFor(() => expect(lastTraces()[1].marker?.color).toBe(LIGHT_TOKENS["--color-point-base"]));
+    expect(screen.queryByText("pozostałe placówki")).toBeNull();
   });
 
   it("wybór w tabeli pokazuje porównanie, gwiazdę na wykresie i adres do udostępnienia", async () => {

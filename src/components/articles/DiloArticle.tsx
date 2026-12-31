@@ -53,7 +53,7 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
       <article className={styles.article}>
         <section id="wstep" aria-label="Najważniejsze liczby">
           <p className={styles.lede}>
-            W {year} r. lekarze POZ wystawili ok. {thousands(place.poz)} kart DiLO.<Ref id="mz" /> To średnio {decimal(total.rate)} karty na 1000 pacjentów z list.<Ref id="dane" />
+            W {year} r. lekarze POZ wystawili ok. {thousands(place.poz)} kart DiLO.<Ref id="mz" /> To średnio {decimal(total.rate)} karty na 1000 osób zapisanych do lekarza POZ (rodzinnego).<Ref id="dane" />
             Różnice między oddziałami NFZ są duże: {top.region} ma {decimal(top.rate)}, a {lowest[0].region} i {lowest[1].region} mniej niż jedną.
           </p>
           <p>
@@ -94,6 +94,7 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           <p>
             NFZ nie podaje liczb od 1 do 4. W zestawieniu jest wtedy „&lt;5”. Dotyczy to {count(masked)} placówek, dlatego sumę znamy
             jako zakres: od {count(total.low)} do {count(total.high)} kart. Ministerstwo Zdrowia podało {count(place.poz)}, czyli liczbę z tego zakresu.<Ref id="mz" />
+            {" "}Sumy oddziałów porównaliśmy z interaktywnym raportem NFZ: różnią się o mniej niż 1% albo mieszczą się w zakresie.<Ref id="raport" />
           </p>
         </section>
 
@@ -139,9 +140,9 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             Wartości „&lt;5” liczymy jako 2,5 karty. Ostatnia kolumna obejmuje też placówki, których nie ma w wykazie kart.
           </p>
           <p>
-            Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W Podkarpackiem, Lubelskiem i Lubuskiem ok. 40% kart powstaje
-            dopiero w szpitalu, a w POZ tylko 10–14%. W Pomorskiem i Dolnośląskiem z POZ pochodzi 41% kart. Te udziały podał w marcu 2026 r.
-            w Sejmie dyrektor Narodowego Instytutu Zdrowia Publicznego.<Ref id="wasko" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
+            Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W {place.year} r. w Podkarpackiem z POZ pochodziło 10% kart,
+            a ze szpitali 40%. W Lubelskiem było to 14% i 37%, a w Lubuskiem 23% i 34%. W Podlaskiem 63% kart wydały poradnie specjalistyczne.
+            Najwyższy udział POZ mają Kujawsko-pomorskie (54%), Pomorskie (53%) i Dolnośląskie (47%).<Ref id="raport" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
           </p>
         </section>
 

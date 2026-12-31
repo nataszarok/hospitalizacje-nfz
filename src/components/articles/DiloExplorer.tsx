@@ -1,7 +1,7 @@
 "use client";
 
 import { Select, TextInput } from "@mantine/core";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChartExpand } from "@/components/portal/ChartExpand";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { SortableTableHeader } from "@/components/SortableTableHeader";
@@ -9,10 +9,11 @@ import {
   decodeDilo, DILO_DATA_PATH, DILO_MASKED_SIZE, DILO_SIZES, diloPointSize, diloTotals, filterDilo, formatCards, formatRate, isMasked, shareBelow,
   type DiloFile, type DiloProvider, type DiloSizeId,
 } from "@/lib/diloArticle";
+import { OTHER_POINT } from "@/lib/chartPalette";
 import { cachedResource, parseMaybeGzip } from "@/lib/hospitalData";
 import { plural } from "@/lib/jgpDescription";
 import { sortTableRows, type SortDirection } from "@/lib/tableSort";
-import { DiloScatter } from "./DiloScatter";
+import { DILO_PICK_COLOR, DiloScatter } from "./DiloScatter";
 import styles from "./Article.module.css";
 import expandable from "./ExpandableTable.module.css";
 import own from "./DiloExplorer.module.css";
@@ -119,6 +120,7 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
   const header = (key: SortKey, label: string, className?: string) =>
     <SortableTableHeader label={label} active={sort.key === key} direction={sort.direction} onSort={() => sortBy(key)} className={className} />;
   const filtered = !!region || !!size || !!query.trim();
+  const narrowed = shown.length > 0 && shown.length < providers.length;
   const chart = (height: number) =>
     <DiloScatter providers={providers} shown={shown} selected={selected} countryRate={countryRate} height={height} onSelect={select} />;
 
@@ -147,7 +149,11 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
       : <p className={own.hint}>Wybierz kropkę na wykresie albo nazwę w tabeli, żeby zobaczyć placówkę na tle oddziału i kraju.</p>}</div>
 
     <ChartExpand title="Pacjenci i karty DiLO w placówkach POZ">{(expanded) => chart(expanded ? 620 : CHART_HEIGHT)}</ChartExpand>
-    <ul className={own.legend} aria-label="Legenda wykresu">
+    <ul className={own.legend} aria-label="Legenda wykresu" style={narrowed ? { "--dilo-point": DILO_PICK_COLOR, "--dilo-ring": DILO_PICK_COLOR } as CSSProperties : undefined}>
+      {narrowed ? <>
+        <li><span><i className={own.dot} style={{ width: 10, height: 10 }} />placówki z filtra ({count(shown.length)})</span></li>
+        <li><span><i className={own.dot} style={{ width: 10, height: 10, background: OTHER_POINT }} />pozostałe placówki</span></li>
+      </> : null}
       <li>Karty na 1000 pacjentów:{[2, 5, 10, 30].map((rate) => <span key={rate}><i className={own.dot} style={{ width: diloPointSize(rate), height: diloPointSize(rate) }} />{rate}</span>)}</li>
       <li><span><i className={own.ring} style={{ width: DILO_MASKED_SIZE + 3, height: DILO_MASKED_SIZE + 3 }} />mniej niż 5 kart</span></li>
       <li><span><i className={own.line} />średnia kraju</span></li>

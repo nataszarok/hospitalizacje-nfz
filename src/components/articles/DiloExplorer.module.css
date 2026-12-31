@@ -19,8 +19,8 @@
 .explorer .legend li { display: flex; align-items: center; gap: 12px; margin: 0; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { flex: none; display: inline-block; font-style: normal; }
-.dot { border-radius: 50%; background: var(--color-point-base); }
-.ring { border: 1.5px solid var(--color-data); border-radius: 50%; }
+.dot { border-radius: 50%; background: var(--dilo-point, var(--color-point-base)); }
+.ring { border: 1.5px solid var(--dilo-ring, var(--color-data)); border-radius: 50%; }
 .line { width: 22px; border-top: 2px dotted var(--color-text-secondary); }
 .star { color: var(--color-signal); }
 

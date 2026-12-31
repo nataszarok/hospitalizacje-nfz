@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
-import { BASE_POINT, CHART_COLORS, OTHER_POINT, plotlyReact } from "@/lib/chartPalette";
+import { BASE_POINT, CHART_COLORS, OTHER_POINT, plotlyReact, REGION_PICK_COLORS } from "@/lib/chartPalette";
 import { DILO_MASKED_SIZE, DILO_MIN_PATIENTS, diloPointSize, formatCards, formatRate, isMasked, isPlotted, middle, type DiloProvider } from "@/lib/diloArticle";
 import { axisTitle, chartLayout, measureAxis, PLOTLY_CONFIG, type PlotElement, type PlotlyHoverEvent } from "@/lib/plotlyChart";
 import { loadPlotly } from "@/lib/plotlyLoader";
@@ -10,6 +10,8 @@ import { plotlyDataBox, type Box } from "@/lib/tooltipPosition";
 import { useColorScheme } from "@/lib/useColorScheme";
 import { usePlotResize } from "@/lib/usePlotResize";
 
+/** Placówki z filtra: ten sam kolor co pierwszy wybrany obszar na innych wykresach serwisu. */
+export const DILO_PICK_COLOR = REGION_PICK_COLORS[0];
 const STAR_SIZE = 20;
 const X_TICKS = [300, 1000, 3000, 10_000, 30_000, 100_000, 300_000];
 /** Wąski wykres (telefon): co dziesięć razy, żeby podpisy nie nachodziły na siebie. */
@@ -24,7 +26,8 @@ const sizeOf = (p: DiloProvider) => (isMasked(p) ? DILO_MASKED_SIZE : diloPointS
 /**
  * Pacjenci (oś X) i karty DiLO (oś Y) placówek POZ, wielkość kropki = karty na 1000 pacjentów. Obie osie logarytmiczne:
  * placówki mają od kilkuset do kilkuset tysięcy pacjentów. Linia: średnia kraju (stały stosunek kart do pacjentów).
- * Osie liczymy ze wszystkich placówek, więc filtr nie zmienia skali: placówki spoza filtra (`shown`) stają się szarym tłem.
+ * Osie liczymy ze wszystkich placówek, więc filtr nie zmienia skali: placówki z filtra (`shown`) dostają kolor wybranego obszaru
+ * (`DILO_PICK_COLOR`), pozostałe stają się szarym tłem. Kolor sygnału zostaje dla jednej wybranej placówki.
  * „<5” kart: puste kółko na wysokości 2,5.
  */
 export function DiloScatter({ providers, shown, selected, countryRate, height, onSelect }: {
@@ -59,12 +62,14 @@ export function DiloScatter({ providers, shown, selected, countryRate, height, o
         active.filter(isMasked),
         selected && isPlotted(selected) ? [selected] : [],
       ];
-      // Dużo kropek: przezroczystość pokazuje zagęszczenie. Mało kropek (jedno województwo, miasto): pełniejszy kolor.
-      const opacity = active.length > 1500 ? 0.6 : 1;
+      const filtered = shown.length < providers.length;
+      const color = filtered ? DILO_PICK_COLOR : BASE_POINT;
+      // Dużo kropek: przezroczystość pokazuje zagęszczenie. Mało kropek (jedno województwo, miasto): pełny kolor.
+      const opacity = active.length > 1500 ? 0.6 : filtered ? 0.9 : 1;
       const markers = [
-        { color: OTHER_POINT, opacity: 0.45 },
-        { color: BASE_POINT, opacity, line: { color: CHART_COLORS.background, width: 0.5 } },
-        { color: BASE_POINT, opacity, symbol: "circle-open" },
+        { color: OTHER_POINT, opacity: 0.4 },
+        { color, opacity, line: { color: CHART_COLORS.background, width: filtered ? 1 : 0.5 } },
+        { color, opacity, symbol: "circle-open", line: { width: filtered ? 2 : 1 } },
         { color: CHART_COLORS.signal, symbol: "star", line: { color: CHART_COLORS.background, width: 1.5 } },
       ];
       const maxX = Math.max(...plotted.map((p) => p.patients!), 1000) * 1.35;
