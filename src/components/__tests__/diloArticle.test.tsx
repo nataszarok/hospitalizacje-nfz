@@ -30,11 +30,11 @@ const rows: DiloFile["rows"] = [
   [0, "002", "ZDROWIE", "GDAŃSK", 12_000, 90, 0, 1],
   [1, "001", "MEDYK", "ŁOMŻA", 1000, 0, 1, 2],
   [1, "002", "BEZ KART", "SUWAŁKI", 3000, null, 0, 3],
-  ...Array.from({ length: 20 }, (_, i): DiloFile["rows"][number] => [1, `1${i}`, `GABINET ${i}`, "BIAŁYSTOK", 400 + i, 5, 0, 4]),
+  ...Array.from({ length: 60 }, (_, i): DiloFile["rows"][number] => [1, `1${i}`, `GABINET ${i}`, "BIAŁYSTOK", 400 + i, 5, 0, 4]),
 ];
 const FILE: DiloFile = { version: 2, year: 2025, asOf: "2026-12-11", regions: ["Pomorskie", "Podlaskie"], counties: ["Słupsk", "Gdańsk", "łomżyński", "suwalski", "Białystok"], rows };
 
-const renderExplorer = () => render(<MantineProvider><DiloExplorer regions={FILE.regions} countryRate={4.6} /></MantineProvider>);
+const renderExplorer = () => render(<MantineProvider><DiloExplorer countryRate={4.6} /></MantineProvider>);
 const lastTraces = () => react.mock.lastCall![0] as Trace[];
 
 beforeAll(() => {
@@ -51,15 +51,20 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("DiloExplorer", () => {
-  it("pokazuje największe placówki i dokłada kolejne", async () => {
+  it("pokazuje największe placówki, a przewijanie tabeli dokłada kolejne; sortowanie wraca na początek", async () => {
     renderExplorer();
     const table = await screen.findByRole("table");
     // Plik z pamięci podręcznej bez pytania serwera mógłby mieć stary format.
     expect(fetch).toHaveBeenCalledWith("/data/articles/dilo-poz.json.gz", { cache: "no-cache" });
-    expect(within(table).getAllByRole("row")).toHaveLength(16);
+    expect(within(table).getAllByRole("row")).toHaveLength(51);
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("ZDROWIE");
-    fireEvent.click(screen.getByRole("button", { name: "Pokaż kolejne 9" }));
-    expect(within(table).getAllByRole("row")).toHaveLength(25);
+    const box = screen.getByRole("region", { name: /Placówki POZ/ });
+    box.scrollTop = 100;
+    fireEvent.scroll(box);
+    expect(within(table).getAllByRole("row")).toHaveLength(65);
+    fireEvent.click(within(table).getByRole("button", { name: /Pacjenci/ }));
+    expect(within(table).getAllByRole("row")).toHaveLength(51);
+    expect(box.scrollTop).toBe(0);
   });
 
   it("wyszukiwanie zawęża tabelę, a na wykresie reszta zostaje szarym tłem", async () => {
@@ -73,12 +78,12 @@ describe("DiloExplorer", () => {
     expect(lastTraces()[0].marker?.color).toBe(LIGHT_TOKENS["--color-point-other"]);
     expect(screen.getByText("placówki z filtra (1)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
-    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(15));
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(50));
     await waitFor(() => expect(lastTraces()[1].marker?.color).toBe(LIGHT_TOKENS["--color-point-base"]));
     expect(screen.queryByText("pozostałe placówki")).toBeNull();
   });
 
-  it("wybór powiatu z listy zawęża wykres i tabelę, zapisuje adres; zmiana oddziału usuwa obcy powiat", async () => {
+  it("wybór powiatu z listy zawęża wykres i tabelę, zapisuje adres; „Wyczyść filtry” usuwa wybór", async () => {
     renderExplorer();
     const field = await screen.findByRole("combobox", { name: "Miejscowość lub powiat" });
     fireEvent.click(field);
@@ -87,9 +92,8 @@ describe("DiloExplorer", () => {
     await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(1));
     expect(screen.getByRole("rowheader")).toHaveTextContent("MEDYK");
     expect(new URLSearchParams(window.location.search).get("miejsce")).toBe("p|Podlaskie|łomżyński");
-    fireEvent.click(screen.getByRole("combobox", { name: "Oddział NFZ" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Pomorskie", hidden: true }));
-    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(50));
     expect(new URLSearchParams(window.location.search).has("miejsce")).toBe(false);
   });
 
@@ -111,11 +115,11 @@ describe("DiloExplorer", () => {
     expect(await screen.findByText(/NFZ nie podaje liczb od 1 do 4, dlatego/)).toBeInTheDocument();
   });
 
-  it("odczytuje oddział i placówkę z adresu; brak w wykazie kart opisuje wprost", async () => {
-    window.history.replaceState(null, "", `?ow=Podlaskie&placowka=${encodeURIComponent("Podlaskie|002")}`);
+  it("odczytuje miejsce i placówkę z adresu; brak w wykazie kart opisuje wprost", async () => {
+    window.history.replaceState(null, "", `?miejsce=${encodeURIComponent("p|Podlaskie|suwalski")}&placowka=${encodeURIComponent("Podlaskie|002")}`);
     renderExplorer();
     expect(await screen.findByText(/Placówki nie ma w wykazie wystawionych kart/)).toBeInTheDocument();
-    expect(screen.getByText(/z 22/)).toBeInTheDocument();
+    expect(screen.getByText("Placówki POZ (1)")).toBeInTheDocument();
   });
 
   it("błąd pobierania mówi, co zrobić", async () => {
@@ -135,6 +139,7 @@ describe("DiloArticle", () => {
     expect(cited.size).toBe(DILO_SOURCES.length);
     const sections = [...container.querySelectorAll("article > section")].map((section) => section.id);
     expect(sections.indexOf("dane")).toBeLessThan(sections.indexOf("przegladarka"));
+    expect(sections.at(-1)).toBe("oddzialy");
     expect(container.querySelector("#dane")).not.toHaveTextContent("NFZ nie podaje liczb od 1 do 4");
     fireEvent.click(screen.getByRole("button", { name: /co znaczy „<5”/ }));
     expect(await screen.findByText(/od 155[\s\u00a0]418 do 159[\s\u00a0]186 kart/)).toBeInTheDocument();

@@ -38,9 +38,11 @@
 .barCell { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: 10px; }
 .track { height: 10px; }
 .fill { display: block; height: 100%; min-width: 2px; border-radius: var(--radius-badge); background: var(--color-data); }
-/* Lista 50 miejscowości w pudełku o wysokości ok. 5 wierszy; nazwy kolumn trzymają się góry pudełka (DESIGN.md 7.1). */
-.townScroll { --sticky-head-top: 0px; max-height: 312px; overflow-y: auto; overscroll-behavior: auto; border-bottom: 1px solid var(--color-border); }
-.townScroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* Tabela w pudełku o wysokości ok. 5 wierszy; nazwy kolumn trzymają się góry pudełka (DESIGN.md 7.1). */
+.scrollBox { --sticky-head-top: 0px; max-height: 312px; overflow-y: auto; overscroll-behavior: auto; border-bottom: 1px solid var(--color-border); }
+/* Placówki: podpis, nagłówek i 5 wierszy po 55 px. */
+.providers { max-height: 336px; }
+.scrollBox:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .towns thead th:nth-child(1) { width: auto; }
 .towns thead th:nth-child(2) { width: 14%; }
 .towns thead th:nth-child(3) { width: 17%; }
@@ -58,7 +60,8 @@
   .name::after { content: ""; position: absolute; inset: -10px 0; }
   .table thead th:nth-child(3) { width: 21%; }
   .table thead th:nth-child(4) { width: 29%; }
-  .townScroll { max-height: 434px; }
+  .scrollBox { max-height: 434px; }
+  .providers { max-height: 500px; }
   .towns thead th:nth-child(4) { width: 25%; }
   .towns thead th:nth-child(5) { width: 27%; }
   .regions thead th:nth-child(1) { width: 39%; }

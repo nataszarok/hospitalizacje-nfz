@@ -52,6 +52,9 @@ export const townName = (city: string) => city.replace(DISTRICT, "$1");
 /** Miasto na prawach powiatu: nazwa z wielkiej litery („Gdynia”), zwykły powiat z małej („kościerski”). */
 const isCityCounty = (county: string) => county[0] !== county[0].toLocaleLowerCase("pl-PL");
 
+/** Pełna forma prawna zajmuje w tabeli dodatkową linię i nie odróżnia placówek. */
+export const shortLegalForm = (name: string) => name.replace(/SPÓŁKA Z\s?OGRANICZON[ĄA] ODPOWIEDZIALNO[ŚS]CI[ĄA]\.?/gi, "SP. Z O.O.");
+
 export function decodeDilo(file: DiloFile): DiloProvider[] {
   return file.rows.map(([regionIndex, code, name, rawCity, patients, known, masked, countyIndex]) => {
     const region = file.regions[regionIndex];
@@ -61,7 +64,7 @@ export function decodeDilo(file: DiloFile): DiloProvider[] {
     const low = known === null ? null : known + masked * MASKED_MIN;
     const high = known === null ? null : known + masked * MASKED_MAX;
     return {
-      key: `${region}|${code}`, code, name, city, region, county, town, patients, low, high,
+      key: `${region}|${code}`, code, name: shortLegalForm(name), city, region, county, town, patients, low, high,
       rate: patients && low !== null && high !== null ? perThousand(middle(low, high), patients) : null,
       search: normalizeSearch(`${name} ${city} ${code}`),
     };
@@ -150,25 +153,11 @@ export function diloTowns(providers: DiloProvider[], minPatients: number): DiloT
     .sort((a, b) => b.rate - a.rate);
 }
 
-/** Wielkość placówki (pacjenci na liście) w filtrze. */
-export const DILO_SIZES = [
-  { id: "s", label: "do 2500 pacjentów", from: 0, to: 2500 },
-  { id: "m", label: "2500–5000 pacjentów", from: 2500, to: 5000 },
-  { id: "l", label: "5000–10 000 pacjentów", from: 5000, to: 10_000 },
-  { id: "xl", label: "10 000 pacjentów i więcej", from: 10_000, to: Infinity },
-] as const;
-export type DiloSizeId = (typeof DILO_SIZES)[number]["id"];
-
-const inSize = (p: DiloProvider, id: DiloSizeId) => {
-  const size = DILO_SIZES.find((item) => item.id === id)!;
-  return p.patients !== null && p.patients >= size.from && p.patients < size.to;
-};
-
 /** Wybór w polu „Miejscowość lub powiat”: `m|oddział|powiat|miejscowość` albo `p|oddział|powiat`. */
 export const townKey = (p: DiloProvider) => `m|${p.region}|${p.county ?? ""}|${p.town}`;
 export const countyKey = (p: DiloProvider) => `p|${p.region}|${p.county}`;
 
-export interface DiloPlace { value: string; label: string; region: string }
+export interface DiloPlace { value: string; label: string }
 
 /**
  * Lista miejscowości (od największej liczby pacjentów) i powiatów (alfabetycznie). Podpis zawiera powiat, bo nazwy wsi się powtarzają.
@@ -178,14 +167,14 @@ export function diloPlaces(providers: DiloProvider[]): { towns: DiloPlace[]; cou
   const towns = new Map<string, DiloPlace & { patients: number }>(), counties = new Map<string, DiloPlace>();
   for (const p of providers) {
     const plainCounty = p.county && !isCityCounty(p.county) ? p.county : null;
-    if (plainCounty) counties.set(countyKey(p), { value: countyKey(p), label: `powiat ${plainCounty} · ${p.region}`, region: p.region });
+    if (plainCounty) counties.set(countyKey(p), { value: countyKey(p), label: `powiat ${plainCounty} · ${p.region}` });
     if (!p.town) continue;
     const value = townKey(p), town = towns.get(value);
     if (town) town.patients += p.patients ?? 0;
-    else towns.set(value, { value, label: `${p.town} · ${plainCounty ? `pow. ${plainCounty}` : p.county ? p.region : `oddział ${p.region}`}`, region: p.region, patients: p.patients ?? 0 });
+    else towns.set(value, { value, label: `${p.town} · ${plainCounty ? `pow. ${plainCounty}` : p.county ? p.region : `oddział ${p.region}`}`, patients: p.patients ?? 0 });
   }
   return {
-    towns: [...towns.values()].sort((a, b) => b.patients - a.patients).map(({ value, label, region }) => ({ value, label, region })),
+    towns: [...towns.values()].sort((a, b) => b.patients - a.patients).map(({ value, label }) => ({ value, label })),
     counties: [...counties.values()].sort((a, b) => a.label.localeCompare(b.label, "pl")),
   };
 }
@@ -203,13 +192,13 @@ export function matchPlaces<T extends { label: string }>(places: T[], search: st
   return [...starts, ...rest].slice(0, limit);
 }
 
-export interface DiloFilters { place: string | null; region: string | null; size: DiloSizeId | null; query: string }
+export interface DiloFilters { place: string | null; query: string }
 
 /** Każde słowo zapytania musi być w nazwie, mieście albo kodzie; wielkość liter i polskie znaki bez znaczenia. */
-export function filterDilo(providers: DiloProvider[], { place, region, size, query }: DiloFilters): DiloProvider[] {
+export function filterDilo(providers: DiloProvider[], { place, query }: DiloFilters): DiloProvider[] {
   const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
   return providers.filter((p) =>
-    (!place || townKey(p) === place || countyKey(p) === place) && (!region || p.region === region) && (!size || inSize(p, size)) && words.every((word) => p.search.includes(word)));
+    (!place || townKey(p) === place || countyKey(p) === place) && words.every((word) => p.search.includes(word)));
 }
 
 /** Udział (%) placówek z listy, które mają mniej kart na 1000 pacjentów niż wybrana; bez wykazu kart = 0. */

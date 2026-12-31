@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  decodeDilo, diloPointSize, diloRegions, diloPlaces, diloTotals, diloTowns, filterDilo, formatCards, formatRate, isMasked, isPlotted, matchPlaces, median, shareBelow, townName, type DiloFile,
+  decodeDilo, diloPointSize, diloRegions, diloPlaces, diloTotals, diloTowns, filterDilo, formatCards, formatRate, isMasked, isPlotted, matchPlaces, median, shareBelow, shortLegalForm, townName, type DiloFile,
 } from "@/lib/diloArticle";
 import { readDiloFileFromDisk } from "@/lib/diloArticleServer";
 import { DILO_CARDS_BY_PLACE } from "@/components/articles/diloSources";
@@ -26,6 +26,11 @@ describe("dane artykułu o kartach DiLO", () => {
     expect([labedz, medyk, rodzina, noCards, noList].map(formatRate)).toEqual(["10,0", "<5,0", "2,8–3,5", "—", "—"]);
     expect(labedz).toMatchObject({ key: "Pomorskie|001", city: "Słupsk", rate: 10 });
     expect([medyk, rodzina].map(isMasked)).toEqual([true, false]);
+  });
+
+  it("skraca formę prawną w nazwie, także zapisaną z błędem", () => {
+    expect(shortLegalForm("LUX MED SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ")).toBe("LUX MED SP. Z O.O.");
+    expect(shortLegalForm("NOVA SPÓŁKA ZOGRANICZONA ODPOWIEDZIALNOSCIĄ.")).toBe("NOVA SP. Z O.O.");
   });
 
   it("na wykresie są tylko placówki z obiema liczbami i co najmniej 300 pacjentami", () => {
@@ -58,17 +63,15 @@ describe("dane artykułu o kartach DiLO", () => {
     expect(matchPlaces(towns, "suwal", 1).map((t) => t.label)).toEqual(["Suwałki · pow. suwalski"]);
     expect(matchPlaces(towns, "suwalski", 5)).toEqual([]);
     expect(matchPlaces(counties, "suwalski", 5)).toHaveLength(1);
-    const names = (place: string) => filterDilo(all, { place, region: null, size: null, query: "" }).map((p) => p.name);
+    const names = (place: string) => filterDilo(all, { place, query: "" }).map((p) => p.name);
     expect(names(counties[1].value)).toEqual(["RODZINA", "BEZ KART", "BEZ LISTY"]);
     expect(names(towns[2].value)).toEqual(["PRZYCHODNIA ŁABĘDŹ"]);
   });
 
-  it("filtruje bez polskich znaków, według oddziału i wielkości", () => {
-    const names = (filters: Partial<Parameters<typeof filterDilo>[1]>) =>
-      filterDilo(all, { place: null, region: null, size: null, query: "", ...filters }).map((p) => p.name);
-    expect(names({ query: "labedz slupsk" })).toEqual(["PRZYCHODNIA ŁABĘDŹ"]);
-    expect(names({ region: "Podlaskie", size: "m" })).toEqual(["RODZINA"]);
-    expect(names({ query: "nie ma takiej" })).toEqual([]);
+  it("filtruje po nazwie i mieście, bez polskich znaków", () => {
+    const names = (query: string) => filterDilo(all, { place: null, query }).map((p) => p.name);
+    expect(names("labedz slupsk")).toEqual(["PRZYCHODNIA ŁABĘDŹ"]);
+    expect(names("nie ma takiej")).toEqual([]);
   });
 
   it("porównuje placówkę z pozostałymi w oddziale", () => {

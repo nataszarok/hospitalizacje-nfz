@@ -15,9 +15,9 @@ const TOC = [
   { id: "karta", label: "Czym jest karta DiLO" },
   { id: "dane", label: "Co jest w danych" },
   { id: "przegladarka", label: "Sprawdź placówkę" },
-  { id: "oddzialy", label: "Różnice między oddziałami" },
   { id: "miejsca", label: "Gdzie kart jest najwięcej" },
   { id: "granice", label: "Czego dane nie mówią" },
+  { id: "oddzialy", label: "Różnice między oddziałami" },
   { id: "przypisy", label: "Źródła" },
 ];
 
@@ -51,7 +51,6 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
   const towns = diloTowns(providers, TOWN_MIN_PATIENTS).slice(0, TOWN_ROWS);
   const krynica = providers.find((p) => p.key === KRYNICA), kapusciska = providers.find((p) => p.key === KAPUSCISKA);
   const place = DILO_CARDS_BY_PLACE;
-  const regionNames = regions.map((r) => r.region).sort((a, b) => a.localeCompare(b, "pl"));
 
   return <main>
     <PageHeader
@@ -113,43 +112,10 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             Każda kropka to jedna placówka. Im dalej w prawo, tym więcej pacjentów. Im wyżej, tym więcej kart. Im większa kropka, tym więcej
             kart na 1000 pacjentów. Placówki nad kropkowaną linią mają ten wskaźnik wyższy niż średnia kraju.
           </p>
-          <DiloExplorer regions={regionNames} countryRate={total.rate} />
+          <DiloExplorer countryRate={total.rate} />
           <p className={styles.tableNote}>
             Osie wykresu są logarytmiczne: równe odstępy oznaczają wzrost tyle samo razy, nie o tyle samo. Wykres pokazuje placówki, które mają
             obie liczby ({count(both)}) i co najmniej 300 pacjentów. Pozostałe są w tabeli.
-          </p>
-        </section>
-
-        <section id="oddzialy" aria-labelledby="oddzialy-h">
-          <h2 id="oddzialy-h">Różnice między oddziałami NFZ</h2>
-          <p>
-            Najwięcej kart POZ na 1000 pacjentów mają oddziały {top.region} ({decimal(top.rate)}) i {regions[1].region} ({decimal(regions[1].rate)}).
-            Najmniej mają: {lowest.map((r) => `${r.region} (${decimal(r.rate)})`).join(", ")}. W oddziale {lowest[0].region} {percent(lowest[0].fewOrNone, lowest[0].providers)} placówek
-            wystawiło mniej niż 5 kart albo nie ma ich w wykazie kart.
-          </p>
-          <div className="priority-table">
-            <table className={`${styles.table} ${own.regions} sticky-head`}>
-              <caption>Karty DiLO z POZ w {year} r. według oddziału NFZ</caption>
-              <thead><tr>
-                <th scope="col">Oddział NFZ</th>
-                <th scope="col">Karty na 1000 pacjentów</th>
-              </tr></thead>
-              <tbody>{regions.map((r) => <tr key={r.region}>
-                <th scope="row">{r.region}</th>
-                <td><span className={own.barCell}>
-                  <span className={own.track} aria-hidden><span className={own.fill} style={{ width: `${(r.rate / top.rate) * 100}%` }} /></span>
-                  <span className={styles.num}>{decimal(r.rate)}</span>
-                </span></td>
-              </tr>)}</tbody>
-            </table>
-          </div>
-          <p className={styles.tableNote}>
-            Wartości „&lt;5” liczymy jako 2,5 karty.
-          </p>
-          <p>
-            Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W {place.year} r. w Podkarpackiem z POZ pochodziło 10% kart,
-            a ze szpitali 40%. W Lubelskiem było to 14% i 37%, a w Lubuskiem 23% i 34%. W Podlaskiem 63% kart wydały poradnie specjalistyczne.
-            Najwyższy udział POZ mają Kujawsko-pomorskie (54%), Pomorskie (53%) i Dolnośląskie (47%).<Ref id="raport" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
           </p>
         </section>
 
@@ -159,7 +125,7 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             Wśród miejscowości, w których na listach POZ jest co najmniej {count(TOWN_MIN_PATIENTS)} osób, na pierwszym miejscu
             jest {towns[0].town}: {decimal(towns[0].rate)} karty na 1000 pacjentów, czyli {decimal(towns[0].rate / total.rate)} raza tyle, ile wynosi średnia kraju.
           </p>
-          <div className={`priority-table ${own.townScroll}`} role="region" aria-label="Miejscowości z najwyższą liczbą kart, lista przewijana" tabIndex={0}>
+          <div className={`priority-table ${own.scrollBox}`} role="region" aria-label="Miejscowości z najwyższą liczbą kart, lista przewijana" tabIndex={0}>
             <table className={`${styles.table} ${own.towns} sticky-head`}>
               <caption>{towns.length} miejscowości z najwyższą liczbą kart DiLO z POZ na 1000 pacjentów w {year} r.</caption>
               <thead><tr>
@@ -209,6 +175,39 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </ul>
           <p className={styles.note}>
             Masz objawy, które Cię niepokoją? Zapytaj lekarza POZ o dalszą diagnostykę. O wystawieniu karty DiLO decyduje lekarz, nie trzeba składać wniosku.<Ref id="nfz" />
+          </p>
+        </section>
+
+        <section id="oddzialy" aria-labelledby="oddzialy-h">
+          <h2 id="oddzialy-h">Różnice między oddziałami NFZ</h2>
+          <p>
+            Najwięcej kart POZ na 1000 pacjentów mają oddziały {top.region} ({decimal(top.rate)}) i {regions[1].region} ({decimal(regions[1].rate)}).
+            Najmniej mają: {lowest.map((r) => `${r.region} (${decimal(r.rate)})`).join(", ")}. W oddziale {lowest[0].region} {percent(lowest[0].fewOrNone, lowest[0].providers)} placówek
+            wystawiło mniej niż 5 kart albo nie ma ich w wykazie kart.
+          </p>
+          <div className="priority-table">
+            <table className={`${styles.table} ${own.regions} sticky-head`}>
+              <caption>Karty DiLO z POZ w {year} r. według oddziału NFZ</caption>
+              <thead><tr>
+                <th scope="col">Oddział NFZ</th>
+                <th scope="col">Karty na 1000 pacjentów</th>
+              </tr></thead>
+              <tbody>{regions.map((r) => <tr key={r.region}>
+                <th scope="row">{r.region}</th>
+                <td><span className={own.barCell}>
+                  <span className={own.track} aria-hidden><span className={own.fill} style={{ width: `${(r.rate / top.rate) * 100}%` }} /></span>
+                  <span className={styles.num}>{decimal(r.rate)}</span>
+                </span></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className={styles.tableNote}>
+            Wartości „&lt;5” liczymy jako 2,5 karty.
+          </p>
+          <p>
+            Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W {place.year} r. w Podkarpackiem z POZ pochodziło 10% kart,
+            a ze szpitali 40%. W Lubelskiem było to 14% i 37%, a w Lubuskiem 23% i 34%. W Podlaskiem 63% kart wydały poradnie specjalistyczne.
+            Najwyższy udział POZ mają Kujawsko-pomorskie (54%), Pomorskie (53%) i Dolnośląskie (47%).<Ref id="raport" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
           </p>
         </section>
 
