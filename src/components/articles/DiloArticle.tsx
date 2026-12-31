@@ -1,0 +1,203 @@
+import Link from "next/link";
+import { PageHeader } from "@/components/portal/PageHeader";
+import { ARTICLES_PATH } from "@/lib/articles";
+import { diloRegions, diloSizes, diloTotals, type DiloProvider } from "@/lib/diloArticle";
+import { ArticleToc } from "./ArticleToc";
+import { DiloExplorer } from "./DiloExplorer";
+import { DILO_CARDS_BY_PLACE, DILO_SOURCES, type DiloSourceId } from "./diloSources";
+import styles from "./Article.module.css";
+import own from "./DiloExplorer.module.css";
+
+const TOC = [
+  { id: "wstep", label: "Najważniejsze liczby" },
+  { id: "karta", label: "Czym jest karta DiLO" },
+  { id: "dane", label: "Co jest w danych" },
+  { id: "przegladarka", label: "Sprawdź placówkę" },
+  { id: "oddzialy", label: "Różnice między oddziałami" },
+  { id: "wielkosc", label: "Czy wielkość ma znaczenie" },
+  { id: "granice", label: "Czego dane nie mówią" },
+  { id: "przypisy", label: "Źródła" },
+];
+
+const count = (value: number) => Math.round(value).toLocaleString("pl-PL");
+const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percent = (part: number, whole: number) => `${Math.round((part / whole) * 100)}%`;
+const thousands = (value: number) => `${Math.round(value / 1000).toLocaleString("pl-PL")} tys.`;
+const millions = (value: number) => `${decimal(value / 1_000_000)} mln`;
+
+function Ref({ id }: { id: DiloSourceId }) {
+  const n = DILO_SOURCES.findIndex((source) => source.id === id) + 1;
+  return <sup className={styles.ref}><a href={`#przypis-${n}`} aria-label={`Przypis ${n}`}>{n}</a></sup>;
+}
+
+/** Artykuł o kartach DiLO wystawionych w POZ: czym jest karta, co zawiera zestawienie NFZ, przeglądarka placówek i różnice między oddziałami. */
+export function DiloArticle({ providers, year, title, kicker }: { providers: DiloProvider[]; year: number; title: string; kicker: string }) {
+  const total = diloTotals(providers);
+  const regions = diloRegions(providers);
+  const sizes = diloSizes(providers);
+  const top = regions[0], lowest = regions.slice(-3).reverse();
+  const listed = providers.filter((p) => p.patients !== null);
+  const both = listed.filter((p) => p.low !== null).length;
+  const masked = providers.filter((p) => p.low !== p.high).length;
+  const place = DILO_CARDS_BY_PLACE;
+  const regionNames = regions.map((r) => r.region).sort((a, b) => a.localeCompare(b, "pl"));
+
+  return <main>
+    <PageHeader
+      eyebrow={<><Link href={ARTICLES_PATH}>Artykuły</Link> · {kicker}</>}
+      title={title}
+      lead={<p>Dane NFZ o kartach szybkiej ścieżki onkologicznej z {year} r. dla {count(total.providers)} placówek podstawowej opieki zdrowotnej.</p>}
+    />
+    <div className={styles.layout}>
+      <ArticleToc items={TOC} />
+      <article className={styles.article}>
+        <section id="wstep" aria-label="Najważniejsze liczby">
+          <p className={styles.lede}>
+            W {year} r. lekarze POZ wystawili ok. {thousands(place.poz)} kart DiLO.<Ref id="mz" /> To średnio {decimal(total.rate)} karty na 1000 pacjentów z list.<Ref id="dane" />
+            Różnice między oddziałami NFZ są duże: {top.region} ma {decimal(top.rate)}, a {lowest[0].region} i {lowest[1].region} mniej niż jedną.
+          </p>
+          <p>
+            NFZ zestawił liczbę kart i liczbę pacjentów dla każdej placówki POZ. Możesz sprawdzić swoją przychodnię
+            w <a href="#przegladarka">przeglądarce placówek</a>. Najpierw wyjaśniamy, co te liczby znaczą.
+          </p>
+        </section>
+
+        <section id="karta" aria-labelledby="karta-h">
+          <h2 id="karta-h">Czym jest karta DiLO?</h2>
+          <p>
+            DiLO to karta diagnostyki i leczenia onkologicznego, nazywana też zieloną kartą. Otwiera szybką ścieżkę: pierwsza wizyta
+            u specjalisty powinna odbyć się w ciągu 14 dni od wystawienia karty, a diagnostyka powinna trwać do 7 tygodni.<Ref id="nfz" />
+          </p>
+          <p>
+            Karta nie jest rozpoznaniem raka. Pacjent powinien ją dostać już wtedy, gdy lekarz podejrzewa nowotwór. Kartę wystawia lekarz POZ,
+            lekarz specjalista w poradni albo lekarz w szpitalu, jeśli pracuje w ramach umowy z NFZ.<Ref id="nfz" />
+          </p>
+          <p>
+            W {place.year} r. wydano {count(place.total)} kart. Lekarze POZ wystawili {percent(place.poz, place.total)} z nich,
+            poradnie specjalistyczne {percent(place.specialist, place.total)}, a szpitale {percent(place.hospital, place.total)}.<Ref id="mz" />
+            {" "}Ten artykuł dotyczy tylko kart z POZ.
+          </p>
+        </section>
+
+        <section id="dane" aria-labelledby="dane-h">
+          <h2 id="dane-h">Co jest w danych?</h2>
+          <p>Zestawienie NFZ podaje dla każdej placówki POZ dwie liczby.<Ref id="dane" /> Trzecią liczymy sami.</p>
+          <dl className={styles.glossary}>
+            <div><dt>Pacjenci na liście</dt><dd>Osoby zapisane do lekarzy POZ placówki w grudniu {year} r. Razem {millions(total.patients)}.</dd></div>
+            <div><dt>Karty DiLO</dt><dd>Karty wystawione w placówce w całym {year} r. Karta to nie to samo co pacjent: jedna osoba może dostać kolejną kartę, np. przy drugim nowotworze.</dd></div>
+            <div><dt>Karty na 1000 pacjentów</dt><dd>Karty podzielone przez pacjentów z listy, razy 1000. Dzięki temu można zestawić małą przychodnię z dużą.</dd></div>
+          </dl>
+          <p>
+            Placówka to tutaj świadczeniodawca z umową z jednym oddziałem NFZ. Sieć przychodni może więc mieć jeden wiersz dla wielu adresów
+            i osobny wiersz w każdym oddziale.
+          </p>
+          <p>
+            NFZ nie podaje liczb od 1 do 4. W zestawieniu jest wtedy „&lt;5”. Dotyczy to {count(masked)} placówek, dlatego sumę znamy
+            jako zakres: od {count(total.low)} do {count(total.high)} kart. Ministerstwo Zdrowia podało {count(place.poz)}, czyli liczbę z tego zakresu.<Ref id="mz" />
+          </p>
+        </section>
+
+        <section id="przegladarka" aria-labelledby="przegladarka-h">
+          <h2 id="przegladarka-h">Sprawdź placówkę</h2>
+          <p>
+            Każda kropka to jedna placówka. Im dalej w prawo, tym więcej pacjentów. Im wyżej, tym więcej kart. Im większa kropka, tym więcej
+            kart na 1000 pacjentów. Placówki nad kropkowaną linią mają ten wskaźnik wyższy niż średnia kraju.
+          </p>
+          <DiloExplorer regions={regionNames} countryRate={total.rate} />
+          <p className={styles.tableNote}>
+            Osie wykresu są logarytmiczne: równe odstępy oznaczają wzrost tyle samo razy, nie o tyle samo. Wykres pokazuje placówki, które mają
+            obie liczby ({count(both)}) i co najmniej 300 pacjentów. Pozostałe są w tabeli.
+          </p>
+        </section>
+
+        <section id="oddzialy" aria-labelledby="oddzialy-h">
+          <h2 id="oddzialy-h">Różnice między oddziałami NFZ</h2>
+          <p>
+            Najwięcej kart POZ na 1000 pacjentów mają oddziały {top.region} ({decimal(top.rate)}) i {regions[1].region} ({decimal(regions[1].rate)}).
+            Najmniej mają: {lowest.map((r) => `${r.region} (${decimal(r.rate)})`).join(", ")}. W oddziale {lowest[0].region} {percent(lowest[0].fewOrNone, lowest[0].providers)} placówek
+            wystawiło mniej niż 5 kart albo nie ma ich w wykazie kart.
+          </p>
+          <div className="priority-table">
+            <table className={`${styles.table} ${own.regions} sticky-head`}>
+              <caption>Karty DiLO z POZ w {year} r. według oddziału NFZ</caption>
+              <thead><tr>
+                <th scope="col">Oddział NFZ</th>
+                <th scope="col">Karty na 1000 pacjentów</th>
+                <th scope="col" className={styles.num}>Placówki z mniej niż 5 kartami</th>
+              </tr></thead>
+              <tbody>{regions.map((r) => <tr key={r.region}>
+                <th scope="row">{r.region}</th>
+                <td><span className={own.barCell}>
+                  <span className={own.track} aria-hidden><span className={own.fill} style={{ width: `${(r.rate / top.rate) * 100}%` }} /></span>
+                  <span className={styles.num}>{decimal(r.rate)}</span>
+                </span></td>
+                <td className={styles.num}>{percent(r.fewOrNone, r.providers)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p className={styles.tableNote}>
+            Wartości „&lt;5” liczymy jako 2,5 karty. Ostatnia kolumna obejmuje też placówki, których nie ma w wykazie kart.
+          </p>
+          <p>
+            Mniej kart z POZ nie znaczy, że pacjenci w ogóle nie dostają kart. W Podkarpackiem, Lubelskiem i Lubuskiem ok. 40% kart powstaje
+            dopiero w szpitalu, a w POZ tylko 10–14%. W Pomorskiem i Dolnośląskiem z POZ pochodzi 41% kart. Te udziały podał w marcu 2026 r.
+            w Sejmie dyrektor Narodowego Instytutu Zdrowia Publicznego.<Ref id="wasko" /> Różnica dotyczy więc także tego, na którym etapie pacjent dostaje kartę.
+          </p>
+        </section>
+
+        <section id="wielkosc" aria-labelledby="wielkosc-h">
+          <h2 id="wielkosc-h">Czy wielkość placówki ma znaczenie?</h2>
+          <p>
+            Mniejsze niż położenie. Placówki z co najmniej 10 000 pacjentów wystawiają średnio {decimal(sizes[3].rate)} karty na 1000 pacjentów,
+            a placówki do 2500 pacjentów {decimal(sizes[0].rate)}. Między oddziałami NFZ ta różnica jest kilkunastokrotna.
+          </p>
+          <div className="priority-table">
+            <table className={`${styles.table} ${own.sizes} sticky-head`}>
+              <caption>Karty DiLO z POZ w {year} r. według liczby pacjentów na liście</caption>
+              <thead><tr>
+                <th scope="col">Wielkość placówki</th>
+                <th scope="col" className={styles.num}>Placówki</th>
+                <th scope="col" className={styles.num}>Karty na 1000 pacjentów</th>
+              </tr></thead>
+              <tbody>{sizes.map((size) => <tr key={size.id}>
+                <th scope="row">{size.label}</th><td className={styles.num}>{count(size.providers)}</td><td className={styles.num}>{decimal(size.rate)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <p>
+            W małej placówce wynik jednego roku jest niepewny. Przy 1500 pacjentach średnia kraju to ok. {count(total.rate * 1.5)} kart rocznie,
+            więc kilka kart więcej albo mniej mocno zmienia wskaźnik.
+          </p>
+        </section>
+
+        <section id="granice" aria-labelledby="granice-h">
+          <h2 id="granice-h">Czego te dane nie mówią?</h2>
+          <ul>
+            <li><b>Nie oceniają jakości opieki.</b> Nie wiadomo, ile kart było potrzebnych, a ilu pacjentów z podejrzeniem nowotworu nie dostało karty.</li>
+            <li><b>Nie podają wieku pacjentów.</b> Nowotwory częściej dotyczą osób starszych. Placówka z młodszymi pacjentami może mieć mniej kart z tego powodu.</li>
+            <li><b>Nie pokazują drogi pacjenta.</b> Gdy lekarz POZ kieruje do poradni, a kartę wystawia specjalista, tej karty nie ma w zestawieniu.</li>
+            <li><b>Nie mówią, ile podejrzeń się potwierdziło.</b> Zestawienie liczy wystawione karty, nie rozpoznania.</li>
+            <li><b>Porównują dwa różne okresy.</b> Karty są z całego roku, a pacjenci z grudnia. Placówka, która w ciągu roku zyskała lub straciła wielu pacjentów, może mieć zniekształcony wskaźnik.</li>
+          </ul>
+          <p className={styles.note}>
+            Masz objawy, które Cię niepokoją? Zapytaj lekarza POZ o dalszą diagnostykę. O wystawieniu karty DiLO decyduje lekarz, nie trzeba składać wniosku.<Ref id="nfz" />
+          </p>
+        </section>
+
+        <footer id="przypisy" className={styles.sources} aria-labelledby="przypisy-h">
+          <h2 id="przypisy-h">Źródła</h2>
+          <ol className={styles.footnotes}>
+            {DILO_SOURCES.map((source, i) => <li key={source.id} id={`przypis-${i + 1}`}>
+              {"href" in source ? <a href={source.href} target="_blank" rel="noreferrer">{source.title}</a> : source.title}
+              . <span>Potwierdza: {source.note}.</span>
+            </li>)}
+          </ol>
+          <p className={styles.tableNote}>
+            Obliczenia własne. Karty placówki, która w ciągu roku zmieniła nazwę, są zsumowane. {count(listed.length - both)} placówek z listą pacjentów
+            nie ma w wykazie kart, a {count(providers.length - listed.length)} placówek z kartami nie ma na grudniowych listach.
+          </p>
+        </footer>
+      </article>
+    </div>
+  </main>;
+}

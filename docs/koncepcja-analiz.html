@@ -503,6 +503,9 @@ li.ok::before { content: "✓"; position: absolute; left: -1.25em; color: var(--
     <div>
       <h3>Wyszukiwarka z AI i nowe moduły</h3>
       <p class="goal">Tłumacz luźnych pytań na adresy kart (liczby zawsze z plików portalu); moduły Wyceny i Artykuły.</p>
+      <ul>
+        <li><b>31.12, Artykuł „Ile kart DiLO wystawia Twoja przychodnia?” (<code>/artykuly/karty-dilo-poz</code>, gałąź <code>feature/article-dilo</code>):</b> zestawienie NFZ za 2025 r. (6062 świadczeniodawców POZ, pacjenci na listach i karty DiLO). Skrypt <code>scripts/articles/build_dilo_article.py</code> → <code>public/data/articles/dilo-poz.json.gz</code>; przeglądarka placówek <code>DiloExplorer</code> (filtry, wykres, tabela, adres <code>?ow=</code> i <code>?placowka=</code>). „&lt;5” = zakres 1–4; suma Ministerstwa (157 842) mieści się w zakresie, pilnuje tego <code>verify-static.mjs</code>.</li>
+      </ul>
     </div>
   </div>
 </section>

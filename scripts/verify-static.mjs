@@ -164,6 +164,28 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
   console.log(`Group pages OK: ${pagesIndex.groups.length} groups, ${(totalSize / 1024 / 1024).toFixed(2)} MiB, largest ${largest[1]} ${(largest[0] / 1024).toFixed(0)} KiB.`);
 }
 
+// Artykuł „Ile kart DiLO wystawia Twoja przychodnia?” (scripts/articles/build_dilo_article.py): jeden wiersz na kod
+// świadczeniodawcy, a suma kart z POZ podana przez Ministerstwo Zdrowia mieści się w zakresie z wartości „<5” (1–4).
+{
+  const file = "public/data/articles/dilo-poz.json.gz";
+  const MINISTRY_TOTAL = { 2025: 157_842 };
+  const { data: dilo } = await readGzipJson(file);
+  if (dilo.version !== 1 || dilo.regions.length !== 16) throw new Error(`${file} has a wrong header.`);
+  const keys = new Set();
+  let low = 0, high = 0;
+  for (const [region, code, name, , patients, known, masked] of dilo.rows) {
+    if (!dilo.regions[region] || !name || (patients === null && known === null)) throw new Error(`${file}: incomplete row ${code}.`);
+    keys.add(`${region}|${code}`);
+    low += (known ?? 0) + masked;
+    high += (known ?? 0) + masked * 4;
+  }
+  if (keys.size !== dilo.rows.length) throw new Error(`${file}: repeated provider codes.`);
+  const total = MINISTRY_TOTAL[dilo.year];
+  if (!total) throw new Error(`${file}: add the Ministry of Health total for ${dilo.year}.`);
+  if (total < low || total > high) throw new Error(`${file}: ${low}-${high} cards, the Ministry reports ${total}.`);
+  console.log(`DiLO article OK: ${dilo.rows.length} providers, ${low}-${high} cards (Ministry: ${total}).`);
+}
+
 // Artykuł „H55. Historia jednego kodu” (scripts/articles/build_h55_article.py): hospitalizacje H55 świadczeniodawca × miesiąc,
 // metoda „cal” (kalibracja „<5”, calibrate_below5.py): w latach API (2019–2024) suma = liczba hospitalizacji z API,
 // rok bez API = szacunek z punktów (`estimate`); lata przed kalibracją (2017–2018) nie mniej niż trend metodą min

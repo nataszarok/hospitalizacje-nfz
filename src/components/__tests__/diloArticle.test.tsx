@@ -1,0 +1,116 @@
+/** @vitest-environment jsdom */
+
+import "@testing-library/jest-dom/vitest";
+import { MantineProvider } from "@mantine/core";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { DiloArticle } from "@/components/articles/DiloArticle";
+import { DiloExplorer, diloResource } from "@/components/articles/DiloExplorer";
+import { DILO_SOURCES } from "@/components/articles/diloSources";
+import { decodeDilo, type DiloFile } from "@/lib/diloArticle";
+import { readDiloFileFromDisk } from "@/lib/diloArticleServer";
+
+type Trace = { x: number[]; customdata?: string[]; marker?: { symbol?: string } };
+const { react, handlers } = vi.hoisted(() => ({
+  react: vi.fn(),
+  handlers: {} as Record<string, (event: unknown) => void>,
+}));
+vi.mock("@/lib/plotlyLoader", () => ({
+  loadPlotly: async () => ({
+    react: async (element: HTMLElement, traces: unknown, layout: unknown) => {
+      Object.assign(element, { on: (name: string, handler: (event: unknown) => void) => { handlers[name] = handler; }, removeAllListeners: () => {} });
+      react(traces, layout);
+    },
+  }),
+}));
+
+const rows: DiloFile["rows"] = [
+  [0, "001", "PRZYCHODNIA MORSKA", "SŁUPSK", 2000, 20, 0],
+  [0, "002", "ZDROWIE", "GDAŃSK", 12_000, 90, 0],
+  [1, "001", "MEDYK", "ŁOMŻA", 1000, 0, 1],
+  [1, "002", "BEZ KART", "SUWAŁKI", 3000, null, 0],
+  ...Array.from({ length: 20 }, (_, i): DiloFile["rows"][number] => [1, `1${i}`, `GABINET ${i}`, "BIAŁYSTOK", 400 + i, 5, 0]),
+];
+const FILE: DiloFile = { version: 1, year: 2025, asOf: "2026-12-11", regions: ["Pomorskie", "Podlaskie"], rows };
+
+const renderExplorer = () => render(<MantineProvider><DiloExplorer regions={FILE.regions} countryRate={4.6} /></MantineProvider>);
+const lastTraces = () => react.mock.lastCall![0] as Trace[];
+
+beforeAll(() => {
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as unknown as typeof window.matchMedia;
+  globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+});
+beforeEach(() => {
+  react.mockClear();
+  diloResource.reset();
+  window.history.replaceState(null, "", "/artykuly/karty-dilo-poz");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(FILE))));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("DiloExplorer", () => {
+  it("pokazuje największe placówki i dokłada kolejne", async () => {
+    renderExplorer();
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(16);
+    expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("ZDROWIE");
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż kolejne 9" }));
+    expect(within(table).getAllByRole("row")).toHaveLength(25);
+  });
+
+  it("wyszukiwanie zawęża tabelę, a na wykresie reszta zostaje szarym tłem", async () => {
+    renderExplorer();
+    fireEvent.change(await screen.findByLabelText("Placówka lub miejscowość"), { target: { value: "slupsk" } });
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(1));
+    expect(screen.getByRole("rowheader")).toHaveTextContent("PRZYCHODNIA MORSKA");
+    await waitFor(() => expect(lastTraces()[1].customdata).toEqual(["Pomorskie|001"]));
+    expect(lastTraces()[0].x).toHaveLength(rows.length - 2);
+    fireEvent.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(15));
+  });
+
+  it("wybór w tabeli pokazuje porównanie, gwiazdę na wykresie i adres do udostępnienia", async () => {
+    renderExplorer();
+    fireEvent.click(await screen.findByRole("button", { name: "ZDROWIE" }));
+    expect(screen.getByText(/Mniej kart na 1000 pacjentów niż ta placówka ma 0% placówek w oddziale/)).toBeInTheDocument();
+    expect(window.location.search).toContain("placowka=Pomorskie%7C002");
+    await waitFor(() => expect(lastTraces()[3].customdata).toEqual(["Pomorskie|002"]));
+    expect(lastTraces()[3].marker?.symbol).toBe("star");
+    fireEvent.click(screen.getByRole("button", { name: "Wyczyść wybór" }));
+    expect(window.location.search).toBe("");
+  });
+
+  it("kliknięcie kropki „<5” wybiera placówkę i mówi, że liczba nie jest znana", async () => {
+    renderExplorer();
+    await waitFor(() => expect(lastTraces()[2].customdata).toEqual(["Podlaskie|001"]));
+    handlers.plotly_click({ points: [{ curveNumber: 2, pointNumber: 0 }] });
+    expect(await screen.findByText(/NFZ nie podaje liczb od 1 do 4, dlatego/)).toBeInTheDocument();
+  });
+
+  it("odczytuje oddział i placówkę z adresu; brak w wykazie kart opisuje wprost", async () => {
+    window.history.replaceState(null, "", `?ow=Podlaskie&placowka=${encodeURIComponent("Podlaskie|002")}`);
+    renderExplorer();
+    expect(await screen.findByText(/Placówki nie ma w wykazie wystawionych kart/)).toBeInTheDocument();
+    expect(screen.getByText(/z 22/)).toBeInTheDocument();
+  });
+
+  it("błąd pobierania mówi, co zrobić", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+    renderExplorer();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Odśwież stronę");
+  });
+});
+
+describe("DiloArticle", () => {
+  it("spis treści, przypisy i tabela oddziałów pasują do treści", async () => {
+    const { container } = render(<MantineProvider><DiloArticle providers={decodeDilo(await readDiloFileFromDisk())} year={2025} title="Tytuł" kicker="Dane" /></MantineProvider>);
+    for (const link of container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+      expect(container.querySelector(link.getAttribute("href")!), link.getAttribute("href")!).not.toBeNull();
+    }
+    const cited = new Set([...container.querySelectorAll('a[href^="#przypis-"]')].map((link) => link.getAttribute("href")));
+    expect(cited.size).toBe(DILO_SOURCES.length);
+    const regions = screen.getByRole("table", { name: /według oddziału NFZ/ });
+    expect(within(regions).getAllByRole("rowheader")).toHaveLength(16);
+    expect(within(regions).getAllByRole("rowheader")[0]).toHaveTextContent("Pomorskie");
+  });
+});
