@@ -6,7 +6,7 @@ import { ChartExpand } from "@/components/portal/ChartExpand";
 import { LoadingStatus, Skeleton } from "@/components/portal/Skeleton";
 import { SortableTableHeader } from "@/components/SortableTableHeader";
 import {
-  decodeDilo, DILO_DATA_PATH, DILO_MASKED_SIZE, DILO_SIZES, diloPointSize, diloTotals, filterDilo, formatCards, formatRate, isMasked, shareBelow,
+  decodeDilo, DILO_DATA_PATH, DILO_MASKED_SIZE, DILO_SIZES, diloPlaces, diloPointSize, diloTotals, filterDilo, formatCards, formatRate, isMasked, matchPlaces, shareBelow,
   type DiloFile, type DiloProvider, type DiloSizeId,
 } from "@/lib/diloArticle";
 import { OTHER_POINT } from "@/lib/chartPalette";
@@ -24,6 +24,8 @@ export const diloResource = cachedResource<DiloProvider[]>(() =>
 const PAGE = 15;
 const CHART_HEIGHT = 440;
 const ALL = "";
+/** Najwięcej pozycji na liście w jednej grupie: dalej prowadzi wpisywanie tekstu. */
+const PLACE_LIMIT = 60;
 const count = (value: number) => value.toLocaleString("pl-PL");
 const oneDecimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -36,10 +38,10 @@ const SORT_VALUE: Record<SortKey, (p: DiloProvider) => string | number> = {
   rate: (p) => p.rate ?? -1,
 };
 
-/** Adres przeglądarki: `?ow=<oddział>&placowka=<oddział|kod>` (link do widoku, bez dopisywania historii). */
-function writeUrl(region: string | null, selected: string | null) {
+/** Adres przeglądarki: `?ow=<oddział>&miejsce=<miejscowość albo powiat>&placowka=<oddział|kod>` (link do widoku, bez dopisywania historii). */
+function writeUrl(region: string | null, place: string | null, selected: string | null) {
   const url = new URL(window.location.href);
-  for (const [name, value] of [["ow", region], ["placowka", selected]] as const) {
+  for (const [name, value] of [["ow", region], ["miejsce", place], ["placowka", selected]] as const) {
     if (value) url.searchParams.set(name, value); else url.searchParams.delete(name);
   }
   window.history.replaceState(window.history.state, "", url);
@@ -82,6 +84,7 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
   const [providers, setProviders] = useState<DiloProvider[] | null>(() => diloResource.peek());
   const [failed, setFailed] = useState(false);
   const [region, setRegion] = useState<string | null>(null);
+  const [place, setPlace] = useState<string | null>(null);
   const [size, setSize] = useState<DiloSizeId | null>(null);
   const [query, setQuery] = useState("");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -95,15 +98,22 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
     diloResource.load().then((loaded) => {
       if (!active) return;
       const params = new URLSearchParams(window.location.search);
-      const urlRegion = params.get("ow"), urlProvider = params.get("placowka");
+      const urlRegion = params.get("ow"), urlPlace = params.get("miejsce"), urlProvider = params.get("placowka");
       if (urlRegion && regions.includes(urlRegion)) setRegion(urlRegion);
+      const places = diloPlaces(loaded);
+      if (urlPlace && [...places.towns, ...places.counties].some((item) => item.value === urlPlace)) setPlace(urlPlace);
       if (urlProvider && loaded.some((p) => p.key === urlProvider)) setSelectedKey(urlProvider);
       setProviders(loaded);
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [regions]);
 
-  const shown = useMemo(() => filterDilo(providers ?? [], { region, size, query: deferredQuery }), [providers, region, size, deferredQuery]);
+  const shown = useMemo(() => filterDilo(providers ?? [], { place, region, size, query: deferredQuery }), [providers, place, region, size, deferredQuery]);
+  const placeData = useMemo(() => {
+    const { towns, counties } = diloPlaces(providers ?? []);
+    const inRegion = (item: { region: string }) => !region || item.region === region;
+    return [{ group: "Miejscowości", items: towns.filter(inRegion) }, { group: "Powiaty", items: counties.filter(inRegion) }];
+  }, [providers, region]);
   const totals = useMemo(() => diloTotals(shown), [shown]);
   const sorted = useMemo(() => sortTableRows(shown, sort.direction, SORT_VALUE[sort.key]), [shown, sort]);
   const selected = useMemo(() => providers?.find((p) => p.key === selectedKey) ?? null, [providers, selectedKey]);
@@ -111,22 +121,39 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
   if (failed) return <p className={styles.note} role="alert">Nie udało się wczytać danych placówek. Odśwież stronę.</p>;
   if (!providers) return <div><LoadingStatus>Wczytywanie placówek POZ</LoadingStatus><Skeleton height={64} /><Skeleton height={CHART_HEIGHT} style={{ marginTop: 12 }} /></div>;
 
-  const select = (key: string | null) => { setSelectedKey(key); writeUrl(region, key); };
-  const changeRegion = (value: string | null) => { setRegion(value || null); setLimit(PAGE); writeUrl(value || null, selectedKey); };
+  const select = (key: string | null) => { setSelectedKey(key); writeUrl(region, place, key); };
+  const changePlace = (value: string | null) => { setPlace(value); setLimit(PAGE); writeUrl(region, value, selectedKey); };
+  const changeRegion = (value: string | null) => {
+    // Miejscowość spoza nowego oddziału dałaby pusty wynik.
+    const kept = !value || place?.split("|")[1] === value ? place : null;
+    setRegion(value || null); setPlace(kept); setLimit(PAGE); writeUrl(value || null, kept, selectedKey);
+  };
+  const clearFilters = () => { setQuery(""); setSize(null); setRegion(null); setPlace(null); setLimit(PAGE); writeUrl(null, null, selectedKey); };
   const sortBy = (key: SortKey) => {
     setSort((now) => (now.key === key ? { key, direction: now.direction === "asc" ? "desc" : "asc" } : { key, direction: key === "name" ? "asc" : "desc" }));
     setLimit(PAGE);
   };
+  const placeLabel = placeData.flatMap((group) => group.items).find((item) => item.value === place)?.label;
   const header = (key: SortKey, label: string, className?: string) =>
     <SortableTableHeader label={label} active={sort.key === key} direction={sort.direction} onSort={() => sortBy(key)} className={className} />;
-  const filtered = !!region || !!size || !!query.trim();
+  const filtered = !!place || !!region || !!size || !!query.trim();
   const narrowed = shown.length > 0 && shown.length < providers.length;
   const chart = (height: number) =>
     <DiloScatter providers={providers} shown={shown} selected={selected} countryRate={countryRate} height={height} onSelect={select} />;
 
   return <div ref={topRef} className={own.explorer}>
     <div className={own.filters}>
-      <TextInput className="mantine-filter" label="Placówka lub miejscowość" placeholder="np. Słupsk" type="search" value={query}
+      <Select className="mantine-filter" label="Miejscowość lub powiat" placeholder="Wybierz lub wpisz, np. Słupsk" value={place} onChange={changePlace}
+        data={placeData} searchable clearable maxDropdownHeight={340} selectFirstOptionOnChange nothingFoundMessage="Brak wyników"
+        filter={({ options, search }) => options.flatMap((option) => {
+          if (!("group" in option)) return [];
+          // Po wyborze pole zawiera pełny podpis: ponowne otwarcie pokazuje całą listę, nie jedną pozycję.
+          const text = option.items.some((item) => item.label === search) || search === placeLabel ? "" : search;
+          const items = matchPlaces(option.items, text, PLACE_LIMIT);
+          return items.length ? [{ ...option, items }] : [];
+        })}
+        comboboxProps={{ withinPortal: true, shadow: "md" }} />
+      <TextInput className="mantine-filter" label="Nazwa placówki" placeholder="np. Medyk" type="search" value={query}
         onChange={(event) => { setQuery(event.currentTarget.value); setLimit(PAGE); }} />
       <Select className="mantine-filter" label="Oddział NFZ" value={region ?? ALL} onChange={changeRegion} allowDeselect={false}
         data={[{ value: ALL, label: "Cała Polska" }, ...regions]} comboboxProps={{ withinPortal: true, shadow: "md" }} />
@@ -141,7 +168,7 @@ export function DiloExplorer({ regions, countryRate }: { regions: string[]; coun
         {totals.patients > 0 ? <> · <b>{oneDecimal(totals.rate)}</b> karty na 1000 pacjentów</> : null}
         {filtered ? <> · w kraju {oneDecimal(countryRate)}</> : null}
       </>}</span>
-      {filtered ? <button type="button" className={own.clear} onClick={() => { setQuery(""); setSize(null); changeRegion(null); }}>Wyczyść filtry</button> : null}
+      {filtered ? <button type="button" className={own.clear} onClick={clearFilters}>Wyczyść filtry</button> : null}
     </p>
 
     <div aria-live="polite">{selected

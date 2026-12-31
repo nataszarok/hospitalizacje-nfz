@@ -170,16 +170,20 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
   const file = "public/data/articles/dilo-poz.json.gz";
   const MINISTRY_TOTAL = { 2025: 157_842 };
   const { data: dilo } = await readGzipJson(file);
-  if (dilo.version !== 1 || dilo.regions.length !== 16) throw new Error(`${file} has a wrong header.`);
+  if (dilo.version !== 2 || dilo.regions.length !== 16) throw new Error(`${file} has a wrong header.`);
   const keys = new Set();
-  let low = 0, high = 0;
-  for (const [region, code, name, , patients, known, masked] of dilo.rows) {
+  let low = 0, high = 0, withoutCounty = 0;
+  for (const [region, code, name, , patients, known, masked, county] of dilo.rows) {
+    if (county === null) withoutCounty += 1;
+    else if (!dilo.counties[county]) throw new Error(`${file}: unknown county in row ${code}.`);
     if (!dilo.regions[region] || !name || (patients === null && known === null)) throw new Error(`${file}: incomplete row ${code}.`);
     keys.add(`${region}|${code}`);
     low += (known ?? 0) + masked;
     high += (known ?? 0) + masked * 4;
   }
   if (keys.size !== dilo.rows.length) throw new Error(`${file}: repeated provider codes.`);
+  // Bez powiatu: głównie sieci z siedzibą w innym województwie.
+  if (withoutCounty > dilo.rows.length * 0.02) throw new Error(`${file}: ${withoutCounty} rows without a county.`);
   const total = MINISTRY_TOTAL[dilo.year];
   if (!total) throw new Error(`${file}: add the Ministry of Health total for ${dilo.year}.`);
   if (total < low || total > high) throw new Error(`${file}: ${low}-${high} cards, the Ministry reports ${total}.`);

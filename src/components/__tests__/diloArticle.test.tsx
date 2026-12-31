@@ -26,18 +26,19 @@ vi.mock("@/lib/plotlyLoader", () => ({
 }));
 
 const rows: DiloFile["rows"] = [
-  [0, "001", "PRZYCHODNIA MORSKA", "SŁUPSK", 2000, 20, 0],
-  [0, "002", "ZDROWIE", "GDAŃSK", 12_000, 90, 0],
-  [1, "001", "MEDYK", "ŁOMŻA", 1000, 0, 1],
-  [1, "002", "BEZ KART", "SUWAŁKI", 3000, null, 0],
-  ...Array.from({ length: 20 }, (_, i): DiloFile["rows"][number] => [1, `1${i}`, `GABINET ${i}`, "BIAŁYSTOK", 400 + i, 5, 0]),
+  [0, "001", "PRZYCHODNIA MORSKA", "SŁUPSK", 2000, 20, 0, 0],
+  [0, "002", "ZDROWIE", "GDAŃSK", 12_000, 90, 0, 1],
+  [1, "001", "MEDYK", "ŁOMŻA", 1000, 0, 1, 2],
+  [1, "002", "BEZ KART", "SUWAŁKI", 3000, null, 0, 3],
+  ...Array.from({ length: 20 }, (_, i): DiloFile["rows"][number] => [1, `1${i}`, `GABINET ${i}`, "BIAŁYSTOK", 400 + i, 5, 0, 4]),
 ];
-const FILE: DiloFile = { version: 1, year: 2025, asOf: "2026-12-11", regions: ["Pomorskie", "Podlaskie"], rows };
+const FILE: DiloFile = { version: 2, year: 2025, asOf: "2026-12-11", regions: ["Pomorskie", "Podlaskie"], counties: ["Słupsk", "Gdańsk", "łomżyński", "suwalski", "Białystok"], rows };
 
 const renderExplorer = () => render(<MantineProvider><DiloExplorer regions={FILE.regions} countryRate={4.6} /></MantineProvider>);
 const lastTraces = () => react.mock.lastCall![0] as Trace[];
 
 beforeAll(() => {
+  Element.prototype.scrollIntoView ??= () => {};
   window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })) as unknown as typeof window.matchMedia;
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
@@ -61,7 +62,7 @@ describe("DiloExplorer", () => {
 
   it("wyszukiwanie zawęża tabelę, a na wykresie reszta zostaje szarym tłem", async () => {
     renderExplorer();
-    fireEvent.change(await screen.findByLabelText("Placówka lub miejscowość"), { target: { value: "slupsk" } });
+    fireEvent.change(await screen.findByLabelText("Nazwa placówki"), { target: { value: "slupsk" } });
     await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(1));
     expect(screen.getByRole("rowheader")).toHaveTextContent("PRZYCHODNIA MORSKA");
     await waitFor(() => expect(lastTraces()[1].customdata).toEqual(["Pomorskie|001"]));
@@ -73,6 +74,21 @@ describe("DiloExplorer", () => {
     await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(15));
     await waitFor(() => expect(lastTraces()[1].marker?.color).toBe(LIGHT_TOKENS["--color-point-base"]));
     expect(screen.queryByText("pozostałe placówki")).toBeNull();
+  });
+
+  it("wybór powiatu z listy zawęża wykres i tabelę, zapisuje adres; zmiana oddziału usuwa obcy powiat", async () => {
+    renderExplorer();
+    const field = await screen.findByRole("combobox", { name: "Miejscowość lub powiat" });
+    fireEvent.click(field);
+    fireEvent.change(field, { target: { value: "lomzyn" } });
+    fireEvent.click(await screen.findByRole("option", { name: "powiat łomżyński · Podlaskie", hidden: true }));
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(1));
+    expect(screen.getByRole("rowheader")).toHaveTextContent("MEDYK");
+    expect(new URLSearchParams(window.location.search).get("miejsce")).toBe("p|Podlaskie|łomżyński");
+    fireEvent.click(screen.getByRole("combobox", { name: "Oddział NFZ" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Pomorskie", hidden: true }));
+    await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(2));
+    expect(new URLSearchParams(window.location.search).has("miejsce")).toBe(false);
   });
 
   it("wybór w tabeli pokazuje porównanie, gwiazdę na wykresie i adres do udostępnienia", async () => {

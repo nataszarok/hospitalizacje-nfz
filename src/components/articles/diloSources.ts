@@ -22,7 +22,7 @@ export const DILO_SOURCES = [
   {
     id: "raport",
     title: "NFZ, interaktywny raport „Diagnostyka i Leczenie Onkologiczne” (Zdrowe Dane), statystyki regionalne za 2025 r., stan na 3 grudnia 2026 r.",
-    note: "liczba kart i udział POZ, poradni specjalistycznych i szpitali według województwa, liczba kart na 10 tys. mieszkańców według powiatu",
+    note: "liczba kart i udział POZ, poradni specjalistycznych i szpitali według województwa, liczba kart na mieszkańca według powiatu",
     href: "https://shiny.nfz.gov.pl/app/dilo_dash",
   },
 ] as const satisfies readonly ArticleSource[];
@@ -32,5 +32,5 @@ export type DiloSourceId = (typeof DILO_SOURCES)[number]["id"];
 /** Karty DiLO wydane w 2025 r. według miejsca (źródło „mz”). */
 export const DILO_CARDS_BY_PLACE = { year: 2025, total: 440_067, poz: 157_842, specialist: 202_376, hospital: 79_849 } as const;
 
-/** Powiat z największą liczbą kart (POZ, poradnie i szpitale razem) na 10 tys. mieszkańców w 2025 r. (źródło „raport”). */
-export const DILO_COUNTY_RECORD = { county: "kościerski", rate: 291, country: 118 } as const;
+/** Powiat z największą liczbą kart (POZ, poradnie i szpitale razem) na mieszkańca w 2025 r. (źródło „raport”; `rate`, `country`: na 1000 osób). */
+export const DILO_COUNTY_RECORD = { county: "kościerski", cards: 2099, poz: 1392, rate: 29.1, country: 11.8 } as const;

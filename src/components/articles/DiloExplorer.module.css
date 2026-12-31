@@ -1,6 +1,6 @@
 /* Przeglądarka placówek POZ i słupki oddziałów w artykule o kartach DiLO (DESIGN.md 6, 7.1, 7.2). */
 .explorer { scroll-margin-top: 88px; font-size: var(--fs-base); }
-.filters { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; margin: 4px 0 12px; }
+.filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 4px 0 12px; }
 .explorer p.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 8px; min-height: 32px; color: var(--color-text-secondary); }
 .summary b { color: var(--color-data-strong); font-variant-numeric: tabular-nums; }
 .clear { min-height: 32px; margin-left: auto; padding: 4px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-background); color: var(--color-primary-hover); font: inherit; font-size: var(--fs-md); cursor: pointer; white-space: nowrap; }

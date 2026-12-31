@@ -12,8 +12,8 @@ import own from "./DiloExplorer.module.css";
 const TOC = [
   { id: "wstep", label: "Najważniejsze liczby" },
   { id: "karta", label: "Czym jest karta DiLO" },
-  { id: "dane", label: "Co jest w danych" },
   { id: "przegladarka", label: "Sprawdź placówkę" },
+  { id: "dane", label: "Co jest w danych" },
   { id: "oddzialy", label: "Różnice między oddziałami" },
   { id: "miejsca", label: "Gdzie kart jest najwięcej" },
   { id: "wielkosc", label: "Czy wielkość ma znaczenie" },
@@ -68,7 +68,7 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </p>
           <p>
             NFZ zestawił liczbę kart i liczbę pacjentów dla każdej placówki POZ. Możesz sprawdzić swoją przychodnię
-            w <a href="#przegladarka">przeglądarce placówek</a>. Najpierw wyjaśniamy, co te liczby znaczą.
+            w <a href="#przegladarka">przeglądarce placówek</a>. Najpierw krótko wyjaśniamy, czym jest karta.
           </p>
         </section>
 
@@ -89,6 +89,22 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </p>
         </section>
 
+        <section id="przegladarka" aria-labelledby="przegladarka-h">
+          <h2 id="przegladarka-h">Sprawdź placówkę</h2>
+          <p>
+            Wybierz miejscowość albo cały powiat, żeby wyróżnić placówki na wykresie. Możesz też wpisać nazwę placówki.
+          </p>
+          <p>
+            Każda kropka to jedna placówka. Im dalej w prawo, tym więcej pacjentów. Im wyżej, tym więcej kart. Im większa kropka, tym więcej
+            kart na 1000 pacjentów. Placówki nad kropkowaną linią mają ten wskaźnik wyższy niż średnia kraju.
+          </p>
+          <DiloExplorer regions={regionNames} countryRate={total.rate} />
+          <p className={styles.tableNote}>
+            Osie wykresu są logarytmiczne: równe odstępy oznaczają wzrost tyle samo razy, nie o tyle samo. Wykres pokazuje placówki, które mają
+            obie liczby ({count(both)}) i co najmniej 300 pacjentów. Pozostałe są w tabeli.
+          </p>
+        </section>
+
         <section id="dane" aria-labelledby="dane-h">
           <h2 id="dane-h">Co jest w danych?</h2>
           <p>Zestawienie NFZ podaje dla każdej placówki POZ dwie liczby.<Ref id="dane" /> Trzecią liczymy sami.</p>
@@ -105,19 +121,6 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
             NFZ nie podaje liczb od 1 do 4. W zestawieniu jest wtedy „&lt;5”. Dotyczy to {count(masked)} placówek, dlatego sumę znamy
             jako zakres: od {count(total.low)} do {count(total.high)} kart. Ministerstwo Zdrowia podało {count(place.poz)}, czyli liczbę z tego zakresu.<Ref id="mz" />
             {" "}Sumy oddziałów porównaliśmy z interaktywnym raportem NFZ: różnią się o mniej niż 1% albo mieszczą się w zakresie.<Ref id="raport" />
-          </p>
-        </section>
-
-        <section id="przegladarka" aria-labelledby="przegladarka-h">
-          <h2 id="przegladarka-h">Sprawdź placówkę</h2>
-          <p>
-            Każda kropka to jedna placówka. Im dalej w prawo, tym więcej pacjentów. Im wyżej, tym więcej kart. Im większa kropka, tym więcej
-            kart na 1000 pacjentów. Placówki nad kropkowaną linią mają ten wskaźnik wyższy niż średnia kraju.
-          </p>
-          <DiloExplorer regions={regionNames} countryRate={total.rate} />
-          <p className={styles.tableNote}>
-            Osie wykresu są logarytmiczne: równe odstępy oznaczają wzrost tyle samo razy, nie o tyle samo. Wykres pokazuje placówki, które mają
-            obie liczby ({count(both)}) i co najmniej 300 pacjentów. Pozostałe są w tabeli.
           </p>
         </section>
 
@@ -181,11 +184,12 @@ export function DiloArticle({ providers, year, title, kicker }: { providers: Dil
           </div>
           <p className={styles.tableNote}>
             Tylko miejscowości z co najmniej {count(TOWN_MIN_PATIENTS)} pacjentów na listach. Liczy się adres świadczeniodawcy, a nie pacjenta. Sieć przychodni
-            z wieloma adresami jest przypisana do jednego miasta. Dzielnice największych miast łączymy z miastem.
+            z wieloma adresami jest przypisana do jednego miasta. Dzielnice największych miast łączymy z miastem. Powiat siedziby ustaliliśmy na podstawie rejestru RPWDL.
           </p>
           <p>
-            Wynik Kościerzyny pasuje do raportu NFZ, który obejmuje też karty z poradni i szpitali. Powiat {DILO_COUNTY_RECORD.county} ma w nim najwięcej kart
-            w Polsce: {DILO_COUNTY_RECORD.rate} na 10 tys. mieszkańców. Średnia kraju to {DILO_COUNTY_RECORD.country}.<Ref id="raport" />
+            Raport NFZ liczy karty z POZ, poradni i szpitali razem. Powiat {DILO_COUNTY_RECORD.county} też jest w nim na pierwszym miejscu w Polsce:
+            {" "}{count(DILO_COUNTY_RECORD.cards)} kart, czyli {decimal(DILO_COUNTY_RECORD.rate)} na 1000 mieszkańców. Średnia kraju to {decimal(DILO_COUNTY_RECORD.country)}.
+            Lekarze POZ wystawili w tym powiecie {count(DILO_COUNTY_RECORD.poz)} z tych kart.<Ref id="raport" />
           </p>
           {krynica && kapusciska ? <p>
             Pojedyncza placówka może mieć jeszcze wyższy wynik. Jedyna placówka POZ z adresem w Krynicy Morskiej wystawiła {formatCards(krynica)} kart
