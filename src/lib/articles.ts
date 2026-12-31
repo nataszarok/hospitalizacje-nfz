@@ -29,6 +29,12 @@ export const articleHref = (slug: string) => `${ARTICLES_PATH}/${slug}`;
 /** Lista artykułów od najnowszego. Nowy artykuł: wpis tutaj + trasa `src/app/artykuly/<slug>/page.tsx` z `articleMetadata(slug)` (podgląd linku). */
 export const ARTICLES: readonly Article[] = [
   {
+    slug: "karty-dilo-poz",
+    title: "Ile kart DiLO wystawia Twoja przychodnia?",
+    description: "W 2025 r. lekarze POZ wystawili ok. 158 tys. kart DiLO. W Pomorskiem przypada ok. 10 kart na 1000 pacjentów, w Podlaskiem i Podkarpackiem mniej niż jedna. Sprawdź swoją placówkę.",
+    kicker: "Dane",
+  },
+  {
     slug: "kontrole-nfz-grudzien-2026",
     title: "Nowe kontrole NFZ: grudzień 2026",
     description: "41 kontroli dodanych do rejestru NFZ, 39 z oceną negatywną. Najczęstsze zarzuty: zła grupa JGP w szpitalach PSZ, powtórne pobyty przed 14 dniami i recepty na leki GLP-1 poza wskazaniami.",
