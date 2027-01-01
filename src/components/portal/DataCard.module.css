@@ -35,4 +35,4 @@
 .note { margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--color-border-subtle); font-size: var(--fs-md); font-style: italic; line-height: 1.55; color: var(--color-text-secondary); }
 .asideNote { grid-column: 1 / -1; }
 @media (max-width: 900px) { .aside { grid-template-columns: minmax(0, 1fr); } .asideChart { margin-top: 8px; } .asideTextFit { contain: none; overflow: visible; } }
-@media (max-width: 550px) { .card { padding: 18px 16px 14px; } .link { margin-left: 0; } }
+@media (max-width: 550px) { .card { padding: 18px 16px 14px; } .link { margin-left: 0; min-height: 44px; } }

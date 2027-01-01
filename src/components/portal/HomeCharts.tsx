@@ -5,6 +5,7 @@ import type { HistogramBin, HospitalMapStats, PeerExample } from "@/lib/hospital
 import type { HomeGroup, HomeStats, HomeYear } from "@/lib/homeStats";
 import { scaleColor } from "@/lib/jgpCard";
 import { PEER_DISTANCE_A_LIMIT } from "@/lib/peerDistance";
+import { hospitalShortName } from "@/lib/hospitalStructure";
 import { jgpHref } from "@/lib/portalLinks";
 import { HospitalLink } from "@/components/TableLinks";
 import styles from "./HomeCharts.module.css";
@@ -17,28 +18,18 @@ const millions = (value: number) => `${decimal(value / 1_000_000)} mln`;
 const signedPct = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(Math.round(value))}%`;
 const shortYear = (year: string) => `’${year.slice(2)}`;
 
-/** Hospitalizacje w latach: słupki, najnowszy rok wyróżniony. */
+/** Hospitalizacje w latach: słupki, najnowszy rok wyróżniony. HTML zamiast skalowanego SVG: liczby mają ten sam rozmiar na każdej szerokości. */
 export function YearBars({ years }: { years: HomeYear[] }) {
-  const width = 520;
-  const height = 190;
-  const top = 26;
-  const bottom = 24;
   const max = Math.max(...years.map((y) => y.hospitalizations), 1);
-  const step = width / Math.max(years.length, 1);
-  const barWidth = Math.min(38, step * 0.62);
-  return <svg className={styles.chart} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Hospitalizacje w latach: ${years.map((y) => `${y.year} — ${millions(y.hospitalizations)}`).join(", ")}`}>
-    <line x1="0" x2={width} y1={height - bottom} y2={height - bottom} className={styles.axis} />
-    {years.map((y, i) => {
-      const barHeight = ((height - top - bottom) * y.hospitalizations) / max;
-      const x = i * step + (step - barWidth) / 2;
-      const latest = i === years.length - 1;
-      return <g key={y.year}>
-        <rect x={x} y={height - bottom - barHeight} width={barWidth} height={barHeight} rx="3" className={latest ? styles.barLatest : styles.bar} />
-        <text x={x + barWidth / 2} y={height - bottom - barHeight - 7} className={`${styles.value} ${latest ? styles.valueStrong : ""}`}>{decimal(y.hospitalizations / 1_000_000)}</text>
-        <text x={x + barWidth / 2} y={height - 6} className={styles.tick}>{shortYear(y.year)}</text>
-      </g>;
-    })}
-  </svg>;
+  return <div className={styles.yearBars} role="img" aria-label={`Hospitalizacje w latach: ${years.map((y) => `${y.year} — ${millions(y.hospitalizations)}`).join(", ")}`}>
+    {years.map((y, i) => <div key={y.year} className={`${styles.yearColumn} ${i === years.length - 1 ? styles.yearLatest : ""}`}>
+      <span className={styles.yearPlot}>
+        <b>{decimal(y.hospitalizations / 1_000_000)}</b>
+        <i style={{ height: `${(y.hospitalizations / max) * 100}%` }} />
+      </span>
+      <span className={styles.yearTick}>{shortYear(y.year)}</span>
+    </div>)}
+  </div>;
 }
 
 /** Histogram szpitali (np. według liczby łóżek albo marży); przedziały straty na pomarańczowo. */
@@ -64,14 +55,16 @@ export function Histogram({ bins, label, unit }: { bins: HistogramBin[]; label: 
   </svg>;
 }
 
-/** Podobne szpitale: dystans od wybranego szpitala na skali 0–granica klasy A; wiersz prowadzi do karty szpitala (bez karty — bez linku). */
+/**
+ * Podobne szpitale: dystans od wybranego szpitala na skali 0–granica klasy A; wiersz prowadzi do karty szpitala (bez karty — bez linku).
+ * Telefon: 3 najbliższe, krótka nazwa nad skalą. */
 export function PeerDistances({ example }: { example: PeerExample }) {
   return <ol className={styles.peerList} aria-label={`Najbardziej podobne szpitale: ${example.name}`}>
     {example.peers.map((peer) => {
       const [ow, nip] = peer.key.split("|");
       return <li key={peer.key}>
         <HospitalLink owNfz={ow} nip={nip} className={styles.peerRow} title={`${peer.name} (${peer.city}): dystans ${decimal(peer.distance)}`}>
-          <span className={styles.peerName}><span>{peer.name}</span><small>{peer.city}</small></span>
+          <span className={styles.peerName}><span className={styles.peerFull}>{peer.name}</span><span className={styles.peerShort}>{hospitalShortName(peer.name) || peer.name}</span><small>{peer.city}</small></span>
           <span className={styles.peerTrack} aria-hidden="true"><span className={styles.peerDot} style={{ left: `${Math.min(peer.distance / PEER_DISTANCE_A_LIMIT, 1) * 100}%` }} /></span>
           <span className={styles.peerValue}>{decimal(peer.distance)}</span>
         </HospitalLink>

@@ -507,6 +507,10 @@ li.ok::before { content: "✓"; position: absolute; left: -1.25em; color: var(--
     <div>
       <h3>Wyszukiwarka z AI i nowe moduły</h3>
       <p class="goal">Tłumacz luźnych pytań na adresy kart (liczby zawsze z plików portalu); moduły Wyceny i Artykuły.</p>
+      <ul>
+        <li><b>31.12, Artykuł „Ile kart DiLO wystawia Twoja przychodnia?” (<code>/artykuly/karty-dilo-poz</code>, gałąź <code>feature/article-dilo</code>):</b> zestawienie NFZ za 2025 r. (6062 świadczeniodawców POZ, pacjenci na listach i karty DiLO). Skrypt <code>scripts/articles/build_dilo_article.py</code> → <code>public/data/articles/dilo-poz.json.gz</code>; przeglądarka placówek <code>DiloExplorer</code> (miejscowość lub powiat i nazwa, wykres, przewijana tabela, adres <code>?miejsce=</code> i <code>?placowka=</code>). „&lt;5” = zakres 1–4; suma Ministerstwa (157 842) mieści się w zakresie, pilnuje tego <code>verify-static.mjs</code>. Udziały POZ / AOS / szpital w województwach: raport NFZ <code>shiny.nfz.gov.pl/app/dilo_dash</code>. Filtr koloruje placówki kolorem wybranego obszaru, reszta jest szara. Część „Gdzie kart jest najwięcej”: 50 miejscowości od 20 000 pacjentów w przewijanej tabeli (<code>diloTowns</code>). Lista „Miejscowość lub powiat” (<code>?miejsce=</code>): powiat siedziby z RPWDL po REGON.</li>
+        <li><b>1.01, Strona główna na telefonie (gałąź <code>feature/home-mobile</code>):</b> do 550 px strona ma 5,9 tys. px zamiast 9,0 tys. Zdjęcie w tle tytułu pod zasłoną (dzień 90%, noc 80%; kontrast pilnuje <code>heroVeil.test.ts</code>), liczby o danych jako lista, ścieżki jako wiersze-linki, mapa szpitali po jednym zdaniu, działy jako siatka nazw, jedna karta na dole. Stopka: dwie kolumny i linki 44 px; nagłówek mieści się na 320 px. <code>YearBars</code> w HTML: stały rozmiar pisma. Do zrobienia: wykresy <code>SummaryCharts</code> (<code>/hospitalizacje</code>) nadal skalują pismo na telefonie.</li>
+      </ul>
     </div>
   </div>
 </section>
