@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the compact RPWDL payload used by the hospital Summary view.
 
-The large rpwdl_facility_profiles_all.json.gz stays an offline/source artifact.
+The large rpwdl_profiles.json.gz (build_rpwdl_profiles.py) stays an offline/source artifact.
 This script keeps only data required by the Summary UI and aggregates details
 that the browser previously recomputed from facilities[].
 
 Default input:
-  data/rpwdl_facility_profiles_all.json.gz
+  data/rpwdl_profiles.json.gz
 Default output:
   public/data/rpwdl_summary_profiles.json.gz
 """
@@ -566,7 +566,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--input",
-        default="data/rpwdl_facility_profiles_all.json.gz",
+        default="data/rpwdl_profiles.json.gz",
         help="large offline/source RPWDL profile",
     )
     parser.add_argument(
@@ -582,6 +582,9 @@ def main() -> None:
     args = parser.parse_args()
 
     source_path = Path(args.input)
+    if not source_path.exists():
+        print(f"Brak {source_path}: profile szpitali bez zmian (build_rpwdl_profiles.py).")
+        return
     output_path = Path(args.output)
     source = load_source(source_path)
     payload, locations = build_payload(source)

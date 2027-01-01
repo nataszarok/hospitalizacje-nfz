@@ -33,7 +33,7 @@ Kod: `src/components/hospitals/HospitalStructureTab.tsx` (+ `HospitalStructure.m
 | `build-data/hospitals/contracts.json.gz` | `build_nfz_contracts.py` | plany umów NFZ (sposób zapłaty) |
 | `build-data/hospitals/payment.json.gz` | `build_hospital_payment.py` | hospitalizacje oddziałów w ryczałcie i za pobyty |
 
-- Źródło: `data/rpwdl_facility_profiles_all.json.gz` (`registry_facilities[].cells[]`): `category`, `viii` (kod),
+- Źródło: `data/rpwdl_profiles.json.gz` ← `build_rpwdl_profiles.py` (`registry_facilities[].cells[]`): `category`, `viii` (kod),
   `name`, `specialty`, `capacity` (łóżka, łóżka OIT), `services[].field` (dziedziny), `unit_name` / `zoz_name` (placówka),
   adres lokalizacji. Budynek = adres po scaleniu zapisów (`_physical_locations` w `build_rpwdl_summary_profiles.py`).
 - Nazwy kodów (oddziały i poradnie): najczęstsza „Specjalność komórki” z `data/rpwdl/komorki.csv`.

@@ -43,9 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_rpwdl_summary_profiles import (  # noqa: E402
     BED_COL, DAY_PLACES_COL, DIALYSIS_COL, _address_key, _cell_search_text, _location_row, _physical_locations,
 )
-from rpwdl_records import load_source  # noqa: E402
+from rpwdl_records import SOURCE, load_source  # noqa: E402
 
-SOURCE = ROOT / "data" / "rpwdl_facility_profiles_all.json.gz"
 CELLS = ROOT / "data" / "rpwdl" / "komorki.csv"
 PAGES = ROOT / "build-data" / "hospitals" / "index.json"
 CODES = ROOT / "scripts" / "rpwdl_nfz_kody.csv"
@@ -137,7 +136,7 @@ def complex_rows(key: str, addr: list[list[str]], listed: list[tuple[str, list[s
 
 def main() -> None:
     pages = {key for key, *_ in json.loads(PAGES.read_text(encoding="utf-8"))["pages"]}
-    records = load_source(SOURCE)["records"]
+    records = load_source()["records"]
     fields: dict[str, int] = {}
     sites: dict[str, int] = {}
     index = lambda table, value: table.setdefault(value, len(table))  # noqa: E731
