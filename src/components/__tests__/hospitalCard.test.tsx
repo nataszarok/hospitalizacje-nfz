@@ -542,6 +542,33 @@ describe("Karta szpitala", () => {
         expect(region(/Ile NFZ płaci szpitalowi/)).not.toHaveTextContent("POZ");
       });
 
+      /** Otwiera dymek „?” sekcji i zwraca jego treść. */
+      const help = async (name: string) => { fireEvent.click(screen.getByRole("button", { name })); return screen.findByRole("tooltip"); };
+
+      it("dymek „?” umów: tekst o POZ tylko dla szpitala z POZ; zdanie o przychodach tylko, gdy są wyższe niż umowy", async () => {
+        const first = openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1] } });
+        const tip = await help("Skąd są kwoty umów");
+        expect(tip).toHaveTextContent("Umowy nie pokazują pieniędzy za POZ. Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł. To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy.");
+        first.unmount();
+        const second = openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1], revenue: finance.revenue.map(() => 1) } });
+        const low = await help("Skąd są kwoty umów");
+        expect(low).toHaveTextContent("wpisuje 0 zł.");
+        expect(low).not.toHaveTextContent("To jeden z powodów");
+        second.unmount();
+        openContract();
+        expect(await help("Skąd są kwoty umów")).not.toHaveTextContent("POZ");
+      });
+
+      it("dymek „?” pozycji umowy: te same sposoby zapłaty co w legendzie, bez klikania legendy", async () => {
+        openContract();
+        const legend = within(region(/Za co płaci NFZ/)).getByRole("list", { name: "Legenda" });
+        const names = within(legend).getAllByRole("listitem").map((item) => item.textContent!);
+        expect(within(legend).queryByRole("button")).not.toBeInTheDocument();
+        const tip = await help("Jak czytać pozycje umowy");
+        expect([...tip.querySelectorAll("b")].map((term) => term.textContent)).toEqual(["Prostokąt", ...names]);
+        expect(tip).not.toHaveTextContent("albo sposób zapłaty, żeby");
+      });
+
       it("umowy podmiotu w kilku województwach: przychody opisane jako cały podmiot; jedno województwo — bez zdania", () => {
         const { unmount } = openContract({ ...withFinance, finance: { ...finance, regions: [1, 9] } });
         const section = region(/Ile NFZ płaci szpitalowi/);

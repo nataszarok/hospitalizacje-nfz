@@ -51,10 +51,10 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
   return <section className={tabs.sec} aria-labelledby="s-sekcje-nfz">
     <SectionHead id="s-sekcje-nfz" question="Gdzie są pieniądze?" context={`Sekcje JGP, ${year}`}
       helpLabel="Jak czytać kwoty sekcji" help={[
-        ["Grupy JGP sekcji", "— kliknij wiersz, żeby zobaczyć jej grupy od największej kwoty."],
-        ["Kwota", "— rozliczenia NFZ za grupy JGP sekcji. To przychód, nie zysk: kosztów leczenia nikt nie publikuje."],
-        ["Średnio na pacjenta", "— kwota sekcji podzielona przez liczbę pobytów w szpitalu. Pacjent, który wraca, liczy się ponownie. To wartość leczenia według cennika NFZ: w ryczałcie nie jest przelewem. Kwota zależy od wyceny grup JGP, np. operacja kosztuje więcej niż obserwacja."],
+        ["Wartość", "— grupy JGP sekcji według cennika NFZ. To nie zysk: dane NFZ nie podają kosztów leczenia. W ryczałcie to miara pracy, nie przelew."],
+        ["Średnio na pacjenta", "— kwota sekcji podzielona przez liczbę pobytów w szpitalu. Pacjent, który wraca, liczy się ponownie. Kwota zależy od wyceny grup JGP, np. operacja ma wyższą wycenę niż obserwacja."],
         [`Ryczałt / ${words.short}`, `— pasek: ciemna część to ryczałt (stała kwota na rok), jasna — zapłata ${words.each}. Na telefonie dotknij paska, żeby zobaczyć udziały.`],
+        "Kliknij wiersz, żeby zobaczyć grupy JGP sekcji od największej kwoty.",
       ]} />
       <p className={base.lead}>
         Najwięcej pieniędzy daje <b>{lower(label(rows[0].letter))}</b>: {formatPln(rows[0].value)}, czyli {pct(rows[0].valueShare)} kwoty przy {pct(rows[0].hospShare)} pobytów.

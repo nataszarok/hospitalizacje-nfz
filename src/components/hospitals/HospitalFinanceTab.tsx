@@ -69,12 +69,14 @@ function PayWays({ lump }: { lump: boolean }) {
     { name: "Osobne kwoty", colors: [WAY_COLORS[2], WAY_COLORS[3]], text: "Pieniądze na programy lekowe, chemioterapię, SOR, poradnie i rehabilitację." },
   ];
   return <section className={tabs.sec} aria-labelledby="s-jak-placi">
-    <SectionHead id="s-jak-placi" question="Jak NFZ płaci szpitalowi?" context="Umowa w skrócie" />
+    <SectionHead id="s-jak-placi" question="Jak NFZ płaci szpitalowi?" context="Umowa w skrócie" keepContext />
     <dl className={styles.payWays}>
       {ways.slice(lump ? 0 : 1).map((way) => <div key={way.name}><dt>{way.colors.map((color) => <i key={color} style={{ background: color }} aria-hidden />)}{way.name}</dt><dd>{way.text}</dd></div>)}
     </dl>
   </section>;
 }
+
+const POZ_TITLE = "Umowy nie pokazują pieniędzy za POZ.";
 
 /** „Ile NFZ płaci szpitalowi?”: umowy razem w latach (jeden słupek na rok) obok zmiany pozycji od poprzedniego roku. */
 function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
@@ -86,21 +88,24 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   const changes = planChanges(finance, yearIndex);
   // Kwoty roku są w dymku słupka, na telefonie w oknie umowy; słupki wypełniają wysokość listy zmian obok.
   const { ref: fillRef, height: fillHeight } = useElementHeight();
+  // POZ w umowie bez kwoty: to samo wyjaśnienie na stronie i w dymku „?”.
+  const poz = finance.pozWithoutPlan.includes(yearIndex)
+    ? `Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł.${revenue && revenue > totals[yearIndex] ? " To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy." : ""}`
+    : null;
   const parts = changes?.top.map((change) => ({ key: FINANCE_BUCKETS[change.bucket].key, label: FINANCE_BUCKETS[change.bucket].name, delta: change.delta })) ?? [];
   return <section className={tabs.sec} aria-labelledby="s-umowy">
     <SectionHead id="s-umowy" question="Ile NFZ płaci szpitalowi?" context="Umowy w latach"
       helpLabel="Skąd są kwoty umów" help={[
-        ["Umowy z NFZ", "— plan umów z aneksami (API NFZ „Umowy”). Plan to nie wpływy: rozliczenie roku bywa wyższe albo niższe."],
-        ["Przychody z leczenia", "— ze sprawozdania finansowego szpitala, bez dotacji i przychodów finansowych. Szczegóły: zakładka „Finanse”."],
+        ["Umowy razem", "— plan umów z NFZ z aneksami (API NFZ „Umowy”). Plan to nie wpływy: rozliczenie roku bywa wyższe albo niższe."],
+        ...(poz ? [[POZ_TITLE, poz] as [string, string]] : []),
+        ["Przychody z leczenia", `— w szczegółach słupka, obok kwoty ryczałtu i zapłaty ${words.each}. Pochodzą ze sprawozdania finansowego, bez dotacji i przychodów finansowych.${data.statement ? " Więcej: zakładka „Finanse”." : ""}`],
         ["Co się zmieniło?", "— pozycje umowy o największej zmianie od poprzedniego roku. Pasek w prawo dodaje, w lewo odejmuje."],
         "Kliknięcie słupka pokazuje umowę tego roku. Kliknięcie roku pod słupkiem zmienia rok karty.",
       ]} />
     {first >= 0 && last > first ? <p className={base.lead}>
       Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b>: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
     </p> : null}
-    {finance.pozWithoutPlan.includes(yearIndex) ? <p className={base.note}>
-      <b>Umowy nie pokazują pieniędzy za POZ.</b> Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł.{revenue && revenue > totals[yearIndex] ? " To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy." : ""}
-    </p> : null}
+    {poz ? <p className={base.note}><b>{POZ_TITLE}</b> {poz}</p> : null}
     {finance.regions[yearIndex] > 1 ? <p className={base.note}>
       <b>Ta karta pokazuje umowy z jednego województwa: {data.region}.</b> Ten sam podmiot (NIP) ma umowy szpitalne w {finance.regions[yearIndex]} województwach. Przychody w sprawozdaniu finansowym dotyczą całego podmiotu. Nie porównuj ich z umowami tej karty.
     </p> : null}
@@ -127,6 +132,14 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   </section>;
 }
 
+/** Objaśnienie sposobów zapłaty, kolejność i nazwy jak w legendzie (`FINANCE_GROUPS`). */
+const PAY_GROUP_HELP: [string, string][] = [
+  "— stała kwota za oddziały i poradnie sieci szpitali oraz dopłaty, np. do wynagrodzeń. Więcej pacjentów nie daje więcej pieniędzy w tym roku.",
+  "— zakresy z osobną kwotą w umowie, np. dzieci, porody, zaćma, onkologia.",
+  "— np. programy lekowe, chemioterapia, intensywna terapia. Za SOR NFZ płaci stawkę za dobę.",
+  "— np. poradnie, dializy, rehabilitacja, psychiatria, opieka długoterminowa.",
+].map((text, i) => [FINANCE_GROUPS[i], text]);
+
 /** „Za co płaci NFZ?”: mapa pozycji umowy na całą szerokość. */
 function PaySection({ data, finance, yearIndex, open }: SectionProps) {
   const year = data.years[yearIndex];
@@ -141,11 +154,10 @@ function PaySection({ data, finance, yearIndex, open }: SectionProps) {
     <SectionHead id="s-za-co" question="Za co płaci NFZ?" context={`Pozycje umowy, ${year}`}
       helpLabel="Jak czytać pozycje umowy" help={[
         ["Prostokąt", "— pozycja umowy; pole to kwota planu, kolor to sposób zapłaty."],
-        ["Ryczałt", "— stała kwota za oddziały i poradnie sieci szpitali. Więcej pobytów nie daje więcej pieniędzy w tym roku."],
-        [words.Each, "— zakresy z osobną kwotą w umowie, np. dzieci, porody, zaćma, onkologia."],
-        ["Leki, SOR i inne", "— za podanie leku, dobę SOR, cykl chemioterapii."],
-        "Sieć szpitali działa od października 2017 r., dlatego w 2017 r. ryczałt jest mały.",
-        "Kliknij pozycję albo sposób zapłaty, żeby zobaczyć szczegóły.",
+        // Tylko sposoby zapłaty, które są w legendzie tego roku.
+        ...PAY_GROUP_HELP.filter((_, i) => now[i] > 0),
+        ...(year === "2017" && now[0] > 0 ? ["Sieć szpitali działa od października 2017 r., dlatego w 2017 r. ryczałt jest mały."] : []),
+        "Kliknij pozycję, żeby zobaczyć szczegóły. Przycisk pod mapą pokazuje wszystkie pozycje w tabeli.",
       ]} />
     {biggest.length ? <p className={base.lead}>
       Największe pozycje: {biggest.map((item, i) => <span key={item.key}>{i ? ", " : ""}{lower(item.label).replace("psz", "PSZ").replace("sor", "SOR").replace("kos-", "KOS-")} <b>{percent(share(item.value, total))}</b></span>)}.
@@ -189,12 +201,12 @@ function LumpSection({ data, finance, yearIndex, onYear }: YearProps) {
     <SectionHead id="s-ryczalt" question={index ? "Czy ryczałt rośnie jak w innych szpitalach?" : "Czy ryczałt nadąża za leczeniem?"} context={`Ryczałt sieci szpitali, ${year}`}
       helpLabel="Jak czytać ryczałt" help={[
         ["Ryczałt", "— stała kwota za leczenie w oddziałach i poradniach sieci. Liczba pacjentów wpływa na ryczałt w kolejnych okresach."],
-        ["Wartość grup JGP", "— wycena pobytów wykazanych w ryczałcie. To miara pracy, nie przelew. Ryczałt płaci też za poradnie, więc wartość poniżej 100% nie oznacza niewykonania."],
+        ["Wartość grup JGP", `— wycena pobytów wykazanych w ryczałcie. To miara pracy, nie przelew. Ryczałt płaci też za poradnie, więc wartość poniżej 100% nie oznacza niewykonania.${index ? " Kwota roku jest w dymku wykresu." : ""}`],
         ...(index ? [
           ["Indeks", `— ryczałt w ${index.baseYear} r. = 100. To pierwszy pełny rok sieci (w 2017 r. sieć działała od października).`] as [string, string],
-          ["Średnia", "— średnia indeksów szpitali; każdy szpital waży tyle samo. Poziom sieci według bieżącego wykazu."] as [string, string],
+          ["Średnie", "— średnia szpitali tego samego poziomu sieci i średnia całej sieci. Każdy szpital waży tyle samo. Poziom według bieżącego wykazu."] as [string, string],
         ] : []),
-        "Spadek w 2021 r.: oddziały dziecięce wyjęte z ryczałtu.",
+        "W 2021 r. ryczałt wielu szpitali spadł: NFZ zaczął płacić osobno za oddziały dziecięce.",
       ]} />
     <p className={base.lead}>
       {lump[yearIndex] ? <>Ryczałt na {year} r.: <b>{formatPln(lump[yearIndex])}</b>.</> : <>W {year} r. szpital nie ma ryczałtu.</>}
@@ -306,6 +318,8 @@ function WardPaySection({ data, finance, yearIndex, open }: SectionProps) {
   return <section className={tabs.sec} aria-labelledby="s-oddzialy-nfz">
     <SectionHead id="s-oddzialy-nfz" question="Jak NFZ płaci za oddziały?" context={`Wartość grup JGP, ${data.years[yearIndex]}`}
       helpLabel="Jak czytać oddziały" help={[
+        ["Pasek u góry", "— cały szpital w roku karty. Dymek pokazuje udział ryczałtu w pozostałych latach."],
+        ["Lista", "— oddziały od największej wartości grup JGP. Przewiń ją, żeby zobaczyć wszystkie."],
         ["Ciemna część", `— grupy JGP w ryczałcie: miara pracy, nie przelew. Jasna część: NFZ płaci ${words.each}.`],
         "O sposobie zapłaty decyduje zakres umowy, np. wiek pacjenta, rozpoznanie nowotworu albo poziom oddziału.",
         "Oddziały bez rozliczeń grupami JGP (np. intensywna terapia) nie mają wiersza.",

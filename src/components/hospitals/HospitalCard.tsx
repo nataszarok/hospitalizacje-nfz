@@ -219,7 +219,7 @@ function HowManySection({ data, year, period, onPeriod }: { data: HospitalPageDa
         ["Wykres", `— ${shown.note[period].replace(/,? wartości <5 liczone jako 1/, "")}`],
         ["Hospitalizacje", "— pobyty w szpitalu rozliczone z NFZ, według miesiąca wypisu albo sumy roku (przełącznik Miesiące / Lata)."],
         ["Śmiertelność i % nagłych", "— udział zgonów i przyjęć w trybie nagłym w hospitalizacjach szpitala."],
-        ...(data.network ? [["Linia przerywana", `— sieć PSZ: ${NETWORK_DETAIL}.`] as [string, string]] : []),
+        ...(data.network && metric !== "hospitalizations" ? [["Linia kropkowana", `— sieć PSZ: ${NETWORK_DETAIL}.`] as [string, string]] : []),
         "Rok bez hospitalizacji to przerwa w linii, nie zero.",
       ]} />
     <div className={base.segmented} role="group" aria-label="Miara">
@@ -248,7 +248,7 @@ function TreatsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex:
   return <section className={tabs.sec} aria-labelledby="s-co">
     <SectionHead id="s-co" question="Co leczy?" context={`Sekcje JGP, ${data.years[shownYears[0]]}${shownYears.length > 1 ? ` i ${year}` : ""}`}
       helpLabel="Jak czytać sekcje JGP" help={[
-        ["Słupek", `— udział sekcji JGP w hospitalizacjach szpitala w roku. Pięć największych sekcji z ${year} r. ma kolor, reszta jest razem.`],
+        ["Słupek", `— udział sekcji JGP w hospitalizacjach szpitala w roku${shownYears.length > 1 ? ": pierwszy rok w danych i rok karty" : ""}. Pięć największych sekcji z ${year} r. ma kolor, reszta jest razem.`],
         ["Pierwsza trójka w Polsce", "— miejsce szpitala wśród wszystkich świadczeniodawców grupy JGP według liczby hospitalizacji."],
       ]} />
     {first && total(yearIndex) > 0 ? <p className={base.lead}>
@@ -284,7 +284,7 @@ function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yea
       helpLabel="Jak czytać krzywą grup" help={[
         "Przesuń suwak, żeby wybrać liczbę grup.",
         ["Krzywa", "— suma udziałów grup od największej."],
-        ["Kwota NFZ", "— rozliczenia grup JGP (zestawienie świadczeń, od 2019 r.), także grup w ryczałcie. To przychód, nie zysk."],
+        ["Kwota NFZ", "— rozliczenia grup JGP (zestawienie świadczeń, od 2019 r.), także grup w ryczałcie. To nie zysk; w ryczałcie to wartość leczenia, nie przelew."],
       ]} />
     <ConcentrationChart
       key={`${shown}-${year}`}

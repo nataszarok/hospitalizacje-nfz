@@ -457,7 +457,7 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
         {legend.length ? <ul className={styles.payLegend} aria-label="Sposób zapłaty">
           {legend.map(([label, tone]) => <li key={label}><span className={`${card.pay} ${TONE_CLASS[tone]}`}>{label}</span></li>)}
           <li className={styles.payNote}>sposób zapłaty NFZ w {year} r. <InfoTip ariaLabel="Jak czytać sposób zapłaty" label={<HelpLines lines={[
-            ["Ryczałt sieci", "— stała roczna kwota sieci szpitali, niezależna od liczby pacjentów."],
+            ["Ryczałt sieci", "— stała kwota na rok. Nie rośnie, gdy w tym roku przybywa pacjentów."],
             [PAY_WORDS.Each, `— NFZ płaci za każdą hospitalizację. Ryczałt + ${PAY_WORDS.many} — oba sposoby naraz; udziały są pod plakietką.`],
             ["Stawka dobowa", "— stała kwota za każdy dzień gotowości (SOR, izba przyjęć)."],
             ["Osobna kwota", "— zakres poza ryczałtem, opłacany do kwoty z planu umowy (np. psychiatria, ZOL, hospicjum). W poradni: za porady, do limitu."],

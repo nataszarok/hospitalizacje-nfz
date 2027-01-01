@@ -238,7 +238,7 @@ function DebtSection({ statement, year, now, prev, onYear }: SectionProps & { on
         ["Zobowiązania", "— długo- i krótkoterminowe z bilansu, bez rezerw i rozliczeń międzyokresowych."],
         ["Płynność bieżąca", "— aktywa obrotowe podzielone przez zobowiązania krótkoterminowe. Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."],
         ["Fundusz własny", "— majątek minus zobowiązania, rezerwy i rozliczenia. Ujemny: straty z lat ubiegłych są większe niż majątek."],
-        ["Wykresy", "— wszystkie lata ze sprawozdaniem. Rok karty na jasnym tle; kliknij inny rok, żeby go wybrać."],
+        ["Wykresy", "— wszystkie lata ze sprawozdaniem. Rok karty na jasnym tle; kliknij inny rok, żeby go wybrać. Kliknij słupek, żeby zobaczyć, komu szpital jest winien."],
         "Bilans nie podaje zobowiązań wymagalnych (po terminie płatności).",
       ]} />
     {now.debt !== null ? <p className={base.lead}>
@@ -401,7 +401,7 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
 function SourceSection({ statement, year }: { statement: HospitalStatement; year: string }) {
   const last = statement.years.at(-1)!;
   return <section className={tabs.sec} aria-labelledby="s-zrodlo-rdf">
-    <SectionHead id="s-zrodlo-rdf" question="Skąd te liczby?" context="Sprawozdanie finansowe" />
+    <SectionHead id="s-zrodlo-rdf" question="Skąd te liczby?" context="Sprawozdanie finansowe" keepContext />
     <ul className={styles.sources}>
       <li>Roczne sprawozdania finansowe z Repozytorium Dokumentów Finansowych KRS (KRS {statement.krs}): lata {statement.years.join(", ")}.
         Jedno sprawozdanie daje dwa lata: rok sprawozdania i rok poprzedni (dane porównawcze).</li>
