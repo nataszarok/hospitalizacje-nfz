@@ -88,7 +88,7 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
   const changes = planChanges(finance, yearIndex);
   // Kwoty roku są w dymku słupka, na telefonie w oknie umowy; słupki wypełniają wysokość listy zmian obok.
   const { ref: fillRef, height: fillHeight } = useElementHeight();
-  // POZ w umowie bez kwoty: to samo wyjaśnienie na stronie i w dymku „?”.
+  // POZ w umowie bez kwoty: wyjaśnienie jest tylko w dymku „?”.
   const poz = finance.pozWithoutPlan.includes(yearIndex)
     ? `Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł.${revenue && revenue > totals[yearIndex] ? " To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy." : ""}`
     : null;
@@ -105,7 +105,6 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
     {first >= 0 && last > first ? <p className={base.lead}>
       Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b>: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
     </p> : null}
-    {poz ? <p className={base.note}><b>{POZ_TITLE}</b> {poz}</p> : null}
     {finance.regions[yearIndex] > 1 ? <p className={base.note}>
       <b>Ta karta pokazuje umowy z jednego województwa: {data.region}.</b> Ten sam podmiot (NIP) ma umowy szpitalne w {finance.regions[yearIndex]} województwach. Przychody w sprawozdaniu finansowym dotyczą całego podmiotu. Nie porównuj ich z umowami tej karty.
     </p> : null}

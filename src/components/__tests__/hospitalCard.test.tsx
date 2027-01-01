@@ -534,11 +534,8 @@ describe("Karta szpitala", () => {
         expect(within(section).getByRole("tooltip")).toHaveTextContent("Leczenie w ryczałcie warte: 30,0 mln zł (30% ryczałtu)");
       });
 
-      it("POZ z planem 0 zł: zdanie, dlaczego umowy są niższe niż przychody; bez POZ — bez zdania", () => {
-        const { unmount } = openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1] } });
-        expect(region(/Ile NFZ płaci szpitalowi/)).toHaveTextContent("Umowy nie pokazują pieniędzy za POZ.");
-        unmount();
-        openContract();
+      it("POZ z planem 0 zł: wyjaśnienie tylko w dymku „?”, bez akapitu nad wykresem", () => {
+        openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1] } });
         expect(region(/Ile NFZ płaci szpitalowi/)).not.toHaveTextContent("POZ");
       });
 
