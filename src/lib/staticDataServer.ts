@@ -9,7 +9,7 @@ import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/
 import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from "@/lib/hospitalPage";
 import { cardProviderKeys, MERGED_CARD_KEYS } from "@/lib/hospitalPages";
 import { mergeContracts, mergePayments } from "@/lib/mergedCards";
-import type { HospitalStructureFile } from "@/lib/hospitalStructure";
+import { registryBeds, type HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import type { StatementFile } from "@/lib/hospitalStatement";
 import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
@@ -157,10 +157,11 @@ export async function readCitiesMapFromDisk(file = join(DATA_DIR, "cities-map.js
   return readGzipJson<CitiesMap>(file);
 }
 
-/** Profile szpitali z RPWDL (pola dla strony głównej: łóżka, SOR). */
+/** Profile szpitali z RPWDL (strona główna i katalog): łóżka szpitalne jak na karcie (`registryBeds`), SOR. */
 export async function readHospitalProfilesFromDisk(file = join(DATA_DIR, "rpwdl_summary_profiles.json.gz")): Promise<HospitalProfileSummary[]> {
-  const data = await readGzipJson<{ records: HospitalProfileSummary[] }>(file);
-  return data.records.map(({ oz_nfz, nip, core, capabilities }) => ({ oz_nfz, nip, core: core ? { beds: core.beds } : null, capabilities: capabilities?.sor ? { sor: capabilities.sor } : null }));
+  const [data, structure] = await Promise.all([readGzipJson<{ records: HospitalProfileSummary[] }>(file), readHospitalStructureFileFromDisk()]);
+  const beds = registryBeds(structure);
+  return data.records.map(({ oz_nfz, nip, capabilities }) => ({ oz_nfz, nip, beds: beds.get(`${oz_nfz}|${nip}`) ?? null, capabilities: capabilities?.sor ? { sor: capabilities.sor } : null }));
 }
 
 /** Data stanu rejestru RPWDL w profilach (`rpwdl_snapshot_date`, „RRRR-MM-DD”) albo `null`. */

@@ -6,7 +6,7 @@ import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/
 import type { JgpPeerPair } from "@/lib/jgpPage";
 
 const profile = (ow: string, nip: string, beds: number | null, sor = 0): HospitalProfileSummary =>
-  ({ oz_nfz: ow, nip, core: beds === null ? null : { beds }, capabilities: sor ? { sor: { count: sor } } : null });
+  ({ oz_nfz: ow, nip, beds, capabilities: sor ? { sor: { count: sor } } : null });
 
 const profiles = [profile("04", "1", 50, 1), profile("04", "2", 150), profile("07", "3", 250, 1), profile("07", "4", 900), profile("07", "5", null)];
 

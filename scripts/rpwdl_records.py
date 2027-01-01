@@ -3,6 +3,7 @@
   - scripts/rpwdl_uzupelnienie.csv: a provider whose establishments were closed in the register before the snapshot. The profile file
     has no active establishment for it (and can hold buildings from another city). The record is built again from the raw register
     (data/rpwdl/*.csv): cells of the listed establishments (ID_ZOZ) active on the day STAN_NA. NOTKA is shown on the hospital card.
+    A row without ID_ZOZ only adds the note (the profile is correct, e.g. another operator took the hospital over later).
   - scripts/karty_polaczone.csv: providers shown on one card (merged_cards.py). The record of the card gets the locations of its
     branches; a cell listed under both providers counts once. Records of the branches stay unchanged (comparison of hospitals).
 
@@ -174,6 +175,10 @@ def load_source(path: Path) -> dict[str, Any]:
     with SUPPLEMENT.open(encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             key = row["KLUCZ"].strip()
+            if not row["ID_ZOZ"].strip():
+                # Sama notka (np. nowy operator szpitala po latach danych): profil rejestru jest poprawny.
+                records[key] = {**records[key], "register_note": row["NOTKA"].strip()}
+                continue
             fixed = registry_record(records[key], set(row["ID_ZOZ"].split("|")), row["STAN_NA"], categories, path.parent / "rpwdl")
             records[key] = {**fixed, "register_date": row["STAN_NA"], "register_note": row["NOTKA"].strip()}
     wrong = [key for key, record in records.items() if record.get("geography_mode") == "source_city_fallback"]

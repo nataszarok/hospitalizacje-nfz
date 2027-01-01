@@ -22,7 +22,7 @@ export interface HospitalCatalogRow {
   changePct: number | null;
   /** Śmiertelność w najnowszym roku (%) albo `null` bez hospitalizacji. */
   mortalityPct: number | null;
-  /** Łóżka z RPWDL (stan rejestru) albo `null` bez profilu. */
+  /** Łóżka szpitalne z RPWDL (ta sama liczba co na karcie) albo `null` bez łóżek. */
   beds: number | null;
   /** Wynik netto z najnowszego roku sprawozdania podmiotu (NIP) albo `null`. */
   net: { year: number; value: number } | null;
@@ -89,7 +89,7 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
     const total = hosp[own][last];
     if (total && cities.size > 1) mergedShares.set(card, [...cities].map(([city, value]): CityShare => [city, Math.round((value / total) * 100)]).sort((a, b) => b[1] - a[1]));
   }
-  const beds = new Map(profiles.map((profile) => [`${profile.oz_nfz}|${profile.nip}`, profile.core?.beds ?? null]));
+  const beds = new Map(profiles.map((profile) => [`${profile.oz_nfz}|${profile.nip}`, profile.beds || null]));
   const finance = new Map(financial.map((record) => [record.nip, record]));
   const rows = index.facilities.flatMap(([owNfz, nip, name, city], i): HospitalCatalogRow[] => {
     if (merged.has(`${owNfz}|${nip}`)) return [];

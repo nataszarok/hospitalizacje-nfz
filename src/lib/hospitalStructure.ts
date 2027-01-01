@@ -27,6 +27,8 @@ export interface HospitalStructureFile {
     /** Kompleksy (`scripts/rpwdl_kompleksy.csv`): nazwa i indeksy adresów; tylko szpitale z listy. */
     complexes?: [name: string, addresses: number[]][];
   }>;
+  /** Świadczeniodawcy bez karty: łóżka według rodzaju miejsca (`registryBeds`). */
+  otherBeds?: Record<string, [category: string, code: string, beds: number][]>;
 }
 
 /** Rodzaje miejsc bez łóżek spoza poradni: POZ, gabinety pielęgniarki szkolnej, nocna i świąteczna opieka, ratownictwo, dializy, leczenie jednego dnia, sala porodowa, inne. */
@@ -154,6 +156,19 @@ export function acuteSummary(structure: Pick<HospitalStructure, "beds">): { beds
     beds: rows.reduce((sum, row) => sum + row[5], 0),
     wards: new Set(rows.filter((row) => groupOf(row[3], row[2]) !== "support").map((row) => row[3])).size,
   };
+}
+
+/**
+ * Łóżka szpitalne świadczeniodawców („OW|NIP”): ta sama reguła co nagłówek karty (`acuteSummary`), także dla placówek bez karty.
+ * Katalog i strona główna biorą łóżka stąd, żeby nie różniły się od karty.
+ */
+export function registryBeds(file: Pick<HospitalStructureFile, "hospitals" | "otherBeds"> | null): Map<string, number> {
+  const acute = (rows: [category: string, code: string, beds: number][]) =>
+    rows.reduce((sum, [category, code, beds]) => STRUCTURE_GROUPS[groupOf(code, category)].part === "acute" ? sum + beds : sum, 0);
+  return new Map([
+    ...Object.entries(file?.otherBeds ?? {}).map(([key, rows]): [string, number] => [key, acute(rows)]),
+    ...Object.entries(file?.hospitals ?? {}).map(([key, { beds }]): [string, number] => [key, acute(beds.map((row) => [row[2], row[3], row[5]]))]),
+  ]);
 }
 
 // ── Nazwy placówek (budynków) ────────────────────────────────────────────────────────────────────────────────────

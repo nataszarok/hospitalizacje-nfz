@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { PAY_WORDS as words } from "@/lib/contractWords";
 import { formatPln, plnScale } from "@/lib/formatters";
-import { sectionPayRows, type HospitalFinance, type SectionPayRow } from "@/lib/hospitalFinance";
+import { sectionPayGroups, sectionPayRows, type HospitalFinance, type SectionPayRow } from "@/lib/hospitalFinance";
 import { sectionTotals, type HospitalPageData } from "@/lib/hospitalPage";
 import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
 import { JgpCodesDialog, type CodesView } from "./JgpCodesDialog";
@@ -47,7 +47,7 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
   const topAverage = Math.max(...rows.map((row) => row.value / row.hospitalizations));
   const label = (letter: string) => JGP_SECTION_LABELS[letter] ?? "inne";
   const byIndex = rows.filter((row) => row.hospitalizations >= INDEX_MIN_HOSP).sort((a, b) => b.index - a.index);
-  const mostlyPaid = rows.filter((row) => row.paid / (row.value || 1) >= 0.8).map((row) => row.letter);
+  const pay = sectionPayGroups(rows);
   return <section className={tabs.sec} aria-labelledby="s-sekcje-nfz">
     <SectionHead id="s-sekcje-nfz" question="Gdzie są pieniądze?" context={`Sekcje JGP, ${year}`}
       helpLabel="Jak czytać kwoty sekcji" help={[
@@ -59,7 +59,7 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
       <p className={base.lead}>
         Najwięcej pieniędzy daje <b>{lower(label(rows[0].letter))}</b>: {formatPln(rows[0].value)}, czyli {pct(rows[0].valueShare)} kwoty przy {pct(rows[0].hospShare)} pobytów.
         {byIndex.length > 1 ? <> Leczenie jednego pacjenta jest warte średnio {average(sum((row) => row.value), sum((row) => row.hospitalizations))}. Najwięcej: <b>{lower(label(byIndex[0].letter))}</b> ({average(byIndex[0].value, byIndex[0].hospitalizations)}). Najmniej: <b>{lower(label(byIndex.at(-1)!.letter))}</b> ({average(byIndex.at(-1)!.value, byIndex.at(-1)!.hospitalizations)}).</> : null}
-        {mostlyPaid.length ? <> Co najmniej 80% {words.each}: <b>{mostlyPaid.join(", ")}</b>; w pozostałych sekcjach przeważa ryczałt.</> : null}
+        {pay.paid.length ? <> Co najmniej 80% {words.each}: <b>{pay.paid.join(", ")}</b>.{pay.mixed.length ? <> Od 50% do 80%: <b>{pay.mixed.join(", ")}</b>.</> : null}{pay.lump.length ? " W pozostałych sekcjach przeważa ryczałt." : null}</> : null}
       </p>
       <div className={`priority-table ${card.tableWrap}`}>
         <table className={`${base.table} sticky-head`}>

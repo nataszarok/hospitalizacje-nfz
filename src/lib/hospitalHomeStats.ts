@@ -4,11 +4,11 @@ import type { RegionsMap } from "@/lib/jgpCard";
 import type { JgpPeerPair } from "@/lib/jgpPage";
 import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
 
-/** Profil szpitala z RPWDL: tylko pola czytane przez stronę główną (`rpwdl_summary_profiles.json.gz`). */
+/** Profil szpitala z RPWDL: tylko pola czytane przez stronę główną i katalog. `beds` — łóżka szpitalne jak na karcie (`registryBeds`). */
 export interface HospitalProfileSummary {
   oz_nfz: string;
   nip: string;
-  core?: { beds?: number | null } | null;
+  beds: number | null;
   capabilities?: { sor?: { count?: number } | null } | null;
 }
 
@@ -103,7 +103,7 @@ export function buildHospitalHomeStats(
   facilities: readonly (readonly [string, string, string, string])[],
   featuredKey = FEATURED_HOSPITAL_KEY,
 ): HospitalHomeStats {
-  const allBeds = profiles.map((profile) => profile.core?.beds ?? 0);
+  const allBeds = profiles.map((profile) => profile.beds ?? 0);
   const beds = allBeds.filter((value) => value > 0);
   const bins = BED_BINS.map((bin) => ({ label: bin.label, count: 0 }));
   for (const value of allBeds) bins[BED_BINS.findIndex((bin) => value < bin.max)].count++;

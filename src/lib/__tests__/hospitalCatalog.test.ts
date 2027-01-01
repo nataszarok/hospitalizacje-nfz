@@ -17,7 +17,7 @@ const sections: FacilityYearsSection[] = [
 const catalog = buildHospitalCatalog({
   index, sections,
   psz: new Map([["16|111", 2]]), pszLevels: ["I stopnia", "II stopnia", "III stopnia"],
-  profiles: [{ oz_nfz: "16", nip: "111", core: { beds: 557 } }],
+  profiles: [{ oz_nfz: "16", nip: "111", beds: 557 }],
   financial: [{ nip: "111", years: [{ year: 2024, revenue: 1, net_result: -2, net_margin: null }, { year: 2025, revenue: 1, net_result: 15_100_000, net_margin: null }] }],
   regions: { "16": "zachodniopomorskie", "07": "mazowieckie" },
 });

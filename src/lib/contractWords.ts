@@ -21,3 +21,11 @@ export const dialogMoney: DialogMoney = {
     return { unit: "mln zł", format: (value) => mln(value, digits) };
   },
 };
+
+/** Zmiana kwoty między latami: wzrost co najmniej 1,1 raza jako „5,7×”, mniejszy wzrost i każdy spadek w procentach („spadły” + „o 40%”). */
+export function changeText(from: number, to: number): { verb: string; amount: string | null } {
+  const ratio = to / from, percent = Math.round(Math.abs(ratio - 1) * 100);
+  if (!percent) return { verb: "prawie się nie zmieniły", amount: null };
+  if (ratio >= 1.1) return { verb: "wzrosły", amount: `${ratio.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×` };
+  return { verb: ratio > 1 ? "wzrosły" : "spadły", amount: `o ${percent}%` };
+}

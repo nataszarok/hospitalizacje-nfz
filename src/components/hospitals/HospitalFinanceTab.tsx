@@ -11,7 +11,7 @@ import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { waterfallSteps } from "@/lib/financeReport";
-import { PAY_WORDS as words } from "@/lib/contractWords";
+import { changeText, PAY_WORDS as words } from "@/lib/contractWords";
 import { formatPln } from "@/lib/formatters";
 import {
   bucketIndex, FINANCE_BUCKETS, FINANCE_GROUPS, groupSums, levelGenitive, lumpSplit, planChanges, planTotals, settledYears, wardRows, yearOverYear, type HospitalFinance,
@@ -93,6 +93,7 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
     ? `Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł.${revenue && revenue > totals[yearIndex] ? " To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy." : ""}`
     : null;
   const parts = changes?.top.map((change) => ({ key: FINANCE_BUCKETS[change.bucket].key, label: FINANCE_BUCKETS[change.bucket].name, delta: change.delta })) ?? [];
+  const change = changeText(totals[first], totals[last]);
   return <section className={tabs.sec} aria-labelledby="s-umowy">
     <SectionHead id="s-umowy" question="Ile NFZ płaci szpitalowi?" context="Umowy w latach"
       helpLabel="Skąd są kwoty umów" help={[
@@ -103,7 +104,7 @@ function MoneySection({ data, finance, yearIndex, open, onYear }: YearProps) {
         "Kliknięcie słupka pokazuje umowę tego roku. Kliknięcie roku pod słupkiem zmienia rok karty.",
       ]} />
     {first >= 0 && last > first ? <p className={base.lead}>
-      Od {data.years[first]} r. umowy z NFZ {totals[last] >= totals[first] ? "wzrosły" : "spadły"} <b>{decimal(totals[last] / totals[first])}×</b>: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
+      Od {data.years[first]} r. umowy z NFZ {change.verb}{change.amount ? <> <b>{change.amount}</b></> : null}: z {formatPln(totals[first])} do {formatPln(totals[last])} w {data.years[last]} r.
     </p> : null}
     {finance.regions[yearIndex] > 1 ? <p className={base.note}>
       <b>Ta karta pokazuje umowy z jednego województwa: {data.region}.</b> Ten sam podmiot (NIP) ma umowy szpitalne w {finance.regions[yearIndex]} województwach. Przychody w sprawozdaniu finansowym dotyczą całego podmiotu. Nie porównuj ich z umowami tej karty.

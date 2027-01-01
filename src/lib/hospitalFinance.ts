@@ -441,6 +441,18 @@ export function sectionPayRows(finance: HospitalFinance, y: number, hospitalizat
   }).sort((a, b) => b.value - a.value);
 }
 
+/**
+ * Sekcje według udziału kwoty poza ryczałtem: `paid` — co najmniej 80%, `mixed` — od 50% do 80% (ryczałt w nich nie przeważa),
+ * `lump` — ponad połowa w ryczałcie. Sekcji bez kwoty nie liczymy.
+ */
+export function sectionPayGroups(rows: readonly Pick<SectionPayRow, "letter" | "value" | "paid">[]): Record<"paid" | "mixed" | "lump", string[]> {
+  const out: Record<"paid" | "mixed" | "lump", string[]> = { paid: [], mixed: [], lump: [] };
+  for (const { letter, value, paid } of rows) {
+    if (value > 0) out[paid / value >= 0.8 ? "paid" : paid / value >= 0.5 ? "mixed" : "lump"].push(letter);
+  }
+  return out;
+}
+
 /** Ryczałt PSZ szpitala jako indeks w latach i średnie indeksów: szpitale tego samego poziomu sieci i cała sieć. */
 export interface LumpIndex {
   /** Rok bazowy (= 100), `LUMP_BASE_YEAR`. */
