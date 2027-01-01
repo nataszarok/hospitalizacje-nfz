@@ -62,3 +62,24 @@
 .hospitalDot, .hospitalDotPsz { stroke: var(--color-background); stroke-width: 1; fill-opacity: .85; }
 .hospitalDot { fill: var(--color-data-soft); }
 .hospitalDotPsz { fill: var(--color-data); }
+
+/* Słupki lat (`YearBars`): stały rozmiar pisma, słupki wypełniają szerokość karty. */
+.yearBars { --year-plot: 150px; display: flex; font-size: var(--fs-sm); line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+.yearColumn { flex: 1; min-width: 0; }
+/* `content-box`: wysokość słupka w % liczy się od pola wykresu, liczba mieści się w odstępie nad nim. */
+.yearPlot { box-sizing: content-box; height: var(--year-plot); padding-top: 20px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--color-border-strong); }
+.yearPlot b { margin-bottom: 3px; font-weight: var(--fw-semibold); color: var(--color-text-secondary); }
+.yearPlot i { flex: none; width: 66%; max-width: 42px; background: var(--color-data-soft); border-radius: var(--radius-badge) var(--radius-badge) 0 0; }
+.yearTick { display: block; padding-top: 4px; color: var(--color-text-tertiary); }
+.yearLatest .yearPlot i { background: var(--color-data); }
+.yearLatest .yearPlot b { color: var(--color-data-strong); font-weight: var(--fw-bold); }
+
+.peerName .peerShort { display: none; }
+@media (max-width: 550px) {
+  .yearBars { --year-plot: 110px; }
+  .peerList > li:nth-child(n+4) { display: none; }
+  .peerRow { grid-template-columns: minmax(0, 1fr) 84px 28px; gap: 2px 12px; padding-block: 9px; }
+  .peerName { display: contents; }
+  .peerName .peerFull { display: none; }
+  .peerName .peerShort { display: block; grid-column: 1 / -1; font-size: var(--fs-base); font-weight: var(--fw-medium); line-height: 1.3; }
+}

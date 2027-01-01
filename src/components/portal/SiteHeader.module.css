@@ -47,6 +47,9 @@
  .groupMenu { position: static; min-width: 0; border: 0; box-shadow: none; padding: 0 0 4px 16px; }
 }
 
+/* Najwęższe telefony (320 px): znak, nazwa i trzy przyciski mieszczą się w oknie. */
+@media(max-width: 359px) { .inner, .end { gap: 6px; } .brand { gap: 7px; } .brandText { font-size: var(--fs-lg); } }
+
 /* Tryb nocny: ikona księżyca w dzień, słońca w nocy (według atrybutu motywu na <html>). */
 .themeSun { display: none; }
 :global(:root[data-mantine-color-scheme="dark"]) .themeSun { display: block; }

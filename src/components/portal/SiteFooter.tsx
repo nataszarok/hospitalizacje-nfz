@@ -32,7 +32,7 @@ export function SiteFooter() {
       <div className={styles.top}>
         <div className={styles.about}>
           <Link className={styles.brand} href="/">{SITE_NAME}</Link>
-          <p>Portal o publicznej ochronie zdrowia w Polsce. Liczby z otwartych danych NFZ, dla pacjentów, dziennikarzy i wszystkich, którzy płacą składkę.</p>
+          <p>Portal o publicznej ochronie zdrowia w Polsce. Liczby z otwartych danych NFZ<span className={styles.aboutMore}>, dla pacjentów, dziennikarzy i wszystkich, którzy płacą składkę</span>.</p>
         </div>
         {FOOTER_COLUMNS.map((column) => <nav key={column.title} className={styles.column} aria-label={column.title}>
           <h2>{column.title}</h2>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { LegacyDashboardRedirect } from "@/components/portal/LegacyDashboardRedirect";
 import { DASHBOARD_HREFS } from "@/lib/dashboardNavigation";
@@ -5,6 +6,8 @@ import { formatAtLeastCount, formatCompactCount, formatYearRange } from "@/lib/f
 import type { DatasetHighlights } from "@/lib/staticData";
 import type { HomeStats } from "@/lib/homeStats";
 import type { HospitalHomeStats, HospitalMapStats } from "@/lib/hospitalHomeStats";
+import { FEATURED_HOSPITAL_KEY, FEATURED_HOSPITAL_PLACE } from "@/lib/hospitalHomeStats";
+import { hospitalShortName } from "@/lib/hospitalStructure";
 import { hospitalComparisonHref } from "@/lib/portalLinks";
 import { GroupBars, Histogram, HospitalMap, PeerDistances, YearBars } from "@/components/portal/HomeCharts";
 import { DataCard, Legend } from "@/components/portal/DataCard";
@@ -36,13 +39,15 @@ const topics: readonly Topic[] = [
 ];
 
 // Ścieżki „Od czego zacząć”: punkt wyjścia według pytania, a nie według modułu.
-type Path = { kicker: string; title: string; description: string; href: string; cta: string; links: { label: string; href: string }[] };
+// `short`: jedno zdanie na telefonie, gdzie cały wiersz jest linkiem, bez skrótów.
+type Path = { kicker: string; title: string; description: string; short: string; href: string; cta: string; links: { label: string; href: string }[] };
 
 const paths: readonly Path[] = [
   {
     kicker: "Pytam o leczenie",
     title: "Co, gdzie i za ile leczą szpitale",
     description: "Karta grupy JGP pokazuje hospitalizacje w czasie, województwa, świadczeniodawcy, tryb przyjęcia i kwoty NFZ.",
+    short: "Hospitalizacje, województwa, szpitale i kwoty NFZ w każdej grupie JGP.",
     href: "/jgp",
     cta: "Katalog grup JGP",
     links: [
@@ -55,6 +60,7 @@ const paths: readonly Path[] = [
     kicker: "Pytam o szpital",
     title: "Jak wygląda konkretny szpital",
     description: "Karta szpitala: hospitalizacje, grupy JGP, oddziały i finanse. Porównanie z grupą podobnych placówek.",
+    short: "Karta szpitala: oddziały, grupy JGP i finanse.",
     href: DASHBOARD_HREFS.hospitals,
     cta: "Katalog szpitali",
     links: [
@@ -66,6 +72,7 @@ const paths: readonly Path[] = [
     kicker: "Analizuję dane",
     title: "Własny zakres: grupy, obszar, okres",
     description: "Eksplorator łączy kilka grup JGP, województwo albo miasto i rok. Link zapisuje cały widok.",
+    short: "Kilka grup JGP, obszar i rok w jednym widoku.",
     href: DASHBOARD_HREFS.trend,
     cta: "Otwórz eksplorator",
     links: [
@@ -78,6 +85,7 @@ const paths: readonly Path[] = [
     kicker: "Pytam o pieniądze",
     title: "Ile szpitale tracą i ile są winne",
     description: "Raport z rocznych sprawozdań szpitali sieci PSZ: strata, koszty, zobowiązania i płynność w kolejnych latach.",
+    short: "Strata, koszty, zobowiązania i płynność szpitali sieci PSZ.",
     href: DASHBOARD_HREFS.finance,
     cta: "Finanse szpitali",
     links: [
@@ -87,6 +95,11 @@ const paths: readonly Path[] = [
     ],
   },
 ];
+
+/** Dwie wersje tekstu: pełna i krótka na telefon (≤ 550 px, DESIGN.md 7.1b). Widać zawsze jedną (`display: none`). */
+const PhoneText = ({ full, phone }: { full: ReactNode; phone: ReactNode }) => <>
+  <span className={styles.wideOnly}>{full}</span><span className={styles.phoneOnly}>{phone}</span>
+</>;
 
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
 const decimal = (value: number) => value.toLocaleString("pl-PL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -102,6 +115,9 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
   const { comparison } = hospitals;
   const example = comparison.example;
   // Porównanie przykładowego szpitala z podobnymi; bez przykładu — strona porównania.
+  // Telefon: krótka nazwa z miastem. Inny szpital niż stały przykład (brak par w danych) dostaje samą krótką nazwę.
+  const exampleShort = example ? hospitalShortName(example.name) : "";
+  const examplePhoneName = exampleShort && example?.key === FEATURED_HOSPITAL_KEY ? `${exampleShort} ${FEATURED_HOSPITAL_PLACE}` : exampleShort || example?.name;
   const exampleKey = example ? (example.key.split("|") as [string, string]) : null;
   const exampleCompareHref = exampleKey ? hospitalComparisonHref(...exampleKey) : DASHBOARD_HREFS.comparison;
   const yearChange = latest && previous?.hospitalizations ? ((latest.hospitalizations - previous.hospitalizations) / previous.hospitalizations) * 100 : null;
@@ -110,7 +126,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
   const hospitalsIntro = <>
     <span className={styles.sectionEyebrow}>SZPITALE PUBLICZNE</span>
     <h2 id="hospitals-title">Jak wyglądają szpitale.</h2>
-    <p>Profil każdego szpitala: oddziały, łóżka, SOR, grupy JGP i wynik finansowy. Wpisz nazwę albo miasto w wyszukiwarce.</p>
+    <p className={hospitalMap ? styles.wideOnly : undefined}>Profil każdego szpitala: oddziały, łóżka, SOR, grupy JGP i wynik finansowy. Wpisz nazwę albo miasto w wyszukiwarce.</p>
   </>;
   return <>
     <LegacyDashboardRedirect />
@@ -122,10 +138,10 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
           <div className={styles.heroContent}>
             <span className={styles.eyebrow}><span className={styles.eyebrowLine} /> Publiczna ochrona zdrowia · Dane NFZ</span>
             <h1 id="hero-title">Publiczna ochrona<br />zdrowia w liczbach.</h1>
-            <p>Sprawdź, jak wyglądały hospitalizacje, porównuj publiczne szpitale i poznaj system wycen JGP. Czytaj analizy i artykuły.</p>
+            <p><PhoneText full="Sprawdź, jak wyglądały hospitalizacje, porównuj publiczne szpitale i poznaj system wycen JGP. Czytaj analizy i artykuły." phone="Sprawdź hospitalizacje, szpitale i ich finanse. Liczby z danych NFZ." /></p>
             <div className={styles.heroSearch}>
               <SearchBox variant="hero" />
-              <p className={styles.searchHint}>Np. <b>E10</b>, <b>ozw</b>, <b>Nowa Sól</b> albo <b>E10 Nowa Sól na tle innych</b>. <Link href="#odkrywaj">Albo wybierz temat ↓</Link></p>
+              <p className={styles.searchHint}>Np. <b>E10</b>, <b>ozw</b>, <b>Nowa Sól</b><span className={styles.wideOnly}> albo <b>E10 Nowa Sól na tle innych</b></span>. <Link className={styles.wideOnly} href="#odkrywaj">Albo wybierz temat ↓</Link></p>
             </div>
           </div>
         </div>
@@ -142,18 +158,18 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
         <div className={styles.sectionIntro}>
           <span className={styles.sectionEyebrow}>OD CZEGO ZACZĄĆ</span>
           <h2 id="paths-title">Cztery ścieżki przez dane.</h2>
-          <p>Wybierz pytanie, które pasuje do Ciebie. Każda ścieżka prowadzi od przeglądu do szczegółowych danych.</p>
+          <p className={styles.wideOnly}>Wybierz pytanie, które pasuje do Ciebie. Każda ścieżka prowadzi od przeglądu do szczegółowych danych.</p>
         </div>
         <ol className={styles.pathList}>
           {paths.map((path, i) => <li key={path.title} className={styles.path}>
             <span className={styles.pathNumber}>{String(i + 1).padStart(2, "0")}.</span>
             <span className={styles.pathKicker}>{path.kicker}</span>
             <h3>{path.title}</h3>
-            <p>{path.description}</p>
+            <p><PhoneText full={path.description} phone={path.short} /></p>
             <ul className={styles.chips} aria-label={`Na skróty: ${path.kicker.toLocaleLowerCase("pl-PL")}`}>
               {path.links.map((link) => <li key={link.label}><Link href={link.href}>{link.label}</Link></li>)}
             </ul>
-            <Link className={styles.pathCta} href={path.href}>{path.cta} <PortalIcon name="arrow" size={17} /></Link>
+            <Link className={styles.pathCta} href={path.href}><span className={styles.pathCtaText}>{path.cta}</span> <PortalIcon name="arrow" size={17} /></Link>
           </li>)}
         </ol>
       </section>
@@ -162,7 +178,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
         <div className={styles.sectionIntro}>
           <span className={styles.sectionEyebrow}>DANE · {range}</span>
           <h2 id="data-title">Liczby, które warto znać.</h2>
-          <p>Wybrane wskaźniki z danych NFZ. Każdy wykres prowadzi do pełnego widoku z filtrami.</p>
+          <p className={styles.wideOnly}>Wybrane wskaźniki z danych NFZ. Każdy wykres prowadzi do pełnego widoku z filtrami.</p>
         </div>
         <div className={styles.dataGrid}>
           <DataCard
@@ -192,11 +208,15 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
 
       <section id="szpitale" className={`${styles.container} ${styles.data}`} aria-labelledby="hospitals-title">
         {hospitalMap ? <>
-          {/* Tekst po lewej, mapa po prawej: mapa tak duża, jak pozwala wysokość okna (`.hospitalMapLarge`). */}
+          {/* Tekst po lewej, mapa po prawej: mapa tak duża, jak pozwala wysokość okna (`.hospitalMapLarge`).
+              Telefon: mapa zaraz po jednym zdaniu, pod nią legenda, liczby i link (kolejność w CSS). */}
           <div className={styles.hospitalsLead}>
             <div className={styles.hospitalsText}>
               {hospitalsIntro}
-              <p>Na mapie: każdy szpital z hospitalizacjami w {hospitalMap.year} r., w mieście, w którym leczy. Większa kropka — więcej hospitalizacji.</p>
+              <p><PhoneText
+                full={<>Na mapie: każdy szpital z hospitalizacjami w {hospitalMap.year} r., w mieście, w którym leczy. Większa kropka — więcej hospitalizacji.</>}
+                phone={<>Każda kropka to szpital. Większa kropka — więcej hospitalizacji w {hospitalMap.year} r.</>}
+              /></p>
               <dl className={styles.compareFacts}>
                 <div><dt>Szpitale</dt><dd>{integer(hospitalMap.hospitals)}</dd></div>
                 <div><dt>W sieci PSZ</dt><dd>{integer(hospitalMap.inPsz)}</dd></div>
@@ -239,14 +259,14 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
         <div className={styles.dataGrid}>
           <FinanceHomeCards finance={finance} />
         </div>
-        <p className={styles.financeNote}>* Każdy rok liczy szpitale, które opublikowały sprawozdanie finansowe za ten rok. Nie wszystkie udostępniły je za każdy rok, dlatego liczba placówek w latach się różni. Spółka, która prowadzi kilka szpitali, składa jedno sprawozdanie i jest liczona raz.</p>
+        <p className={styles.financeNote}><PhoneText phone="* Szpitale, które opublikowały sprawozdanie za dany rok. Spółka z kilkoma szpitalami liczy się raz." full="* Każdy rok liczy szpitale, które opublikowały sprawozdanie finansowe za ten rok. Nie wszystkie udostępniły je za każdy rok, dlatego liczba placówek w latach się różni. Spółka, która prowadzi kilka szpitali, składa jedno sprawozdanie i jest liczona raz." /></p>
       </section> : null}
 
       {example ? <section id="porownanie" className={`${styles.container} ${styles.compare}`} aria-labelledby="compare-title">
         <div className={styles.compareText}>
           <span className={styles.sectionEyebrow}>PORÓWNANIE PLACÓWEK</span>
           <h2 id="compare-title">Szpital na tle podobnych.</h2>
-          <p>Model dobiera szpitale o podobnym profilu: oddziały, łóżka, grupy JGP i skala leczenia. Porównanie pokazuje różnice w hospitalizacjach, śmiertelności i finansach.</p>
+          <p><PhoneText full="Model dobiera szpitale o podobnym profilu: oddziały, łóżka, grupy JGP i skala leczenia. Porównanie pokazuje różnice w hospitalizacjach, śmiertelności i finansach." phone="Model dobiera szpitale o podobnych oddziałach, łóżkach i grupach JGP." /></p>
           <ol className={styles.compareSteps}>
             <li><span><b>Wybierz szpital.</b> Wpisz nazwę albo miasto.</span></li>
             <li><span><b>Zobacz podobne placówki.</b> Klasa A (dystans do 10) to profil najbardziej zbliżony.</span></li>
@@ -262,7 +282,10 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
           id="compare-example"
           kicker={`Przykład · ${example.city}`}
           title="Które szpitale są najbardziej podobne?"
-          lead={<><strong>{example.name}</strong>: {integer(example.peerCount)} par klasy A. Poniżej {example.peers.length} najbliższych. Mniejszy dystans = bardziej podobny profil.</>}
+          lead={<PhoneText
+            full={<><strong>{example.name}</strong>: {integer(example.peerCount)} par klasy A. Poniżej {example.peers.length} najbliższych. Mniejszy dystans = bardziej podobny profil.</>}
+            phone={<><strong>{examplePhoneName}</strong>. Mniejszy dystans = bardziej podobny profil.</>}
+          />}
           href={exampleCompareHref}
           cta="Pełne porównanie"
           source="Model par A/B (RPWDL, dane NFZ)"
@@ -284,7 +307,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
               <span className={styles.sectionText}><strong>{topic.title}</strong><span>{topic.description}</span></span>
               {topic.href ? <span className={styles.sectionArrow}><PortalIcon name="arrow" size={18} /></span> : <PlannedBadge />}
             </>;
-            return <li key={topic.title}>
+            return <li key={topic.title} className={topic.href ? undefined : styles.sectionPlanned}>
               {topic.href
                 ? <Link className={styles.sectionRow} href={topic.href} aria-label={topic.label}>{content}</Link>
                 : <article className={`${styles.sectionRow} ${styles.sectionDisabled}`} aria-label={`${topic.label} — planowane`}>{content}</article>}
@@ -296,10 +319,11 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
       <section className={`${styles.container} ${styles.lower}`} aria-label="Informacje o portalu">
         <div className={styles.lowerCard}>
           <span className={styles.lowerIcon}><PortalIcon name="book" /></span>
-          <div><h2>Rzetelne dane i metodologia</h2><p>Sprawdź źródła danych, definicje wskaźników oraz ograniczenia interpretacji.</p></div>
+          <div><h2><PhoneText full="Rzetelne dane i metodologia" phone="Jak czytać te dane" /></h2><p><PhoneText full="Sprawdź źródła danych, definicje wskaźników oraz ograniczenia interpretacji." phone="Sprawdź źródła, definicje i ograniczenia. Różnica we wskaźnikach nie oznacza automatycznie różnicy w jakości leczenia." /></p></div>
           <Link className={styles.textLink} href={DASHBOARD_HREFS.methodology}>O danych <PortalIcon name="arrow" size={17} /></Link>
         </div>
-        <div className={styles.lowerCard}>
+        {/* Telefon: treść tej karty jest w karcie obok. */}
+        <div className={`${styles.lowerCard} ${styles.wideOnly}`}>
           <span className={styles.lowerIcon}><PortalIcon name="shield" /></span>
           <div><h2>Porównuj z właściwym kontekstem</h2><p>Różnice we wskaźnikach nie oznaczają automatycznie różnic w jakości leczenia.</p></div>
           <Link className={styles.textLink} href={DASHBOARD_HREFS.hospitals}>Szpitale <PortalIcon name="arrow" size={17} /></Link>
