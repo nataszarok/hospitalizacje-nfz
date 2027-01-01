@@ -48,6 +48,8 @@ export interface HospitalHomeStats {
 
 /** Szpital pokazany w przykładzie porównania (ten sam co w podpowiedzi wyszukiwarki: Nowa Sól). */
 export const FEATURED_HOSPITAL_KEY = "04|9251723350";
+/** Miasto tego szpitala w miejscowniku, do krótkiej nazwy na telefonie. Zmieniasz klucz wyżej — zmień też ten tekst. */
+export const FEATURED_HOSPITAL_PLACE = "w Nowej Soli";
 const EXAMPLE_PEERS = 5;
 
 const BED_BINS: { label: string; max: number }[] = [

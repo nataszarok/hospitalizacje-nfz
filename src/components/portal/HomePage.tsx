@@ -6,6 +6,7 @@ import { formatAtLeastCount, formatCompactCount, formatYearRange } from "@/lib/f
 import type { DatasetHighlights } from "@/lib/staticData";
 import type { HomeStats } from "@/lib/homeStats";
 import type { HospitalHomeStats, HospitalMapStats } from "@/lib/hospitalHomeStats";
+import { FEATURED_HOSPITAL_KEY, FEATURED_HOSPITAL_PLACE } from "@/lib/hospitalHomeStats";
 import { hospitalShortName } from "@/lib/hospitalStructure";
 import { hospitalComparisonHref } from "@/lib/portalLinks";
 import { GroupBars, Histogram, HospitalMap, PeerDistances, YearBars } from "@/components/portal/HomeCharts";
@@ -114,6 +115,9 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
   const { comparison } = hospitals;
   const example = comparison.example;
   // Porównanie przykładowego szpitala z podobnymi; bez przykładu — strona porównania.
+  // Telefon: krótka nazwa z miastem. Inny szpital niż stały przykład (brak par w danych) dostaje samą krótką nazwę.
+  const exampleShort = example ? hospitalShortName(example.name) : "";
+  const examplePhoneName = exampleShort && example?.key === FEATURED_HOSPITAL_KEY ? `${exampleShort} ${FEATURED_HOSPITAL_PLACE}` : exampleShort || example?.name;
   const exampleKey = example ? (example.key.split("|") as [string, string]) : null;
   const exampleCompareHref = exampleKey ? hospitalComparisonHref(...exampleKey) : DASHBOARD_HREFS.comparison;
   const yearChange = latest && previous?.hospitalizations ? ((latest.hospitalizations - previous.hospitalizations) / previous.hospitalizations) * 100 : null;
@@ -280,7 +284,7 @@ export function HomePage({ highlights, stats, hospitals, hospitalMap = null, fin
           title="Które szpitale są najbardziej podobne?"
           lead={<PhoneText
             full={<><strong>{example.name}</strong>: {integer(example.peerCount)} par klasy A. Poniżej {example.peers.length} najbliższych. Mniejszy dystans = bardziej podobny profil.</>}
-            phone={<><strong>{hospitalShortName(example.name) || example.name}</strong>. Mniejszy dystans = bardziej podobny profil.</>}
+            phone={<><strong>{examplePhoneName}</strong>. Mniejszy dystans = bardziej podobny profil.</>}
           />}
           href={exampleCompareHref}
           cta="Pełne porównanie"

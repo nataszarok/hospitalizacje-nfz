@@ -231,6 +231,8 @@ describe("Strona główna", () => {
     // Krótka nazwa podobnego szpitala (wspólna funkcja `hospitalShortName`), bez miasta z drugiej linii.
     const card = screen.getByRole("article", { name: "Które szpitale są najbardziej podobne?" });
     expect(card.querySelector("[class*=peerShort]")).toHaveTextContent(/^Szpital$/);
+    // Szpital przykładowy nie ma miasta pod nazwą, więc krótka nazwa je zawiera.
+    expect(within(card).getByText("Szpital w Nowej Soli")).toBeInTheDocument();
   });
 
   it("słupki lat są w HTML (stały rozmiar pisma), wysokość w % najwyższego roku", () => {
