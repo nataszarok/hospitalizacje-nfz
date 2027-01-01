@@ -40,10 +40,11 @@ PLAN_CODE, PLAN_NAME, PLAN_UNITS, PLAN_PRICE, PLAN_FROM, PLAN_TO = range(6)
 
 
 def page_keys() -> list[str]:
-    """Keys „OW|NIP” of hospitals with a card (build-data/hospitals/index.json from build_hospital_index.py)."""
+    """Keys „OW|NIP” of hospitals with a card and of branches shown on another card (index.json from build_hospital_index.py)."""
     if not PAGES_INDEX.exists():
         raise SystemExit(f"Brak {PAGES_INDEX.relative_to(ROOT)} — uruchom scripts/build_hospital_index.py")
-    return [key for key, _, _ in json.loads(PAGES_INDEX.read_text(encoding="utf-8"))["pages"]]
+    index = json.loads(PAGES_INDEX.read_text(encoding="utf-8"))
+    return sorted([key for key, _, _ in index["pages"]] + [part for part, _ in index["merged"]])
 
 
 def get_json(url: str, attempts: int = 8) -> dict:
@@ -90,14 +91,16 @@ def fetch_year(ow: str, nip: str, year: str) -> list[dict]:
     return agreements
 
 
-def api_nips(key: str) -> list[str]:
-    """NIPs to ask the API for a hospital key „OW|NIP”: its own NIP and the ones from nfz_umowy_nip_uzupelnienie.csv."""
+def api_nips(key: str) -> list[tuple[str, set[str]]]:
+    """NIPs to ask the API for a hospital key „OW|NIP”: its own NIP and the ones from nfz_umowy_nip_uzupelnienie.csv.
+    With each NIP the provider codes to keep (column KOD_SWIADCZENIODAWCY): one NIP can run several hospitals. Empty = all."""
     ow, nip = key.split("|")
     extra = []
     if NIP_SUPPLEMENT.exists():
         with NIP_SUPPLEMENT.open(encoding="utf-8") as handle:
-            extra = [row["NIP_API"].strip() for row in csv.DictReader(handle) if row["OW_NFZ"].zfill(2) == ow and row["NIP"].strip() == nip]
-    return [nip, *extra]
+            extra = [(row["NIP_API"].strip(), set((row["KOD_SWIADCZENIODAWCY"] or "").split()))
+                     for row in csv.DictReader(handle) if row["OW_NFZ"].zfill(2) == ow and row["NIP"].strip() == nip]
+    return [(nip, set()), *extra]
 
 
 def cached_years(ow: str, nip: str, refetch: bool, years: list[str]) -> dict[str, list[dict]]:
@@ -121,9 +124,9 @@ def contracts(key: str, refetch: bool = False, years: list[str] = YEARS) -> dict
     """Agreements with plans of a hospital („OW|NIP”) in every year: {year: [agreement]}, from the cache or the API."""
     ow = key.split("|")[0]
     out: dict[str, list[dict]] = {year: [] for year in years}
-    for nip in api_nips(key):
+    for nip, codes in api_nips(key):
         for year, agreements in cached_years(ow, nip, refetch, years).items():
-            out[year].extend(agreements)
+            out[year].extend(a for a in agreements if not codes or a["provider"] in codes)
     return out
 
 

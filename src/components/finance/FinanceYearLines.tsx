@@ -131,7 +131,7 @@ export function YearLines<T extends { key: string }>({ rows, series, note, conte
           const n = note(row);
           return <div key={row.key} role="listitem" className={`${styles.year} ${on ? styles.on : ""}`} {...bind(row.key)}
             aria-label={`${row.key}: ${series.map((s) => `${s.label.toLowerCase().split(" ")[0]} ${amount(s.get(row))}`).join(", ")}`}>
-            <div className={styles.result}>
+            <div className={`${styles.result} ${step < 44 ? styles.tight : ""}`}>
               <b className={n.bad ? styles.loss : undefined}>{n.value}</b>
               <small>{n.sub}</small>
             </div>

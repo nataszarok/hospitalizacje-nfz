@@ -222,11 +222,17 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
   console.log(`H55 article OK: ${article.providers.length} providers, ${(size / 1024).toFixed(0)} KiB.`);
 }
 
+/** Klucze „OW|NIP” szpitali z kartą i ich części z innego OW NFZ (`karty_polaczone.csv`): pliki umów i rozliczeń mają je osobno. */
+async function hospitalKeys() {
+  const { pages, merged } = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8"));
+  return [...pages.map(([key]) => key), ...merged.map(([part]) => part)];
+}
+
 // Ryczałt / za wykonanie kart szpitali (scripts/build_hospital_payment.py): każdy szpital z kartą. Hospitalizacje zakresów
 // w roku = hospitalizacje szpitala w plikach placówek (metoda min); kwoty zakresów = kwoty szpitala w plikach grup
 // (tolerancja 0,1% na zaokrąglenia i kody spoza katalogu grup).
 {
-  const keys = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8")).pages.map(([key]) => key);
+  const keys = await hospitalKeys();
   const { size, data: payment } = await readGzipJson("build-data/hospitals/payment.json.gz");
   const pagesIndex = JSON.parse(await readFile("build-data/jgp/index.json", "utf8"));
   const facilityIndex = JSON.parse(await readFile(path.join(DIR, "facilities", "index.json"), "utf8"));
@@ -264,7 +270,7 @@ console.log(`Hospitalization data OK: ${index.years.join(", ")}; ${((totalSize +
 // Umowy NFZ kart szpitali (scripts/build_nfz_contracts.py, API NFZ „Umowy”): każdy szpital z kartą ma umowy przynajmniej
 // w jednym roku, a pozycje planu wskazują istniejące umowy i produkty.
 {
-  const keys = JSON.parse(await readFile("build-data/hospitals/index.json", "utf8")).pages.map(([key]) => key);
+  const keys = await hospitalKeys();
   const { size, data: contracts } = await readGzipJson("build-data/hospitals/contracts.json.gz");
   for (const key of keys) {
     const hospital = contracts.hospitals[key];
@@ -477,8 +483,15 @@ for (const [folder, script] of [["facilities", "build_facility_years.py"], ["dur
 {
   const { size, data: psz } = await readGzipJson("public/data/psz.json.gz");
   const nips = psz.rows.map(([nip]) => nip);
-  if (psz.version !== 1 || nips.length < 400 || new Set(nips).size !== nips.length) throw new Error("psz.json.gz is not version 1, has too few rows or duplicate NIPs.");
+  if (psz.version !== 2 || nips.length < 400 || new Set(nips).size !== nips.length) throw new Error("psz.json.gz is not version 2, has too few rows or duplicate NIPs.");
   if (psz.rows.some(([nip, level]) => !/^\d{10}$/.test(nip) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid NIP or level.");
+  // Każdy podmiot ma poziom w co najmniej jednym województwie.
+  const known = new Set(nips);
+  if (psz.regional.length < nips.length || psz.regional.some(([key, level]) => !/^(0[1-9]|1[0-6])\|\d{10}$/.test(key) || !known.has(key.slice(3)) || !psz.levels[level])) throw new Error("psz.json.gz has an invalid regional level.");
+  // Wykaz bez żadnego szpitala ogólnopolskiego w województwie to zwykle pominięty nagłówek tabeli NFZ (scripts/psz_poziomy_uzupelnienie.csv).
+  const national = psz.levels.indexOf("ogólnopolski");
+  const without = [...new Set(psz.regional.map(([key]) => key.slice(0, 2)))].filter((ow) => !psz.regional.some(([key, level]) => key.startsWith(ow) && level === national));
+  if (without.length) throw new Error(`psz.json.gz: no nationwide hospital in NFZ branches ${without.join(", ")} (a table heading was probably missed).`);
   console.log(`PSZ OK: ${nips.length} providers (list ${psz.listDate}), ${(size / 1024).toFixed(1)} KiB.`);
 }
 

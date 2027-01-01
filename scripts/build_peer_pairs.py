@@ -47,6 +47,13 @@ FIELDS: tuple[str, ...] = (
 )
 
 
+# Świadczeniodawcy bez porównania: klucz „OW|NIP” → powód pokazywany w widoku porównania. Model liczył pary z profilu
+# RPWDL, który dla tego świadczeniodawcy opisywał inny szpital. Usuń wpis, gdy model policzy pary z poprawnego profilu.
+EXCLUDED: dict[str, str] = {
+    "14|7122410820": "Nie pokazujemy podobnych szpitali dla szpitala wojskowego w Ełku. Model dobrał je według łóżek i oddziałów szpitala w Lublinie, do którego Ełk należał do 2025 r.",
+}
+
+
 def _open_json(path: Path) -> dict[str, Any]:
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="utf-8") as fh:
@@ -79,13 +86,14 @@ def build_payload(source: dict[str, Any], grades: set[str], digits: int) -> dict
     compact_rows = [
         {f: _compact_number(row.get(f), digits) for f in FIELDS}
         for row in rows
-        if row.get("peer_grade_pred") in grades
+        if row.get("peer_grade_pred") in grades and row["a"] not in EXCLUDED and row["b"] not in EXCLUDED
     ]
     return {
         "version": source.get("version"),
         "source": source.get("source"),
         "grades": [g for g in source.get("grades", []) if g in grades] or sorted(grades),
         "estimation_fields": source.get("estimation_fields"),
+        "excluded": EXCLUDED,
         "rows": compact_rows,
     }
 

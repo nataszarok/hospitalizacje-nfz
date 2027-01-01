@@ -182,7 +182,7 @@ export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
                   "Wiersz = świadczeniodawca z umową z NFZ (oddział wojewódzki NFZ + NIP).",
                   `Mini-wykres: hospitalizacje ${catalog.years[0]}–${catalog.latestYear}, skala każdego wiersza od jego minimum do maksimum (kształt, nie wielkość).`,
                   "Śmiertelność: zgony w szpitalu / hospitalizacje, bez korekty o wiek i stan pacjentów. Szpitale z ciężkimi przypadkami mają ją wyższą.",
-                  "Łóżka: rejestr RPWDL, stan bieżący. Wynik netto: najnowsze sprawozdanie finansowe podmiotu; „—” = brak sprawozdania.",
+                  "Łóżka: leczenie szpitalne (z SOR, izbą przyjęć i blokiem), bez psychiatrii, rehabilitacji i opieki długoterminowej. Rejestr RPWDL, stan bieżący. Ta sama liczba jest na karcie szpitala. Wynik netto: najnowsze sprawozdanie finansowe podmiotu; „—” = brak sprawozdania.",
                   "Hospitalizacje metodą konserwatywną (wartości <5 liczone jako 1).",
                 ]} />} />
               </th>
@@ -193,7 +193,7 @@ export function HospitalCatalogView({ catalog }: { catalog: HospitalCatalog }) {
               {header("latest", catalog.latestYear)}
               {header("change", "r/r", true, catalog.previousYear ? `Zmiana wobec ${catalog.previousYear} r.` : undefined, 2)}
               {header("mortality", "Śmiertelność", true, undefined, 2)}
-              {header("beds", "Łóżka", true, "Łóżka w rejestrze RPWDL (stan bieżący)", 3)}
+              {header("beds", "Łóżka", true, "Łóżka szpitalne w rejestrze RPWDL (stan bieżący)", 3)}
               {header("net", <>Wynik netto{netYear ? <><br />{netYear}</> : null}</>, true, "Wynik netto z najnowszego sprawozdania finansowego podmiotu", 3)}
             </tr>
           </thead>

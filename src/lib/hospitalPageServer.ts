@@ -1,12 +1,12 @@
-import { LUMP_BASE_YEAR, lumpSumByYear, lumpSumIndex, lumpSumReference, type LumpIndex } from "@/lib/hospitalFinance";
+import { contractRegions, LUMP_BASE_YEAR, lumpSumByYear, lumpSumIndex, lumpSumReference, type LumpIndex } from "@/lib/hospitalFinance";
 import { buildHospitalCards, buildHospitalPageData, type HospitalCards, type HospitalPageData } from "@/lib/hospitalPage";
-import { HOSPITAL_PAGE_KEYS, hospitalPageKey } from "@/lib/hospitalPages";
+import { cardProviderKeys, HOSPITAL_PAGE_KEYS, hospitalCardTitle, hospitalPageKey, MERGED_CARD_KEYS } from "@/lib/hospitalPages";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { hospitalPreviewCard, hospitalPreviewInput } from "@/lib/hospitalPreview";
 import type { PreviewCard } from "@/lib/socialPreview";
 import {
   readAllStaticDatasetsFromDisk, readFacilityYearsFromDisk, readFinancialResultsFromDisk, readAllHospitalContractsFromDisk, readHospitalContractsFromDisk, readHospitalPaymentFromDisk, readHospitalProfileRecordFromDisk, readRpwdlSnapshotDateFromDisk, readJgpGroupFileFromDisk, readWardNamesFromDisk, readRpwdlLocationsFromDisk, readHospitalStructureFileFromDisk, readHospitalStatementFileFromDisk,
-  readJgpPagesIndexFromDisk, readPszLevelsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk,
+  readJgpPagesIndexFromDisk, readPeerPairsFromDisk, readPszLevelsFromDisk, readRegionsMapFromDisk, readTrendsFromDisk,
 } from "@/lib/staticDataServer";
 
 // Dane karty szpitala podczas budowania: strona, jej metadane i obraz podglądu (`/og/szpital/<NIP>-<OW>.png`).
@@ -17,7 +17,7 @@ function allCards() {
   cardsPromise ??= (async () => {
     const [trends, { groups }, datasets, psz] = await Promise.all([readTrendsFromDisk(), readJgpPagesIndexFromDisk(), readAllStaticDatasetsFromDisk(), readPszLevelsFromDisk()]);
     const groupFiles = (await Promise.all(groups.map((code) => readJgpGroupFileFromDisk(code)))).filter((file) => file !== null);
-    return buildHospitalCards(HOSPITAL_PAGE_KEYS, trends, groupFiles, datasets, new Set(psz.byNip.keys()));
+    return buildHospitalCards(HOSPITAL_PAGE_KEYS, trends, groupFiles, datasets, psz.nips, MERGED_CARD_KEYS);
   })();
   return cardsPromise;
 }
@@ -34,7 +34,7 @@ function lumpIndexes() {
     const baseIndex = trends.years.indexOf(LUMP_BASE_YEAR);
     const level = new Map<string, string>();
     for (const [key, contracts] of Object.entries(all)) {
-      const name = psz.levels[psz.byNip.get(key.split("|")[1]) ?? -1];
+      const name = psz.levels[psz.byKey.get(key) ?? -1];
       const amounts = lumpSumByYear(contracts, trends.years);
       const own = name ? lumpSumIndex(amounts, baseIndex) : null;
       if (!name || !own) continue;
@@ -84,28 +84,32 @@ async function previewFromDisk(id: string) {
   const key = hospitalPageKey(id);
   if (!key) return null;
   const [{ index, sections }, map] = await Promise.all([readFacilityYearsFromDisk(), readRegionsMapFromDisk()]);
-  const input = hospitalPreviewInput(key, index, sections, map?.regions.find(([ow]) => ow === key.split("|")[0])?.[1] ?? "");
-  return input ? hospitalPreviewCard(input) : null;
+  const input = hospitalPreviewInput(key, index, sections, map?.regions.find(([ow]) => ow === key.split("|")[0])?.[1] ?? "", cardProviderKeys(key));
+  return input ? hospitalPreviewCard({ ...input, name: hospitalCardTitle(key, input.name, input.city) }) : null;
 }
 
 async function buildFromDisk(id: string) {
   const key = hospitalPageKey(id);
   if (!key) return null;
   const [owNfz, nip] = key.split("|");
-  const [cards, trends, facilities, psz, profile, financial, map, payment, rpwdlDate, wardNames, contracts, locations, structureFile, statements] = await Promise.all([
+  const [cards, trends, facilities, psz, profile, financial, map, payment, rpwdlDate, wardNames, contracts, locations, structureFile, statements, pairs] = await Promise.all([
     allCards(), readTrendsFromDisk(), readFacilityYearsFromDisk(), readPszLevelsFromDisk(), readHospitalProfileRecordFromDisk(key), readFinancialResultsFromDisk(),
     readRegionsMapFromDisk(), readHospitalPaymentFromDisk(key), readRpwdlSnapshotDateFromDisk(), readWardNamesFromDisk(),
-    readHospitalContractsFromDisk(key), readRpwdlLocationsFromDisk(key), readHospitalStructureFileFromDisk(), readHospitalStatementFileFromDisk(),
+    readHospitalContractsFromDisk(key), readRpwdlLocationsFromDisk(key), readHospitalStructureFileFromDisk(), readHospitalStatementFileFromDisk(), readPeerPairsFromDisk(),
   ]);
-  const level = psz.byNip.get(nip);
+  const level = psz.byKey.get(key);
   // Zakładka „Finanse”: szpitale sieci PSZ.
   const lumpIndex = level === undefined ? null : await hospitalLumpIndex(key);
   return buildHospitalPageData({
     // Umowy: zakładka „Finanse” (tylko sieć PSZ) i sposób zapłaty w zakładce „Struktura” (każdy szpital z umowami).
     key, trends, groupFiles: [], datasets: [], facilities, profile, payment, contracts, lumpIndex, rpwdlDate, wardNames, locations, structureFile,
+    regions: contractRegions(await readAllHospitalContractsFromDisk(), nip, trends.years.map(String)),
     statement: hospitalStatement(statements, nip),
     pszLevel: level === undefined ? null : psz.levels[level] ?? null,
+    pszElsewhere: level === undefined && psz.nips.has(nip),
+    hasPeers: pairs.some((pair) => pair.a === key || pair.b === key),
     financial: financial.find((record) => record.nip === nip),
+    mergedRegions: cardProviderKeys(key).map((provider) => map?.regions.find(([ow]) => ow === provider.split("|")[0])?.[1] ?? "").filter(Boolean),
     regionName: map?.regions.find(([ow]) => ow === owNfz)?.[1] ?? "",
   }, cards);
 }

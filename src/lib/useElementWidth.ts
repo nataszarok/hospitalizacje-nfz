@@ -24,3 +24,16 @@ export function useElementWidth<T extends HTMLElement = HTMLDivElement>() {
   }, [node]);
   return { ref, width };
 }
+
+/** Wysokość elementu w pikselach (ResizeObserver); 0 przed pomiarem i bez ResizeObserver (testy). */
+export function useElementHeight<T extends HTMLElement = HTMLDivElement>() {
+  const [node, ref] = useState<T | null>(null);
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setHeight(node.clientHeight));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return { ref, height };
+}

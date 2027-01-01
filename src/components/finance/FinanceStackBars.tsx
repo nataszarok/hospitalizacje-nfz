@@ -2,9 +2,10 @@
 
 import type { ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
-import { plnAxis } from "@/lib/formatters";
+import { plnAxis, type PlnScale } from "@/lib/formatters";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { niceTicks } from "@/lib/ridge";
+import { showYearLabel } from "@/lib/yearLabels";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { useHoverTip, signedPercent } from "./FinanceCharts";
 import lines from "./FinanceYearLines.module.css";
@@ -25,7 +26,7 @@ export interface StackRow { key: string; values: (number | null)[]; total: numbe
  * `onOpen`: słupek jest przyciskiem, który otwiera szczegóły roku (np. okno z podziałem). Na telefonie taki słupek nie
  * otwiera arkusza dymka (arkusz przejąłby dotknięcie), tylko od razu okno: okno ma wszystkie liczby dymka.
  */
-export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label }: {
+export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLabel, extra, hint, format, label, unit, height: fixedHeight }: {
   rows: StackRow[];
   parts: StackPart[];
   selected: string;
@@ -36,18 +37,22 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
   hint?: ReactNode;
   format: (value: number) => string;
   label: string;
+  /** Jednostka osi narzucona (domyślnie z największej wartości). */
+  unit?: PlnScale["unit"];
+  /** Wysokość rysunku (px), gdy wykres ma wypełnić miejsce obok wyższego sąsiada; domyślnie z szerokości. */
+  height?: number;
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
   const { ref: sizeRef, width: measured } = useElementWidth();
   const phone = useMediaQuery(PHONE_QUERY) === true;
   const notes = rows.some((r) => r.note);
   const width = measured || 480, narrow = width < 420;
-  const height = narrow ? 250 : 300, left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
+  const height = fixedHeight || (narrow ? 250 : 300), left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
   const max = Math.max(...rows.map((r) => r.total ?? 0), 1);
   const ticks = niceTicks(0, max * 1.04, 8);
   const hi = Math.max(ticks.at(-1) ?? max, max);
   // Oś kwot: przy podziałce same liczby, jednostka nad osią (DESIGN.md 3.1).
-  const axis = plnAxis(ticks);
+  const axis = plnAxis(ticks, unit);
   const step = (width - left - right) / Math.max(rows.length, 1);
   const bar = Math.min(56, step * 0.5);
   const x = (i: number) => left + step * (i + 0.5);
@@ -93,7 +98,7 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
               style={{ top: y(row.total!) - 4, bottom }}
               aria-label={openLabel?.(row) ?? `${row.key}: szczegóły`}
               onClick={(event) => { event.stopPropagation(); close(); onOpen(row.key, event.currentTarget); }} /> : null}
-            {onPick && !on
+            {!showYearLabel(rows.indexOf(row), rows.length, rows.findIndex((r) => r.key === selected), step) ? null : onPick && !on
               ? <button type="button" className={lines.yearLabel} onClick={(event) => { event.stopPropagation(); onPick(row.key); }}>{row.key}</button>
               : <span className={lines.yearLabel}>{row.key}</span>}
           </div>;

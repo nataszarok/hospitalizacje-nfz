@@ -22,7 +22,7 @@ export interface HospitalCatalogRow {
   changePct: number | null;
   /** Śmiertelność w najnowszym roku (%) albo `null` bez hospitalizacji. */
   mortalityPct: number | null;
-  /** Łóżka z RPWDL (stan rejestru) albo `null` bez profilu. */
+  /** Łóżka szpitalne z RPWDL (ta sama liczba co na karcie) albo `null` bez łóżek. */
   beds: number | null;
   /** Wynik netto z najnowszego roku sprawozdania podmiotu (NIP) albo `null`. */
   net: { year: number; value: number } | null;
@@ -43,12 +43,14 @@ export interface HospitalCatalog {
 export interface HospitalCatalogInput {
   index: FacilityYearsIndex;
   sections: FacilityYearsSection[];
-  /** NIP → poziom sieci (indeks w `pszLevels`). */
+  /** „OW|NIP” → poziom sieci w tym województwie (indeks w `pszLevels`). */
   psz: Map<string, number>;
   pszLevels: string[];
   profiles: HospitalProfileSummary[];
   financial: FinancialRecordSummary[];
   regions: Record<string, string>;
+  /** Świadczeniodawca → karta, która go zawiera (`MERGED_CARD_KEYS`): jeden wiersz katalogu z sumą. */
+  merged?: ReadonlyMap<string, string>;
 }
 
 /** Najnowszy rok z wynikiem netto podmiotu (NIP) albo `null`. */
@@ -58,7 +60,7 @@ export function latestNetResult(record: FinancialRecordSummary | undefined): { y
 }
 
 /** Katalog: wiersz na świadczeniodawcę z hospitalizacjami w którymkolwiek roku, od największej liczby w najnowszym roku. */
-export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles, financial, regions }: HospitalCatalogInput): HospitalCatalog {
+export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles, financial, regions, merged = new Map() }: HospitalCatalogInput): HospitalCatalog {
   const years = index.years;
   const latestYear = years.at(-1) ?? "";
   const previousYear = years.length > 1 ? years[years.length - 2] : null;
@@ -72,13 +74,29 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
       if (year[i] === last) deaths[facility[i]] += dMin[i];
     }
   }
-  const beds = new Map(profiles.map((profile) => [`${profile.oz_nfz}|${profile.nip}`, profile.core?.beds ?? null]));
+  // Udziały miast karty łączącej kilku świadczeniodawców: hospitalizacje najnowszego roku według miasta każdej części.
+  const mergedShares = new Map<string, CityShare[]>();
+  for (const card of new Set(merged.values())) {
+    const own = index.facilities.findIndex(([ow, nip]) => `${ow}|${nip}` === card);
+    if (own < 0) continue;
+    const cities = new Map<string, number>([[index.facilities[own][3], hosp[own][last]]]);
+    index.facilities.forEach(([ow, nip, , city], i) => {
+      if (merged.get(`${ow}|${nip}`) !== card) return;
+      cities.set(city, (cities.get(city) ?? 0) + hosp[i][last]);
+      hosp[own] = hosp[own].map((value, y) => value + hosp[i][y]);
+      deaths[own] += deaths[i];
+    });
+    const total = hosp[own][last];
+    if (total && cities.size > 1) mergedShares.set(card, [...cities].map(([city, value]): CityShare => [city, Math.round((value / total) * 100)]).sort((a, b) => b[1] - a[1]));
+  }
+  const beds = new Map(profiles.map((profile) => [`${profile.oz_nfz}|${profile.nip}`, profile.beds || null]));
   const finance = new Map(financial.map((record) => [record.nip, record]));
   const rows = index.facilities.flatMap(([owNfz, nip, name, city], i): HospitalCatalogRow[] => {
+    if (merged.has(`${owNfz}|${nip}`)) return [];
     const series = hosp[i];
     if (!series.some((value) => value > 0)) return [];
     const latest = series[last] ?? 0;
-    const shares = cityShares(index, `${owNfz}|${nip}`, last, city);
+    const shares = mergedShares.get(`${owNfz}|${nip}`) ?? cityShares(index, `${owNfz}|${nip}`, last, city);
     const previous = last > 0 ? series[last - 1] : 0;
     return [{
       key: `${owNfz}|${nip}`,
@@ -87,7 +105,7 @@ export function buildHospitalCatalog({ index, sections, psz, pszLevels, profiles
       name: name.trim(),
       city,
       ...(shares ? { shares } : {}),
-      psz: psz.get(nip) ?? null,
+      psz: psz.get(`${owNfz}|${nip}`) ?? null,
       series,
       latest,
       previous,

@@ -6,6 +6,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { elementBox, type Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
+import { showYearLabel } from "@/lib/yearLabels";
 import styles from "./HospitalFinance.module.css";
 
 /** Linia indeksu: nazwa, wartości w latach (`null` = przerwa), styl: szpital (ciągła z punktami) albo odniesienie (kropkowana / przerywana). */
@@ -16,14 +17,6 @@ export interface IndexLine { key: string; label: string; values: (number | null)
  * mają ten sam rozmiar co w wykresach Plotly (12 px) także na telefonie; bez skalowania całego SVG w dół.
  */
 const DEFAULT_WIDTH = 980;
-/** Najmniejszy odstęp między podpisami lat (px): przy węższym kroku podpis co 2. (3.…) rok, zawsze ostatni i wybrany. */
-const YEAR_LABEL_GAP = 36;
-/** Czy pokazać podpis roku `y` przy kroku `step` px. */
-export const showYearLabel = (y: number, count: number, selected: number, step: number) => {
-  const every = Math.max(1, Math.ceil(YEAR_LABEL_GAP / step));
-  if (every === 1 || y === selected) return true;
-  return (count - 1 - y) % every === 0 && (selected < 0 || Math.abs(y - selected) >= every);
-};
 const BASE_MARGIN = { left: 48, right: 64, top: 16, bottom: 30 };
 /** Krok osi indeksu (punkty), linia bazy = 100. */
 const TICK = 50;

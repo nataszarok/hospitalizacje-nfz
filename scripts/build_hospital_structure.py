@@ -18,7 +18,9 @@ Output (gzip JSON, read only by the build, not served):
   {"version": 2, "names": {code: name}, "fields": [...], "sites": [...], "nfzCodes": {code: [nfzCode, variant]},
    "hospitals": {"OW|NIP": {"addr": [[street building, city]], "beds": [[addr, site, category, code, name, beds, icu, [field]]],
                             "clinics": [[addr, code, [field]]], "other": [[addr, kind, name, units]],
-                            "sites": {addr: [site]}, "complexes": [[name, [addr]]] (only when listed)}}}
+                            "sites": {addr: [site]}, "complexes": [[name, [addr]]] (only when listed)}},
+   "otherBeds": {"OW|NIP": [[category, code, beds]]}}
+  otherBeds: providers without a card, beds only — the catalog counts hospital beds with the same rule as the cards.
   other: places without beds outside specialist clinics (kind: poz, school, npl, zrm, dialysis, day, delivery, misc — other
   cells of a building with nothing else, e.g. a vaccination point; units: dialysis stations, day places or, for poz,
   1 = the office of a primary care doctor; otherwise 0). sites: facility names of every building (also without beds).
@@ -41,8 +43,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_rpwdl_summary_profiles import (  # noqa: E402
     BED_COL, DAY_PLACES_COL, DIALYSIS_COL, _address_key, _cell_search_text, _location_row, _physical_locations,
 )
+from rpwdl_records import SOURCE, load_source  # noqa: E402
 
-SOURCE = ROOT / "data" / "rpwdl_facility_profiles_all.json.gz"
 CELLS = ROOT / "data" / "rpwdl" / "komorki.csv"
 PAGES = ROOT / "build-data" / "hospitals" / "index.json"
 CODES = ROOT / "scripts" / "rpwdl_nfz_kody.csv"
@@ -134,20 +136,27 @@ def complex_rows(key: str, addr: list[list[str]], listed: list[tuple[str, list[s
 
 def main() -> None:
     pages = {key for key, *_ in json.loads(PAGES.read_text(encoding="utf-8"))["pages"]}
-    source = json.load(gzip.open(SOURCE))
-    records = source["records"] if isinstance(source, dict) else source
+    records = load_source()["records"]
     fields: dict[str, int] = {}
     sites: dict[str, int] = {}
     index = lambda table, value: table.setdefault(value, len(table))  # noqa: E731
     hospitals: dict[str, dict] = {}
+    other_beds: dict[str, list[list]] = {}
     codes: set[str] = set()
     fallback: dict[str, str] = {}
     complexes = read_complexes()
     for record in records:
         key = f"{str(record['oz_nfz']).zfill(2)}|{record['nip']}"
-        if key not in pages:
-            continue
         facilities = record.get("registry_facilities") or []
+        if key not in pages:
+            # Świadczeniodawca bez karty: tylko łóżka według rodzaju miejsca — katalog liczy je tą samą regułą co karty.
+            sums: Counter = Counter()
+            for cell in (cell for location in facilities for cell in location.get("cells") or []):
+                if n := int((cell.get("capacity") or {}).get(BED_COL) or 0):
+                    sums[cell.get("category") or "", str(cell.get("viii") or "")] += n
+            if sums:
+                other_beds[key] = [[*kind, n] for kind, n in sorted(sums.items())]
+            continue
         groups = _physical_locations(facilities)
         group_of = {key: i for i, g in enumerate(groups) for key in g["keys"]}
         addr = [[street_label(g["address"]), city_name(g["address"].get("city", ""))] for g in groups]
@@ -194,6 +203,7 @@ def main() -> None:
     payload = {
         "version": 2, "names": names, "fields": list(fields), "sites": list(sites), "nfzCodes": nfz_codes,
         "hospitals": hospitals,
+        "otherBeds": other_beds,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(OUT, "wt", encoding="utf-8") as handle:

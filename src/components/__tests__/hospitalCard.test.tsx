@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import "@testing-library/jest-dom/vitest";
+import { dialogMoney } from "@/lib/contractWords";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render as baseRender, screen, waitFor, within } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
@@ -10,7 +11,7 @@ import { buildHospitalPageData, type HospitalGroupRow } from "@/lib/hospitalPage
 import { hospitalPageInput } from "@/lib/__tests__/fixtures/hospitalPageFixture";
 import { contractsFixture, paymentFixture } from "@/lib/__tests__/fixtures/hospitalFinanceFixture";
 import { buildHospitalCodes } from "@/lib/hospitalCodes";
-import { buildHospitalFinance } from "@/lib/hospitalFinance";
+import { buildHospitalFinance, wardRows } from "@/lib/hospitalFinance";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { statementFileFixture } from "@/lib/__tests__/fixtures/hospitalStatementFixture";
 
@@ -138,7 +139,7 @@ describe("Karta szpitala", () => {
     render(<HospitalPage data={data} />);
     expect(screen.getByRole("tab", { name: "Struktura" })).toHaveAttribute("aria-selected", "true");
     const cardiology = screen.getByText("Oddział kardiologiczny").closest("tr")!;
-    expect(within(cardiology).getByText("ryczałt + za pobyty")).toHaveAttribute("title", "100 hospitalizacji oddziału w 2025 r.: 60% w ryczałcie · 40% za pobyty");
+    expect(within(cardiology).getByText("ryczałt + za pacjentów")).toHaveAttribute("title", "100 hospitalizacji oddziału w 2025 r.: 60% w ryczałcie · 40% za pacjentów");
     expect(within(screen.getByText("Oddział chorób wewnętrznych").closest("tr")!).getByText("ryczałt sieci")).toBeInTheDocument();
     // Nazwa urzędowa kodu, bez nazwy z rejestru („Klinika Chorób Wewnętrznych”).
     expect(screen.queryByText("Klinika Chorób Wewnętrznych")).not.toBeInTheDocument();
@@ -393,77 +394,222 @@ describe("Karta szpitala", () => {
       expect(screen.queryByRole("tab", { name: /Grupy JGP/ })).not.toBeInTheDocument();
     });
 
-    it("zakładka w adresie (widok=umowa); pięć sekcji od ogółu do szczegółu", () => {
+    const openContract = (item: typeof withFinance = withFinance) => {
+      window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
+      return render(<HospitalPage data={item} />);
+    };
+    const region = (name: RegExp) => screen.getByRole("heading", { level: 2, name }).closest("section")!;
+
+    it("zakładka w adresie (widok=umowa); sześć sekcji od ogółu do szczegółu, bez słowa „sprzedaż”", () => {
       render(<HospitalPage data={withFinance} />);
       fireEvent.click(screen.getByRole("tab", { name: "Umowa NFZ" }));
       expect(window.location.search).toBe("?widok=umowa");
       expect(screen.getByRole("tab", { name: "Umowa NFZ" })).toHaveAttribute("aria-selected", "true");
-      for (const question of ["Ile NFZ płaci szpitalowi?", "Za co płaci NFZ?", "Ile grup JGP idzie przez ryczałt?", "Jak NFZ płaci za oddziały?", "Gdzie są pieniądze?"]) {
-        expect(screen.getByRole("heading", { name: new RegExp(question.replace("?", "\\?")) })).toBeInTheDocument();
-      }
-      // Umowy 2025: 170 mln zł, +97,7% r/r; umowy to 85% przychodów.
-      expect(screen.getByText("Umowy z NFZ 2025").nextSibling).toHaveTextContent("170 mln zł");
-      expect(screen.getByText("Umowy z NFZ / sprzedaż").nextSibling).toHaveTextContent("85%");
-      // Wynik i marża tylko w zakładce Finanse: tu ich nie ma.
+      const panel = screen.getByRole("tabpanel");
+      expect(within(panel).getAllByRole("heading", { level: 2 }).map((heading) => heading.querySelector("span")?.textContent ?? heading.textContent)).toEqual([
+        "Jak NFZ płaci szpitalowi?", "Ile NFZ płaci szpitalowi?", "Za co płaci NFZ?", "Czy ryczałt nadąża za leczeniem?", "Za których pacjentów NFZ płaci osobno?", "Jak NFZ płaci za oddziały?",
+      ].map((question) => expect.stringContaining(question)));
+      // Bez porównania umów z przychodami w procentach: umowy nie mają POZ, a sprawozdanie obejmuje cały podmiot.
+      expect(panel).not.toHaveTextContent("Umowy / przychody");
+      // Szpital niczego nie sprzedaje; wynik i marża są tylko w zakładce Finanse.
+      expect(panel).not.toHaveTextContent(/sprzeda/i);
       expect(screen.queryByText(/^Wynik netto/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/^Przychody ze sprzedaży/)).not.toBeInTheDocument();
-      // „Za co płaci NFZ?”: udziały grup w jednym zdaniu, opis sposobu zapłaty w wierszu grupy tabeli.
-      const pay = screen.getByRole("heading", { name: /Za co płaci NFZ/ }).closest("section")!;
-      expect(pay).toHaveTextContent(/Plan umowy na 2025 r\. według sposobu zapłaty: ryczałt/);
-      expect(within(pay).getByRole("button", { name: /Ryczałt sieci szpitali i dopłaty/ }).closest("td")).toHaveTextContent("więcej pobytów nie daje więcej pieniędzy w tym roku");
       fireEvent.click(screen.getByRole("tab", { name: "Działalność" }));
       expect(window.location.search).toBe("");
     });
 
-    it("„Za co płaci NFZ?”: rozwinięcie pozycji pokazuje pozycje planu i grupy JGP; kliknięcie słupka zmienia rok", () => {
-      window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
-      render(<HospitalPage data={withFinance} />);
-      const section = screen.getByRole("heading", { name: /Za co płaci NFZ/ }).closest("section")!;
-      fireEvent.click(within(section).getByRole("button", { name: /Kardiologia inwazyjna/ }));
-      expect(within(section).getByText("Kardiologia - hospitalizacja E10, E11,E12G ,E15")).toBeInTheDocument();
-      expect(within(section).getByRole("link", { name: "E10" })).toHaveAttribute("href", "/jgp/E10?osrodek=16%7C111");
-      fireEvent.click(screen.getByRole("button", { name: /^2024: razem 86/ }));
+    it("„Ile NFZ płaci?”: rok pod słupkiem zmienia rok karty; słupek otwiera umowę tego roku", () => {
+      openContract();
+      const section = region(/Ile NFZ płaci szpitalowi/);
+      expect(within(section).getByRole("list", { name: "Zmiana umów od 2024 do 2025 r. według pozycji" })).toHaveTextContent("Umowy razem+84,0 mln zł");
+      fireEvent.click(within(section).getByRole("button", { name: "Umowa w 2024 r.: pozycje" }));
+      const dialog = screen.getByRole("dialog", { name: "Wszystkie pozycje umowy, 2024" });
+      expect(within(dialog).getAllByRole("row")).toHaveLength(3);
+      expect(dialog).toHaveTextContent("Plan: 86,0 mln zł.");
+      fireEvent.keyDown(document, { key: "Escape" });
+      fireEvent.click(within(section).getByRole("button", { name: "2024" }));
       const params = new URLSearchParams(window.location.search);
       expect([params.get("rok"), params.get("widok")]).toEqual(["2024", "umowa"]);
-      // 2024 bez zestawienia świadczeń: sekcje oddziałów i sekcji JGP mówią, od kiedy są rozliczenia.
-      expect(screen.getAllByText(/Brak rozliczeń grup JGP w 2024 r\./)).toHaveLength(3);
+      // 2024 to pierwszy rok i nie ma zestawienia świadczeń.
+      expect(region(/Ile NFZ płaci szpitalowi/)).toHaveTextContent("2024 to pierwszy rok w danych.");
+      expect(screen.getAllByText(/Brak rozliczeń grup JGP w 2024 r\./)).toHaveLength(2);
     });
 
-    it("„Jak rósł ryczałt?”: szpital wobec średniej swojego poziomu sieci; dymek z kwotą i zmianą r/r; bez indeksu — bez sekcji", () => {
-      window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
+    it("„Za co płaci NFZ?”: pozycja z mapy otwiera okno z planem, zapisem umowy i grupami JGP", () => {
+      openContract();
+      const section = region(/Za co płaci NFZ/);
+      expect(section).toHaveTextContent("Największe pozycje: ryczałt sieci szpitali (PSZ) 59%, SOR i izba przyjęć 12%");
+      fireEvent.click(within(section).getByRole("button", { name: "Wszystkie pozycje umowy (8)" }));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Kardiologia inwazyjna/ }));
+      const dialog = screen.getByRole("dialog", { name: "Kardiologia inwazyjna i KOS-zawał, 2025" });
+      expect(within(dialog).getByText("Kardiologia - hospitalizacja E10, E11,E12G ,E15")).toBeInTheDocument();
+      expect(within(dialog).getByRole("link", { name: "E10" })).toHaveAttribute("href", "/jgp/E10?osrodek=16%7C111");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Wróć" }));
+      expect(screen.getByRole("dialog", { name: "Wszystkie pozycje umowy, 2025" })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+
+    it("„Czy ryczałt rośnie jak w innych szpitalach?”: indeks wobec średniej poziomu, dymek z kwotą i zmianą r/r; bez ryczałtu — bez sekcji", () => {
       const lumpIndex = { baseYear: "2024", ownValues: [93_800_000, 184_100_000], own: [100, 196], level: "III stopnia", levelMean: [100, 216], levelCount: [63, 63], allMean: [100, 229], allCount: [554, 554] };
-      const { unmount } = render(<HospitalPage data={{ ...withFinance, finance: { ...finance, lumpIndex } }} />);
-      const section = screen.getByRole("heading", { name: /Jak rósł ryczałt/ }).closest("section")!;
-      // Pierwsza sekcja zakładki.
-      expect(within(screen.getByRole("tabpanel")).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Jak rósł ryczałt?");
-      expect(section).toHaveTextContent("W 2025 r. indeks ryczałtu szpitala to 196 (2024 = 100): wzrost o 96%.");
-      expect(section).toHaveTextContent("Średnia 63 szpitali PSZ III stopnia: 216, czyli ryczałt szpitala wzrósł o 20 pkt mniej niż średnia szpitali PSZ III stopnia.");
+      const { unmount } = openContract({ ...withFinance, finance: { ...finance, lumpIndex } });
+      const section = region(/Czy ryczałt rośnie jak w innych szpitalach/);
+      expect(section).toHaveTextContent("Od 2024 r.: +96%; średnia szpitali PSZ III stopnia: +116%.");
+      expect(section).toHaveTextContent("Pobyty w ryczałcie były warte 30,0 mln zł, czyli 30% jego kwoty.");
       const year = within(section).getByRole("button", { name: "2025: Ten szpital 196, Średnia szpitali PSZ III stopnia 216, Średnia sieci PSZ 229" });
       expect(year).toHaveAttribute("aria-pressed", "true");
       fireEvent.mouseEnter(year);
       const tooltip = within(section).getByRole("tooltip");
       expect(tooltip).toHaveTextContent("Ten szpital: 196 · 184 mln zł · +96,0% r/r");
-      expect(tooltip).toHaveTextContent("Średnia szpitali PSZ III stopnia: 216 · +116,0% r/r");
       expect(tooltip).toHaveTextContent("Średnia sieci PSZ: 229 · +129,0% r/r");
       unmount();
-      render(<HospitalPage data={withFinance} />);
-      expect(screen.queryByRole("heading", { name: /Jak rósł ryczałt/ })).not.toBeInTheDocument();
+      openContract({ ...withFinance, finance: { ...finance, plan: finance.plan.map((values, i) => i === 0 ? values.map(() => 0) : values) } });
+      expect(screen.queryByRole("heading", { name: /Czy ryczałt/ })).not.toBeInTheDocument();
+      expect(region(/Jak NFZ płaci szpitalowi/)).not.toHaveTextContent("Stała kwota na rok");
     });
 
-    it("dawny adres widok=finanse bez sprawozdania otwiera Umowę NFZ; „Jak NFZ płaci za oddziały?”: podział słowami i zakresy po rozwinięciu", () => {
+    it("„Za których pacjentów NFZ płaci osobno?”: rozliczenie wobec planu tych samych zakresów", () => {
+      openContract();
+      const section = region(/Za których pacjentów NFZ płaci osobno/);
+      expect(section).toHaveTextContent("Szpital rozliczył 18,0 mln zł przy planie 20,0 mln zł (90%).");
+      expect(within(section).getAllByRole("listitem")[0]).toHaveTextContent("Oddziały dziecięcebez limitu od 2021 r.11,0 mln zł92% planu");
+    });
+
+    it("dawny adres widok=finanse bez sprawozdania otwiera Umowę NFZ; oddział otwiera okno z zakresami", () => {
       window.history.replaceState(null, "", "/szpitale/111?widok=finanse");
       render(<HospitalPage data={withFinance} />);
       expect(screen.getByRole("tab", { name: "Umowa NFZ" })).toHaveAttribute("aria-selected", "true");
-      const section = screen.getByRole("heading", { name: /Jak NFZ płaci za oddziały/ }).closest("section")!;
-      const cardiology = within(section).getByRole("button", { name: /Kardiologia/ }).closest("tr")!;
-      expect(cardiology).toHaveTextContent("81% ryczałt · 19% za wykonanie");
-      fireEvent.click(within(cardiology).getByRole("button", { name: /Kardiologia/ }));
-      expect(within(section).getByText("zakres 03.4100.130.02")).toBeInTheDocument();
+      const section = region(/Jak NFZ płaci za oddziały/);
+      expect(section).toHaveTextContent("W całym szpitalu 63% wartości jest w ryczałcie.");
+      fireEvent.click(within(section).getByRole("button", { name: /^Kardiologia: szczegóły/ }));
+      const dialog = screen.getByRole("dialog", { name: "Kardiologia, 2025" });
+      expect(dialog).toHaveTextContent("W ryczałcie 81%, za każdego pacjenta 19%.");
+      expect(dialog).toHaveTextContent("za każdego pacjenta · zakres 03.4100.130.02");
+    });
+
+    const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
+    describe("wspólny układ wszystkich kart", () => {
+      it("Umowa NFZ: „za każdego pacjenta” z wyjaśnieniem na stronie, bez wykresu podziału w latach, wszystkie oddziały na jednej liście", () => {
+        openContract();
+        const panel = screen.getByRole("tabpanel");
+        expect(panel).not.toHaveTextContent(/za (każdy )?pobyt(?! pacjenta)/i);
+        // Wstęp jest pierwszą sekcją zakładki.
+        expect(within(panel).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent("Jak NFZ płaci szpitalowi?");
+        expect(region(/Jak NFZ płaci szpitalowi/)).toHaveTextContent("Stała kwota na rok");
+        expect(within(panel).queryByRole("heading", { name: "Cztery sposoby zapłaty w latach" })).not.toBeInTheDocument();
+        expect(region(/Za których pacjentów NFZ płaci osobno/)).toBeInTheDocument();
+        const wards = region(/Jak NFZ płaci za oddziały/);
+        expect(within(wards).queryByRole("heading", { name: "Podział w latach" })).not.toBeInTheDocument();
+        const bar = within(within(wards).getByRole("list", { name: "Wartość grup JGP w 2025 r.: w ryczałcie i za każdego pacjenta" })).getByRole("listitem");
+        fireEvent.mouseEnter(bar);
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent("wartość grup JGP: 48,0 mln zł");
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent("W ryczałcie: 30,0 mln zł");
+        expect(within(wards).getByRole("tooltip")).toHaveTextContent(/Udział ryczałtu w latach: 2025\s–\s63%\./);
+        fireEvent.mouseLeave(bar);
+        expect(within(wards).queryByRole("button", { name: /Wszystkie oddziały/ })).not.toBeInTheDocument();
+        expect(within(within(wards).getByRole("list", { name: "Oddziały według wartości grup JGP" })).getAllByRole("listitem")).toHaveLength(wardRows(finance, 1).length);
+      });
+
+      it("„Ile NFZ płaci szpitalowi?”: bez kafli i liczb nad słupkami; kwoty w dymku roku i w oknie umowy", () => {
+        openContract();
+        const section = region(/Ile NFZ płaci szpitalowi/);
+        expect(section).not.toHaveTextContent("Umowy z NFZ 2025");
+        const bar = within(within(section).getByRole("list", { name: /Umowy z NFZ razem w latach/ })).getAllByRole("listitem")[1];
+        expect(bar).toHaveTextContent(/^2025$/);
+        fireEvent.mouseEnter(bar);
+        const tooltip = within(section).getByRole("tooltip");
+        expect(tooltip).toHaveTextContent("razem 170 mln zł (+97,7% r/r)");
+        expect(tooltip).toHaveTextContent(/Ryczałt i dopłaty: .* mln zł \(\d+%\)/);
+        expect(tooltip).toHaveTextContent(/Za każdego pacjenta: .* mln zł \(\d+%\)/);
+        expect(tooltip).toHaveTextContent("Przychody z leczenia: 200 mln zł");
+        fireEvent.click(within(section).getByRole("button", { name: "Umowa w 2025 r.: pozycje" }));
+        expect(screen.getByRole("dialog")).toHaveTextContent("Przychody z leczenia: 200 mln zł");
+      });
+
+      it("ryczałt: sam indeks, wartość leczenia w dymku", () => {
+        const lumpIndex = { baseYear: "2024", ownValues: [93_800_000, 100_000_000], own: [100, 107], level: "III stopnia", levelMean: [100, 116], levelCount: [63, 63], allMean: [100, 129], allCount: [554, 554] };
+        openContract({ ...withFinance, finance: { ...finance, lumpIndex } });
+        const section = region(/Czy ryczałt rośnie jak w innych szpitalach/);
+        expect(within(section).queryByRole("heading", { name: "Ryczałt a wartość leczenia" })).not.toBeInTheDocument();
+        fireEvent.mouseEnter(within(section).getByRole("button", { name: /^2025: Ten szpital 107/ }));
+        expect(within(section).getByRole("tooltip")).toHaveTextContent("Leczenie w ryczałcie warte: 30,0 mln zł (30% ryczałtu)");
+      });
+
+      it("POZ z planem 0 zł: wyjaśnienie tylko w dymku „?”, bez akapitu nad wykresem", () => {
+        openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1] } });
+        expect(region(/Ile NFZ płaci szpitalowi/)).not.toHaveTextContent("POZ");
+      });
+
+      /** Otwiera dymek „?” sekcji i zwraca jego treść. */
+      const help = async (name: string) => { fireEvent.click(screen.getByRole("button", { name })); return screen.findByRole("tooltip"); };
+
+      it("dymek „?” umów: tekst o POZ tylko dla szpitala z POZ; zdanie o przychodach tylko, gdy są wyższe niż umowy", async () => {
+        const first = openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1] } });
+        const tip = await help("Skąd są kwoty umów");
+        expect(tip).toHaveTextContent("Umowy nie pokazują pieniędzy za POZ. Szpital prowadzi podstawową opiekę zdrowotną. NFZ płaci za nią stawkę za każdego zapisanego pacjenta, a w planie umowy wpisuje 0 zł. To jeden z powodów, dla których przychody z leczenia są wyższe niż umowy.");
+        first.unmount();
+        const second = openContract({ ...withFinance, finance: { ...finance, pozWithoutPlan: [1], revenue: finance.revenue.map(() => 1) } });
+        const low = await help("Skąd są kwoty umów");
+        expect(low).toHaveTextContent("wpisuje 0 zł.");
+        expect(low).not.toHaveTextContent("To jeden z powodów");
+        second.unmount();
+        openContract();
+        expect(await help("Skąd są kwoty umów")).not.toHaveTextContent("POZ");
+      });
+
+      it("dymek „?” pozycji umowy: te same sposoby zapłaty co w legendzie, bez klikania legendy", async () => {
+        openContract();
+        const legend = within(region(/Za co płaci NFZ/)).getByRole("list", { name: "Legenda" });
+        const names = within(legend).getAllByRole("listitem").map((item) => item.textContent!);
+        expect(within(legend).queryByRole("button")).not.toBeInTheDocument();
+        const tip = await help("Jak czytać pozycje umowy");
+        expect([...tip.querySelectorAll("b")].map((term) => term.textContent)).toEqual(["Prostokąt", ...names]);
+        expect(tip).not.toHaveTextContent("albo sposób zapłaty, żeby");
+      });
+
+      it("umowy podmiotu w kilku województwach: przychody opisane jako cały podmiot; jedno województwo — bez zdania", () => {
+        const { unmount } = openContract({ ...withFinance, finance: { ...finance, regions: [1, 9] } });
+        const section = region(/Ile NFZ płaci szpitalowi/);
+        expect(section).toHaveTextContent("Ten sam podmiot (NIP) ma umowy szpitalne w 9 województwach.");
+        const bars = within(within(section).getByRole("list", { name: /Umowy z NFZ razem w latach/ })).getAllByRole("listitem");
+        fireEvent.mouseEnter(bars[1]);
+        expect(within(section).getByRole("tooltip")).toHaveTextContent("Przychody z leczenia: 200 mln zł (cały podmiot, 9 woj.)");
+        unmount();
+        openContract({ ...withFinance, finance: { ...finance, regions: [1, 1] } });
+        expect(region(/Ile NFZ płaci szpitalowi/)).not.toHaveTextContent("podmiot");
+      });
+
+      it("okno pozycji: słupki bez liczb, kwota roku w dymku", () => {
+        openContract();
+        fireEvent.click(within(region(/Za co płaci NFZ/)).getByRole("button", { name: "Wszystkie pozycje umowy (8)" }));
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Kardiologia inwazyjna/ }));
+        const bar = within(within(screen.getByRole("dialog")).getByRole("list", { name: /plan w latach/ })).getAllByRole("listitem")[1];
+        expect(bar).toHaveTextContent(/^2025$/);
+        fireEvent.mouseEnter(bar);
+        expect(screen.getByRole("tooltip")).toHaveTextContent("8,00 mln zł");
+      });
+
+      it("okna: kwoty zawsze w mln zł", () => {
+        openContract();
+        fireEvent.click(within(region(/Jak NFZ płaci za oddziały/)).getByRole("button", { name: /^Kardiologia: szczegóły/ }));
+        const dialog = screen.getByRole("dialog", { name: "Kardiologia, 2025" });
+        expect(within(dialog).getByRole("columnheader", { name: "Wartość (mln zł)" })).toBeInTheDocument();
+        expect(dialog).not.toHaveTextContent("tys. zł");
+        expect(dialogMoney.text(464_000)).toBe("0,46 mln zł");
+        expect(dialogMoney.text(900)).toBe("<0,01 mln zł");
+        expect(dialogMoney.column([2_030_080, 900]).format(2_030_080)).toBe("2,03");
+      });
+
+      it("Działalność: średnia kwota na pacjenta zamiast krotności średniej", () => {
+        window.history.replaceState(null, "", "/szpitale/111");
+        render(<HospitalPage data={{ ...withFinance, groups: [...data.groups, groupE] }} />);
+        const section = region(/Gdzie są pieniądze/);
+        expect(within(section).getByRole("columnheader", { name: "Średnio na pacjenta (tys. zł)" })).toBeInTheDocument();
+        expect(within(section).queryByRole("columnheader", { name: "Pobyt wobec średniej" })).not.toBeInTheDocument();
+      });
     });
 
     describe("okno ze wszystkimi grupami JGP", () => {
       // Sekcja JGP ma wiersz, gdy szpital ma w niej hospitalizacje.
-      const groupE: HospitalGroupRow = ["E53", ...(data.groups[0].slice(1) as Tail)];
       const openTab = () => {
         window.history.replaceState(null, "", "/szpitale/111?widok=umowa");
         render(<HospitalPage data={{ ...withFinance, groups: [...data.groups, groupE] }} />);
@@ -478,16 +624,15 @@ describe("Karta szpitala", () => {
 
       it("oddział: kody od największej wartości, udział i sposób zapłaty; zakres zawęża listę; Esc zamyka i oddaje fokus", async () => {
         openTab();
-        const section = sectionOf(/Jak NFZ płaci za oddziały/);
-        fireEvent.click(within(section).getByRole("button", { name: /Kardiologia/ }));
-        const button = within(section).getByRole("button", { name: "Wszystkie grupy JGP oddziału z kwotami (2)" });
+        const button = within(sectionOf(/Jak NFZ płaci za oddziały/)).getByRole("button", { name: /^Kardiologia: szczegóły/ });
         fireEvent.click(button);
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Wszystkie grupy JGP oddziału z kwotami (2)" }));
         const dialog = screen.getByRole("dialog", { name: /^Kardiologia: grupy JGP, 2025/i });
         await waitFor(() => expect(codes(dialog)).toEqual(["E53", "E10"]));
         const row = within(dialog).getByRole("link", { name: "E53" }).closest("tr")!;
-        expect(row.textContent!.replace(/\s/g, " ")).toContain("31 000 000");
+        expect(row.textContent!.replace(/\s/g, " ")).toContain("31,00");
         expect(row).toHaveTextContent("83,8%");
-        expect(within(row).getByRole("img", { name: "97% ryczałt · 3% za wykonanie" })).toBeInTheDocument();
+        expect(within(row).getByRole("img", { name: "97% ryczałt · 3% za pacjenta" })).toBeInTheDocument();
         expect(within(dialog).getByRole("link", { name: "E53" })).toHaveAttribute("href", "/jgp/E53?osrodek=16%7C111&rok=2025");
         const select = within(dialog).getByRole("combobox", { name: "Zakres umowy" });
         fireEvent.change(select, { target: { value: "1" } });
@@ -497,8 +642,10 @@ describe("Karta szpitala", () => {
         expect(button).toHaveFocus();
       });
 
-      it("„Gdzie są pieniądze?”: kliknięcie sekcji JGP pokazuje tylko jej grupy", async () => {
+      it("„Gdzie są pieniądze?” w Działalności: kliknięcie sekcji JGP pokazuje tylko jej grupy", async () => {
         openTab();
+        expect(screen.queryByRole("heading", { name: /Gdzie są pieniądze/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("tab", { name: "Działalność" }));
         fireEvent.click(within(sectionOf(/Gdzie są pieniądze/)).getAllByRole("button", { name: /^E .*pokaż grupy JGP/ })[0]);
         const dialog = screen.getByRole("dialog", { name: /^E .*: grupy JGP, 2025/ });
         await waitFor(() => expect(codes(dialog)).toEqual(["E53", "E10"]));
@@ -563,14 +710,14 @@ describe("Karta szpitala", () => {
       const { unmount } = render(<HospitalPage data={withStatement} />);
       const result = screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ }).closest("section")!;
       expect(result).toHaveTextContent("Tak. Zysk netto: 6,0 mln zł");
-      expect(result).toHaveTextContent("Na samej sprzedaży szpital traci 10,0 mln zł.");
+      expect(result).toHaveTextContent("Na samym leczeniu i usługach szpital traci 10,0 mln zł.");
       // Linie przychodów i kosztów ogółem we wszystkich latach, wynik netto nad każdym rokiem.
       const lines = within(result).getByRole("list", { name: /^Przychody i koszty w latach/ });
       expect(within(lines).getByLabelText(/^2025: przychody 220 mln zł, koszty/)).toBeInTheDocument();
       expect(within(lines).getAllByRole("listitem").length).toBeGreaterThanOrEqual(2);
       // Bez przejść między zakładkami Finanse i Umowa NFZ.
       expect(screen.queryByRole("button", { name: /Umowa NFZ →|w zakładce Finanse/ })).not.toBeInTheDocument();
-      expect(within(result).getByRole("list", { name: /Od wyniku ze sprzedaży do wyniku netto/ })).toHaveTextContent("Wynik netto 2025+6,0 mln zł");
+      expect(within(result).getByRole("list", { name: /Od wyniku z leczenia do wyniku netto/ })).toHaveTextContent("Wynik netto 2025+6,0 mln zł");
       const costs = screen.getByRole("heading", { name: /Na co szpital wydaje pieniądze/ }).closest("section")!;
       expect(costs).toHaveTextContent("Od 2024 r. koszty operacyjne wzrosły o 25,0 mln zł (+13,5%). Najbardziej zmieniła się pozycja „wynagrodzenia”: +10,0 mln zł.");
       const debt = screen.getByRole("heading", { name: /Ile szpital jest winien/ }).closest("section")!;

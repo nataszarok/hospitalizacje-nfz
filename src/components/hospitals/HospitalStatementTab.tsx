@@ -82,14 +82,15 @@ type SectionProps = { statement: HospitalStatement; year: string; now: Statement
 
 /**
  * „Czy szpital pokrywa koszty?”: w jednym rzędzie przychody i koszty ogółem we wszystkich latach sprawozdań (linie, 65%)
- * i podsumowanie roku karty — wodospad od wyniku ze sprzedaży do wyniku netto (35%).
+ * i podsumowanie roku karty — wodospad od wyniku z leczenia do wyniku netto (35%).
+ * W sprawozdaniu to „wynik ze sprzedaży”; w UI piszemy „z leczenia i usług”, bo szpital niczego nie sprzedaje.
  */
 function ResultSection({ statement, year, now, onYear }: SectionProps & { onYear: (year: string) => void }) {
   const v = now.all;
   const net = v.wynik_netto;
   const sales = v.wynik_sprzedazy ?? (v.przychody_netto !== null && v.koszty_operacyjne !== null ? v.przychody_netto - v.koszty_operacyjne : null);
   const parts = [
-    { key: "sprzedaz", label: "Wynik ze sprzedaży (leczenie i inne usługi)", delta: sales ?? 0 },
+    { key: "sprzedaz", label: "Wynik z leczenia i innych usług", delta: sales ?? 0 },
     { key: "pozostale_przychody", label: "Pozostałe przychody operacyjne (np. dotacje)", delta: v.pozostale_przychody_operacyjne ?? 0 },
     { key: "pozostale_koszty", label: "Pozostałe koszty operacyjne", delta: -(v.pozostale_koszty_operacyjne ?? 0) },
     { key: "przychody_finansowe", label: "Przychody finansowe", delta: v.przychody_finansowe ?? 0 },
@@ -103,10 +104,10 @@ function ResultSection({ statement, year, now, onYear }: SectionProps & { onYear
   return <section className={tabs.sec} aria-labelledby="s-wynik-rdf">
     <SectionHead id="s-wynik-rdf" question="Czy szpital pokrywa koszty?" context={`Rachunek zysków i strat, ${year}`}
       helpLabel="Skąd są przychody i koszty" help={[
-        ["Przychody ogółem", "— przychody ze sprzedaży (głównie umowy z NFZ) oraz pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i finansowe."],
+        ["Przychody ogółem", "— przychody z leczenia (głównie umowy z NFZ) oraz pozostałe przychody operacyjne (np. dotacje, odpisy dotacji na majątek) i finansowe."],
         ["Koszty ogółem", "— koszty działalności operacyjnej oraz pozostałe koszty operacyjne i finansowe."],
         ["Nad punktami", "— wynik netto i marża netto (wynik netto / przychody). Rok karty ma jaśniejsze tło; kliknij inny rok, żeby go wybrać. Oś kwot nie zaczyna się od zera, żeby była widoczna różnica przychodów i kosztów."],
-        ["Skąd wynik netto?", "— od wyniku ze sprzedaży do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
+        ["Skąd wynik netto?", "— od wyniku z leczenia i innych usług do wyniku netto. Pasek w prawo dodaje, w lewo odejmuje. Ostatni krok to podatek i inne pozycje."],
         "Sprawozdanie dotyczy całego podmiotu (NIP): także poradni, ZOL i innych jednostek.",
       ]} />
     {net !== null && now.revenue ? <p className={base.lead}>
@@ -114,7 +115,7 @@ function ResultSection({ statement, year, now, onYear }: SectionProps & { onYear
         ? <>Nie. Koszty przekroczyły przychody. Strata netto: <b>{formatPln(-net)}</b>, czyli {percent(-net / now.revenue, 1)} przychodów.</>
         : <>Tak. Zysk netto: <b>{formatPln(net)}</b>, czyli {percent(net / now.revenue, 1)} przychodów.</>}
       {sales !== null && net !== null && Math.sign(sales) !== Math.sign(net)
-        ? <> {sales < 0 ? `Na samej sprzedaży szpital traci ${formatPln(-sales)}. Wynik poprawiają pozostałe przychody operacyjne.` : `Sprzedaż daje ${formatPln(sales)} zysku. Wynik obniżają pozostałe koszty.`}</>
+        ? <> {sales < 0 ? `Na samym leczeniu i usługach szpital traci ${formatPln(-sales)}. Wynik poprawiają pozostałe przychody operacyjne.` : `Leczenie i usługi dają ${formatPln(sales)} zysku. Wynik obniżają pozostałe koszty.`}</>
         : null}
     </p> : null}
     <div className={styles.resultPair}>
@@ -124,7 +125,7 @@ function ResultSection({ statement, year, now, onYear }: SectionProps & { onYear
       </div>
       {net !== null && parts.length ? <div>
         <h3 className={base.chartTitle}>Skąd wynik netto?</h3>
-        <FinanceWaterfall label={`Od wyniku ze sprzedaży do wyniku netto, ${year}`} format={formatPln} total={net} totalLabel={`Wynik netto ${year}`} totalVerb="Wynik netto"
+        <FinanceWaterfall label={`Od wyniku z leczenia do wyniku netto, ${year}`} format={formatPln} total={net} totalLabel={`Wynik netto ${year}`} totalVerb="Wynik netto"
           steps={waterfallSteps(parts, net, "Podatek dochodowy i inne")} restNote="Podatek dochodowy i inne obowiązkowe obciążenia wyniku." />
       </div> : null}
     </div>
@@ -237,7 +238,7 @@ function DebtSection({ statement, year, now, prev, onYear }: SectionProps & { on
         ["Zobowiązania", "— długo- i krótkoterminowe z bilansu, bez rezerw i rozliczeń międzyokresowych."],
         ["Płynność bieżąca", "— aktywa obrotowe podzielone przez zobowiązania krótkoterminowe. Poniżej 1: majątek obrotowy nie pokrywa zobowiązań na najbliższy rok."],
         ["Fundusz własny", "— majątek minus zobowiązania, rezerwy i rozliczenia. Ujemny: straty z lat ubiegłych są większe niż majątek."],
-        ["Wykresy", "— wszystkie lata ze sprawozdaniem. Rok karty na jasnym tle; kliknij inny rok, żeby go wybrać."],
+        ["Wykresy", "— wszystkie lata ze sprawozdaniem. Rok karty na jasnym tle; kliknij inny rok, żeby go wybrać. Kliknij słupek, żeby zobaczyć, komu szpital jest winien."],
         "Bilans nie podaje zobowiązań wymagalnych (po terminie płatności).",
       ]} />
     {now.debt !== null ? <p className={base.lead}>
@@ -400,7 +401,7 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
 function SourceSection({ statement, year }: { statement: HospitalStatement; year: string }) {
   const last = statement.years.at(-1)!;
   return <section className={tabs.sec} aria-labelledby="s-zrodlo-rdf">
-    <SectionHead id="s-zrodlo-rdf" question="Skąd te liczby?" context="Sprawozdanie finansowe" />
+    <SectionHead id="s-zrodlo-rdf" question="Skąd te liczby?" context="Sprawozdanie finansowe" keepContext />
     <ul className={styles.sources}>
       <li>Roczne sprawozdania finansowe z Repozytorium Dokumentów Finansowych KRS (KRS {statement.krs}): lata {statement.years.join(", ")}.
         Jedno sprawozdanie daje dwa lata: rok sprawozdania i rok poprzedni (dane porównawcze).</li>

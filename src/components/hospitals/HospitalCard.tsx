@@ -11,6 +11,7 @@ import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { GroupsSection } from "./HospitalGroupsSection";
 import { HospitalFinanceTab } from "./HospitalFinanceTab";
+import { SectionsMoneySection } from "./HospitalSectionsMoney";
 import { HospitalStatementTab } from "./HospitalStatementTab";
 import { HospitalStructureTab } from "./HospitalStructureTab";
 import { acuteSummary } from "@/lib/hospitalStructure";
@@ -19,6 +20,7 @@ import { JGP_SECTION_LABELS } from "@/lib/hospitalizationSummary";
 import { kindsByYear, sectionTotals, yearlySums, type HospitalPageData } from "@/lib/hospitalPage";
 import type { ChartPeriod } from "@/lib/jgpCard";
 import { plural } from "@/lib/jgpDescription";
+import { hospitalCardTitle } from "@/lib/hospitalPages";
 import { hospitalComparisonHref, jgpProviderHref } from "@/lib/portalLinks";
 import { TREND_METRICS, type TrendMetric } from "@/lib/trendMetrics";
 import base from "@/components/jgp/JgpPage.module.css";
@@ -124,6 +126,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
     </div> : <div role="tabpanel" id="panel-przeglad" aria-labelledby="tab-przeglad" className={tabs.panel}>
       <HowManySection data={data} year={state.year} period={state.period} onPeriod={(period) => write({ period })} />
       <TreatsSection data={data} yearIndex={yearIndex} />
+      {data.finance ? <SectionsMoneySection data={data} finance={data.finance} yearIndex={yearIndex} /> : null}
       <GroupsSection data={data} yearIndex={yearIndex} />
       {/* Jeden wiersz: koncentracja (3/5 szerokości) i długość pobytu (2/5); na wąskim ekranie jedna pod drugą.
           Sekcja bez sensu dla małej placówki (mało grup, mało lat) znika; druga zajmuje wtedy cały wiersz. */}
@@ -164,14 +167,15 @@ function CardHeader({ data, yearIndex }: { data: HospitalPageData; yearIndex: nu
   return <header className={tabs.head}>
     <div className={tabs.headText}>
       <nav className={base.breadcrumbs} aria-label="Ścieżka"><Link href="/szpitale">Szpitale</Link> <span aria-hidden>›</span> <span>{formatCityName(data.city)}</span></nav>
-      <div className={base.eyebrow}>Szpital · {data.pszLevel ? `sieć szpitali (PSZ): ${data.pszLevel}` : "poza siecią szpitali"}</div>
-      <h1 className={tabs.title}>{data.name}</h1>
+      <div className={base.eyebrow}>Szpital · {data.pszLevel ? `sieć szpitali (PSZ): ${data.pszLevel}` : data.pszElsewhere ? "poza siecią szpitali w tym województwie" : "poza siecią szpitali"}</div>
+      <h1 className={tabs.title}>{hospitalCardTitle(data.key, data.name, data.city)}</h1>
       <p className={tabs.meta}>
         <span>{formatCityName(data.city)} · woj. {data.region}</span>
         <span>NIP {nip}</span>
         <span>Dane: <b>{data.years[0]}–{data.years.at(-1)}</b></span>
-        <span><Link href={hospitalComparisonHref(owNfz, nip)}>Porównanie z podobnymi szpitalami →</Link></span>
+        {data.hasPeers ? <span><Link href={hospitalComparisonHref(owNfz, nip)}>Porównanie z podobnymi szpitalami →</Link></span> : null}
       </p>
+      {data.notes.map((note) => <p key={note} className={styles.headNote}>{note}</p>)}
     </div>
     <CardKpis label="Liczby szpitala" items={[
       { label: `Hospitalizacje ${year}`, value: integer(hosp[yearIndex]), unit: plural(hosp[yearIndex], "hospitalizacja", "hospitalizacje", "hospitalizacji"), note: [change === null ? "pierwszy rok" : `${signedPct(change)} r/r`, hosp[yearIndex] ? `${pctWord(share(urgent[yearIndex], hosp[yearIndex]))} nagłych` : null].filter(Boolean).join(" · ") },
@@ -215,7 +219,7 @@ function HowManySection({ data, year, period, onPeriod }: { data: HospitalPageDa
         ["Wykres", `— ${shown.note[period].replace(/,? wartości <5 liczone jako 1/, "")}`],
         ["Hospitalizacje", "— pobyty w szpitalu rozliczone z NFZ, według miesiąca wypisu albo sumy roku (przełącznik Miesiące / Lata)."],
         ["Śmiertelność i % nagłych", "— udział zgonów i przyjęć w trybie nagłym w hospitalizacjach szpitala."],
-        ...(data.network ? [["Linia przerywana", `— sieć PSZ: ${NETWORK_DETAIL}.`] as [string, string]] : []),
+        ...(data.network && metric !== "hospitalizations" ? [["Linia kropkowana", `— sieć PSZ: ${NETWORK_DETAIL}.`] as [string, string]] : []),
         "Rok bez hospitalizacji to przerwa w linii, nie zero.",
       ]} />
     <div className={base.segmented} role="group" aria-label="Miara">
@@ -244,7 +248,7 @@ function TreatsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex:
   return <section className={tabs.sec} aria-labelledby="s-co">
     <SectionHead id="s-co" question="Co leczy?" context={`Sekcje JGP, ${data.years[shownYears[0]]}${shownYears.length > 1 ? ` i ${year}` : ""}`}
       helpLabel="Jak czytać sekcje JGP" help={[
-        ["Słupek", `— udział sekcji JGP w hospitalizacjach szpitala w roku. Pięć największych sekcji z ${year} r. ma kolor, reszta jest razem.`],
+        ["Słupek", `— udział sekcji JGP w hospitalizacjach szpitala w roku${shownYears.length > 1 ? ": pierwszy rok w danych i rok karty" : ""}. Pięć największych sekcji z ${year} r. ma kolor, reszta jest razem.`],
         ["Pierwsza trójka w Polsce", "— miejsce szpitala wśród wszystkich świadczeniodawców grupy JGP według liczby hospitalizacji."],
       ]} />
     {first && total(yearIndex) > 0 ? <p className={base.lead}>
@@ -280,7 +284,7 @@ function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yea
       helpLabel="Jak czytać krzywą grup" help={[
         "Przesuń suwak, żeby wybrać liczbę grup.",
         ["Krzywa", "— suma udziałów grup od największej."],
-        ["Kwota NFZ", "— rozliczenia grup JGP (zestawienie świadczeń, od 2019 r.), także grup w ryczałcie. To przychód, nie zysk."],
+        ["Kwota NFZ", "— rozliczenia grup JGP (zestawienie świadczeń, od 2019 r.), także grup w ryczałcie. To nie zysk; w ryczałcie to wartość leczenia, nie przelew."],
       ]} />
     <ConcentrationChart
       key={`${shown}-${year}`}

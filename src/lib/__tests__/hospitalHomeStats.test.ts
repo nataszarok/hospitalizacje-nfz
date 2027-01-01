@@ -6,7 +6,7 @@ import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/
 import type { JgpPeerPair } from "@/lib/jgpPage";
 
 const profile = (ow: string, nip: string, beds: number | null, sor = 0): HospitalProfileSummary =>
-  ({ oz_nfz: ow, nip, core: beds === null ? null : { beds }, capabilities: sor ? { sor: { count: sor } } : null });
+  ({ oz_nfz: ow, nip, beds, capabilities: sor ? { sor: { count: sor } } : null });
 
 const profiles = [profile("04", "1", 50, 1), profile("04", "2", 150), profile("07", "3", 250, 1), profile("07", "4", 900), profile("07", "5", null)];
 
@@ -58,7 +58,7 @@ describe("buildHospitalMapStats", () => {
   const map: RegionsMap = { version: 1, source: "test", viewBox: [1000, 946], regions: [["07", "Mazowieckie", "M0 0h10v10z", [5, 5]]] };
 
   it("kropka na szpital z hospitalizacjami w najnowszym roku (metoda min), jak na mapie katalogu", () => {
-    const stats = buildHospitalMapStats(index, sections, cities, map, new Set(["1", "3"]))!;
+    const stats = buildHospitalMapStats(index, sections, cities, map, (key) => ["07|1", "07|3"].includes(key))!;
     expect(stats).toMatchObject({ year: "2025", viewBox: [1000, 946], regions: ["M0 0h10v10z"], hospitals: 4, inPsz: 2, missing: 1 });
     // Szpital E ma hospitalizacje tylko w 2024 r., szpital D ma siedzibę spoza słownika miast: bez kropki.
     expect(stats.dots).toHaveLength(3);
@@ -70,7 +70,7 @@ describe("buildHospitalMapStats", () => {
   });
 
   it("bez mapy województw albo bez lat zwraca null", () => {
-    expect(buildHospitalMapStats(index, sections, cities, null, new Set())).toBeNull();
-    expect(buildHospitalMapStats({ ...index, years: [] }, sections, cities, map, new Set())).toBeNull();
+    expect(buildHospitalMapStats(index, sections, cities, null, () => false)).toBeNull();
+    expect(buildHospitalMapStats({ ...index, years: [] }, sections, cities, map, () => false)).toBeNull();
   });
 });

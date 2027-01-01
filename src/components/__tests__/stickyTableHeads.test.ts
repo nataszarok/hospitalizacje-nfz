@@ -43,4 +43,11 @@ describe("przyklejone nazwy kolumn we wszystkich tabelach", () => {
     }
     expect(missing).toEqual([]);
   });
+
+  it("okno `Dialog`: nagłówek przykleja się u góry treści, o jej odstęp wyżej", () => {
+    const css = readFileSync(join(ROOT, "components/portal/Dialog.module.css"), "utf8");
+    const bodies = [...css.matchAll(/\.body \{([^}]*)\}/g)].map((match) => match[1]);
+    expect(bodies).toHaveLength(2);
+    for (const body of bodies) expect(body.match(/--sticky-head-top: -(\d+)px/)?.[1]).toBe(body.match(/padding: (\d+)px/)?.[1]);
+  });
 });

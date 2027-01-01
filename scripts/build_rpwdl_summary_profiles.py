@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the compact RPWDL payload used by the hospital Summary view.
 
-The large rpwdl_facility_profiles_all.json.gz stays an offline/source artifact.
+The large rpwdl_profiles.json.gz (build_rpwdl_profiles.py) stays an offline/source artifact.
 This script keeps only data required by the Summary UI and aggregates details
 that the browser previously recomputed from facilities[].
 
 Default input:
-  data/rpwdl_facility_profiles_all.json.gz
+  data/rpwdl_profiles.json.gz
 Default output:
   public/data/rpwdl_summary_profiles.json.gz
 """
@@ -21,16 +21,12 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Iterable
 
+from rpwdl_records import load_source
+
 
 BED_COL = "Liczba łóżek ogółem"
 DIALYSIS_COL = "Liczba stanowisk dializacyjnych"
 DAY_PLACES_COL = "Liczba miejsc pobytu dziennego"
-
-
-def _open_json(path: Path) -> dict[str, Any]:
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="utf-8") as fh:
-        return json.load(fh)
 
 
 def _write_json_gz(path: Path, payload: dict[str, Any]) -> None:
@@ -546,6 +542,8 @@ def _build_record(record: dict[str, Any]) -> dict[str, Any]:
             "location_types": location_types,
         },
         "capabilities": capabilities,
+        # Świadczeniodawca z `rpwdl_uzupelnienie.csv`: dzień stanu rejestru i notka na karcie szpitala.
+        **{key: record[key] for key in ("register_date", "register_note") if record.get(key)},
     }
 
 
@@ -568,7 +566,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--input",
-        default="data/rpwdl_facility_profiles_all.json.gz",
+        default="data/rpwdl_profiles.json.gz",
         help="large offline/source RPWDL profile",
     )
     parser.add_argument(
@@ -584,8 +582,11 @@ def main() -> None:
     args = parser.parse_args()
 
     source_path = Path(args.input)
+    if not source_path.exists():
+        print(f"Brak {source_path}: profile szpitali bez zmian (build_rpwdl_profiles.py).")
+        return
     output_path = Path(args.output)
-    source = _open_json(source_path)
+    source = load_source(source_path)
     payload, locations = build_payload(source)
     _write_json_gz(output_path, payload)
     _write_json_gz(Path(args.locations_output), locations)

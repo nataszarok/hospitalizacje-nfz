@@ -7,7 +7,9 @@ import type { JgpGroupFile, JgpPagesIndex, JgpPeerPair } from "@/lib/jgpPage";
 import type { JgpProfilesFile } from "@/lib/jgpDescription";
 import type { CitiesMap, FacilityYearsIndex, FacilityYearsSection } from "@/lib/regions";
 import type { HospitalLocation, HospitalPaymentFile, HospitalRpwdlRecord } from "@/lib/hospitalPage";
-import type { HospitalStructureFile } from "@/lib/hospitalStructure";
+import { cardProviderKeys, MERGED_CARD_KEYS } from "@/lib/hospitalPages";
+import { mergeContracts, mergePayments } from "@/lib/mergedCards";
+import { registryBeds, type HospitalStructureFile } from "@/lib/hospitalStructure";
 import type { HospitalContractsFile } from "@/lib/hospitalFinance";
 import type { StatementFile } from "@/lib/hospitalStatement";
 import { decodeFinanceReport, type FinanceReport, type FinanceReportFile } from "@/lib/financeReport";
@@ -155,10 +157,11 @@ export async function readCitiesMapFromDisk(file = join(DATA_DIR, "cities-map.js
   return readGzipJson<CitiesMap>(file);
 }
 
-/** Profile szpitali z RPWDL (pola dla strony głównej: łóżka, SOR). */
+/** Profile szpitali z RPWDL (strona główna i katalog): łóżka szpitalne jak na karcie (`registryBeds`), SOR. */
 export async function readHospitalProfilesFromDisk(file = join(DATA_DIR, "rpwdl_summary_profiles.json.gz")): Promise<HospitalProfileSummary[]> {
-  const data = await readGzipJson<{ records: HospitalProfileSummary[] }>(file);
-  return data.records.map(({ oz_nfz, nip, core, capabilities }) => ({ oz_nfz, nip, core: core ? { beds: core.beds } : null, capabilities: capabilities?.sor ? { sor: capabilities.sor } : null }));
+  const [data, structure] = await Promise.all([readGzipJson<{ records: HospitalProfileSummary[] }>(file), readHospitalStructureFileFromDisk()]);
+  const beds = registryBeds(structure);
+  return data.records.map(({ oz_nfz, nip, capabilities }) => ({ oz_nfz, nip, beds: beds.get(`${oz_nfz}|${nip}`) ?? null, capabilities: capabilities?.sor ? { sor: capabilities.sor } : null }));
 }
 
 /** Data stanu rejestru RPWDL w profilach (`rpwdl_snapshot_date`, „RRRR-MM-DD”) albo `null`. */
@@ -217,14 +220,19 @@ export async function readHospitalPaymentFromDisk(key: string, file = join(BUILD
     return null;
   }
   const data = await readGzipJson<{ hospitals: Record<string, HospitalPaymentFile> }>(file);
-  return data.hospitals[key] ?? null;
+  return mergePayments(cardProviderKeys(key).map((provider) => data.hospitals[provider]));
 }
 
 /** Umowy szpitala z NFZ (`scripts/build_nfz_contracts.py`) albo `null` bez pliku lub szpitala. Plik czytany raz na proces. */
 let contractsPromise: Promise<Record<string, HospitalContractsFile> | null> | null = null;
 export async function readHospitalContractsFromDisk(key: string, file = join(BUILD_DATA_DIR, "hospitals", "contracts.json.gz")): Promise<HospitalContractsFile | null> {
   contractsPromise ??= access(file).then(
-    async () => (await readGzipJson<{ hospitals: Record<string, HospitalContractsFile> }>(file)).hospitals,
+    async () => {
+      const { hospitals } = await readGzipJson<{ hospitals: Record<string, HospitalContractsFile> }>(file);
+      // Umowy części karty (`MERGED_CARD_KEYS`) są w umowach szpitala.
+      return Object.fromEntries(Object.keys(hospitals).filter((provider) => !MERGED_CARD_KEYS.has(provider))
+        .map((provider) => [provider, mergeContracts(cardProviderKeys(provider).map((part) => hospitals[part]))!]));
+    },
     () => null,
   );
   return (await contractsPromise)?.[key] ?? null;
@@ -241,16 +249,13 @@ export async function readFinanceReportFromDisk(file = join(DATA_DIR, "finance",
   return readGzipJson<FinanceReport, FinanceReportFile>(file, decodeFinanceReport);
 }
 
-/** NIP-y szpitali z sieci PSZ (`scripts/build_psz.py`). */
-export async function readPszNipsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<Set<string>> {
-  const data = await readGzipJson<{ rows: [string, number][] }>(file);
-  return new Set(data.rows.map(([nip]) => nip));
-}
-
-/** Poziomy sieci szpitali (PSZ): nazwy poziomów i NIP → indeks poziomu (`scripts/build_psz.py`). */
-export async function readPszLevelsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<{ levels: string[]; byNip: Map<string, number> }> {
-  const data = await readGzipJson<{ levels: string[]; rows: [string, number][] }>(file);
-  return { levels: data.levels, byNip: new Map(data.rows) };
+/**
+ * Poziomy sieci szpitali (PSZ, `scripts/build_psz.py`): nazwy poziomów i „OW|NIP” → indeks poziomu. Podmiot ze szpitalami
+ * w kilku województwach ma w każdym własny poziom albo w ogóle nie jest tam w sieci. `nips`: podmioty z siecią gdziekolwiek.
+ */
+export async function readPszLevelsFromDisk(file = join(DATA_DIR, "psz.json.gz")): Promise<{ levels: string[]; byKey: Map<string, number>; nips: Set<string> }> {
+  const data = await readGzipJson<{ levels: string[]; rows: [string, number][]; regional: [string, number][] }>(file);
+  return { levels: data.levels, byKey: new Map(data.regional), nips: new Set(data.rows.map(([nip]) => nip)) };
 }
 
 /** Hospitalizacje placówek w latach (`scripts/build_facility_years.py`): indeks i wszystkie pliki sekcji. */
