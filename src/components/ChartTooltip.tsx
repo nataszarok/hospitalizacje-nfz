@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { placeTooltip, visibleBox, type AnchorKind, type Box } from "@/lib/tooltipPosition";
 import styles from "./ChartTooltip.module.css";
@@ -34,6 +35,7 @@ export function ChartTooltip({ anchor, container, kind = "point", onClose, sheet
 
 /** Arkusz dymka na telefonie: po otwarciu obiekt (`anchor`) przesuwa się nad górną krawędź arkusza. */
 function TooltipSheet({ anchor, title, onClose, children }: { anchor: Box; title: string; onClose: () => void; children: ReactNode }) {
+  const compact = useCompactPhone();
   const top = anchor.top, bottom = anchor.top + anchor.height;
   useEffect(() => {
     const sheet = document.querySelector<HTMLElement>("[data-tooltip-sheet]");
@@ -47,7 +49,7 @@ function TooltipSheet({ anchor, title, onClose, children }: { anchor: Box; title
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return <BottomSheet title={title} onClose={onClose} sheetData="tooltip">{children}</BottomSheet>;
+  return <BottomSheet title={title} onClose={onClose} sheetData="tooltip" bare={compact}>{children}</BottomSheet>;
 }
 
 function FloatingTooltip({ anchor, container, kind, children }: { anchor: Box; container: RefObject<HTMLElement | null>; kind: AnchorKind; children: ReactNode }) {

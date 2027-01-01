@@ -441,3 +441,10 @@
     white-space: nowrap;
   }
 }
+
+/* Zwarty układ telefonu (`CompactPhone`): tekst i podtytuły od tej samej krawędzi co tytuł sekcji. */
+@media (max-width: 639px) {
+  [data-compact-phone] .lead { padding: 0; }
+  [data-compact-phone] .lead + .lead { margin-top: 8px; }
+  [data-compact-phone] .chartTitle { padding: 8px 0 0; }
+}

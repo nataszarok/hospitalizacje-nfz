@@ -215,3 +215,25 @@
 
 /* Cel linku wewnątrz karty (np. sama mapa): pod przyklejonym nagłówkiem strony, jak karty. */
 .anchorTarget { scroll-margin-top: 92px; }
+
+/* Wynik krok po kroku (`FinanceWaterfall tone="result"`): kwota ujemna kolorem odchylenia, jak strata nad latami. */
+.minus.minus { color: var(--color-deviation-up); }
+
+/* Lista pól mapy drzewa bez podpisu (zwarty układ telefonu). */
+.treemapKey { list-style: none; margin: 8px 0 0; padding: 0; font-size: var(--fs-md); }
+.treemapKey li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 2.6em; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--color-border-subtle); font-variant-numeric: tabular-nums; }
+.treemapKey i { width: 12px; height: 12px; border-radius: var(--radius-badge); }
+.treemapKey span { color: var(--color-text-secondary); }
+.treemapKey b { text-align: right; }
+
+/* Zwarty układ telefonu (`CompactPhone`): wiersz od lewej krawędzi sekcji, niższe paski. */
+@media (max-width: 639px) {
+  [data-compact-phone] .row { padding: 7px 0; gap: 3px 12px; }
+  [data-compact-phone] .rowBar { height: 12px; }
+  [data-compact-phone] .waterfallBar { top: 2px; height: 8px; }
+  [data-compact-phone] .waterfallZero { top: 0; bottom: 0; }
+}
+/* Bardzo wąski telefon: zmiana r/r tylko w arkuszu, żeby nazwa nie nachodziła na kwotę. */
+@media (max-width: 359px) {
+  [data-compact-phone] .rowValue small { display: none; }
+}

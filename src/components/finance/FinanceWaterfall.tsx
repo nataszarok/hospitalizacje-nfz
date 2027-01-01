@@ -1,6 +1,7 @@
 "use client";
 
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import type { WaterfallStep } from "@/lib/financeReport";
@@ -14,8 +15,13 @@ const REST_NOTE = "Różnica między kosztami operacyjnymi razem a sumą kosztó
  * to suma (pełny pasek od zera). Spadek idzie w lewo, jaśniejszym błękitem. Największy krok granatem (jedno wyróżnienie).
  * HTML, więc etykiety łamią się na telefonie.
  */
-export function FinanceWaterfall({ steps, total, details = {}, format, label, totalLabel, restNote = REST_NOTE, totalVerb = "Przyrost razem", onOpen }: {
+export function FinanceWaterfall({ steps, shortLabels, shortTotal, tone = "growth", total, details = {}, format, label, totalLabel, restNote = REST_NOTE, totalVerb = "Przyrost razem", onOpen }: {
   steps: WaterfallStep[];
+  /** Zwarty układ telefonu: krótkie nazwy pozycji i sumy (pełna nazwa w arkuszu dymka). */
+  shortLabels?: Record<string, string>;
+  shortTotal?: string;
+  /** „growth”: przyrost w błękitach; „result”: wynik — plus błękitem, minus kolorem straty (DESIGN.md 2.2). */
+  tone?: "growth" | "result";
   total: number;
   /** Do dymka: wartości w obu latach i zmiana procentowa pozycji. */
   details?: Record<string, { before: number; now: number; change: number | null }>;
@@ -31,6 +37,11 @@ export function FinanceWaterfall({ steps, total, details = {}, format, label, to
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
   const phone = useMediaQuery(PHONE_QUERY) === true;
+  const compact = useCompactPhone();
+  const result = tone === "result";
+  const stepColor = (s: WaterfallStep) => result ? (s.delta < 0 ? CHART_COLORS.signal : CHART_COLORS.data)
+    : s.delta < 0 ? CHART_COLORS.dataSoft : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data;
+  const totalColor = !result ? CHART_COLORS.dataMid : total < 0 ? CHART_COLORS.signal : CHART_COLORS.dataStrong;
   const ends = [0, total, ...steps.flatMap((s) => [s.from, s.to])];
   const lo = Math.min(...ends), hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
@@ -44,7 +55,7 @@ export function FinanceWaterfall({ steps, total, details = {}, format, label, to
         <i className={styles.waterfallBar} style={{ left: `${pos(Math.min(from, to))}%`, width: `${Math.max(0.4, Math.abs(pos(to) - pos(from)))}%`, background: color }} />
         <i className={styles.waterfallZero} style={{ left: `${pos(0)}%` }} />
       </div>
-      <div className={styles.rowValue}>{value}{sub ? <small>{sub}</small> : null}</div>
+      <div className={`${styles.rowValue} ${result && to < from ? styles.minus : ""}`}>{value}{sub ? <small>{sub}</small> : null}</div>
       {open ? <button type="button" className={styles.rowOpen} aria-label={`${text}: szczegóły`}
         onClick={(event) => { event.stopPropagation(); close(); onOpen(key, event.currentTarget); }} /> : null}
     </div>;
@@ -53,9 +64,9 @@ export function FinanceWaterfall({ steps, total, details = {}, format, label, to
   const detail = active ? details[active.key] : null;
   return <div ref={wrapRef} className={styles.rows}>
     <div role="list" aria-label={label}>
-      {steps.map((s) => row(s.key, s.label, s.from, s.to, s.delta < 0 ? CHART_COLORS.dataSoft : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data,
+      {steps.map((s) => row(s.key, (compact && shortLabels?.[s.key]) || s.label, s.from, s.to, stepColor(s),
         signed(s.delta), details[s.key]?.change != null ? `${changePercent(details[s.key].change)} r/r` : undefined))}
-      <div className={styles.waterfallTotal}>{row("total", totalLabel, 0, total, CHART_COLORS.dataMid, signed(total))}</div>
+      <div className={styles.waterfallTotal}>{row("total", (compact && shortTotal) || totalLabel, 0, total, totalColor, signed(total))}</div>
     </div>
     {hover ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="bar-horizontal" onClose={close}>
       {active ? <>

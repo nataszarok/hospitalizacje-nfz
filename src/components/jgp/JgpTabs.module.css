@@ -1019,3 +1019,8 @@ ul.cornerLegend {
     background: none;
   }
 }
+
+/* Zwarty układ telefonu (`CompactPhone`): szerokie narzędzia schodzą pod tytuł, zamiast go ściskać. */
+@media (max-width: 639px) {
+  [data-compact-phone] .secHead { flex-wrap: wrap; }
+}

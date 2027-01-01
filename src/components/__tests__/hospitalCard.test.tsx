@@ -12,6 +12,7 @@ import { hospitalPageInput } from "@/lib/__tests__/fixtures/hospitalPageFixture"
 import { contractsFixture, paymentFixture } from "@/lib/__tests__/fixtures/hospitalFinanceFixture";
 import { buildHospitalCodes } from "@/lib/hospitalCodes";
 import { buildHospitalFinance, wardRows } from "@/lib/hospitalFinance";
+import { PHONE_QUERY } from "@/lib/useMediaQuery";
 import { hospitalStatement } from "@/lib/hospitalStatement";
 import { statementFileFixture } from "@/lib/__tests__/fixtures/hospitalStatementFixture";
 
@@ -697,19 +698,39 @@ describe("Karta szpitala", () => {
       const toggle = within(costs).getByRole("group", { name: "Udział liczony od" });
       expect(within(toggle).getByRole("button", { name: "Od przychodów" })).toHaveAttribute("aria-pressed", "true");
       // 2025: przychody 220 mln zł, koszty operacyjne 210 mln zł, wynagrodzenia i składki 84 mln zł, usługi obce 60 mln zł.
-      expect(costs).toHaveTextContent("Wynagrodzenia i składki to 38% przychodów. Razem z usługami obcymi (w tym kontrakty): 65%. Koszty operacyjne razem: 95% przychodów.");
+      expect(costs).toHaveTextContent("W 2025 r. wynagrodzenia i składki to 38% przychodów. Razem z usługami obcymi (w tym kontrakty): 65%. Koszty operacyjne razem: 95% przychodów.");
       fireEvent.click(within(toggle).getByRole("button", { name: "Od kosztów" }));
       expect(within(toggle).getByRole("button", { name: "Od kosztów" })).toHaveAttribute("aria-pressed", "true");
-      expect(costs).toHaveTextContent("Wynagrodzenia i składki to 40% kosztów operacyjnych. Razem z usługami obcymi (w tym kontrakty): 69%.");
+      expect(costs).toHaveTextContent("W 2025 r. wynagrodzenia i składki to 40% kosztów operacyjnych. Razem z usługami obcymi (w tym kontrakty): 69%.");
       expect(costs).not.toHaveTextContent("Koszty operacyjne razem: 95% przychodów");
       expect(within(costs).getByRole("list", { name: "Struktura kosztów operacyjnych, 2025, udział w kosztach operacyjnych" })).toBeInTheDocument();
+    });
+
+    it("telefon: zwarty układ tylko w Finansach — krótkie nazwy, źródła zwinięte", async () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ ...original(query), matches: query === PHONE_QUERY })) as typeof window.matchMedia;
+      try {
+        window.history.replaceState(null, "", "/szpitale/111?widok=finanse");
+        render(<HospitalPage data={withStatement} />);
+        const section = (name: RegExp) => screen.getByRole("heading", { name }).closest("section")!;
+        expect(section(/Czy szpital pokrywa koszty/).closest("[data-compact-phone]")).not.toBeNull();
+        const steps = screen.getByRole("list", { name: /Od wyniku z leczenia do wyniku netto/ });
+        expect(steps).toHaveTextContent("Leczenie i inne usługi−10,0 mln zł");
+        expect(section(/Na co szpital wydaje/)).toHaveTextContent("Które koszty rosły od 2024 r.?");
+        expect(section(/Na co szpital wydaje/)).not.toHaveTextContent("Najbardziej zmieniła się pozycja");
+        expect(section(/Ile szpital jest winien/)).toHaveTextContent("Do zapłaty w ciągu roku");
+        expect(await screen.findByRole("button", { name: "Wynik, kadra i usługi obce" })).toHaveTextContent("Wynik i kadra");
+        expect(section(/Skąd te liczby/).querySelector("details")).not.toHaveAttribute("open");
+        fireEvent.click(screen.getByRole("tab", { name: "Umowa NFZ" }));
+        expect(document.querySelector("[data-compact-phone]")).toBeNull();
+      } finally { window.matchMedia = original; }
     });
 
     it("wynik, koszty i zobowiązania roku karty; rok bez sprawozdania — brak danych i przyciski lat", () => {
       window.history.replaceState(null, "", "/szpitale/111?widok=finanse");
       const { unmount } = render(<HospitalPage data={withStatement} />);
       const result = screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ }).closest("section")!;
-      expect(result).toHaveTextContent("Tak. Zysk netto: 6,0 mln zł");
+      expect(result).toHaveTextContent("Tak. Zysk netto w 2025 r.: 6,0 mln zł");
       expect(result).toHaveTextContent("Na samym leczeniu i usługach szpital traci 10,0 mln zł.");
       // Linie przychodów i kosztów ogółem we wszystkich latach, wynik netto nad każdym rokiem.
       const lines = within(result).getByRole("list", { name: /^Przychody i koszty w latach/ });

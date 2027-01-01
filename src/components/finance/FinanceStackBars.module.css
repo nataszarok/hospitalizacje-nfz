@@ -8,3 +8,6 @@
 .open { position: absolute; left: 10%; right: 10%; padding: 0; border: 0; border-radius: var(--radius-badge); background: transparent; cursor: pointer; }
 .open:hover { background: color-mix(in srgb, var(--color-data-strong) 8%, transparent); }
 .open:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Suma nad słupkiem w zwartym układzie telefonu. */
+.total.total { text-anchor: middle; font-weight: var(--fw-semibold); fill: var(--color-text); }
