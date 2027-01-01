@@ -11,4 +11,14 @@
 .column a:hover { color: var(--color-primary); }
 .bottom { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 18px 0 24px; border-top: 1px solid var(--color-border); font-size: var(--fs-md); color: var(--color-text-tertiary); }
 @media (max-width: 800px) { .top { grid-template-columns: 1fr 1fr; } .about { grid-column: 1 / -1; } }
-@media (max-width: 550px) { .top { gap: 24px; padding-top: 32px; } .bottom { flex-direction: column; } }
+/* Telefon: „Serwis” po lewej, „Projekt” i „Społeczność” jedna pod drugą po prawej; linki 44 px wysokości. */
+@media (max-width: 550px) {
+ .top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: auto auto 1fr; gap: 16px; padding: 28px 0 12px; }
+ .aboutMore { display: none; }
+ .column:nth-child(2) { grid-row: 2 / 4; }
+ .column:nth-child(n+3) { grid-column: 2; }
+ .column h2 { margin-bottom: 2px; }
+ .column ul { gap: 0; }
+ .column a { display: flex; align-items: center; min-height: 44px; }
+ .bottom { flex-direction: column; }
+}

@@ -221,6 +221,27 @@ describe("Strona główna", () => {
     }
   });
 
+  it("telefon: krótkie teksty obok pełnych, a link ścieżki zachowuje nazwę dla czytnika ekranu", () => {
+    renderHome();
+    const paths = screen.getByRole("region", { name: "Cztery ścieżki przez dane." });
+    const phone = [...paths.querySelectorAll("li > p .phoneOnly, li > p [class*=phoneOnly]")].map((node) => node.textContent);
+    expect(phone).toHaveLength(4);
+    expect(phone[1]).toBe("Karta szpitala: oddziały, grupy JGP i finanse.");
+    expect(within(paths).getByRole("link", { name: "Katalog szpitali" })).toHaveAttribute("href", "/szpitale");
+    // Krótka nazwa podobnego szpitala (wspólna funkcja `hospitalShortName`), bez miasta z drugiej linii.
+    const card = screen.getByRole("article", { name: "Które szpitale są najbardziej podobne?" });
+    expect(card.querySelector("[class*=peerShort]")).toHaveTextContent(/^Szpital$/);
+  });
+
+  it("słupki lat są w HTML (stały rozmiar pisma), wysokość w % najwyższego roku", () => {
+    renderHome();
+    const chart = screen.getByRole("img", { name: /^Hospitalizacje w latach/ });
+    expect(chart.tagName).toBe("DIV");
+    const heights = [...chart.querySelectorAll("i")].map((bar) => parseFloat(bar.style.height));
+    expect(heights[1]).toBe(100);
+    expect(heights[0]).toBeCloseTo((5_874_286 / 5_972_504) * 100, 3);
+  });
+
   it("nie linkuje do zewnętrznych stron (stopka portalu jest w układzie, nie w stronie głównej)", () => {
     renderHome();
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "");
