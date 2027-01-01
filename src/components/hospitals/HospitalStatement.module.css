@@ -33,3 +33,25 @@
 /* „Ile szpital jest winien?”: zobowiązania i płynność w latach obok siebie; do 900 px jeden pod drugim. */
 .debtPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; align-items: start; }
 @media (max-width: 900px) { .debtPair { grid-template-columns: minmax(0, 1fr); } }
+
+/* Zwarty układ telefonu (`CompactPhone`): bez wcięć, stały odstęp podtytułu od wykresu, źródła jako zwinięta lista.
+   Zawsze z atrybutem: zakładka „Umowa NFZ” używa tych samych klas i zostaje bez zmian. */
+@media (max-width: 639px) {
+  [data-compact-phone] .chartPad, [data-compact-phone] .ridgePair { padding: 0; }
+  [data-compact-phone] .yearButtons { margin: 4px 0; }
+  [data-compact-phone] .metricButtons { margin: 0; max-width: 100%; width: 100%; }
+  [data-compact-phone] .metricButtons button { white-space: nowrap; }
+  [data-compact-phone] .resultPair > div, [data-compact-phone] .debtPair > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+  [data-compact-phone] .sources { padding: 8px 0 0 18px; }
+  [data-compact-phone] .tightBox { gap: 0; }
+  /* Dopisek tytułu powtarza pierwszą linię zwiniętej listy. */
+  [data-compact-phone] .tightBox h2 > span + span { display: none; }
+}
+@media (max-width: 359px) {
+  [data-compact-phone] .metricButtons { grid-template-columns: repeat(3, auto); }
+  [data-compact-phone] .metricButtons button { padding-inline: 3px; font-size: var(--fs-md); }
+}
+.sourceBox summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--fs-base); color: var(--color-text-secondary); cursor: pointer; }
+.sourceBox summary::after { content: "▾"; color: var(--color-text-tertiary); }
+.sourceBox[open] summary::after { content: "▴"; }
+.tapHint { margin: 0; font-size: var(--fs-sm); color: var(--color-text-tertiary); }

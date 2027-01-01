@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { formatPln, plnScale } from "@/lib/formatters";
 import { plural } from "@/lib/jgpDescription";
@@ -11,18 +12,23 @@ import { useElementWidth } from "@/lib/useElementWidth";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import styles from "./FinanceReport.module.css";
 
-/** Dymek wykresu HTML: najechanie, fokus, dotknięcie (arkusz na telefonie). */
+/**
+ * Dymek wykresu HTML: najechanie, fokus, dotknięcie (arkusz na telefonie). W zwartym układzie telefonu (`CompactPhone`)
+ * tylko `click`: arkusz otwarty już przy fokusie przejmuje tłem `click` tego samego dotknięcia i od razu się zamyka.
+ */
 export function useHoverTip() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ key: string; anchor: Box } | null>(null);
-  const bind = (key: string) => ({
+  const tapOnly = useCompactPhone();
+  const open = (key: string) => (event: React.SyntheticEvent<HTMLElement>) => setHover({ key, anchor: elementBox(event.currentTarget) });
+  const bind = (key: string) => tapOnly ? { tabIndex: 0, onClick: open(key) } : {
     tabIndex: 0,
-    onMouseEnter: (event: React.MouseEvent<HTMLElement>) => setHover({ key, anchor: elementBox(event.currentTarget) }),
+    onMouseEnter: open(key),
     onMouseLeave: () => setHover(null),
-    onFocus: (event: React.FocusEvent<HTMLElement>) => setHover({ key, anchor: elementBox(event.currentTarget) }),
+    onFocus: open(key),
     onBlur: () => setHover(null),
-    onClick: (event: React.MouseEvent<HTMLElement>) => setHover({ key, anchor: elementBox(event.currentTarget) }),
-  });
+    onClick: open(key),
+  };
   return { wrapRef, hover, close: () => setHover(null), bind };
 }
 

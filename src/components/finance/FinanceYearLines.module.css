@@ -31,3 +31,11 @@ button.yearLabel:focus-visible { outline: 2px solid var(--color-primary); outlin
 @media (max-width: 560px) {
   .result b { font-size: var(--fs-sm); }
 }
+
+/* Zwarty układ telefonu (`CompactPhone`): nazwy wierszy raz po lewej, liczby w stałych liniach, większy cel dotyku roku. */
+.noteLabel.noteLabel { text-anchor: start; }
+@media (max-width: 639px) {
+  [data-compact-phone] .result b { line-height: 16px; white-space: nowrap; }
+  [data-compact-phone] .result small { display: block; line-height: 16px; white-space: nowrap; }
+  [data-compact-phone] button.yearLabel::after { content: ""; position: absolute; inset: -14px -10px -12px; }
+}

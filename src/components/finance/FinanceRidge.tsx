@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines } from "@/components/ChartTooltip";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { jitter, LOG_TICKS, niceTicks, quantile, ridgeDensity, ridgeDomain, ridgeSigma, smoothArea } from "@/lib/ridge";
 import type { Box } from "@/lib/tooltipPosition";
 import { useElementWidth } from "@/lib/useElementWidth";
@@ -47,6 +48,7 @@ const SIZE = {
   full: { top: 38, base: 92, strip: 16, label: 30 },
   compact: { top: 16, base: 60, strip: 14, label: 11 },
   medium: { top: 38, base: 175, strip: 33, label: 30 },
+  phone: { top: 24, base: 118, strip: 24, label: 12 },
   tall: { top: 34, base: 230, strip: 52, label: 26 },
 } as const;
 const PAD = 10;
@@ -66,8 +68,10 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
   const wrapRef = useRef<HTMLDivElement>(null);
   const clipId = useId();
   const [hover, setHover] = useState<{ point: RidgePoint; anchor: Box; pinned: boolean } | null>(null);
-  const size = SIZE[variant];
-  const compact = variant === "compact";
+  // Zwarty układ telefonu: bez pigułki (wartość szpitala stoi w nagłówku miary); linie zaczynają się pod podpisem mediany.
+  const plain = useCompactPhone() && variant === "medium";
+  const size = SIZE[plain ? "phone" : variant];
+  const compact = variant === "compact" || plain;
   const w = width || 600;
   const stripTop = size.base + 4, stripBottom = stripTop + size.strip;
   const h = stripBottom + (ticks ? 16 : 4);
@@ -142,11 +146,11 @@ export function FinanceRidge({ points, label, valueLabel, format, tickFormat = f
         {points.map((p) => <circle key={p.key} cx={x(p.value)} cy={dotY(p)} r={DOT}
           className={`${styles.dot} ${p.strong ? styles.dotStrong : ""} ${hover?.point.key === p.key ? styles.dotOn : ""}`} />)}
         {medX !== null ? <g className={styles.shift} style={{ transform: `translateX(${medX}px)` }}>
-          <line x1={0} x2={0} y1={size.label + 3 - (compact ? 9 : 10)} y2={size.base} className={styles.median} />
+          <line x1={0} x2={0} y1={plain ? size.label + 5 : size.label + 3 - (compact ? 9 : 10)} y2={size.base} className={styles.median} />
           <text x={medianLeft ? -5 : 5} y={size.label} className={styles.medianLabel} textAnchor={medianLeft ? "end" : "start"}>{medText}</text>
         </g> : null}
         {ownX !== null && ownDot ? <>
-          <line x1={ownX} x2={ownX} y1={compact ? size.top - 4 : 20} y2={stripBottom} className={styles.own} />
+          <line x1={ownX} x2={ownX} y1={plain ? size.label + 5 : compact ? size.top - 4 : 20} y2={stripBottom} className={styles.own} />
           <circle cx={ownX} cy={heightAt(own!.value)} r={4.5} className={styles.ownDot} />
           <circle cx={ownDot.x} cy={ownDot.y} r={4.5} className={styles.ownDot} />
           {!compact ? <g className={styles.pill}>

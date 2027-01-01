@@ -10,3 +10,8 @@
 .head .years span.on { font-weight: var(--fw-semibold); color: var(--color-text); }
 .head:hover { background: none; }
 .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: var(--radius-badge); }
+
+/* Zwarty układ telefonu: wybrany rok jest już w wierszu lat, więc bez drugiego podpisu nad kwotami. */
+@media (max-width: 639px) {
+  [data-compact-phone] .head > :last-child { display: none; }
+}

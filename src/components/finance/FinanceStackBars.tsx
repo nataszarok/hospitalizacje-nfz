@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { ChartTooltip, TooltipHead, TooltipLines, TooltipNote } from "@/components/ChartTooltip";
-import { plnAxis, type PlnScale } from "@/lib/formatters";
+import { useCompactPhone } from "@/components/CompactPhone";
+import { plnAxis, plnScale, type PlnScale } from "@/lib/formatters";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { niceTicks } from "@/lib/ridge";
 import { showYearLabel } from "@/lib/yearLabels";
@@ -20,7 +21,7 @@ export interface StackRow { key: string; values: (number | null)[]; total: numbe
 /**
  * Kwoty w latach jako słupki, także skumulowane z kilku części (legenda tylko przy więcej niż jednej części). Oś od zera,
  * siatka pozioma, przy podziałce same liczby, jednostka nad osią (`plnAxis`). Nad słupkiem suma i dopisek, gdy wiersze
- * mają `note`; bez niego liczby są tylko w dymku. Rok wybrany w pełnym kolorze na pasie tła, pozostałe lata
+ * mają `note`; bez niego liczby są tylko w dymku (w zwartym układzie telefonu: suma nad słupkiem, niższy wykres). Rok wybrany w pełnym kolorze na pasie tła, pozostałe lata
  * półprzezroczyste; podpis innego roku to przycisk, który go wybiera. Wąski kontener: sama suma bez „zł” (dopisek w dymku).
  * Dymek roku: suma ze zmianą r/r, części od największej, dopisek, `extra` (np. podział na tytuły) i `hint`.
  * `onOpen`: słupek jest przyciskiem, który otwiera szczegóły roku (np. okno z podziałem). Na telefonie taki słupek nie
@@ -45,14 +46,17 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
   const { wrapRef, hover, close, bind } = useHoverTip();
   const { ref: sizeRef, width: measured } = useElementWidth();
   const phone = useMediaQuery(PHONE_QUERY) === true;
+  const compact = useCompactPhone();
   const notes = rows.some((r) => r.note);
   const width = measured || 480, narrow = width < 420;
-  const height = fixedHeight || (narrow ? 250 : 300), left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
+  const height = fixedHeight || (compact ? 190 : narrow ? 250 : 300), left = narrow ? 50 : 58, right = 8, top = notes ? 48 : 24, bottom = 30;
   const max = Math.max(...rows.map((r) => r.total ?? 0), 1);
-  const ticks = niceTicks(0, max * 1.04, 8);
+  const ticks = niceTicks(0, max * 1.04, compact ? 4 : 8);
   const hi = Math.max(ticks.at(-1) ?? max, max);
   // Oś kwot: przy podziałce same liczby, jednostka nad osią (DESIGN.md 3.1).
-  const axis = plnAxis(ticks, unit);
+  // Liczby nad słupkami nie mają jednostki, więc oś ma tę samą.
+  const totals = plnScale(rows.map((r) => r.total ?? 0));
+  const axis = plnAxis(ticks, unit ?? (compact ? totals.unit : undefined));
   const step = (width - left - right) / Math.max(rows.length, 1);
   const bar = Math.min(56, step * 0.5);
   const x = (i: number) => left + step * (i + 0.5);
@@ -74,6 +78,8 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
           <text x={left - 8} y={y(t) + 4} className={lines.tick}>{axis.format(t)}</text>
         </g>)}
         <text x={left - 8} y={Math.min(top - 8, y(hi) - 14)} className={lines.tick}>{axis.unit}</text>
+        {compact && !notes ? rows.map((r, i) => r.total === null ? null
+          : <text key={r.key} x={x(i)} y={y(r.total) - 5} className={`${lines.tick} ${styles.total}`}>{totals.format(r.total)}</text>) : null}
         {rows.map((r, i) => {
           let acc = 0;
           return <g key={r.key} opacity={r.key === selected ? 1 : 0.55}>
