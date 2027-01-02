@@ -20,8 +20,9 @@ export function FinanceWaterfall({ steps, shortLabels, shortTotal, tone = "growt
   /** Zwarty układ telefonu: krótkie nazwy pozycji i sumy (pełna nazwa w arkuszu dymka). */
   shortLabels?: Record<string, string>;
   shortTotal?: string;
-  /** „growth”: przyrost w błękitach; „result”: wynik — plus błękitem, minus kolorem straty (DESIGN.md 2.2). */
-  tone?: "growth" | "result";
+  /** „growth”: przyrost w błękitach; „result”: wynik — plus błękitem, minus kolorem straty (DESIGN.md 2.2);
+   * „money”: pieniądze szpitala (np. umowy) — jak „growth”, ale spadek kolorem straty. */
+  tone?: "growth" | "result" | "money";
   total: number;
   /** Do dymka: wartości w obu latach i zmiana procentowa pozycji. */
   details?: Record<string, { before: number; now: number; change: number | null }>;
@@ -39,9 +40,10 @@ export function FinanceWaterfall({ steps, shortLabels, shortTotal, tone = "growt
   const phone = useMediaQuery(PHONE_QUERY) === true;
   const compact = useCompactPhone();
   const result = tone === "result";
+  const minusIsLoss = result || tone === "money";
   const stepColor = (s: WaterfallStep) => result ? (s.delta < 0 ? CHART_COLORS.signal : CHART_COLORS.data)
-    : s.delta < 0 ? CHART_COLORS.dataSoft : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data;
-  const totalColor = !result ? CHART_COLORS.dataMid : total < 0 ? CHART_COLORS.signal : CHART_COLORS.dataStrong;
+    : s.delta < 0 ? (minusIsLoss ? CHART_COLORS.signal : CHART_COLORS.dataSoft) : s === top ? CHART_COLORS.dataStrong : CHART_COLORS.data;
+  const totalColor = minusIsLoss && total < 0 ? CHART_COLORS.signal : result ? CHART_COLORS.dataStrong : CHART_COLORS.dataMid;
   const ends = [0, total, ...steps.flatMap((s) => [s.from, s.to])];
   const lo = Math.min(...ends), hi = Math.max(...ends);
   const pos = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
@@ -55,7 +57,7 @@ export function FinanceWaterfall({ steps, shortLabels, shortTotal, tone = "growt
         <i className={styles.waterfallBar} style={{ left: `${pos(Math.min(from, to))}%`, width: `${Math.max(0.4, Math.abs(pos(to) - pos(from)))}%`, background: color }} />
         <i className={styles.waterfallZero} style={{ left: `${pos(0)}%` }} />
       </div>
-      <div className={`${styles.rowValue} ${result && to < from ? styles.minus : ""}`}>{value}{sub ? <small>{sub}</small> : null}</div>
+      <div className={`${styles.rowValue} ${minusIsLoss && to < from ? styles.minus : ""}`}>{value}{sub ? <small>{sub}</small> : null}</div>
       {open ? <button type="button" className={styles.rowOpen} aria-label={`${text}: szczegóły`}
         onClick={(event) => { event.stopPropagation(); close(); onOpen(key, event.currentTarget); }} /> : null}
     </div>;

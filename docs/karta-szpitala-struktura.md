@@ -51,7 +51,8 @@ Kod: `src/components/hospitals/HospitalStructureTab.tsx` (+ `HospitalStructure.m
 |---|---|---|---|---|
 | support | `emergency_department`, `operating_block`, `admission_room` albo kod 49xx | Leczenie szpitalne | kreskowanie (`backgroundMuted` / `borderStrong`) | SOR, izba, blok |
 | care | `long_term_care`, `hospice_palliative`, `palliative`, kody 4180, 5170, 2184 | Opieka długoterminowa i paliatywna | `border` (#D9E6E3) | ZOL, hospicjum |
-| rehab | `rehabilitation`, `spa_*`, kody 43xx, 6500 | Rehabilitacja | `STRUCTURE_COLORS.rehab` (#A9BCB7) | Rehabilitacja |
+| internal | 4340–4349 (choroby zakaźne; kod z setki rehabilitacji) | Leczenie szpitalne | `dataStrong` | Zachowawcze |
+| rehab | `rehabilitation`, `spa_*`, pozostałe kody 43xx, 6500 | Rehabilitacja | `STRUCTURE_COLORS.rehab` (#A9BCB7) | Rehabilitacja |
 | psych | `psychiatry_addiction`, kody 47xx | Psychiatria | `dataFaint` | Psychiatria |
 | icu | 4260–4269, 4106, 4107 | Leczenie szpitalne | `STRUCTURE_COLORS.icu` (#C4D3EC) | Intensywna terapia |
 | onco | 4240–4249, 4070 | Leczenie szpitalne | `STRUCTURE_COLORS.onco` (#6F8FC9) | Onkologia, hematologia |

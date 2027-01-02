@@ -183,3 +183,43 @@ button.tabSoon[aria-disabled="true"] {
 
 /* Uwaga pod nagłówkiem karty (karta z kilku województw, nowy podmiot prowadzący szpital). */
 .headNote { max-width: 80ch; margin: 8px 0 0; color: var(--color-text-tertiary); font-size: var(--fs-sm); }
+
+.tapHint { margin: 0; color: var(--color-text-tertiary); font-size: var(--fs-sm); }
+
+.sectionKey { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-md); }
+.sectionKey :is(th, td):nth-child(n) { position: static; width: auto; padding: 3px 0 3px 12px; border: 0; background: none; text-align: right; font-variant-numeric: tabular-nums; }
+.sectionKey td:nth-child(n + 2) { padding-left: 4px; white-space: nowrap; }
+.sectionKey :is(th, td):first-child { padding-left: 0; text-align: left; }
+.sectionKey th { color: var(--color-text-tertiary); font-size: var(--fs-sm); font-weight: var(--fw-semibold); }
+.sectionKey th:nth-child(n + 2) { width: 48px; }
+.sectionKey td:last-child { font-weight: var(--fw-semibold); }
+.sectionKey i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: var(--radius-badge); }
+
+.stayRows ul { gap: 0; }
+.stayRows li { min-height: 28px; }
+.stayRows [data-bar] { height: 16px; }
+
+/* Telefon: miejsce w Polsce i śmiertelność (kolumny ukryte w wąskiej tabeli) w drugiej linii nazwy. */
+.phoneFacts { display: none; }
+@container (max-width: 639px) {
+  .groupName { display: none; }
+  .phoneFacts { display: block; margin-top: 2px; color: var(--color-text-secondary); font-size: var(--fs-sm); }
+  .phoneFacts .devDot { margin-right: 4px; }
+  .phoneFacts + * { display: none; }
+  .tableWrap a { display: inline-block; margin-block: -8px; padding-block: 8px; }
+}
+@media (max-width: 639px) {
+  [data-compact-phone] .tableWrap :is(th, td):first-child { padding-left: 0; }
+  [data-compact-phone] .tableWrap :is(th, td):last-child { padding-right: 0; }
+  [data-compact-phone] .tableWrap td[class*="num"] { white-space: nowrap; overflow-wrap: normal; }
+  [data-compact-phone] .tableWrap td:first-child > span[title] { display: none; }
+  [data-compact-phone] .tableWrap th[aria-sort="none"] button > span + span { display: none; }
+  [data-compact-phone] .tableWrap th[class*="num"] button { justify-content: flex-end; text-align: right; }
+}
+.payKey { display: none; }
+@media (max-width: 639px) { .payKey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; color: var(--color-text-secondary); font-size: var(--fs-sm); } }
+.payKey i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: var(--radius-badge); }
+
+@media (max-width: 639px) {
+  [data-compact-phone] .lineKey { padding: 0; gap: 4px 12px; }
+}

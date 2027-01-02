@@ -92,9 +92,10 @@ export function YearIndexChart({ years, lines, selected, onYear, ariaLabel, cont
         aria-pressed={y === selected}
         onClick={(event) => { onYear(year); setHover(phone ? { y, anchor: elementBox(event.currentTarget.querySelector("[data-anchor]") ?? event.currentTarget) } : null); }}
         onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onYear(year); } }}
-        onMouseEnter={(event) => setHover({ y, anchor: elementBox(event.currentTarget.querySelector("[data-anchor]") ?? event.currentTarget) })}
-        onFocus={(event) => setHover({ y, anchor: elementBox(event.currentTarget.querySelector("[data-anchor]") ?? event.currentTarget) })}
-        onBlur={() => setHover(null)}
+        // Telefon: tylko `click`. Arkusz otwarty przy fokusie przejmuje tłem `click` tego samego dotknięcia.
+        onMouseEnter={phone ? undefined : (event) => setHover({ y, anchor: elementBox(event.currentTarget.querySelector("[data-anchor]") ?? event.currentTarget) })}
+        onFocus={phone ? undefined : (event) => setHover({ y, anchor: elementBox(event.currentTarget.querySelector("[data-anchor]") ?? event.currentTarget) })}
+        onBlur={phone ? undefined : () => setHover(null)}
       >
         <rect x={MARGIN.left + y * step} y={MARGIN.top} width={step} height={innerHeight} fill="transparent" />
         {lines[0]?.values[y] != null ? <rect data-anchor x={xOf(y) - 4} y={yOf(lines[0].values[y]!) - 4} width="8" height="8" fill="transparent" /> : null}

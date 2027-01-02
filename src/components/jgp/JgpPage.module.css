@@ -448,3 +448,16 @@
   [data-compact-phone] .lead + .lead { margin-top: 8px; }
   [data-compact-phone] .chartTitle { padding: 8px 0 0; }
 }
+
+/* Telefon, zwarty układ: każdy przełącznik ma tę samą wysokość 32 px i tekst 13 px; obszar dotyku 44 px (`::after`). */
+@media (max-width: 639px) {
+  [data-compact-phone] .segmented { overflow: visible; }
+  [data-compact-phone] .segmented button { position: relative; height: 30px; padding: 0 9px; font-size: var(--fs-md); line-height: 30px; white-space: nowrap; }
+  [data-compact-phone] .segmented button::after { content: ""; position: absolute; inset: -7px 0; }
+  [data-compact-phone] .segmented button:first-child { border-radius: var(--radius-control) 0 0 var(--radius-control); }
+  [data-compact-phone] .segmented button:last-child { border-radius: 0 var(--radius-control) var(--radius-control) 0; }
+}
+@media (max-width: 374px) { [data-compact-phone] .segmented:has(button:nth-child(3)) button { padding-inline: 7px; } }
+@media (max-width: 359px) { [data-compact-phone] .segmented button { padding-inline: 7px; font-size: var(--fs-sm); } [data-compact-phone] .segmented:has(button:nth-child(3)) button { padding-inline: 4px; } }
+
+@media (max-width: 639px) { [data-compact-phone] .note { padding-inline: 0; } }

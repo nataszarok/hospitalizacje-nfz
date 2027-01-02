@@ -44,9 +44,11 @@ export function treemapRects(items: TreemapItem[], width: number, height: number
  * Zwarty układ telefonu: niższa mapa, a pola bez podpisu są na liście pod nią (kolor, nazwa, kwota, udział).
  * `onOpen`: pole jest przyciskiem, który otwiera szczegóły; na telefonie od razu okno, bez arkusza dymka.
  */
-export function FinanceTreemap({ items, format, label, base, onOpen, hint }: {
+export function FinanceTreemap({ items, format, label, base, onOpen, hint, keyLimit }: {
   items: TreemapItem[]; format: (value: number) => string; label: string; base?: TreemapShareBase;
   onOpen?: (key: string, opener: HTMLElement) => void; hint?: string;
+  /** Najwięcej pozycji na liście pod mapą (zwarty telefon). */
+  keyLimit?: number;
 }) {
   const { ref, width } = useElementWidth();
   const { wrapRef, hover, close, bind } = useHoverTip();
@@ -59,7 +61,7 @@ export function FinanceTreemap({ items, format, label, base, onOpen, hint }: {
     const lines = labelLines(r.label, r.w - 22);
     return { ...r, lines, big: r.w > 80 && lines !== null && r.h > 38 + lines * 16, mid: r.w > 64 && r.h > 34 };
   });
-  const unlabelled = compact ? rects.filter((r) => !r.big) : [];
+  const unlabelled = compact ? rects.filter((r) => !r.big).sort((a, b) => b.value - a.value).slice(0, keyLimit) : [];
   const active = items.find((i) => i.key === hover?.key);
   return <div ref={wrapRef} className={styles.treemapWrap}>
     <div ref={ref} className={styles.treemap} style={{ height }} role="list" aria-label={label}>
@@ -76,8 +78,8 @@ export function FinanceTreemap({ items, format, label, base, onOpen, hint }: {
         </div>;
       })}
     </div>
-    {unlabelled.length ? <ul className={styles.treemapKey} aria-hidden>
-      {unlabelled.map((r) => <li key={r.key}><i style={{ background: r.color }} />{r.short ?? r.label}<span>{format(r.value)}</span><b>{percent(share(r.value))}</b></li>)}
+    {unlabelled.length ? <ul className={`${styles.treemapKey} ${onOpen ? styles.tappable : ""}`} aria-hidden={onOpen ? undefined : true}>
+      {unlabelled.map((r) => <li key={r.key}><i style={{ background: r.color }} />{r.short ?? r.label}<span>{format(r.value)}</span><b>{percent(share(r.value))}</b>{onOpen ? <button type="button" aria-label={`${r.label}: szczegóły`} onClick={(event) => onOpen(r.key, event.currentTarget)} /> : null}</li>)}
     </ul> : null}
     {hover && active ? <ChartTooltip anchor={hover.anchor} container={wrapRef} kind="area" onClose={close} sheetTitle={active.label}>
       <TooltipHead title={active.label} context={active.group} />

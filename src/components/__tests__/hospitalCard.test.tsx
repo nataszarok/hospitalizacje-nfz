@@ -140,7 +140,12 @@ describe("Karta szpitala", () => {
     render(<HospitalPage data={data} />);
     expect(screen.getByRole("tab", { name: "Struktura" })).toHaveAttribute("aria-selected", "true");
     const cardiology = screen.getByText("Oddział kardiologiczny").closest("tr")!;
-    expect(within(cardiology).getByText("ryczałt + za pacjentów")).toHaveAttribute("title", "100 hospitalizacji oddziału w 2025 r.: 60% w ryczałcie · 40% za pacjentów");
+    // Szczegóły w dymku portalu: najechanie albo fokus, Esc zamyka.
+    fireEvent.focus(within(cardiology).getByRole("button", { name: "ryczałt + za pacjentów" }));
+    const detail = "100 hospitalizacji oddziału w 2025 r.: 60% w ryczałcie · 40% za pacjentów";
+    expect(screen.getByText(detail)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByText(detail)).not.toBeInTheDocument();
     expect(within(screen.getByText("Oddział chorób wewnętrznych").closest("tr")!).getByText("ryczałt sieci")).toBeInTheDocument();
     // Nazwa urzędowa kodu, bez nazwy z rejestru („Klinika Chorób Wewnętrznych”).
     expect(screen.queryByText("Klinika Chorób Wewnętrznych")).not.toBeInTheDocument();
@@ -175,7 +180,7 @@ describe("Karta szpitala", () => {
   it("„Ile grup daje większość?”: suwak liczby grup i odpowiedź w zdaniu", () => {
     render(<HospitalPage data={rich} />);
     const section = screen.getByRole("heading", { name: /Ile grup daje większość/ }).closest("section")!;
-    expect(section).toHaveTextContent("kodów JGP z 11 dają");
+    expect(section).toHaveTextContent(/grup JGP z 11 dają (5\d)%/);
     expect(within(section).getByRole("slider")).toHaveAttribute("aria-valuemax", "11");
     fireEvent.click(within(section).getByRole("button", { name: "Hospitalizacje" }));
     expect(section).toHaveTextContent("hospitalizacji");
@@ -255,9 +260,9 @@ describe("Karta szpitala", () => {
       const complex = await screen.findByRole("group", { name: "Kompleks Szpital Alfa: 2 budynki na jednym terenie, Katowice" });
       expect(within(complex).getByRole("heading", { name: /^Szpital Alfa · 85 łóżek/ })).toHaveTextContent("Jeden kompleks: 2 budynki na jednym terenie, Katowice");
       // Budynki kompleksu nazywa ulica (bez powtórzonej nazwy placówki i miasta).
-      expect(within(complex).getByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
+      expect(within(complex).getByRole("group", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
       expect(within(complex).getByRole("heading", { name: /^Szpitalna 1 · 73 łóżka/ })).not.toHaveTextContent("Katowice");
-      expect(within(complex).getByRole("img", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
+      expect(within(complex).getByRole("group", { name: "Budynek Leśna 2, Zabrze: 12 łóżek" })).toBeInTheDocument();
     } finally {
       width.mockRestore();
     }
@@ -268,7 +273,7 @@ describe("Karta szpitala", () => {
     const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
     try {
       render(<HospitalPage data={{ ...data, structure: { ...data.structure!, complexes: [{ name: "Szpital Alfa", addresses: [0, 2] }] } }} />);
-      expect(await screen.findByRole("img", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Budynek Szpitalna 1, Katowice: 73 łóżka" })).toBeInTheDocument();
       expect(screen.queryByRole("group", { name: /^Kompleks/ })).not.toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: /Polna 3/ })).not.toBeInTheDocument();
     } finally {
@@ -333,7 +338,7 @@ describe("Karta szpitala", () => {
       several.unmount();
       // Wszystko ma kafel: linii nie ma.
       render(<HospitalPage data={{ ...data, structure: { ...structure, beds, other: [] } }} />);
-      expect(await screen.findByRole("img", { name: /^Budynek Szpitalna 1/ })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: /^Budynek Szpitalna 1/ })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Bez łóżek:/ })).not.toBeInTheDocument();
     } finally {
       width.mockRestore();
@@ -706,7 +711,7 @@ describe("Karta szpitala", () => {
       expect(within(costs).getByRole("list", { name: "Struktura kosztów operacyjnych, 2025, udział w kosztach operacyjnych" })).toBeInTheDocument();
     });
 
-    it("telefon: zwarty układ tylko w Finansach — krótkie nazwy, źródła zwinięte", async () => {
+    it("telefon: zwarty układ — krótkie nazwy; zobowiązania i źródła pod wspólnym przyciskiem „Pokaż…”", async () => {
       const original = window.matchMedia;
       window.matchMedia = ((query: string) => ({ ...original(query), matches: query === PHONE_QUERY })) as typeof window.matchMedia;
       try {
@@ -721,8 +726,13 @@ describe("Karta szpitala", () => {
         expect(section(/Ile szpital jest winien/)).toHaveTextContent("Do zapłaty w ciągu roku");
         expect(await screen.findByRole("button", { name: "Wynik, kadra i usługi obce" })).toHaveTextContent("Wynik i kadra");
         expect(section(/Skąd te liczby/).querySelector("details")).not.toHaveAttribute("open");
-        fireEvent.click(screen.getByRole("tab", { name: "Umowa NFZ" }));
-        expect(document.querySelector("[data-compact-phone]")).toBeNull();
+        expect(section(/Skąd te liczby/).querySelector("summary")).toHaveTextContent(/^Pokaż źródła danych \(.+\)$/);
+        const debt = within(section(/Ile szpital jest winien/)).getByRole("button", { name: /^Pokaż wszystkie zobowiązania \(\d+\)$/ });
+        fireEvent.click(debt);
+        const dialog = screen.getByRole("dialog", { name: /Komu szpital jest winien/ });
+        expect(dialog).toHaveTextContent("Zobowiązania na koniec 2025 r.");
+        // Liczba na przycisku = liczba tytułów w oknie.
+        expect(within(dialog).getByRole("list", { name: /^Zobowiązania według tytułu/ }).querySelectorAll('[role="listitem"]')).toHaveLength(Number(debt.textContent!.match(/\d+/)![0]));
       } finally { window.matchMedia = original; }
     });
 
@@ -773,4 +783,65 @@ describe("Karta szpitala", () => {
       expect(screen.getByRole("heading", { name: /Czy szpital pokrywa koszty/ })).toBeInTheDocument();
     });
   });
+});
+
+/** Telefon do 639 px: `matchMedia` odpowiada „tak” tylko na zapytanie telefonu. */
+function onPhone(run: () => void | Promise<void>) {
+  return async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query === PHONE_QUERY })) as typeof window.matchMedia;
+    try { await run(); } finally { window.matchMedia = original; }
+  };
+}
+
+describe("Karta szpitala na telefonie", () => {
+  const section = (name: RegExp) => screen.getByRole("heading", { name }).closest("section")!;
+
+  it("„Ile grup daje większość?”: bez przełącznika miary, zawsze kwota NFZ; rok bez kwot — hospitalizacje", onPhone(() => {
+    render(<HospitalPage data={rich} />);
+    const box = section(/Ile grup daje większość/);
+    expect(within(box).queryByRole("group", { name: "Miara" })).not.toBeInTheDocument();
+    expect(box).toHaveTextContent("kwoty NFZ za grupy JGP");
+    fireEvent.change(within(screen.getByRole("group", { name: "Rok karty" })).getByRole("combobox", { name: "Rok" }), { target: { value: "2024" } });
+    expect(section(/Ile grup daje większość/)).toHaveTextContent("% hospitalizacji");
+  }));
+
+  it("„Jak długo leżą?”: słupki bez liczb, dotknięcie roku otwiera udziały", onPhone(() => {
+    const years = ["2021", "2022", "2023", "2024", "2025"];
+    const months = years.flatMap((year) => Array.from({ length: 12 }, (_, m) => `${year}-${String(m + 1).padStart(2, "0")}`));
+    const series = months.map(() => 1);
+    render(<HospitalPage data={{ ...data, years, months, monthly: { hospitalizations: series, deaths: series.map(() => 0), urgent: series }, network: null, durations: { labels: data.durations.labels, values: years.map(() => [1, 1, 2]) } }} />);
+    const list = screen.getByRole("list", { name: "Długość pobytu w latach" });
+    expect(list).not.toHaveTextContent("%");
+    fireEvent.click(within(list).getByLabelText(/^2023:/));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/2023.*25,0%.*25,0%.*50,0%/);
+  }));
+
+  it("lista grup JGP: „Pokaż kolejne…” dokłada porcję, na końcu „Pokaż mniej”", onPhone(() => {
+    const many = { ...rich, groups: Array.from({ length: 35 }, (_, i) => [`B${String(i + 1).padStart(2, "0")}`, ...rich.groups[0].slice(1)] as (typeof rich.groups)[number]) };
+    render(<HospitalPage data={many} />);
+    const box = section(/Za ile leczy/), rows = () => within(box).getAllByRole("row").length - 1;
+    expect(rows()).toBe(10);
+    fireEvent.click(within(box).getByRole("button", { name: "Pokaż kolejnych 20 grup (10 z 35)" }));
+    expect(rows()).toBe(30);
+    fireEvent.click(within(box).getByRole("button", { name: "Pokaż wszystkie grupy (35)" }));
+    expect(rows()).toBe(35);
+    fireEvent.click(within(box).getByRole("button", { name: "Pokaż mniej" }));
+    expect(rows()).toBe(10);
+  }));
+
+  it("„Struktura”: jeden przycisk listy; wiersz otwiera arkusz i zostaje tym samym przyciskiem; Esc zamyka", onPhone(() => {
+    window.history.replaceState(null, "", "/szpitale/111?widok=struktura");
+    render(<HospitalPage data={data} />);
+    const summary = section(/Oddziały i poradnie/).querySelector("summary")!;
+    expect(summary).toHaveTextContent(/^Pokaż pełną listę$/);
+    const row = () => within(section(/Oddziały i poradnie/)).getByRole("button", { name: /^Oddział kardiologiczny/, hidden: true });
+    const before = row();
+    expect(before).toHaveTextContent("60% w ryczałcie, 40% za pacjentów");
+    fireEvent.click(before);
+    expect(screen.getByRole("dialog", { name: "Oddział kardiologiczny" })).toHaveTextContent("Zapłata NFZ w 2025 r.");
+    expect(row()).toBe(before);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  }));
 });

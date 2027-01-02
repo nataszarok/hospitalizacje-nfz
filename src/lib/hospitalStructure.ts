@@ -118,6 +118,8 @@ export function groupOf(code: string, category: string): StructureGroup {
   const n = Number(code);
   if (SUPPORT_CATEGORIES.has(category) || (n >= 4900 && n < 5000)) return "support";
   if (CARE_CATEGORIES.has(category) || n === 4180 || n === 5170 || n === 2184) return "care";
+  // Choroby zakaźne (434x) mają kod z setki rehabilitacji, ale to leczenie szpitalne.
+  if (n >= 4340 && n < 4350) return "internal";
   if (REHAB_CATEGORIES.has(category) || (n >= 4300 && n < 4400) || n === 6500) return "rehab";
   if (category === "psychiatry_addiction" || (n >= 4700 && n < 4800)) return "psych";
   if ((n >= 4260 && n < 4270) || n === 4106 || n === 4107) return "icu";
@@ -525,6 +527,14 @@ export const inset = <T extends Rect>(rect: T, gap: number): T => {
   const d = Math.min(gap, rect.w / 3, rect.h / 3);
   return { ...rect, x: rect.x + d / 2, y: rect.y + d / 2, w: rect.w - d, h: rect.h - d };
 };
+
+/** Telefon: nazwa w dwóch liniach (podział przy spacji albo łączniku), gdy nie mieści się w jednej. */
+export function roomLabelLines(rect: Rect, name: string, measure: (text: string, bold: boolean) => number): [string, string] | null {
+  if (rect.h < 31) return null;
+  const cuts = [...name.matchAll(/[ -]/g)].map((m) => [name.slice(0, m.index! + (m[0] === "-" ? 1 : 0)), name.slice(m.index! + 1)] as [string, string]);
+  const fits = cuts.filter((pair) => pair.every((line) => measure(line, true) + 10 <= rect.w));
+  return fits[0] ?? null;
+}
 
 /** Podpis oddziału: dwie linie, jedna linia albo brak (gdy pełna nazwa się nie mieści; nazw nie skracamy). */
 export function roomLabel(rect: Rect, name: string, beds: number, measure: (text: string, bold: boolean) => number): "two" | "one" | null {

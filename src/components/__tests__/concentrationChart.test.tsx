@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render as baseRender, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as baseRender, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import type { ReactNode } from "react";
 import { ConcentrationChart, plural } from "@/components/ConcentrationChart";
@@ -35,6 +35,20 @@ describe("ConcentrationChart", () => {
       // 15 miejsc w 3 liniach: 14 pozycji i plakietka „+6”.
       expect(list.children).toHaveLength(15);
       expect(list.lastElementChild).toHaveTextContent("+6");
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "offsetTop", original);
+    }
+  });
+
+  it("bez `defaultCount` zaczyna od liczby pozycji, która daje połowę sumy; plakietka „+X” rozwija listę", () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop");
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", { configurable: true, get(this: HTMLElement) { return [...(this.parentElement?.children ?? [])].indexOf(this) * 30; } });
+    try {
+      render(<ConcentrationChart items={items} measure="kwoty" format={format} words={["grupa", "grupy", "grup"]} ariaLabel="wykres" />);
+      const list = screen.getByRole("list", { name: "9 największych grup" });
+      expect(list.children).toHaveLength(3);
+      fireEvent.click(screen.getByRole("button", { name: "Pokaż pozostałe 7" }));
+      expect(list.children).toHaveLength(10);
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, "offsetTop", original);
     }

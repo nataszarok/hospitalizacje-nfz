@@ -262,3 +262,28 @@
 .fillBox { position: relative; flex: 1; min-height: 300px; margin-top: 8px; }
 
 .fillBox > div { position: absolute; inset: 0; }
+
+@media (max-width: 639px) {
+  [data-compact-phone] .sectionRow .inbar { display: none; }
+  [data-compact-phone] .sectionRow .split { margin-right: 0; }
+}
+
+.phoneLimit { display: none; }
+@media (max-width: 639px) {
+  .phoneLimit { display: block; margin-top: 2px; }
+  .wideOnly { display: none; }
+  [data-compact-phone] .payWays { margin: 4px 0 0; gap: 10px; }
+  [data-compact-phone] .payWays dt span { margin-left: auto; font-weight: var(--fw-regular); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+  [data-compact-phone] .payWays dt b { margin-right: 6px; color: var(--color-text); }
+  [data-compact-phone] .payWays dd { font-size: var(--fs-md); line-height: 1.4; }
+  [data-compact-phone] .fillBox { flex: none; min-height: 0; margin-top: 0; }
+  [data-compact-phone] .fillBox > div { position: static; }
+  [data-compact-phone] .fillColumn { display: block; }
+  [data-compact-phone] .wardScroll { max-height: none; overflow: visible; }
+  [data-compact-phone] .wardTitle.wardTitle { margin-top: 12px; }
+}
+
+@media (max-width: 639px) { [data-compact-phone] .payWays dt span { white-space: nowrap; } }
+@media (max-width: 359px) { [data-compact-phone] .payWays dt { font-size: var(--fs-md); } }
+
+@media (max-width: 639px) { [data-compact-phone] .dialogRow { padding: 8px 0 12px; } }

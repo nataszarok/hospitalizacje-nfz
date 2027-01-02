@@ -54,18 +54,20 @@ export interface FinanceBarRow {
  * `onOpen`: wiersz jest przyciskiem, który otwiera szczegóły (np. okno z listą szpitali); `openable` wybiera wiersze
  * (domyślnie wszystkie). Jak w `FinanceStackBars`: na telefonie dotknięcie od razu otwiera okno, bez arkusza dymka.
  */
-export function FinanceBarRows({ rows, label, onOpen, openable, openLabel, hint }: {
+export function FinanceBarRows({ stacked = false, rows, label, onOpen, openable, openLabel, hint }: {
   rows: FinanceBarRow[];
   label: string;
   onOpen?: (key: string, opener: HTMLElement) => void;
   openable?: (row: FinanceBarRow) => boolean;
   openLabel?: (row: FinanceBarRow) => string;
   hint?: ReactNode;
+  /** Dopisek wartości pod liczbą (zwarty telefon): więcej miejsca na nazwę. */
+  stacked?: boolean;
 }) {
   const { wrapRef, hover, close, bind } = useHoverTip();
   const phone = useMediaQuery(PHONE_QUERY) === true;
   const active = rows.find((row) => row.key === hover?.key);
-  return <div ref={wrapRef} className={styles.rows} role="list" aria-label={label}>
+  return <div ref={wrapRef} className={`${styles.rows} ${stacked ? styles.stacked : ""}`} role="list" aria-label={label}>
     {rows.map((row) => {
       const open = onOpen && (openable?.(row) ?? true);
       return <div key={row.key} role="listitem" className={`${styles.row} ${open ? styles.rowOpenable : ""}`} {...(open && phone ? {} : bind(row.key))} tabIndex={open ? -1 : 0}>

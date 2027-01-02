@@ -192,3 +192,11 @@
     display: block;
   }
 }
+
+.street { font-weight: inherit; }
+@media (max-width: 639px) {
+  [data-compact-phone] .hint { display: none; }
+  .oneCity .cityCol { display: none; }
+  .oneCity .street { font-weight: var(--fw-semibold); }
+  .table .phoneItems { font-size: var(--fs-base); line-height: 1.5; color: var(--color-text-secondary); }
+}
