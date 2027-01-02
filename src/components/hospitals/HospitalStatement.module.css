@@ -51,7 +51,3 @@
   [data-compact-phone] .metricButtons { grid-template-columns: repeat(3, auto); }
   [data-compact-phone] .metricButtons button { padding-inline: 3px; font-size: var(--fs-md); }
 }
-.sourceBox summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: var(--fs-base); color: var(--color-text-secondary); cursor: pointer; }
-.sourceBox summary::after { content: "▾"; color: var(--color-text-tertiary); }
-.sourceBox[open] summary::after { content: "▴"; }
-.tapHint { margin: 0; font-size: var(--fs-sm); color: var(--color-text-tertiary); }

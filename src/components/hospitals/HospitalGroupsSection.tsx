@@ -8,7 +8,7 @@ import { Sparkline } from "@/components/jgp/JgpCatalog";
 import { CellTip } from "@/components/CellTip";
 import { SortableTableHeader } from "@/components/SortableTableHeader";
 import { ProceduralBadge } from "@/components/portal/ProceduralBadge";
-import { plnScale } from "@/lib/formatters";
+import { formatJgpName, plnScale } from "@/lib/formatters";
 import { matchesKind, type CatalogKind } from "@/lib/jgpCatalogUrlState";
 import { plural } from "@/lib/jgpDescription";
 import type { HospitalGroupRow, HospitalPageData } from "@/lib/hospitalPage";
@@ -17,6 +17,7 @@ import { FUNNEL_STATUS_COLORS } from "@/lib/mortalityFunnel";
 import { nextSortState, sortTableRows, type SortState } from "@/lib/tableSort";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
+import { MoreRows } from "@/components/MoreButton";
 import styles from "./HospitalCard.module.css";
 
 const integer = (value: number) => Math.round(value).toLocaleString("pl-PL");
@@ -90,7 +91,7 @@ const KIND_OPTIONS: [CatalogKind, string][] = [["all", "Wszystkie"], ["procedura
 export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
   const year = data.years[yearIndex];
   const [sort, setSort] = useState<SortState<SortKey>>(null);
-  const [all, setAll] = useState(false);
+  const [limit, setLimit] = useState(GROUPS_SHOWN);
   const [kind, setKind] = useState<CatalogKind>("all");
   const lines = useMemo(() => groupLines(data.groups, yearIndex), [data.groups, yearIndex]);
   const kindCount = (option: CatalogKind) => lines.filter((line) => matchesKind(option, line.procedural)).length;
@@ -113,7 +114,7 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
   const hasPln = lines.some((line) => line.value > 0);
   // Wspólna jednostka kolumny kwot w nagłówku (DESIGN.md 3.1).
   const scale = plnScale(lines.flatMap((line) => line.value ? [line.value] : []));
-  const shown = all ? sorted : sorted.slice(0, GROUPS_SHOWN);
+  const shown = sorted.slice(0, limit);
   const header = (key: SortKey, label: string, className?: string) => <SortableTableHeader
     label={label} className={className} active={sort?.key === key} direction={sort?.direction} onSort={() => setSort((current) => nextSortState(current, key))}
   />;
@@ -142,14 +143,14 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
     {/* Przełącznik pod nagłówkiem (jak „Miara” w „Ile?”): w nagłówku ścisnąłby tytuł na telefonie (DESIGN.md 7.1b). */}
     <div className={base.segmented} role="group" aria-label="Rodzaj grup JGP">
       {KIND_OPTIONS.map(([option, label]) => <button key={option} type="button" aria-pressed={kind === option} disabled={option !== "all" && !kindCount(option)}
-        title={`${label}: ${groupsWord(kindCount(option))}`} onClick={() => { setKind(option); setAll(false); }}>{label}</button>)}
+        title={`${label}: ${groupsWord(kindCount(option))}`} onClick={() => { setKind(option); setLimit(GROUPS_SHOWN); }}>{label}</button>)}
     </div>
     <div className={`priority-table ${styles.tableWrap}`}>
       <table className={`${base.table} sticky-head`}>
         <thead><tr>
           {header("name", "Grupa JGP")}
           {header("hospitalizations", "Hosp.", base.num)}
-          {hasPln ? header("value", `NFZ (${scale.unit})`, base.num) : null}
+          {hasPln ? header("value", `NFZ (${scale.unit.replace(" ", "\u00a0")})`, base.num) : null}
           {header("rank", "Miejsce w Polsce", `${base.num} col-p2`)}
           {header("mortality", "Śmiertelność", `${base.num} col-p2`)}
           {hasPln ? header("change", "r/r kwoty", `${base.num} col-p3`) : null}
@@ -158,12 +159,16 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         <tbody>
           {shown.map((line) => <tr key={line.code}>
             <td>
-              <Link href={jgpProviderHref(line.code, data.key)} className={base.code}>{line.code}</Link> {line.name}{line.procedural ? <ProceduralBadge /> : null}
+              <Link href={jgpProviderHref(line.code, data.key)} className={base.code}>{line.code}</Link> {formatJgpName(line.name)}{line.procedural ? <ProceduralBadge /> : null}
               <span className={styles.groupName}>
                 {[
                   line.nationalMortality === null ? null : `Polska: ${pct(line.nationalMortality)} śmiertelności`,
                   line.nationalShare === null ? null : `${pct(line.nationalShare)} kwoty grupy w Polsce`,
                 ].filter(Boolean).join(" · ")}
+              </span>
+              <span className={styles.phoneFacts}>
+                {line.rank ? <><b>{line.rank}.</b> z {integer(line.providers)} w Polsce</> : null}{line.procedural ? `${line.rank ? " · " : ""}zabiegowa` : null}
+                {line.status && line.status !== "w granicach" ? <><br /><i className={styles.devDot} style={{ background: FUNNEL_STATUS_COLORS[line.status] }} aria-hidden />zgony {pct(line.mortality)}, w Polsce {pct(line.nationalMortality!)}</> : null}
               </span>
             </td>
             <td className={base.num}>{integer(line.hospitalizations)}</td>
@@ -179,7 +184,7 @@ export function GroupsSection({ data, yearIndex }: { data: HospitalPageData; yea
         </tbody>
       </table>
     </div>
-    {sorted.length > GROUPS_SHOWN ? <button type="button" className={styles.more} onClick={() => setAll((value) => !value)}>{all ? "Pokaż mniej" : `Pokaż wszystkie (${integer(sorted.length)})`}</button> : null}
+    <MoreRows initial={GROUPS_SHOWN} shown={limit} total={sorted.length} step={20} words={["grupy", "grup"]} wideClass={styles.more} onChange={setLimit} />
   </section>;
 }
 

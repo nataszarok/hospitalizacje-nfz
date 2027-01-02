@@ -9,8 +9,11 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 /** Pudełka z własnym przewijaniem: nagłówek przyklejony u góry pudełka (globalne `th { position: sticky; top: 0 }` albo reguła modułu). */
 const SCROLL_BOXES = ["table-wrap", "scrollTable", "hospital-peer-group-table-wrap", "hospital-jgp-table-scroll"];
-/** Mapa ciepła (`heatWrap`): wykres w formie tabeli (16 województw), przezroczyste nagłówki lat nad pasem roku. */
-const CHART_TABLES = ["heatWrap"];
+/**
+ * `heatWrap`: mapa ciepła, wykres w formie tabeli (16 województw), przezroczyste nagłówki lat nad pasem roku.
+ * `sectionKey`: legenda słupków „Co leczy?” na telefonie z udziałami w dwóch latach, najwyżej 6 wierszy.
+ */
+const CHART_TABLES = ["heatWrap", "sectionKey"];
 /** Wyjątki z powodem. */
 const EXCEPTIONS: Record<string, string> = {
   "components/ChartTooltip.tsx": "tabela w dymku wykresu, kilka wierszy",

@@ -103,3 +103,12 @@
 .controls > .slider {
   flex: 1 1 240px;
 }
+
+.more button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 639px) {
+  [data-compact-phone] .wrap { padding: 0; }
+  [data-compact-phone] .chips li { padding: 0; }
+  [data-compact-phone] .chips li :is(a, b, button) { display: inline-block; padding: 7px 0 7px 10px; }
+  [data-compact-phone] .chips li small { padding-right: 10px; }
+  [data-compact-phone] .chips li.more button { padding-right: 10px; }
+}

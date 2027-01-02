@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHospitalStructure, clinicEntries, isCompactBoxSet, BOX_MIN, contractItems, contractPay, fieldsShown, groupOf, highlightParts, isKidsWard, layoutBuildings,
-  buildingName, hospitalShortName, matchesSearch, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, leadingPart, otherLabel, planOrder, type StructureBed, roomLabel, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
+  buildingName, hospitalShortName, matchesSearch, rowColumns, mergeOtherNames, otherEntries, PLAN, placeName, leadingPart, otherLabel, planOrder, type StructureBed, roomLabel, roomLabelLines, searchWords, shortPlaceName, splitByComplex, squarifyRatio, wardEntries,
 } from "@/lib/hospitalStructure";
 import { contractsFixture } from "./fixtures/hospitalFinanceFixture";
 import { structureFixture } from "./fixtures/hospitalPageFixture";
@@ -16,11 +16,20 @@ describe("groupOf: części szpitala (kolejność warunków)", () => {
     ["4180", "palliative", "care"], ["5170", "long_term_care", "care"], ["2184", "hospice_palliative", "care"],
     ["4300", "rehabilitation", "rehab"], ["6500", "spa_sanatorium_or_rehabilitation", "rehab"], ["4700", "psychiatry_addiction", "psych"],
     ["4260", "hospital_4xxx", "icu"], ["4106", "hospital_4xxx", "icu"], ["4240", "hospital_4xxx", "onco"], ["4421", "hospital_4xxx", "mother"],
-    ["4580", "hospital_4xxx", "surgery"], ["4000", "hospital_4xxx", "internal"],
+    ["4580", "hospital_4xxx", "surgery"], ["4340", "hospital_4xxx", "internal"], ["4348", "hospital_4xxx", "internal"], ["4350", "hospital_4xxx", "rehab"], ["4000", "hospital_4xxx", "internal"],
   ])("%s %s → %s", (code, category, group) => expect(groupOf(code, category)).toBe(group));
 
   it("oddziały dla dzieci: kod kończący się na 1 albo pediatria i neonatologia", () => {
     expect(["4101", "4401", "4421", "4000", "4450"].map(isKidsWard)).toEqual([true, true, true, false, false]);
+  });
+});
+
+describe("roomLabelLines: nazwa w dwóch liniach", () => {
+  const measure = (text: string) => text.length * 6;
+  it("dzieli przy łączniku albo spacji, tylko gdy obie linie się mieszczą", () => {
+    expect(roomLabelLines({ x: 0, y: 0, w: 100, h: 40 }, "Położniczo-ginekologiczny", measure)).toEqual(["Położniczo-", "ginekologiczny"]);
+    expect(roomLabelLines({ x: 0, y: 0, w: 60, h: 40 }, "Położniczo-ginekologiczny", measure)).toBeNull();
+    expect(roomLabelLines({ x: 0, y: 0, w: 100, h: 30 }, "Chorób wewnętrznych", measure)).toBeNull();
   });
 });
 

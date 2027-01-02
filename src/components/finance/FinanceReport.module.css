@@ -237,3 +237,9 @@
 @media (max-width: 359px) {
   [data-compact-phone] .rowValue small { display: none; }
 }
+
+/* Zwarty telefon: dopisek pod kwotą; pozycja listy pod mapą jest przyciskiem. */
+.stacked .rowValue small { display: block; margin: 0; }
+.treemapKey li { position: relative; }
+.treemapKey li button { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.treemapKey.tappable li { min-height: 36px; }

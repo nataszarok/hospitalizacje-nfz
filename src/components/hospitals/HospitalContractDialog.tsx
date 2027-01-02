@@ -5,6 +5,8 @@ import { useState, type RefObject } from "react";
 import { FinanceBarRows, percent, changePercent } from "@/components/finance/FinanceCharts";
 import { FinanceStackBars } from "@/components/finance/FinanceStackBars";
 import { FinanceYearRows } from "@/components/finance/FinanceYearRows";
+import { useCompactPhone } from "@/components/CompactPhone";
+import { MoreButton } from "@/components/MoreButton";
 import { Dialog } from "@/components/portal/Dialog";
 import { CHART_COLORS } from "@/lib/chartPalette";
 import { dialogMoney as money, PAY_WORDS as words } from "@/lib/contractWords";
@@ -94,7 +96,7 @@ function Positions({ data, finance, yearIndex, go }: ViewProps) {
         <tbody>{rows.map(({ bucket, i, value, before }) => <tr key={bucket.key}>
           <td>
             <button type="button" className={styles.rowButton} onClick={() => go({ kind: "position", bucket: i })}><span className={styles.groupSwatch} style={{ background: WAY_COLORS[bucket.group] }} aria-hidden /><b>{bucket.name}</b></button>
-            <span className={styles.small}>{bucket.description}</span>
+            <span className={`${styles.small} ${styles.wideOnly}`}>{bucket.description}</span><span className={styles.phoneLimit}><Limit bucket={i} /></span>
           </td>
           <td className={base.num}>{scale.format(value)}</td>
           <td className={base.num}>{before ? changePercent((value - before) / before) : "—"}</td>
@@ -113,6 +115,7 @@ function Limit({ bucket }: { bucket: number }) {
 
 /** Pozycja umowy: plan w latach, pozycje planu roku i największe grupy JGP z przejściem do pełnej listy. */
 function Position({ data, finance, yearIndex, go, bucket }: ViewProps & { bucket: number }) {
+  const compact = useCompactPhone();
   const { name, description, group } = FINANCE_BUCKETS[bucket];
   const values = finance.plan[bucket];
   const before = yearIndex ? values[yearIndex - 1] : 0;
@@ -137,7 +140,7 @@ function Position({ data, finance, yearIndex, go, bucket }: ViewProps & { bucket
       <h3 className={base.chartTitle}>Największe grupy JGP</h3>
       <p className={base.lead}>{group === 0 ? "Wartość grup JGP wykazanych w ryczałcie" : "Rozliczone grupy JGP"}: <b>{money.text(settled)}</b>.</p>
       <div className={styles.dialogRow}><GroupChips data={data} chips={codes[1]} /></div>
-      <button type="button" className={styles.codesButton} onClick={() => go({ kind: "codes", codes: { title: name, keep: (scope, paid) => settledBucket(...finance.scopes[scope], paid) === bucket } })}>Wszystkie grupy JGP z kwotami ({codes[2]})</button>
+      <MoreButton wideClass={styles.codesButton} onClick={() => go({ kind: "codes", codes: { title: name, keep: (scope, paid) => settledBucket(...finance.scopes[scope], paid) === bucket } })}>{compact ? "Pokaż wszystkie grupy JGP" : "Wszystkie grupy JGP z kwotami"} ({codes[2]})</MoreButton>
     </> : null}
   </>;
 }
@@ -146,6 +149,7 @@ const sentenceStart = (text: string) => text.charAt(0).toLocaleUpperCase("pl-PL"
 
 /** Oddział: wartość grup JGP w latach, zakresy umowy i pełna lista grup JGP. */
 function Ward({ data, finance, yearIndex, go, row }: ViewProps & { row: WardRow }) {
+  const compact = useCompactPhone();
   const years = settledYears(finance);
   const history = years.map((y) => wardRows(finance, y).find((ward) => ward.code === row.code));
   const total = row.lump + row.paid;
@@ -166,7 +170,7 @@ function Ward({ data, finance, yearIndex, go, row }: ViewProps & { row: WardRow 
       { key: "lump", label: "W ryczałcie", color: WAY_COLORS[0], values: history.map((ward) => ward?.lump || null) },
       { key: "paid", label: words.Each, color: WAY_COLORS[1], values: history.map((ward) => ward?.paid || null) },
     ]} />
-    <div className={styles.dialogRow}><button type="button" className={styles.codesButton} onClick={() => openCodes()}>Wszystkie grupy JGP oddziału z kwotami ({count})</button></div>
+    <div className={styles.dialogRow}><MoreButton wideClass={styles.codesButton} onClick={() => openCodes()}>{compact ? "Pokaż wszystkie grupy JGP" : "Wszystkie grupy JGP oddziału z kwotami"} ({count})</MoreButton></div>
     <div className={`priority-table ${card.tableWrap}`}>
       <table className={`${base.table} ${styles.dialogTable} sticky-head`}>
         <thead><tr><th>Zakres umowy</th><th className={base.num}>Wartość ({scale.unit})</th><th className="col-p2">Największe grupy JGP</th></tr></thead>
@@ -190,9 +194,9 @@ function GroupChips({ data, chips }: { data: HospitalPageData; chips: FinanceChi
 }
 
 /** Oddziały jako paski: ryczałt (ciemny) i zapłata poza ryczałtem (jasny); wiersz otwiera okno oddziału. */
-export function WardBars({ rows, onOpen }: { rows: WardRow[]; onOpen: (code: string, opener: HTMLElement) => void }) {
-  const max = Math.max(1, ...rows.map((row) => row.lump + row.paid));
-  return <FinanceBarRows label="Oddziały według wartości grup JGP" onOpen={onOpen} hint="Kliknij, żeby zobaczyć zakresy umowy i grupy JGP."
+export function WardBars({ rows, onOpen, stacked, max: top }: { stacked?: boolean; max?: number; rows: WardRow[]; onOpen: (code: string, opener: HTMLElement) => void }) {
+  const max = top ?? Math.max(1, ...rows.map((row) => row.lump + row.paid));
+  return <FinanceBarRows stacked={stacked} label="Oddziały według wartości grup JGP" onOpen={onOpen} hint="Kliknij, żeby zobaczyć zakresy umowy i grupy JGP."
     openLabel={(bar) => `${rows.find((row) => row.code === bar.key)?.name}: szczegóły`}
     rows={rows.map((row) => {
       const total = row.lump + row.paid;

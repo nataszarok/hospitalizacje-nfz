@@ -1,9 +1,11 @@
 "use client";
 
 import { PAY_WORDS } from "@/lib/contractWords";
-import { Fragment, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { moreButtonClass } from "@/components/MoreButton";
 import { BoxSet } from "@/components/BoxSet";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { ChartTooltip, TooltipHead } from "@/components/ChartTooltip";
 import { HelpLines, InfoTip, INFO_TIP_PHONE_QUERY } from "@/components/InfoTip";
@@ -12,7 +14,7 @@ import { formatPln } from "@/lib/formatters";
 import { wardPaymentStatus, type HospitalPageData, type WardPaymentStatus } from "@/lib/hospitalPage";
 import {
   CONTRACT_BADGES, GROUP_ORDER, OTHER_KINDS, acuteSummary, PLAN, STRUCTURE_GROUPS, STRUCTURE_PARTS, clinicEntries, fieldsShown, groupOf, highlightParts, inset,
-  buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, planName, rowColumns, roomLabel, searchWords, shortPlaceName, squarifyRatio,
+  roomLabelLines, buildingName, isKidsWard, isLightColor, layoutBuildings, matchesSearch, planName, rowColumns, roomLabel, searchWords, shortPlaceName, squarifyRatio,
   otherEntries, leadingPart, otherLabel, PER_ADDRESS_KINDS, planOrder, splitByComplex, wardEntries, type ContractPay, type HospitalStructure, type StructureBed, type StructureGroup, type StructurePart,
 } from "@/lib/hospitalStructure";
 import { clinicGroup, hasTile } from "@/lib/hospitalPlaces";
@@ -45,15 +47,24 @@ function useDataTip() {
   // Szeroki ekran: najechanie; telefon: `click` (arkusz otwarty przy dotknięciu traci `click` na rzecz swojego tła).
   const handlers = (title: string, body: () => ReactNode) => phone
     ? { onClick: (event: { currentTarget: Element }) => open(event.currentTarget, title, body()) }
-    : { onMouseEnter: (event: { currentTarget: Element }) => open(event.currentTarget, title, body()), onMouseLeave: () => setTip(null) };
+    : { onMouseEnter: (event: { currentTarget: Element }) => open(event.currentTarget, title, body()), onMouseLeave: () => setTip(null),
+      onFocus: (event: { currentTarget: Element }) => open(event.currentTarget, title, body()), onBlur: () => setTip(null) };
+  // Szeroki ekran: Esc zamyka dymek (na telefonie robi to arkusz).
+  const shown = tip !== null;
+  useEffect(() => {
+    if (!shown || phone) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setTip(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [shown, phone]);
   return { phone, container, handlers, tip, close: () => setTip(null) };
 }
 
-function DataTip({ tip, phone, container, onClose }: { tip: Tip | null; phone: boolean; container: RefObject<HTMLDivElement | null>; onClose: () => void }) {
+function DataTip({ tip, container, onClose }: { tip: Tip | null; container: RefObject<HTMLDivElement | null>; onClose: () => void }) {
   if (!tip) return null;
   // Telefon: `ChartTooltip` pokazuje arkusz od dołu z tytułem w pasku (DESIGN.md 6.3).
   return <ChartTooltip anchor={tip.anchor} container={container} kind="area" onClose={onClose} sheetTitle={tip.title}>
-    {phone ? tip.body : <><TooltipHead title={tip.title} /><div className={styles.tipBody}>{tip.body}</div></>}
+    <TooltipHead title={tip.title} /><div className={styles.tipBody}>{tip.body}</div>
   </ChartTooltip>;
 }
 
@@ -86,7 +97,8 @@ function Head({ id, title, context, help, helpLabel, tools }: { id: string; titl
 // ── Z czego składa się szpital? ──────────────────────────────────────────────────────────────────────────────────
 
 function PartsSection({ structure }: { structure: HospitalStructure }) {
-  const { container, handlers, tip, phone, close } = useDataTip();
+  const { container, handlers, tip, close } = useDataTip();
+  const compact = useCompactPhone();
   const total = structure.beds.reduce((sum, row) => sum + row[5], 0);
   const manyBuildings = new Set(structure.beds.map((row) => row[0])).size > 1;
   const parts = STRUCTURE_PARTS.map(({ key, label }) => {
@@ -114,9 +126,20 @@ function PartsSection({ structure }: { structure: HospitalStructure }) {
           })}
         </span>)}
       </div>
-      <DataTip tip={tip} phone={phone} container={container} onClose={close} />
+      <DataTip tip={tip} container={container} onClose={close} />
     </div>
-    <BoxSet label="Części szpitala" items={[
+    {compact ? <ul className={styles.kinds} aria-label="Łóżka według rodzaju oddziałów">
+      {parts.map((part) => {
+        const groups = GROUP_ORDER.filter((group) => STRUCTURE_GROUPS[group].part === part.key && groupBeds(part.rows, group) > 0);
+        const wards = part.key === "acute" ? acuteSummary(structure).wards : new Set(part.rows.map((row) => row[3])).size;
+        const line = (key: string, color: string | null, label: string, beds: number, sub?: string) => <li key={key} className={color ? undefined : styles.kindsHead}>
+          {color ? <i style={{ background: color }} aria-hidden /> : null}<span>{label}{sub ? <small> · {sub}</small> : null}</span><b>{integer(beds)}</b><em>{percent(beds, total)}</em>
+        </li>;
+        const count = `${wards} ${plural(wards, "oddział", "oddziały", "oddziałów")}`;
+        return groups.length === 1 ? line(part.key, swatch(groups[0]), part.label, part.beds, count)
+          : [line(part.key, null, part.label, part.beds, count), ...groups.map((group) => line(group, swatch(group), STRUCTURE_GROUPS[group].short, groupBeds(part.rows, group)))];
+      })}
+    </ul> : <BoxSet label="Części szpitala" items={[
       ...parts.map((part) => {
         const wards = part.rows.filter((row) => groupOf(row[3], row[2]) !== "support");
         // Leczenie szpitalne: te same liczby co nagłówek karty (`acuteSummary`).
@@ -140,7 +163,7 @@ function PartsSection({ structure }: { structure: HospitalStructure }) {
           ],
         };
       }),
-    ]} />
+    ]} />}
   </section>;
 }
 
@@ -159,6 +182,9 @@ function useMeasure() {
 
 function PlanSection({ data, structure }: { data: HospitalPageData; structure: HospitalStructure }) {
   const [mode, setMode] = useState<"group" | "kids">("group");
+  const compact = useCompactPhone();
+  const kidsBeds = structure.beds.reduce((sum, row) => sum + (isKidsWard(row[3]) ? row[5] : 0), 0);
+  const allBeds = structure.beds.reduce((sum, row) => sum + row[5], 0);
   const { container, handlers, tip, phone, close } = useDataTip();
   const measure = useMeasure();
   const { ref, width } = useElementWidth();
@@ -187,7 +213,7 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
     return <>
       {structure.names[row[3]] && structure.names[row[3]] !== row[4] ? <><span className={styles.muted}>{structure.names[row[3]]}</span><br /></> : null}
       {integer(row[5])} {bedWord(row[5])}{row[6] ? ` (w tym ${row[6]} intensywnej terapii)` : ""}<br />
-      {structure.sites[row[1]] ? `${structure.sites[row[1]]}, ` : ""}{street}, {city}<br />
+      {structure.sites[row[1]] && !(compact && shortPlaceName(structure.sites[row[1]], data.name).toLowerCase().startsWith("szpital")) ? `${nameOf(structure.sites[row[1]])}, ` : ""}{street}, {city}<br />
       <span className={styles.muted}>{STRUCTURE_PARTS.find((part) => part.key === group.part)!.label} · {group.label.split(" (")[0]}{isKidsWard(row[3]) ? " · dla dzieci" : ""}</span>
     </>;
   };
@@ -198,7 +224,8 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
     other: structure.other.filter((row) => row[0] === addr && !hasTile.other(row[1])),
   });
   const hasPlaces = (addr: number) => { const { clinics, other } = placesOf(addr); return clinics.length + other.length > 0; };
-  const Places = ({ addr }: { addr: number }) => {
+  // Funkcja, nie komponent: komponent tworzony przy każdym renderze gubi `mouseleave` i dymek zostaje na ekranie.
+  const placesLine = (addr: number) => {
     const { clinics, other } = placesOf(addr);
     if (!clinics.length && !other.length) return null;
     const [street, city] = structure.addresses[addr];
@@ -231,9 +258,9 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
       {/* Miejsca bez łóżek: szeroki ekran — trzecia linia; telefon — w drugiej linii zamiast ulicy (najwyżej 2 linie). */}
       {phone ? <small className={styles.phoneLine} title={`${street}, ${city}`}>
         <span>{integer(beds)} {bedWord(beds)}{w >= 200 && !hasPlaces(addr) && !inComplex ? ` · ${street}` : ""}</span>
-        {hasPlaces(addr) ? <><span aria-hidden> · </span><Places addr={addr} /></> : null}
+        {hasPlaces(addr) ? <><span aria-hidden> · </span>{placesLine(addr)}</> : null}
       </small>
-        : <> <span className={styles.beds}>· {integer(beds)} {bedWord(beds)}</span>{inComplex ? null : <small title={`${street}, ${city}`}>{street}, {city}</small>}<Places addr={addr} /></>}
+        : <> <span className={styles.beds}>· {integer(beds)} {bedWord(beds)}</span>{inComplex ? null : <small title={`${street}, ${city}`}>{street}, {city}</small>}{placesLine(addr)}</>}
     </h3>;
   };
   /** Wiersze budynków (rzut całego szpitala albo jednego kompleksu). */
@@ -250,7 +277,7 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
           building.rows.forEach((row) => { const site = structure.sites[row[1]]; if (site) siteBeds.set(site, (siteBeds.get(site) ?? 0) + row[5]); });
           return <div key={building.addr} className={styles.building}>
             {header(building.addr, [...siteBeds].sort((a, b) => b[1] - a[1]).map(([site]) => site), building.beds, w)}
-            <svg width={inner.w + 2 * PLAN.pad} height={h} viewBox={`0 0 ${inner.w + 2 * PLAN.pad} ${h}`} role="img" aria-label={`Budynek ${street}, ${city}: ${integer(building.beds)} ${bedWord(building.beds)}`}>
+            <svg width={inner.w + 2 * PLAN.pad} height={h} viewBox={`0 0 ${inner.w + 2 * PLAN.pad} ${h}`} role="group" aria-label={`Budynek ${street}, ${city}: ${integer(building.beds)} ${bedWord(building.beds)}`}>
               <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill={CHART_COLORS.backgroundMuted} /><line x1="0" y1="0" x2="0" y2="7" stroke={CHART_COLORS.borderStrong} strokeWidth="2.5" /></pattern></defs>
               {wingRects.flatMap((wing0) => {
                 const wing = inset({ ...wing0, x: wing0.x + PLAN.pad, y: wing0.y + PLAN.pad }, PLAN.wingGap);
@@ -260,11 +287,14 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
                   const color = colorOf(row);
                   const name = planName(structure, row);
                   const label = roomLabel(room, name, row[5], measure);
+                  const wrapped = compact && !label ? roomLabelLines(room, name, measure) : null;
                   const dark = color.startsWith("url") || isLightColor(color);
-                  return <g key={`${wing0.group}-${r}`} className={styles.room} {...handlers(row[4], () => roomTip(row))}>
+                  return <g key={`${wing0.group}-${r}`} className={styles.room} role="button" tabIndex={0} aria-label={`${row[4]}: ${row[5]} ${bedWord(row[5])}`}
+                    {...handlers(row[4], () => roomTip(row))} onKeyDown={(event) => { if (phone && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); handlers(row[4], () => roomTip(row)).onClick?.(event); } }}>
                     <rect x={room.x} y={room.y} width={room.w} height={room.h} rx={2.5} fill={color} />
                     {label === "two" ? <text x={room.x + 6} y={room.y + 15} className={dark ? styles.labelDark : styles.label}>{name}<tspan x={room.x + 6} dy={14} className={styles.labelBeds}>{row[5]} {bedWord(row[5])}</tspan></text>
-                      : label === "one" ? <text x={room.x + 6} y={room.y + room.h / 2 + 4} className={dark ? styles.labelDark : styles.label}>{name}<tspan className={styles.labelBeds}> {row[5]}</tspan></text> : null}
+                      : label === "one" ? <text x={room.x + 6} y={room.y + room.h / 2 + 4} className={dark ? styles.labelDark : styles.label}>{name}<tspan className={styles.labelBeds}> {row[5]}</tspan></text>
+                      : wrapped ? <text x={room.x + 5} y={room.y + room.h / 2 - 3} className={dark ? styles.labelDark : styles.label}>{wrapped[0]}<tspan x={room.x + 5} dy={13}>{wrapped[1]}</tspan></text> : null}
                   </g>;
                 });
               })}
@@ -277,25 +307,24 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
   return <section className={tabs.sec} aria-labelledby="s-rzut">
     <Head id="s-rzut" title="Budynki i oddziały" context="· wielkość według łóżek" helpLabel="Jak czytać budynki" help={[
       ["Ramka", "to budynek pod jednym adresem. Prostokąt w ramce to oddział albo inne miejsce z łóżkami: SOR, izba przyjęć, ZOL, hospicjum."],
-      ["Wielkość prostokąta", "odpowiada liczbie łóżek. Skala jest wspólna dla wszystkich budynków: 50 łóżek ma to samo pole w każdej ramce. Dlatego ostatni wiersz może być krótszy."],
-      ["Kolejność", "— najpierw budynek z największą liczbą łóżek leczenia szpitalnego. W szpitalu psychiatrycznym, rehabilitacyjnym i w uzdrowisku decydują łóżka psychiatrii albo rehabilitacji."],
-      ["Kolor", "pokazuje rodzaj oddziału; oddziały jednego rodzaju stoją obok siebie. Błękity to leczenie szpitalne, szarości z zielenią — psychiatria, rehabilitacja i opieka długoterminowa. Kreskowanie: SOR, izba przyjęć, blok (nie oddziały). Oddział z pododdziałem (np. udarowym) ma dwa prostokąty."],
+      ["Wielkość prostokąta", "odpowiada liczbie łóżek, w jednej skali dla wszystkich budynków."],
+      ["Kolor", "pokazuje rodzaj oddziału. Kreskowanie: SOR, izba przyjęć, blok (nie oddziały). Pododdział (np. udarowy) ma własny prostokąt."],
       ...(split.complexes.length ? [["Ramka kompleksu", "— budynki pod różnymi adresami na jednym terenie szpitala (np. wejścia od innych ulic). Nagłówek kompleksu podaje nazwę i łóżka wszystkich budynków razem."] as [string, string]] : []),
-      ["Linia pod adresem", "— miejsca bez łóżek w tym budynku, których nie ma w kaflach: nocna pomoc, dializy, sala porodowa, leczenie jednego dnia, szkoła rodzenia. Poradnie, POZ i ratownictwo są niżej, w „Miejscach bez łóżek”."],
-      ["Miejsca bez łóżek", "— podsumowanie pod budynkami. Kafel pokazuje liczbę miejsc jednego rodzaju, także w budynkach z łóżkami. Wybierz kafel, aby zobaczyć tabelę adresów. Przychodnia POZ to adres, pod którym przyjmuje lekarz rodzinny."],
-      ["Brak podpisu", "— oddział jest za mały na nazwę. Dotknij go albo najedź kursorem."],
+      ["Linia pod adresem", "— miejsca bez łóżek w tym budynku, np. nocna pomoc, dializy, sala porodowa."],
+      ["Miejsca bez łóżek", "— poradnie, POZ i ratownictwo. Wybierz kafel, żeby zobaczyć adresy."],
+      ["Brak podpisu", "— oddział jest za mały na nazwę. Wybierz go, żeby zobaczyć nazwę i liczbę łóżek."],
     ]} tools={<div className={base.segmented} role="group" aria-label="Kolor oddziałów">
       <button type="button" aria-pressed={mode === "group"} onClick={() => setMode("group")}>Rodzaj<span className={styles.long}> oddziału</span></button>
       <button type="button" aria-pressed={mode === "kids"} onClick={() => setMode("kids")}>Dzieci<span className={styles.long}> / dorośli</span></button>
     </div>} />
     <ul className={styles.legend} aria-label="Legenda">
       {mode === "kids" ? <>
-        <li><i style={{ background: CHART_COLORS.data }} />Oddziały dla dzieci</li><li><i style={{ background: CHART_COLORS.dataFaint }} />Dorośli</li>
+        <li><i style={{ background: CHART_COLORS.data }} />Oddziały dla dzieci{compact ? <> <b>{integer(kidsBeds)} {bedWord(kidsBeds)}</b></> : null}</li><li><i style={{ background: CHART_COLORS.dataFaint }} />Dorośli{compact ? <> <b>{integer(allBeds - kidsBeds)} {bedWord(allBeds - kidsBeds)}</b></> : null}</li>
       </> : STRUCTURE_PARTS.map(({ key, label }) => {
         const groups = present.filter((group) => STRUCTURE_GROUPS[group].part === key);
         if (!groups.length) return null;
         return key === "acute"
-          ? [<li key="h" className={styles.legendHead}>{label}:</li>, ...groups.map((group) => <li key={group}><i style={{ background: swatch(group) }} />{STRUCTURE_GROUPS[group].short}</li>)]
+          ? [...(compact ? [] : [<li key="h" className={styles.legendHead}>{label}:</li>]), ...groups.map((group) => <li key={group}><i style={{ background: swatch(group) }} />{STRUCTURE_GROUPS[group].short}</li>)]
           : <li key={key}><i style={{ background: swatch(groups[0]) }} />{groups.map((group) => STRUCTURE_GROUPS[group].short).join(", ")}</li>;
       })}
     </ul>
@@ -315,7 +344,7 @@ function PlanSection({ data, structure }: { data: HospitalPageData; structure: H
           <div className={styles.site}>{renderPlan(layoutBuildings(complex.buildings, complexWidth, width))}</div>
         </div>;
       }) : null}
-    </div><DataTip tip={tip} phone={phone} container={container} onClose={close} /></div>
+    </div><DataTip tip={tip} container={container} onClose={close} /></div>
     <HospitalPlaces structure={structure} />
   </section>;
 }
@@ -338,9 +367,16 @@ function Highlight({ text, words }: { text: string; words: string[] }) {
   return <>{highlightParts(text, words).map(([part, hit], i) => hit ? <mark key={i} className={styles.mark}>{part}</mark> : <span key={i}>{part}</span>)}</>;
 }
 
-function Fields({ fields, words }: { fields: string[]; words: string[] }) {
+type TipHandlers = ReturnType<typeof useDataTip>["handlers"];
+
+/** „i 3 inne”: pełna lista w dymku (najechanie, fokus, dotknięcie). */
+function Rest({ title, text, tip, children }: { title: string; text?: string; tip: TipHandlers; children: ReactNode }) {
+  return <button type="button" className={styles.rest} {...tip(title, () => text)}>{children}</button>;
+}
+
+function Fields({ fields, words, tip }: { fields: string[]; words: string[]; tip: TipHandlers }) {
   const { shown, rest } = fieldsShown(fields, words);
-  return <>{shown.map((field, i) => <span key={field}>{i ? ", " : ""}<Highlight text={field} words={words} /></span>)}{rest.length ? <> <span className={styles.rest} title={rest.join(", ")}>i {rest.length} {plural(rest.length, "inna", "inne", "innych")}</span></> : null}</>;
+  return <>{shown.map((field, i) => <span key={field}>{i ? ", " : ""}<Highlight text={field} words={words} /></span>)}{rest.length ? <> <Rest title="Pozostałe dziedziny" text={rest.join(", ")} tip={tip}>i {rest.length} {plural(rest.length, "inna", "inne", "innych")}</Rest></> : null}</>;
 }
 
 /** Tyle adresów pokazuje wiersz listy miejsc. */
@@ -350,6 +386,8 @@ type ListTab = "wards" | "clinics" | "other";
 
 function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; structure: HospitalStructure; yearIndex: number }) {
   const phone = useMediaQuery(INFO_TIP_PHONE_QUERY) === true;
+  const compact = useCompactPhone();
+  const { container: tipBox, handlers: tipHandlers, tip: listTip, close: closeTip } = useDataTip();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   // Wybrana zakładka listy; `null` — domyślna (przy wyszukiwaniu: pierwsza z wynikami). Nowe zapytanie wraca do domyślnej.
@@ -386,21 +424,21 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
     const item = structure.pay[code]?.[yearIndex];
     return item ? { ...CONTRACT_BADGES[item[0]], detail: contractDetail(item, year) } : null;
   };
-  const Badge = ({ code, support }: { code: string; support: boolean }) => {
+  const badgeOf = ({ code, support }: { code: string; support: boolean }) => {
     const shown = badge(code, support);
     if (!shown) return null;
     const className = `${card.pay} ${TONE_CLASS[shown.tone]}`;
     return <span className={styles.payWrap}>
       {phone ? <button type="button" className={className} onClick={() => setSheet({ title: shown.label, body: shown.detail })}>{shown.label}</button>
-        : <span className={className} title={shown.detail}>{shown.label}</span>}
+        : <button type="button" className={`${className} ${styles.payTip}`} {...tipHandlers(shown.label, () => shown.detail)}>{shown.label}</button>}
       {shown.share ? <small className={card.payShare}>{shown.share}</small> : null}
     </span>;
   };
   const wardHitCount = wardHits.filter((entry) => !entry.support).length;
   const tabList: { key: ListTab; label: string; short?: string; count: number; total: number }[] = [
     { key: "wards" as const, label: "Oddziały", count: searching ? wardHitCount : wardCount, total: wards.length },
-    { key: "clinics" as const, label: "Poradnie i pracownie", short: "Poradnie", count: searching ? clinicCount : structure.clinics.length, total: clinics.length },
-    { key: "other" as const, label: "Inne miejsca", short: "Inne", count: searching ? otherCount : otherTotal, total: others.length },
+    { key: "clinics" as const, label: "Poradnie i pracownie", short: compact ? undefined : "Poradnie", count: searching ? clinicCount : structure.clinics.length, total: clinics.length },
+    { key: "other" as const, label: compact ? "Inne" : "Inne miejsca", short: compact ? undefined : "Inne", count: searching ? otherCount : otherTotal, total: others.length },
   ].filter((entry) => entry.total > 0);
   const hits: Record<ListTab, number> = { wards: wardHits.length, clinics: clinicHits.length, other: otherHits.length };
   // Domyślnie oddziały; bez oddziałów — poradnie. Przy wyszukiwaniu pierwsza zakładka z wynikiem.
@@ -408,7 +446,7 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
   const tab: ListTab = chosen && tabList.some((entry) => entry.key === chosen) ? chosen : fallback?.key ?? "wards";
   const summaryText = searching
     ? `„${query.trim()}”: ${wardHitCount + clinicCount + otherCount} ${plural(wardHitCount + clinicCount + otherCount, "wynik", "wyniki", "wyników")}`
-    : [wardCount ? `${wardCount} ${plural(wardCount, "oddział", "oddziały", "oddziałów")} · ${integer(total)} ${bedWord(total)}` : "",
+    : compact ? "" : [wardCount ? `${wardCount} ${plural(wardCount, "oddział", "oddziały", "oddziałów")} · ${integer(total)} ${bedWord(total)}` : "",
       clinicTotal ? `${clinicTotal} ${plural(clinicTotal, "poradnia", "poradnie", "poradni")}` : "",
       rehabTotal ? `${rehabTotal} ${plural(rehabTotal, "pracownia rehabilitacji", "pracownie rehabilitacji", "pracowni rehabilitacji")}` : "",
       otherTotal ? `${otherTotal} ${plural(otherTotal, "inne miejsce", "inne miejsca", "innych miejsc")}` : ""].filter(Boolean).join(" · ");
@@ -417,18 +455,33 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
   const legend = [...used].sort((a, b) => TONE_ORDER.indexOf(a[1]) - TONE_ORDER.indexOf(b[1]));
   const where = (addresses: [string, number][]) => addresses.length > 1 ? addresses.map(([address, n]) => n > 1 ? `${address} (${n})` : address).join(" · ") : addresses[0]?.[0];
   // W wierszu najwyżej `ADDRESSES_SHOWN` adresów; reszta w `title` (telefon: pełna lista w arkuszu).
-  const Where = ({ addresses }: { addresses: [string, number][] }) => {
+  const whereOf = ({ addresses }: { addresses: [string, number][] }) => {
     const rest = addresses.length > ADDRESSES_SHOWN ? addresses.slice(ADDRESSES_SHOWN) : [];
     return <small className={styles.addr}>{where(rest.length ? addresses.slice(0, ADDRESSES_SHOWN) : addresses)}{rest.length
-      ? <> <span className={styles.rest} title={where(rest)}>i {rest.length} {plural(rest.length, "inny adres", "inne adresy", "innych adresów")}</span></> : null}</small>;
+      ? <> <Rest title="Pozostałe adresy" text={where(rest)} tip={tipHandlers}>i {rest.length} {plural(rest.length, "inny adres", "inne adresy", "innych adresów")}</Rest></> : null}</small>;
   };
   // Telefon (DESIGN.md 7.1b): dziedziny i adresy tylko w arkuszu po dotknięciu nazwy; w wierszu nazwa i plakietka.
-  const Name = ({ name, fields, addresses }: { name: string; fields: string[]; addresses: [string, number][] }) => phone
+  const nameCell = ({ name, fields, addresses }: { name: string; fields: string[]; addresses: [string, number][] }) => phone
     ? <button type="button" className={styles.rowName} onClick={() => setSheet({ title: name, body: <>
       {fields.length ? <p className={styles.sheetPara}><b>Dziedziny medycyny:</b> {fields.join(", ")}</p> : null}
       {addresses.length ? <p className={styles.sheetPara}><b>{addresses.length > 1 ? "Adresy" : "Adres"}:</b> {where(addresses)}</p> : null}
     </> })}><Highlight text={name} words={words} /></button>
     : <Highlight text={name} words={words} />;
+
+  // Funkcje, nie komponenty: komponent tworzony przy renderze powstaje od nowa po otwarciu arkusza i gubi fokus.
+  // Zwarty telefon: cały wiersz to jeden przycisk; nazwa, pod nią sposób zapłaty słowami, reszta w jednym arkuszu.
+  const phoneRow = ({ name, code, support, fields, addresses, sub }: { name: string; code?: string; support?: boolean; fields: string[]; addresses: [string, number][]; sub?: string }) => {
+    const shown = code ? badge(code, Boolean(support)) : null;
+    const pay = shown ? shown.share ? shown.share.replace(` · `, `, `) : shown.label : null;
+    return <button type="button" className={styles.phoneRow} onClick={() => setSheet({ title: name, body: <>
+      {shown ? <p className={styles.sheetPara}><b>Zapłata NFZ w {year} r.:</b> {shown.label}. {shown.detail}</p> : null}
+      {fields.length ? <p className={styles.sheetPara}><b>Dziedziny medycyny:</b> {fields.join(", ")}</p> : null}
+      {addresses.length ? <p className={styles.sheetPara}><b>{addresses.length > 1 ? "Adresy" : "Adres"}:</b> {where(addresses)}</p> : null}
+    </> })}>
+      <span><Highlight text={name} words={words} />{support ? <em>nie oddział</em> : null}</span>
+      {pay || sub ? <small>{shown ? <i className={shown.tone === "mixed" ? styles.mixedKey : TONE_CLASS[shown.tone]} aria-hidden /> : null}{pay ?? sub}</small> : null}
+    </button>;
+  };
 
   return <section className={tabs.sec} aria-labelledby="s-listy">
     <Head id="s-listy" title="Oddziały i poradnie" helpLabel="Jak czytać listy" help={[
@@ -439,14 +492,16 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
       ["Dziedziny medycyny", "to specjalności, w których oddział lub poradnia leczy pacjentów — według rejestru RPWDL."],
       ["Wyszukiwarka", "nie rozróżnia wielkości liter ani polskich znaków. Przy kilku słowach wszystkie muszą pasować do jednej nazwy lub dziedziny."],
     ]} />
-    <input className={styles.search} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setChosen(null); }} placeholder="Czy jest… np. kardiologia, poradnia diabetologiczna, nocna pomoc" aria-label="Szukaj oddziału, poradni, miejsca albo dziedziny medycyny" autoComplete="off" />
+    <input className={styles.search} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setChosen(null); }} placeholder={compact ? "np. kardiologia, nocna pomoc" : "Czy jest… np. kardiologia, poradnia diabetologiczna, nocna pomoc"} aria-label="Szukaj oddziału, poradni, miejsca albo dziedziny medycyny" autoComplete="off" />
     {searching && !wardHits.length && !clinicCount && !otherCount ? <p className={styles.found} aria-live="polite">
       „{query.trim()}”: brak oddziału, poradni i innego miejsca. Rejestr RPWDL nie ma ich w tym szpitalu (sprawdź też inną nazwę dziedziny).
     </p> : null}
 
     {/* Jedno „Pokaż” i zakładki list; wyszukiwanie otwiera listy, a zakładki pokazują liczbę wyników. */}
+    <div ref={tipBox} className={styles.relative}>
     <details className={styles.listBox} open={searching || open} onToggle={(event) => { if (!searching) setOpen((event.target as HTMLDetailsElement).open); }}>
-      <summary><span className={styles.listTitle}>Lista</span><small>{summaryText}</small><span className={styles.more} /></summary>
+      {compact && !searching ? <summary className={moreButtonClass}>{open ? "Schowaj pełną listę" : "Pokaż pełną listę"}</summary>
+        : <summary><span className={styles.listTitle}>Lista</span><small>{summaryText}</small><span className={styles.more} /></summary>}
       <div className={styles.listTabs} role="tablist" aria-label="Listy">
         {tabList.map(({ key, label, short, count }) => <button key={key} type="button" role="tab" id={`lista-${key}`} aria-selected={tab === key} aria-controls="lista-panel" onClick={() => setChosen(key)}>
           {short ? <>{short}<span className={styles.long}>{label.slice(short.length)}</span></> : label}<small>{count}</small>
@@ -455,8 +510,8 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
       <div id="lista-panel" role="tabpanel" aria-labelledby={`lista-${tab}`}>
         {tab === "wards" ? <>
         {legend.length ? <ul className={styles.payLegend} aria-label="Sposób zapłaty">
-          {legend.map(([label, tone]) => <li key={label}><span className={`${card.pay} ${TONE_CLASS[tone]}`}>{label}</span></li>)}
-          <li className={styles.payNote}>sposób zapłaty NFZ w {year} r. <InfoTip ariaLabel="Jak czytać sposób zapłaty" label={<HelpLines lines={[
+          {compact ? null : legend.map(([label, tone]) => <li key={label}><span className={`${card.pay} ${TONE_CLASS[tone]}`}>{label}</span></li>)}
+          <li className={styles.payNote}>{compact ? "Pod nazwą: sposób" : "sposób"} zapłaty NFZ w {year} r. <InfoTip ariaLabel="Jak czytać sposób zapłaty" label={<HelpLines lines={[
             ["Ryczałt sieci", "— stała kwota na rok. Nie rośnie, gdy w tym roku przybywa pacjentów."],
             [PAY_WORDS.Each, `— NFZ płaci za każdą hospitalizację. Ryczałt + ${PAY_WORDS.many} — oba sposoby naraz; udziały są pod plakietką.`],
             ["Stawka dobowa", "— stała kwota za każdy dzień gotowości (SOR, izba przyjęć)."],
@@ -467,7 +522,7 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
         </ul> : null}
         <div className={`priority-table ${styles.tableWrap}`}>
           <table className={`${base.table} ${styles.list} sticky-head`}>
-            <thead><tr><th>Oddział</th><th className={styles.fieldsCol}>Dziedziny medycyny</th><th className={`${base.num} ${styles.nums}`}>Łóżka</th><th className={`${base.num} ${styles.nums}`}>Udział</th></tr></thead>
+            <thead><tr><th>Oddział</th><th className={styles.fieldsCol}>Dziedziny medycyny</th><th className={`${base.num} ${styles.nums}`}>Łóżka</th><th className={`${base.num} ${styles.nums} ${styles.shareCol}`}>Udział</th></tr></thead>
             <tbody>
               {STRUCTURE_PARTS.map(({ key, label }) => {
                 const all = wards.filter((entry) => entry.part === key);
@@ -475,15 +530,15 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
                 if (!hits.length) return null;
                 const beds = all.reduce((sum, entry) => sum + entry.beds, 0);
                 return [<tr key={key} className={styles.partRow}>
-                  <th scope="rowgroup"><i style={{ background: PART_SWATCH[key] }} aria-hidden />{label}</th><th className={styles.fieldsCol} /><th className={`${base.num} ${styles.nums}`}>{integer(beds)}</th><th className={`${base.num} ${styles.nums}`}>{percent(beds, total, 1)}</th>
+                  <th scope="rowgroup"><i style={{ background: PART_SWATCH[key] }} aria-hidden />{label}</th><th className={styles.fieldsCol} /><th className={`${base.num} ${styles.nums}`}>{integer(beds)}</th><th className={`${base.num} ${styles.nums} ${styles.shareCol}`}>{percent(beds, total, 1)}</th>
                 </tr>, ...hits.map((entry) => <tr key={`${key}-${entry.code}-${entry.category}`}>
-                  <td>
-                    <Name name={entry.name} fields={entry.fields} addresses={entry.addresses} />{entry.support ? <span className={styles.notWard}>nie oddział</span> : null}<Badge code={entry.code} support={entry.support} />
+                  {compact ? <td className={styles.phoneCell}>{phoneRow(entry)}</td> : <td>
+                    {nameCell(entry)}{entry.support ? <span className={styles.notWard}>nie oddział</span> : null}{badgeOf(entry)}
                     {manyBuildings ? <small className={styles.addr}>{where(entry.addresses)}</small> : null}
-                  </td>
-                  <td className={styles.fieldsCol}><Fields fields={entry.fields} words={words} /></td>
+                  </td>}
+                  <td className={styles.fieldsCol}><Fields fields={entry.fields} words={words} tip={tipHandlers} /></td>
                   <td className={`${base.num} ${styles.nums}`}>{integer(entry.beds)}</td>
-                  <td className={`${base.num} ${styles.nums}`}>{percent(entry.beds, total, 1)}</td>
+                  <td className={`${base.num} ${styles.nums} ${styles.shareCol}`}>{percent(entry.beds, total, 1)}</td>
                 </tr>)];
               })}
               {!wardHits.length ? <tr><td colSpan={4} className={styles.emptyRow}>Brak oddziału dla tego zapytania.</td></tr> : null}
@@ -496,11 +551,11 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
             <thead><tr><th>Poradnia</th><th className={styles.fieldsCol}>Dziedziny medycyny</th><th className={`${base.num} ${styles.nums}`}>Liczba</th></tr></thead>
             <tbody>
               {clinicHits.map((entry) => <tr key={entry.code}>
-                <td>
-                  <Name name={entry.name} fields={entry.fields} addresses={entry.addresses} /><Badge code={entry.code} support={false} />
-                  {manyClinicAddresses ? <Where addresses={entry.addresses} /> : null}
-                </td>
-                <td className={styles.fieldsCol}><Fields fields={entry.fields} words={words} /></td>
+                {compact ? <td className={styles.phoneCell}>{phoneRow(entry)}</td> : <td>
+                  {nameCell(entry)}{badgeOf({ code: entry.code, support: false })}
+                  {manyClinicAddresses ? whereOf(entry) : null}
+                </td>}
+                <td className={styles.fieldsCol}><Fields fields={entry.fields} words={words} tip={tipHandlers} /></td>
                 <td className={`${base.num} ${styles.nums}`}>{entry.count}</td>
               </tr>)}
               {!clinicHits.length ? <tr><td colSpan={3} className={styles.emptyRow}>Brak poradni dla tego zapytania.</td></tr> : null}
@@ -515,11 +570,11 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
               {otherHits.map((entry) => {
                 const kind = OTHER_KINDS[entry.kind];
                 return <tr key={`${entry.kind}-${entry.name}`}>
-                  <td>
-                    <Name name={entry.name} fields={[]} addresses={entry.addresses} />
+                  {compact ? <td className={styles.phoneCell}>{phoneRow({ name: entry.name, fields: [], addresses: entry.addresses, sub: entry.addresses.length > 1 ? `${entry.addresses.length} ${plural(entry.addresses.length, "adres", "adresy", "adresów")}` : entry.addresses[0]?.[0] })}</td> : <td>
+                    {nameCell({ name: entry.name, fields: [], addresses: entry.addresses })}
                     {entry.units && kind.capacity ? <small>{entry.units} {plural(entry.units, ...kind.capacity)}</small> : null}
-                    {new Set(structure.other.map((row) => row[0])).size > 1 ? <Where addresses={entry.addresses} /> : null}
-                  </td>
+                    {new Set(structure.other.map((row) => row[0])).size > 1 ? whereOf(entry) : null}
+                  </td>}
                   <td className={`${base.num} ${styles.nums}`}>{entry.count} {plural(entry.count, ...entry.unit)}</td>
                 </tr>;
               })}
@@ -530,6 +585,8 @@ function ListsSection({ data, structure, yearIndex }: { data: HospitalPageData; 
         </>}
       </div>
     </details>
+    <DataTip tip={listTip} container={tipBox} onClose={closeTip} />
+    </div>
     <p className={base.note}>Rejestr RPWDL, stan {data.rpwdlYear ? `z ${data.rpwdlYear} r.` : "bieżący"}; sposób zapłaty — umowy z NFZ w {year} r.</p>
     {sheet ? <BottomSheet title={sheet.title} onClose={() => setSheet(null)}>{sheet.body}</BottomSheet> : null}
   </section>;

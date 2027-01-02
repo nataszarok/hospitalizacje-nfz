@@ -7,6 +7,7 @@ import { TooltipSection } from "@/components/ChartTooltip";
 import { CompactPhone, useCompactPhone } from "@/components/CompactPhone";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { percent, ratio, changePercent, signedPercent } from "@/components/finance/FinanceCharts";
+import { MoreButton, moreButtonClass } from "@/components/MoreButton";
 import { FinanceRidge } from "@/components/finance/FinanceRidge";
 import { FinanceTreemap } from "@/components/finance/FinanceTreemap";
 import { FinanceWaterfall } from "@/components/finance/FinanceWaterfall";
@@ -235,6 +236,9 @@ function DebtSection({ statement, year, now, prev, onYear }: SectionProps & { on
   });
   const compact = useCompactPhone();
   const [openYear, setOpenYear] = useState<string | null>(null);
+  // Przycisk telefonu otwiera to samo okno co słupek: rok karty (albo ostatni z bilansem) i liczba tytułów w oknie.
+  const debtYear = years.includes(year) ? year : years.at(-1) ?? null;
+  const debtItems = DEBT_ITEMS.filter((item) => years.some((y) => (item.get(statement.byYear[y]) ?? 0) > 0)).length;
   const opener = useRef<HTMLElement | null>(null);
   const liquidity = statement.years.map((y) => {
     const row = statement.byYear[y];
@@ -278,7 +282,7 @@ function DebtSection({ statement, year, now, prev, onYear }: SectionProps & { on
           hint="Kliknij słupek, żeby zobaczyć zobowiązania według tytułu w latach."
           onOpen={(key, element) => { opener.current = element; setOpenYear(key); }}
           openLabel={(r) => `Komu szpital jest winien w ${r.key} r.?`} />
-        {compact ? <p className={styles.tapHint}>Dotknij słupka: komu szpital jest winien.</p> : null}
+        {compact && debtItems ? <MoreButton aria-haspopup="dialog" onClick={(event) => { opener.current = event.currentTarget; setOpenYear(debtYear); }}>Pokaż wszystkie zobowiązania ({debtItems})</MoreButton> : null}
       </div>
       <div>
         <h3 className={base.chartTitle}>Płynność w latach</h3>
@@ -414,6 +418,7 @@ function CompareSection({ nip, level, year, now }: { nip: string; level: string 
 function SourceSection({ statement, year }: { statement: HospitalStatement; year: string }) {
   const last = statement.years.at(-1)!;
   const compact = useCompactPhone();
+  const [open, setOpen] = useState(false);
   // Zakres lat tylko bez przerwy; przy brakującym roku lista lat.
   const range = Number(last) - Number(statement.years[0]) === statement.years.length - 1 ? formatYearRange(statement.years[0], last) : statement.years.join(", ");
   const list = <ul className={styles.sources}>
@@ -426,6 +431,6 @@ function SourceSection({ statement, year }: { statement: HospitalStatement; year
   </ul>;
   return <section className={`${tabs.sec} ${styles.tightBox}`} aria-labelledby="s-zrodlo-rdf">
     <SectionHead id="s-zrodlo-rdf" question="Skąd te liczby?" context="Sprawozdanie finansowe" keepContext />
-    {compact ? <details className={styles.sourceBox}><summary>Sprawozdania z KRS, {range}</summary>{list}</details> : list}
+    {compact ? <details onToggle={(event) => setOpen(event.currentTarget.open)}><summary className={moreButtonClass}>{open ? "Schowaj źródła danych" : `Pokaż źródła danych (${range})`}</summary>{list}</details> : list}
   </section>;
 }

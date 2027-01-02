@@ -11,6 +11,7 @@ import { loadPlotly } from "@/lib/plotlyLoader";
 import { nearestLine, type PixelSeries } from "@/lib/lineHitTest";
 import { plotlyDataBox, plotlyDataPixel, type Box } from "@/lib/tooltipPosition";
 import { CHART_COLORS } from "@/lib/chartPalette";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { PHONE_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import base from "./JgpPage.module.css";
 
@@ -270,6 +271,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
   useEffect(() => { selectRef.current = onSelect; hoverRef.current = onHover; });
   // Telefon: nazwa wybranej linii nad wykresem (podpis na wąskim wykresie zasłaniał linie), z przyciskiem zdjęcia wyboru.
   const phone = useMediaQuery(PHONE_QUERY) === true;
+  const compact = useCompactPhone();
   const selectedLine = selectedLabel ? lines.find((line) => line.tone === "selected") : undefined;
 
   // Plotly nie czyta zmiennych CSS: po zmianie motywu rysuj ponownie.
@@ -331,8 +333,8 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
           : `${shown(value)} ${valueLabel}`;
         return {
           anchor,
-          title: line.name,
-          context: [line.detail, labels[i]].filter(Boolean).join(" · "),
+          title: compact && line.tone === "primary" ? labels[i] : line.name,
+          context: compact && line.tone === "primary" ? "" : [line.detail, labels[i]].filter(Boolean).join(" · "),
           lines: yearly ? [main] : [main, `średnia 3M: ${shown(average[i])}${percent ? "" : ` ${valueLabel}`}`],
         };
       };
@@ -367,7 +369,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
       }
       const lineMarkers = markers.filter((marker) => marker.line !== false);
       const triangleMarkers = markers.filter((marker) => marker.triangle);
-      const margin = { l: MARGIN_LEFT, r: MARGIN_RIGHT, t: legend ? 14 + 22 * legendRows : 12, b: 44 + noteLines * 16 };
+      const margin = { l: MARGIN_LEFT, r: MARGIN_RIGHT, t: legend ? 14 + 22 * legendRows : 12, b: (compact ? 28 : 44) + noteLines * 16 };
       // Linia znacznika z trójkątem zaczyna się nad trójkątem (ułamek wysokości pola wykresu).
       const aboveTriangle = (TRIANGLE_HOVER_PX + 2) / Math.max(1, height - margin.t - margin.b);
       let labelsBefore = 0;
@@ -423,7 +425,7 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         // Lata: podpis roku na środku roku (pod punktem), zakres od stycznia pierwszego do grudnia ostatniego roku.
         // Oś lat to kategorie (bez siatki); oś miesięcy ma siatkę tylko na granicy roku (podziałka co rok, DESIGN.md 6.1).
         xaxis: yearly
-          ? categoryAxis({ type: "date", tickformat: "%Y", dtick: "M12", tick0: "2000-01-01", ticklabelmode: "period", range: [`${years[0]}-01-01`, `${years.at(-1)}-12-31`] })
+          ? categoryAxis({ type: "date", tickformat: "%Y", dtick: compact && years.length > 6 ? "M24" : "M12", tick0: compact ? `${years[0]}-01-01` : "2000-01-01", ...(compact ? { tickangle: 0 } : {}), ticklabelmode: "period", range: [`${years[0]}-01-01`, `${years.at(-1)}-12-31`] })
           // Stały zakres wszystkich miesięcy, także gdy linia ma dane tylko w części lat (przerwy, `activeYearsOnly`).
           : measureAxis({ ...monthAxis(x.length), ...(x.length > 72 ? {} : { showgrid: false }), range: monthRange(months) }),
         // Margines pod zerem i całkowita podziałka także przy bardzo małych liczbach (np. pojedyncze zgony).
@@ -458,6 +460,15 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         const current = hovered ? ordered.indexOf(hovered.line) : null;
         const hit = nearestLine(seriesPixels(), { x: event.clientX - rect.left, y: event.clientY - rect.top }, distance, current);
         return hit ? { line: ordered[hit.series], index: hit.index } : null;
+      };
+      // Jedna linia na telefonie: dotknięcie w kolumnie okresu wystarczy, nie trzeba trafić w kropkę.
+      const nearestColumn = (event: MouseEvent) => {
+        const px = event.clientX - plot.getBoundingClientRect().left;
+        let best: { line: ChartLine; index: number } | null = null, distance = Infinity;
+        const own = ordered.findIndex((line) => line.tone === "primary");
+        if (own < 0) return null;
+        seriesPixels()[own].points.forEach((point, index) => { if (point && Math.abs(point.x - px) < distance) { distance = Math.abs(point.x - px); best = { line: ordered[own], index }; } });
+        return best as { line: ChartLine; index: number } | null;
       };
       const clearHover = () => {
         setTip(null);
@@ -590,19 +601,19 @@ export function GroupLineChart({ months, lines, valueLabel, ariaLabel, legend = 
         lastTouch = Date.now();
         // Dotknięcie trójkąta albo podpisu, a bez linii danych pod palcem także linii znacznika, pokazuje dymek znacznika.
         const marker = markerAt(event);
-        const hit = marker?.strong ? null : hitAt(event, HIT_DISTANCE * TOUCH_HIT_FACTOR);
+        const hit = marker?.strong ? null : hitAt(event, HIT_DISTANCE * TOUCH_HIT_FACTOR) ?? (compact ? nearestColumn(event) : null);
         if (!hit) {
           if (marker) showMarker(marker.marker, event);
           return;
         }
-        if (!selectRef.current) return;
         clearHover();
-        selectRef.current(hit.line.key);
+        if (selectRef.current) selectRef.current(hit.line.key);
+        else showHover(hit.line, hit.index);
       };
     };
     void render();
     return () => { cancelled = true; };
-  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, missing, phone, colorScheme]);
+  }, [months, lines, valueLabel, legend, height, selectedColor, selectedLabel, highlightYear, note, fitAxis, period, modeBar, bands, markers, missing, phone, compact, colorScheme]);
 
   // Wysokość zarezerwowana od razu: wykres rysuje się asynchronicznie i nie przesuwa treści pod nim.
   return <div ref={shellRef} style={{ position: "relative" }}>

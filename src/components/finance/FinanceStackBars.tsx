@@ -78,7 +78,7 @@ export function FinanceStackBars({ rows, parts, selected, onPick, onOpen, openLa
           <text x={left - 8} y={y(t) + 4} className={lines.tick}>{axis.format(t)}</text>
         </g>)}
         <text x={left - 8} y={Math.min(top - 8, y(hi) - 14)} className={lines.tick}>{axis.unit}</text>
-        {compact && !notes ? rows.map((r, i) => r.total === null ? null
+        {compact && !notes ? rows.map((r, i) => r.total === null || (step < 26 && !showYearLabel(i, rows.length, rows.findIndex((row) => row.key === selected), step)) ? null
           : <text key={r.key} x={x(i)} y={y(r.total) - 5} className={`${lines.tick} ${styles.total}`}>{totals.format(r.total)}</text>) : null}
         {rows.map((r, i) => {
           let acc = 0;

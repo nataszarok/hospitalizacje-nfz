@@ -7,6 +7,7 @@ import { CardKpis } from "@/components/jgp/CardKpis";
 import { CardYears } from "@/components/jgp/CardYears";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
 import { PeriodToggle } from "@/components/jgp/PeriodToggle";
+import { CompactPhone, useCompactPhone } from "@/components/CompactPhone";
 import { ConcentrationChart } from "@/components/ConcentrationChart";
 import { ShareBars, ShareLegend } from "@/components/ShareBars";
 import { GroupsSection } from "./HospitalGroupsSection";
@@ -40,6 +41,8 @@ const TAB_PARAM = "widok";
 type CardTab = "przeglad" | "struktura" | "finanse" | "umowa";
 type CardState = { year: string; period: ChartPeriod; tab: CardTab };
 const TOP_SECTIONS = 5;
+/** Grupy z pierwszej trójki w Polsce wymienione z kodu. */
+const LEADERS_SHOWN = 4;
 const SECTION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part3, styles.part4];
 // Długość pobytu: od najkrótszego (najciemniejszy) do najdłuższego.
 const DURATION_CLASSES = [styles.part0, styles.part1, styles.part2, styles.part4];
@@ -105,6 +108,13 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
   const { state, write } = useCardState(activeYears, data.statement !== null, data.finance !== null);
   const yearIndex = data.years.indexOf(state.year);
   const onYear = (year: string) => write({ year });
+  // Wybrana zakładka w całości widoczna (telefon: pasek przewija się w bok).
+  useEffect(() => {
+    const tab = document.getElementById(`tab-${state.tab}`), list = tab?.parentElement;
+    if (!tab || !list || list.scrollWidth <= list.clientWidth) return;
+    const right = tab.offsetLeft - list.offsetLeft + tab.offsetWidth + 16, left = tab.offsetLeft - list.offsetLeft - 16;
+    if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth; else if (left < list.scrollLeft) list.scrollLeft = left;
+  }, [state.tab]);
   return <>
     <CardHeader data={data} yearIndex={yearIndex} />
     <div className={tabs.tabbar}>
@@ -120,10 +130,10 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
     {state.tab === "finanse" && data.statement ? <div role="tabpanel" id="panel-finanse" aria-labelledby="tab-finanse" className={tabs.panel}>
       <HospitalStatementTab data={data} statement={data.statement} yearIndex={yearIndex} onYear={onYear} />
     </div> : state.tab === "umowa" && data.finance ? <div role="tabpanel" id="panel-umowa" aria-labelledby="tab-umowa" className={tabs.panel}>
-      <HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} />
+      <CompactPhone><HospitalFinanceTab data={data} finance={data.finance} yearIndex={yearIndex} onYear={onYear} /></CompactPhone>
     </div> : state.tab === "struktura" ? <div role="tabpanel" id="panel-struktura" aria-labelledby="tab-struktura" className={tabs.panel}>
-      <HospitalStructureTab data={data} yearIndex={yearIndex} />
-    </div> : <div role="tabpanel" id="panel-przeglad" aria-labelledby="tab-przeglad" className={tabs.panel}>
+      <CompactPhone><HospitalStructureTab data={data} yearIndex={yearIndex} /></CompactPhone>
+    </div> : <div role="tabpanel" id="panel-przeglad" aria-labelledby="tab-przeglad" className={tabs.panel}><CompactPhone>
       <HowManySection data={data} year={state.year} period={state.period} onPeriod={(period) => write({ period })} />
       <TreatsSection data={data} yearIndex={yearIndex} />
       {data.finance ? <SectionsMoneySection data={data} finance={data.finance} yearIndex={yearIndex} /> : null}
@@ -135,7 +145,7 @@ export function HospitalCard({ data }: { data: HospitalPageData }) {
         const stay = activeYears.length >= STAY_MIN_YEARS ? <StaySection data={data} yearIndex={yearIndex} /> : null;
         return concentration && stay ? <div className={tabs.pair}>{concentration}{stay}</div> : concentration ?? stay;
       })()}
-    </div>}
+    </CompactPhone></div>}
   </>;
 }
 
@@ -203,6 +213,7 @@ const periodWord = (period: ChartPeriod) => period === "year" ? "rocznie" : "mie
  */
 function HowManySection({ data, year, period, onPeriod }: { data: HospitalPageData; year: string; period: ChartPeriod; onPeriod: (period: ChartPeriod) => void }) {
   const [metric, setMetric] = useState<TrendMetric>("hospitalizations");
+  const compact = useCompactPhone();
   const shown = METRICS[metric];
   const lines = useMemo((): ChartLine[] => {
     const { hospitalizations, deaths, urgent } = data.monthly;
@@ -213,7 +224,7 @@ function HowManySection({ data, year, period, onPeriod }: { data: HospitalPageDa
     return [{ key: "psz", name: "Sieć PSZ", detail: NETWORK_DETAIL, values: reference, base: data.network.hospitalizations, tone: "reference" }, own];
   }, [data, metric]);
   return <section className={tabs.sec} aria-labelledby="s-ile">
-    <SectionHead id="s-ile" question="Ile?" context={`${shown.title} ${periodWord(period)}`} keepContext tools={<PeriodToggle period={period} onPeriod={onPeriod} />}
+    <SectionHead id="s-ile" question="Ile?" context={`${shown.title} ${periodWord(period)}`} keepContext={!compact} tools={<PeriodToggle period={period} onPeriod={onPeriod} />}
       helpLabel="Jak czytać wykres „Ile?”" help={[
         // Przypis wykresu (kropka, linia, data wypisu) w objaśnieniu, bez metody <5.
         ["Wykres", `— ${shown.note[period].replace(/,? wartości <5 liczone jako 1/, "")}`],
@@ -229,7 +240,8 @@ function HowManySection({ data, year, period, onPeriod }: { data: HospitalPageDa
       <li><span className={styles.keySolid} aria-hidden />ten szpital</li>
       <li><span className={styles.keyDot} aria-hidden />Sieć PSZ ({NETWORK_DETAIL})</li>
     </ul> : null}
-    <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} height={380} highlightYear={year} fitAxis={metric === "urgent"} period={period} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
+    <GroupLineChart months={data.months} lines={lines} valueLabel={shown.unit} height={compact ? 250 : 380} highlightYear={year} fitAxis={metric === "urgent"} period={period} ariaLabel={`Wykres liniowy: ${shown.title.toLowerCase()} ${periodWord(period)} we wszystkich latach`} />
+    {compact ? <p className={styles.tapHint}>Dotknij wykresu, aby zobaczyć liczbę.</p> : null}
   </section>;
 }
 
@@ -245,21 +257,29 @@ function TreatsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex:
   const total = (y: number) => [...sections.values()].reduce((sum, totals) => sum + totals[y], 0);
   const leaders = data.groups.filter((row) => row[3][yearIndex] > 0 && row[3][yearIndex] <= 3);
   const first = order[0];
+  const compact = useCompactPhone();
+  const topLeaders = [...leaders].sort((a, b) => a[3][yearIndex] - b[3][yearIndex] || b[2][yearIndex] - a[2][yearIndex]).slice(0, LEADERS_SHOWN);
+  const more = leaders.length - topLeaders.length;
+  const pctOf = (value: number, y: number) => `${decimal(share(value, total(y)), 0)}%`;
   return <section className={tabs.sec} aria-labelledby="s-co">
     <SectionHead id="s-co" question="Co leczy?" context={`Sekcje JGP, ${data.years[shownYears[0]]}${shownYears.length > 1 ? ` i ${year}` : ""}`}
       helpLabel="Jak czytać sekcje JGP" help={[
         ["Słupek", `— udział sekcji JGP w hospitalizacjach szpitala w roku${shownYears.length > 1 ? ": pierwszy rok w danych i rok karty" : ""}. Pięć największych sekcji z ${year} r. ma kolor, reszta jest razem.`],
         ["Pierwsza trójka w Polsce", "— miejsce szpitala wśród wszystkich świadczeniodawców grupy JGP według liczby hospitalizacji."],
       ]} />
-    {first && total(yearIndex) > 0 ? <p className={base.lead}>
-      Największa sekcja w {year} r.: <b>{label(first)}</b> ({decimal((sections.get(first)![yearIndex] / (total(yearIndex) || 1)) * 100, 0)}% hospitalizacji).
-      {leaders.length ? <> Szpital jest w pierwszej trójce w Polsce w {leaders.length} {leaders.length === 1 ? "grupie" : "grupach"} JGP.</> : null}
+    {first && total(yearIndex) > 0 && (!compact || leaders.length) ? <p className={base.lead}>
+      {compact ? null : <>Największa sekcja w {year} r.: <b>{label(first)}</b> ({decimal((sections.get(first)![yearIndex] / (total(yearIndex) || 1)) * 100, 0)}% hospitalizacji).</>}
+      {leaders.length ? <> Pierwsza trójka w Polsce: {topLeaders.map((row, i) => <span key={row[0]}>{i ? ", " : ""}<Link href={jgpProviderHref(row[0], data.key)}>{row[0]}</Link>{row[3][yearIndex] === topLeaders[i + 1]?.[3][yearIndex] ? null : ` (${row[3][yearIndex]}. miejsce)`}</span>)}{more > 0 ? ` i ${more} ${plural(more, "inna grupa", "inne grupy", "innych grup")}` : null}.</> : null}
     </p> : null}
-    {/* Legenda: nazwy sekcji; na słupkach litera sekcji, udziały w dymku. */}
-    <ShareLegend parts={[
+    {compact ? <table className={styles.sectionKey}>
+      <thead><tr><th>% hospitalizacji</th>{shownYears.map((y) => <th key={y}>{data.years[y]}</th>)}</tr></thead>
+      <tbody>{[...order.map((letter, i) => ({ key: letter, label: label(letter), className: SECTION_CLASSES[i], values: sections.get(letter)! })),
+        { key: "other", label: `pozostałe sekcje (${[...sections.values()].filter((totals) => totals[yearIndex] > 0).length - order.length})`, className: styles.partOther, values: data.years.map((_, y) => total(y) - order.reduce((sum, letter) => sum + sections.get(letter)![y], 0)) },
+      ].filter((part) => shownYears.some((y) => part.values[y] > 0)).map((part) => <tr key={part.key}><td><i className={part.className} aria-hidden />{part.label}</td>{shownYears.map((y) => <td key={y}>{pctOf(part.values[y], y)}</td>)}</tr>)}</tbody>
+    </table> : <ShareLegend parts={[
       ...order.map((letter, i) => ({ key: letter, label: label(letter), className: SECTION_CLASSES[i] })),
       { key: "other", label: "pozostałe sekcje", className: styles.partOther },
-    ]} />
+    ]} />}
     <ShareBars labels ariaLabel="Sekcje JGP w hospitalizacjach szpitala" rows={shownYears.map((y) => ({
       key: data.years[y], label: data.years[y], on: y === yearIndex,
       parts: [
@@ -274,7 +294,9 @@ function TreatsSection({ data, yearIndex }: { data: HospitalPageData; yearIndex:
 function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yearIndex: number }) {
   const hasPln = data.groups.some((row) => row[5][yearIndex] > 0);
   const [measure, setMeasure] = useState<"pln" | "hosp">("pln");
-  const shown = hasPln ? measure : "hosp";
+  const compact = useCompactPhone();
+  // Telefon: bez przełącznika, zawsze kwota NFZ; rok bez kwot (przed 2019 r.) pokazuje hospitalizacje.
+  const shown = !hasPln ? "hosp" : compact ? "pln" : measure;
   const items = data.groups.map(([code, name, hosp, , , pln]) => ({
     key: code, label: name, value: shown === "pln" ? pln[yearIndex] : hosp[yearIndex], href: jgpProviderHref(code, data.key),
   }));
@@ -291,8 +313,8 @@ function ConcentrationSection({ data, yearIndex }: { data: HospitalPageData; yea
       items={items}
       measure={shown === "pln" ? "kwoty NFZ za grupy JGP" : "hospitalizacji"}
       format={shown === "pln" ? formatPln : (value) => `${integer(value)} hosp.`}
-      words={["kod JGP", "kody JGP", "kodów JGP"]}
-      controls={<div className={base.segmented} role="group" aria-label="Miara">
+      words={["grupa JGP", "grupy JGP", "grup JGP"]}
+      controls={compact ? undefined : <div className={base.segmented} role="group" aria-label="Miara">
           <button type="button" aria-pressed={shown === "pln"} disabled={!hasPln} title={hasPln ? undefined : "Kwoty NFZ za grupy JGP są od 2019 r."} onClick={() => setMeasure("pln")}>Kwota NFZ</button>
           <button type="button" aria-pressed={shown === "hosp"} onClick={() => setMeasure("hosp")}>Hospitalizacje</button>
         </div>}
@@ -307,18 +329,22 @@ function StaySection({ data, yearIndex }: { data: HospitalPageData; yearIndex: n
   const { labels, values } = data.durations;
   const parts = labels.map((label, i) => ({ key: label, label: label.replace(/-/g, "–"), className: DURATION_CLASSES[i] ?? styles.partOther }));
   const zero = values[yearIndex]?.[0] ?? 0;
+  const compact = useCompactPhone();
+  const from = values.findIndex((row) => row.some((value) => value > 0));
+  const shareIn = (y: number) => share(values[y][0], values[y].reduce((sum, value) => sum + value, 0));
   const all = values[yearIndex]?.reduce((sum, value) => sum + value, 0) ?? 0;
   return <section className={tabs.sec} aria-labelledby="s-pobyt">
     <SectionHead id="s-pobyt" question="Jak długo leżą?" context="Długość pobytu"
       helpLabel="Jak czytać długość pobytu" help={[
-        "Najedź na rok albo go dotknij, żeby zobaczyć udziały.",
+        "Wybierz rok na wykresie, żeby zobaczyć wszystkie udziały.",
         "Długość pobytu liczymy z dat przyjęcia i wypisu w danych NFZ.",
       ]} />
-    {all ? <p className={base.lead}>W {data.years[yearIndex]} r. <b>{decimal((zero / all) * 100, 0)}%</b> pobytów trwało krócej niż dobę (np. zabiegi jednego dnia).</p> : null}
+    {all ? <p className={base.lead}>W {data.years[yearIndex]} r. <b>{decimal((zero / all) * 100, 0)}%</b> pobytów trwało krócej niż dobę{from >= 0 && from < yearIndex ? `, w ${data.years[from]} r. ${decimal(shareIn(from), 0)}%` : " (np. zabiegi jednego dnia)"}.</p> : null}
     <ShareLegend parts={parts} />
-    <ShareBars ariaLabel="Długość pobytu w latach" rows={data.years.map((year, y) => ({
+    <div className={compact ? styles.stayRows : undefined}><ShareBars ariaLabel="Długość pobytu w latach" rows={data.years.map((year, y) => ({
       key: year, label: year, on: y === yearIndex,
       parts: parts.map((part, i) => ({ ...part, value: values[y]?.[i] ?? 0 })),
-    }))} />
+    }))} /></div>
+    {compact ? <p className={styles.tapHint}>Dotknij roku, aby zobaczyć udziały.</p> : null}
   </section>;
 }

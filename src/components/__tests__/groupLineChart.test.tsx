@@ -304,3 +304,13 @@ describe("GroupLineChart — telefon: nazwa wybranej linii nad wykresem", () => 
     expect(onSelect).toHaveBeenCalledWith("b");
   });
 });
+
+describe("GroupLineChart — dotyk bez wyboru linii", () => {
+  it("dotknięcie przy punkcie pokazuje dymek z wartością (wykres bez `onSelect`)", async () => {
+    const { plot } = await draw([{ key: "pl", name: "Polska", values }]);
+    const touch = { pointerType: "touch", clientX: 50, clientY: 200 - values[5] };
+    fireEvent.pointerDown(plot, touch);
+    fireEvent.pointerUp(plot, touch);
+    expect(await screen.findByText(/średnia 3M/)).toBeInTheDocument();
+  });
+});

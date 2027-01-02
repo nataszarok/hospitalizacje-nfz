@@ -9,7 +9,7 @@ const CompactPhoneContext = createContext(false);
 /**
  * Zwarty układ telefonu (DESIGN.md 7.1b) dla wspólnych wykresów i stylów w środku: krótsze nazwy, niższe wykresy, jedna
  * lewa krawędź, arkusz dymka tylko po dotknięciu i bez paska z tytułem. Poza nim te same komponenty wyglądają jak dotąd.
- * Dziś włącza go tylko zakładka „Finanse” karty szpitala. CSS: atrybut `data-compact-phone`; kod: `useCompactPhone`.
+ * Dziś włączają go wszystkie zakładki karty szpitala. CSS: atrybut `data-compact-phone`; kod: `useCompactPhone`.
  */
 export function CompactPhone({ children }: { children: ReactNode }) {
   return <CompactPhoneContext value>

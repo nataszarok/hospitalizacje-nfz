@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { SectionHead } from "@/components/jgp/JgpTabbedCard";
+import { useCompactPhone } from "@/components/CompactPhone";
 import { PAY_WORDS as words } from "@/lib/contractWords";
 import { formatPln, plnScale } from "@/lib/formatters";
 import { sectionPayGroups, sectionPayRows, type HospitalFinance, type SectionPayRow } from "@/lib/hospitalFinance";
@@ -11,6 +12,7 @@ import { JgpCodesDialog, type CodesView } from "./JgpCodesDialog";
 import { PayShare } from "./PayShare";
 import base from "@/components/jgp/JgpPage.module.css";
 import tabs from "@/components/jgp/JgpTabs.module.css";
+import { MoreRows } from "@/components/MoreButton";
 import card from "./HospitalCard.module.css";
 import styles from "./HospitalFinance.module.css";
 
@@ -37,6 +39,7 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
   }, [data, finance, yearIndex]);
   const [view, setView] = useState<CodesView | null>(null);
   const [all, setAll] = useState(false);
+  const compact = useCompactPhone();
   const opener = useRef<HTMLElement | null>(null);
   if (!rows.length) return null;
   const shown = all ? rows : rows.slice(0, SECTIONS_SHOWN);
@@ -53,14 +56,18 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
       helpLabel="Jak czytać kwoty sekcji" help={[
         ["Wartość", "— grupy JGP sekcji według cennika NFZ. To nie zysk: dane NFZ nie podają kosztów leczenia. W ryczałcie to miara pracy, nie przelew."],
         ["Średnio na pacjenta", "— kwota sekcji podzielona przez liczbę pobytów w szpitalu. Pacjent, który wraca, liczy się ponownie. Kwota zależy od wyceny grup JGP, np. operacja ma wyższą wycenę niż obserwacja."],
-        [`Ryczałt / ${words.short}`, `— pasek: ciemna część to ryczałt (stała kwota na rok), jasna — zapłata ${words.each}. Na telefonie dotknij paska, żeby zobaczyć udziały.`],
-        "Kliknij wiersz, żeby zobaczyć grupy JGP sekcji od największej kwoty.",
+        [`Ryczałt / ${words.short}`, `— pasek: ciemna część to ryczałt (stała kwota na rok), jasna — zapłata ${words.each}. Dotknięcie paska pokazuje udziały.`],
+        "Wybierz wiersz, żeby zobaczyć grupy JGP sekcji od największej kwoty.",
       ]} />
-      <p className={base.lead}>
+      {compact ? <p className={base.lead}>
+        W {year} r. najwięcej daje <b>{lower(label(rows[0].letter))}</b>: {formatPln(rows[0].value)} ({pct(rows[0].valueShare)} kwoty, {pct(rows[0].hospShare)} pobytów).
+        {byIndex.length > 1 ? <> Średnio na pacjenta: <b>{average(sum((row) => row.value), sum((row) => row.hospitalizations))}</b>, od {decimal(byIndex.at(-1)!.value / byIndex.at(-1)!.hospitalizations / 1000)} ({lower(label(byIndex.at(-1)!.letter))}) do {decimal(byIndex[0].value / byIndex[0].hospitalizations / 1000)} ({lower(label(byIndex[0].letter))}).</> : null}
+      </p> : <p className={base.lead}>
         Najwięcej pieniędzy daje <b>{lower(label(rows[0].letter))}</b>: {formatPln(rows[0].value)}, czyli {pct(rows[0].valueShare)} kwoty przy {pct(rows[0].hospShare)} pobytów.
         {byIndex.length > 1 ? <> Leczenie jednego pacjenta jest warte średnio {average(sum((row) => row.value), sum((row) => row.hospitalizations))}. Najwięcej: <b>{lower(label(byIndex[0].letter))}</b> ({average(byIndex[0].value, byIndex[0].hospitalizations)}). Najmniej: <b>{lower(label(byIndex.at(-1)!.letter))}</b> ({average(byIndex.at(-1)!.value, byIndex.at(-1)!.hospitalizations)}).</> : null}
         {pay.paid.length ? <> Co najmniej 80% {words.each}: <b>{pay.paid.join(", ")}</b>.{pay.mixed.length ? <> Od 50% do 80%: <b>{pay.mixed.join(", ")}</b>.</> : null}{pay.lump.length ? " W pozostałych sekcjach przeważa ryczałt." : null}</> : null}
-      </p>
+      </p>}
+      <ul className={card.payKey} aria-label="Kolory paska"><li><i className={styles.swatchStrong} aria-hidden />ryczałt</li><li><i className={styles.swatchSoft} aria-hidden />{words.each}</li></ul>
       <div className={`priority-table ${card.tableWrap}`}>
         <table className={`${base.table} sticky-head`}>
           <thead><tr>
@@ -94,7 +101,7 @@ export function SectionsMoneySection({ data, finance, yearIndex }: { data: Hospi
           </tbody>
         </table>
       </div>
-    {rows.length > SECTIONS_SHOWN ? <button type="button" className={card.more} onClick={() => setAll((value) => !value)}>{all ? "Pokaż mniej" : `Pokaż wszystkie (${rows.length})`}</button> : null}
+    <MoreRows initial={SECTIONS_SHOWN} shown={all ? rows.length : SECTIONS_SHOWN} total={rows.length} words={["sekcje", "sekcji"]} wideClass={card.more} onChange={(shown) => setAll(shown >= rows.length)} />
     {view ? <JgpCodesDialog data={data} yearIndex={yearIndex} view={view} opener={opener} onClose={() => setView(null)} /> : null}
   </section>;
 }
